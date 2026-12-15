@@ -1,0 +1,40 @@
+# Dependencies and local pnpm store
+node_modules/
+.pnpm-store/
+
+# Build output and caches
+dist/
+/build/
+/apps/*/build/
+/packages/*/build/
+.turbo/
+.vite/
+.wxt/
+.output/
+*.tsbuildinfo
+
+# Test reports and browser sessions
+coverage/
+playwright-report/
+test-results/
+**/playwright/.auth/
+
+# Local configuration and keys. Keep sanitized templates trackable.
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template
+*.pem
+*.key
+
+# OpenDevv runtime data and local repository checkouts
+.opendevv/
+.data/
+/workspaces/
+
+# Logs and operating system metadata
+*.log
+.DS_Store
+Thumbs.db
