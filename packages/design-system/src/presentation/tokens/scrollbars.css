@@ -1,0 +1,25 @@
+/* AIMinds scrollbars: thumb only, no track, no buttons. The bar is exactly as wide as the thumb (6px),
+   rounded, quiet at rest and brighter on hover. Light and dark themes.
+   Chromium 121+ ignores ::-webkit-scrollbar once scrollbar-width/scrollbar-color is set, so those standard
+   properties are only used where the pseudo-elements are unsupported (Firefox), and inline
+   `scrollbar-width: thin` is reset to auto in Chromium/Safari so every scroller gets the same thumb. */
+:root { --am-sb-thumb: rgba(15, 21, 34, 0.16); --am-sb-thumb-hover: rgba(15, 21, 34, 0.44); }
+:root[data-theme="dark"] { --am-sb-thumb: rgba(255, 255, 255, 0.14); --am-sb-thumb-hover: rgba(255, 255, 255, 0.52); }
+
+::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-track-piece, ::-webkit-scrollbar-corner { background: transparent; border: 0; box-shadow: none; }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+::-webkit-scrollbar-thumb { background: var(--am-sb-thumb); border: 0; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background: var(--am-sb-thumb-hover); }
+/* Keep the thumb inside rounded scrollers: the track starts and ends 16px in from each end, which clears the
+   corner curve for every radius used here (10–28px), so the thumb never runs into a rounded corner or past the edge. */
+::-webkit-scrollbar-track:vertical { margin-block: 16px; }
+::-webkit-scrollbar-track:horizontal { margin-inline: 16px; }
+
+@supports selector(::-webkit-scrollbar) {
+  [style*="scrollbar-width:thin"], [style*="scrollbar-width: thin"] { scrollbar-width: auto !important; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--am-sb-thumb) transparent; }
+  *:hover { scrollbar-color: var(--am-sb-thumb-hover) transparent; }
+}
