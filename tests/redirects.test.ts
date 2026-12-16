@@ -81,3 +81,11 @@ test('Amplify protects default branch discovery and the subsequent file requests
   assert.equal(project.files.length, 1)
   checkGitHub('GET', 'GET', 'GET')
 })
+
+test('file comparison protects private repository metadata and both sides of a changed file', async () => {
+  const result = await compareRefs(repo + ' main...branch', undefined, token)
+  assert.equal(result.left.files.length, 1)
+  assert.equal(result.right.files.length, 1)
+  checkGitHub('GET', 'GET', 'GET')
+  assert.deepEqual(calls.slice(1).map(call => call.url.searchParams.get('ref')).sort(), ['branch', 'main'])
+})
