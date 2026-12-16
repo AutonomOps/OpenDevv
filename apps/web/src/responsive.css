@@ -11,6 +11,16 @@
   & > textarea { box-shadow: none !important; }
 }
 
+/* Ask Code puts Send and Graph analysis in the launcher's usual corner.
+   Use the desktop header's 92px end padding while the launcher is closed. */
+@media (width > 1080px) {
+  [data-screen-label="OpenDevv app"]:has(section[aria-label="Repository graph"]) [data-bb-fab][aria-label="Games"] {
+    top: 2px;
+    bottom: auto !important;
+    scale: .75;
+  }
+}
+
 @media (max-width: 1080px) {
   [data-screen-label="OpenDevv app"] {
     --page-edge: clamp(10px, 3vw, 22px);
