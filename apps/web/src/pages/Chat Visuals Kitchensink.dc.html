@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>OpenDevv · Chat visuals kitchensink</title>
+  <link rel="stylesheet" href="design-system/styles.css">
+  <script src="app/aiminds-reveal.js"></script>
+  <script src="visuals/registry.chat.js"></script>
+  <script src="visuals/registry.chat-plus.js"></script>
+  <style>
+    html, body { margin: 0; }
+    body { background: #EEF3F8; color: #0F1522; -webkit-font-smoothing: antialiased; }
+    *, *::before, *::after { box-sizing: border-box; }
+    a { color: #2F6FEB; } a:hover { color: #2459C9; }
+    input::placeholder { color: #98A2B3; }
+  </style>
+</helmet>
+<div data-screen-label="Chat visuals kitchensink" style="min-height:100vh; background:{{ groundBg }}; color:{{ ink }}; font-family:var(--ga-font-ui);">
+  <header style="position:sticky; top:0; z-index:20; backdrop-filter:blur(18px) saturate(1.3); -webkit-backdrop-filter:blur(18px) saturate(1.3); background:{{ barBg }}; box-shadow:0 1px 0 {{ lineCol }};">
+    <div style="max-width:1760px; margin:0 auto; padding:14px clamp(11px, 2.8vw, 34px); display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px;">
+      <a href="OpenDevv Landing.dc.html" style="display:{{ brandShow }}; align-items:center; gap:10px; text-decoration:none; color:{{ ink }};">
+        <span style="width:34px; height:34px; border-radius:11px; display:flex; align-items:center; justify-content:center; background:var(--ga-tile-azure); color:#FFFFFF; font:600 16px/1 var(--ga-font-serif); box-shadow:var(--ga-tile-rim);">Ai</span>
+        <span style="font:450 19px/1 var(--ga-font-ui); letter-spacing:-0.02em;">OpenDevv</span>
+      </a>
+      <nav aria-label="Kitchensinks" style="display:{{ brandShow }}; gap:6px; padding:3px; border-radius:13px; background:{{ pillBg }};">
+        <span style="height:34px; padding:0 14px; display:flex; align-items:center; border-radius:10px; background:var(--ga-btn); color:#FFFFFF; box-shadow:var(--ga-btn-shadow); font:450 14.5px/1 var(--ga-font-ui);">Chat visuals · 1,000</span>
+        <a href="Studio Widgets Kitchensink.dc.html" style="height:34px; padding:0 14px; display:flex; align-items:center; border-radius:10px; color:{{ ink }}; text-decoration:none; font:450 14.5px/1 var(--ga-font-ui);" style-hover="background:rgba(127,140,170,.12)">Studio widgets · 1,000</a>
+      </nav>
+      <label style="flex:1 1 260px; max-width:420px; margin-left:auto; height:40px; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:12px; background:{{ fieldBg }}; box-shadow:inset 0 0 0 1px {{ lineCol }};">
+        <span aria-hidden="true" style="font:400 16px/1 var(--ga-font-ui); color:#98A2B3;">⌕</span>
+        <input value="{{ q }}" onInput="{{ onSearch }}" placeholder="Search 1,000 visuals: waterfall, recipe, citations, sankey…" aria-label="Search visuals" style="flex:1; min-width:0; border:0; outline:0; background:transparent; color:{{ ink }}; font:400 15px/1 var(--ga-font-ui);">
+      </label>
+    </div>
+  </header>
+
+  <main style="max-width:1760px; margin:0 auto; padding:clamp(20px, 2.8vw, 39px) clamp(11px, 2.8vw, 34px) 80px;">
+    <section style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:18px 40px;">
+      <div style="display:flex; flex-direction:column; gap:12px; max-width:760px;">
+        <span style="align-self:flex-start; height:28px; padding:0 12px; display:inline-flex; align-items:center; border-radius:8px; box-shadow:inset 0 0 0 1px {{ lineCol }}; font:450 12.5px/1 var(--ga-font-ui); letter-spacing:.08em; text-transform:uppercase; color:{{ mute }};">Visuals mode · chat answers</span>
+        <h1 style="margin:0; font:590 clamp(34px, 4.4vw, 60px)/1.04 var(--ga-font-serif); letter-spacing:-0.01em; text-wrap:balance;">A Thousand Visuals That Answer At A Glance</h1>
+        <p style="margin:0; font:400 17px/1.55 var(--ga-font-ui); color:{{ mute }}; text-wrap:pretty;">108 archetypes across 40 categories, each a React component. With Visuals on, the model picks the right one and fills it with the answer's data, in chat, documents, research, decks and websites.</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <div style="min-width:120px; padding:14px 16px; border-radius:20px; background:var(--ga-tile-violet); color:#FFFFFF; box-shadow:var(--ga-tile-rim); display:flex; flex-direction:column; gap:8px;"><span style="font:400 13.5px/1.2 var(--ga-font-ui);">Showing</span><span style="font:600 32px/1 var(--ga-font-dots);">{{ shownCount }}</span></div>
+        <div style="min-width:120px; padding:14px 16px; border-radius:20px; background:var(--ga-tile-azure); color:#FFFFFF; box-shadow:var(--ga-tile-rim); display:flex; flex-direction:column; gap:8px;"><span style="font:400 13.5px/1.2 var(--ga-font-ui);">Archetypes</span><span style="font:600 32px/1 var(--ga-font-dots);">{{ archCount }}</span></div>
+      </div>
+    </section>
+
+    <div style="margin-top:28px; display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+      <div role="radiogroup" aria-label="Library" style="display:flex; gap:4px; padding:3px; border-radius:13px; background:{{ pillBg }}; box-shadow:inset 0 0 0 1px {{ lineCol }};">
+        <sc-for list="{{ tiers }}" as="tr" hint-placeholder-count="3"><button role="radio" aria-checked="{{ tr.on }}" onClick="{{ tr.pick }}" style="height:34px; padding:0 14px; border:0; border-radius:10px; cursor:pointer; background:{{ tr.bg }}; color:{{ tr.fg }}; box-shadow:{{ tr.sh }}; font:450 14px/1 var(--ga-font-ui); white-space:nowrap;">{{ tr.label }} <span style="font:600 12.5px/1 var(--ga-font-dots); opacity:.75;">{{ tr.count }}</span></button></sc-for>
+      </div>
+      <span style="font:400 13.5px/1.3 var(--ga-font-ui); color:{{ mute }};">{{ rangeText }}</span>
+    </div>
+    <div role="tablist" aria-label="Categories" style="margin-top:12px; display:flex; flex-wrap:nowrap; overflow-x:auto; gap:8px; padding:4px 2px 10px; scrollbar-width:thin;">
+      <sc-for list="{{ cats }}" as="c" hint-placeholder-count="11">
+        <button role="tab" aria-selected="{{ c.on }}" onClick="{{ c.pick }}" style="flex:none; white-space:nowrap; height:38px; padding:0 14px 0 8px; display:inline-flex; align-items:center; gap:8px; border:0; border-radius:999px; cursor:pointer; background:{{ c.bg }}; color:{{ c.fg }}; box-shadow:{{ c.sh }}; font:450 14.5px/1 var(--ga-font-ui); transition:transform .15s var(--ga-ease);" style-hover="transform:translateY(-1px)">
+          <span aria-hidden="true" style="width:24px; height:24px; border-radius:50%; background:{{ c.dot }}; box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);"></span>{{ c.name }}<span style="font:600 13px/1 var(--ga-font-dots); opacity:.8;">{{ c.count }}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top:40px; padding:40px; border-radius:28px; background:{{ cardBg }}; text-align:center; font:400 16px/1.5 var(--ga-font-ui); color:{{ mute }};">No visual matches “{{ q }}”. Try “chart”, “plan” or “compare”.</div>
+    </sc-if>
+
+    <div ref="{{ gridRef }}" style="margin-top:26px; display:grid; grid-template-columns:{{ gridCols }}; gap:26px 22px; align-items:stretch;">
+      <sc-for list="{{ shown }}" as="it" hint-placeholder-count="9">
+        <article data-reveal="rise" style="min-width:0; display:flex; flex-direction:column; gap:10px; content-visibility:auto; contain-intrinsic-size:auto 420px;">
+          <div style="flex:1; min-height:0; display:grid; grid-template-rows:minmax(0,1fr);"><x-import component-from-global-scope="AIMVisual" from="./visuals/runtime/browser.js" vid="{{ it.id }}" hint-size="100%,260px"></x-import></div>
+          <div style="display:{{ metaDisplay }}; align-items:center; gap:10px; padding:0 6px;">
+            <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;">
+              <span style="font:450 15px/1.25 var(--ga-font-ui); color:{{ ink }};">{{ it.name }}</span>
+              <span style="font:400 12.5px/1.3 var(--ga-font-mono); color:{{ mute }}; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ it.archetype }} · {{ it.short }}</span>
+            </div>
+            <button onClick="{{ it.open }}" aria-label="Open {{ it.name }}" style="flex:none; height:34px; padding:0 12px; border:0; border-radius:10px; cursor:pointer; background:{{ fieldBg }}; color:{{ ink }}; box-shadow:inset 0 0 0 1px {{ lineCol }}; font:450 13.5px/1 var(--ga-font-ui);" style-hover="background:#FFFFFF">Spec ↗</button>
+          </div>
+        </article>
+      </sc-for>
+    </div>
+    <div ref="{{ sentinelRef }}" style="display:{{ moreShow }}; justify-content:center; padding:34px 0 0;">
+      <button onClick="{{ more }}" style="height:44px; padding:0 22px; border:0; border-radius:14px; cursor:pointer; color:#FFFFFF; background:var(--ga-btn); box-shadow:var(--ga-btn-shadow); font:500 15px/1 var(--ga-font-ui);">Show {{ nextCount }} more · {{ leftCount }} left</button>
+    </div>
+  </main>
+
+  <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-modal="true" aria-label="{{ sel.name }}" onClick="{{ closeBackdrop }}" style="position:fixed; inset:0; z-index:80; display:flex; align-items:center; justify-content:center; padding:clamp(8px, 2.1vw, 28px); background:rgba(12,18,32,.38); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);">
+      <div data-panel="1" style="width:min(1180px, 100%); max-height:100%; overflow:auto; border-radius:32px; background:linear-gradient(180deg,#F6F8FC,#EDF2F8); box-shadow:0 40px 90px -40px rgba(10,20,50,.6), inset 0 1px 0 #FFFFFF; display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap:0;">
+        <div style="padding:clamp(13px, 2.1vw, 22px); display:flex; flex-direction:column; gap:16px; min-width:0;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="height:26px; padding:0 10px; display:inline-flex; align-items:center; border-radius:999px; background:rgba(63,126,246,.1); color:#2459C9; font:450 13px/1 var(--ga-font-ui);">{{ sel.catName }}</span>
+            <span style="font:400 13px/1 var(--ga-font-mono); color:#5D6778;">{{ sel.archetype }}</span>
+          </div>
+          <h2 style="margin:0; font:590 clamp(26px, 3vw, 38px)/1.08 var(--ga-font-serif); color:#0F1522;">{{ sel.name }}</h2>
+          <p style="margin:0; font:400 15.5px/1.55 var(--ga-font-ui); color:#5D6778;">{{ sel.description }}</p>
+          <x-import component-from-global-scope="AIMVisual" from="./visuals/runtime/browser.js" vid="{{ sel.id }}" hint-size="100%,320px"></x-import>
+        </div>
+        <div style="padding:clamp(13px, 2.1vw, 22px); display:flex; flex-direction:column; gap:12px; min-width:0; background:linear-gradient(180deg,#121A2B,#0D1422); color:#DCE4F2;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font:450 14px/1 var(--ga-font-ui); color:#FFFFFF;">Spec</span>
+            <span style="flex:1;"></span>
+            <button onClick="{{ copySpec }}" style="height:32px; padding:0 12px; border:0; border-radius:9px; cursor:pointer; background:rgba(255,255,255,.1); color:#FFFFFF; font:450 13.5px/1 var(--ga-font-ui);" style-hover="background:rgba(255,255,255,.18)">{{ copySpecLabel }}</button>
+            <button onClick="{{ copyImport }}" style="height:32px; padding:0 12px; border:0; border-radius:9px; cursor:pointer; background:var(--ga-btn); color:#FFFFFF; box-shadow:var(--ga-btn-shadow); font:450 13.5px/1 var(--ga-font-ui);">{{ copyImportLabel }}</button>
+            <button onClick="{{ close }}" aria-label="Close" style="width:32px; height:32px; border:0; border-radius:9px; cursor:pointer; background:rgba(255,255,255,.1); color:#FFFFFF; font:400 17px/1 var(--ga-font-ui);">×</button>
+          </div>
+          <pre style="margin:0; padding:14px; border-radius:14px; background:rgba(0,0,0,.25); overflow:auto; max-height:min(52vh, 460px); font:400 13px/1.6 var(--ga-font-mono); white-space:pre; color:#C9D6EE;">{{ sel.json }}</pre>
+          <span style="font:450 13px/1 var(--ga-font-ui); color:#8C98AE;">Use it</span>
+          <pre style="margin:0; padding:14px; border-radius:14px; background:rgba(0,0,0,.25); overflow:auto; font:400 13px/1.6 var(--ga-font-mono); white-space:pre; color:#C9D6EE;">{{ sel.usage }}</pre>
+          <span style="font:400 13px/1.5 var(--ga-font-ui); color:#8C98AE;">File: visuals/{{ sel.file }}</span>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;columns&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;options&quot;: [&quot;auto&quot;, &quot;2&quot;, &quot;3&quot;], &quot;default&quot;: &quot;auto&quot;, &quot;tsType&quot;: &quot;\&quot;auto\&quot; | \&quot;2\&quot; | \&quot;3\&quot;&quot;, &quot;section&quot;: &quot;Layout&quot;}, &quot;showMeta&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Layout&quot;}, &quot;night&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: false, &quot;tsType&quot;: &quot;boolean&quot;, &quot;section&quot;: &quot;Theme&quot;}}">
+class Component extends DCLogic {
+  state = { q: "", cat: "all", tier: "all", limit: 12, sel: null, copied: "", ready: typeof window !== "undefined" && !!window.AIM_REGISTRY };
+
+  sentinelRef = React.createRef();
+
+  /** Infinite scroll: when the "Show more" row nears the viewport, reveal the next page. */
+  observe() {
+    const el = this.sentinelRef.current, R = window.AIM_REVEAL, can = !!(R && R.lookahead);
+    if (!el || (el === this._sEl && (this._la || (this._io && !can)))) return;
+    if (this._la) this._la();
+    if (this._io) this._io.disconnect();
+    this._la = this._io = null;
+    this._sEl = el;
+    if (can) this._la = R.lookahead(el, 1000, () => this.more());
+    else if (typeof IntersectionObserver !== "undefined") { this._io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) this.more(); }, { rootMargin: "1000px 0px" }); this._io.observe(el); }
+  }
+  /** The "Show more" row is displayed and within 1,000 px of the visible bottom of its scroll area. */
+  nearEnd(el) {
+    const R = window.AIM_REVEAL;
+    if (R && R.near) return R.near(el, 1000);
+    const r = el.getBoundingClientRect();
+    return !!(r.width || r.height) && r.top < (window.innerHeight || 800) + 1000;
+  }
+  gridRef = React.createRef();
+  /** One small batch per idle slot while the end of the list is within ~1,000 px of the viewport. */
+  more() {
+    if (this._mq) return;
+    const run = () => { this._mq = 0; this.setState((s) => ({ limit: s.limit + 12 })); };
+    this._mq = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 140 }) : setTimeout(run, 24);
+  }
+  componentDidUpdate() {
+    // DCLogic passes only prevProps here, so readiness is tracked by hand.
+    this.observe();
+    const s = this.state, fk = [s.q, s.cat, s.tier].join("|"), el = this.sentinelRef.current;
+    if (this._fk !== undefined && fk !== this._fk && window.AIM_REVEAL && this.gridRef.current) { const g = this.gridRef.current; requestAnimationFrame(() => window.AIM_REVEAL.replay(g)); }
+    this._fk = fk;
+    if (el && s.ready && this.nearEnd(el)) this.more();
+    if (s.ready && !this._wasReady && this.props.onReady) requestAnimationFrame(() => this.props.onReady());
+    this._wasReady = !!s.ready;
+  }
+
+  componentDidMount() {
+    this._wasReady = !!this.state.ready;
+    if (new URLSearchParams(location.search).get("theme")) document.documentElement.setAttribute("data-theme", new URLSearchParams(location.search).get("theme"));
+    this.observe();
+    if (this.state.ready && this.props.onReady) requestAnimationFrame(() => this.props.onReady());
+    // Registries are classic scripts; re-render when a late one lands.
+    this._onReg = () => this.setState({ ready: true });
+    window.addEventListener("aim-registry", this._onReg);
+    // The registry is a classic script in <helmet>; wait for it if this mounted first.
+    if (!this.state.ready) {
+      this._poll = setInterval(() => {
+        if (window.AIM_REGISTRY) { clearInterval(this._poll); this.setState({ ready: true }); }
+      }, 60);
+    }
+    this._onKey = (e) => { if (e.key === "Escape" && this.state.sel) this.setState({ sel: null }); };
+    window.addEventListener("keydown", this._onKey);
+  }
+
+  componentWillUnmount() {
+    clearInterval(this._poll);
+    clearTimeout(this._copyT);
+    window.removeEventListener("aim-registry", this._onReg);
+    if (this._io) this._io.disconnect();
+    if (this._la) this._la();
+    window.removeEventListener("keydown", this._onKey);
+  }
+
+  copy(text, key) {
+    const done = () => { this.setState({ copied: key }); clearTimeout(this._copyT); this._copyT = setTimeout(() => this.setState({ copied: "" }), 1400); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done);
+    else done();
+  }
+
+  renderVals() {
+    const night = !!this.props.night;
+    const R = (typeof window !== "undefined" && window.AIM_REGISTRY) || { items: [], categories: [] };
+    const all = R.items.filter((x) => x.family === "chat");
+    const catDefs = R.categories.filter((c) => c.family === "chat");
+    const voices = ["violet", "rose", "azure", "sky", "lime", "magenta", "ocean", "amber"];
+    const q = this.state.q.trim().toLowerCase();
+    const matches = (x) => !q || [x.name, x.archetype, x.description, x.category, ...(x.tags || [])].join(" ").toLowerCase().includes(q);
+    const tierOk = (x) => this.state.tier === "all" || x.tier === this.state.tier;
+    const inCat = (x) => tierOk(x) && (this.state.cat === "all" || x.category === this.state.cat);
+    const shownItems = all.filter((x) => inCat(x) && matches(x));
+    const catName = (id) => (catDefs.find((c) => c.id === id) || {}).name || id;
+
+    const chip = (id, name, count, i) => {
+      const on = this.state.cat === id;
+      return {
+        id, name, count, on,
+        dot: id === "all" ? "var(--ga-btn)" : `var(--ga-tile-${voices[i % voices.length]})`,
+        bg: on ? (night ? "#FFFFFF" : "#0F1522") : night ? "rgba(255,255,255,.08)" : "#FFFFFF",
+        fg: on ? (night ? "#0F1522" : "#FFFFFF") : night ? "#EEF2F9" : "#0F1522",
+        sh: on ? "0 10px 24px -14px rgba(15,21,34,.6)" : "0 1px 2px rgba(20,32,60,.05), 0 10px 22px -16px rgba(20,40,80,.35)",
+        pick: () => this.setState({ cat: id, limit: 12 }),
+      };
+    };
+    const cats = [chip("all", "All", all.filter((x) => tierOk(x) && matches(x)).length, 0), ...catDefs.filter((c) => this.state.tier === "all" || c.tier === this.state.tier).map((c, i) => chip(c.id, c.name, all.filter((x) => x.category === c.id && matches(x)).length, i))];
+
+    const sel = this.state.sel ? all.find((x) => x.id === this.state.sel) : null;
+    const comp = sel ? sel.file.split("/").pop().replace(".tsx", "").split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join("") : "";
+    const usage = sel
+      ? `import ${comp} from "@workspace/visuals/${sel.file.replace(/\.tsx$/, "")}";\n\n<${comp} />\n\n// or render any spec, e.g. one a model returned:\nimport { Visual } from "@workspace/visuals";\n<Visual spec={spec} />`
+      : "";
+    const columns = this.props.columns || "auto";
+
+    return {
+      brandShow: this.props.embedded ? "none" : "flex", gridRef: this.gridRef,
+      q: this.state.q,
+      onSearch: (e) => this.setState({ q: e.target.value, limit: 12 }),
+      tiers: [["all", "All", all.length], ["core", "Core", all.filter((x) => x.tier === "core").length], ["plus", "Domains", all.filter((x) => x.tier === "plus").length]].map(([id, label, n]) => { const on = this.state.tier === id; return { label, on, count: n.toLocaleString("en-US"), bg: on ? "var(--ga-btn)" : "transparent", fg: on ? "#FFFFFF" : night ? "#EEF2F9" : "#0F1522", sh: on ? "var(--ga-btn-shadow)" : "none", pick: () => this.setState({ tier: id, cat: "all", limit: 12 }) }; }),
+      rangeText: shownItems.length ? `Showing ${Math.min(this.state.limit, shownItems.length).toLocaleString("en-US")} of ${shownItems.length.toLocaleString("en-US")}` : "",
+      sentinelRef: this.sentinelRef, moreShow: shownItems.length > this.state.limit ? "flex" : "none",
+      nextCount: String(Math.min(12, Math.max(0, shownItems.length - this.state.limit))), leftCount: Math.max(0, shownItems.length - this.state.limit).toLocaleString("en-US"),
+      more: () => this.setState((s) => ({ limit: s.limit + 36 })),
+      cats,
+      shown: shownItems.slice(0, this.state.limit).map((x) => ({ ...x, short: x.id.split(".").pop(), open: () => this.setState({ sel: x.id }) })),
+      shownCount: String(shownItems.length),
+      archCount: String(new Set(all.map((x) => x.archetype)).size),
+      empty: this.state.ready && shownItems.length === 0,
+      gridCols: columns === "2" ? "repeat(2, minmax(0, 1fr))" : columns === "3" ? "repeat(3, minmax(0, 1fr))" : "repeat(auto-fill, minmax(min(100%, 340px), 1fr))",
+      metaDisplay: this.props.showMeta === false ? "none" : "flex",
+      hasSel: !!sel,
+      sel: sel ? { ...sel, catName: catName(sel.category), json: JSON.stringify(sel.spec, null, 2), usage } : { id: "", name: "", json: "", usage: "" },
+      close: () => this.setState({ sel: null }),
+      closeBackdrop: (e) => { if (e.target === e.currentTarget) this.setState({ sel: null }); },
+      copySpec: () => sel && this.copy(JSON.stringify(sel.spec, null, 2), "spec"),
+      copyImport: () => sel && this.copy(usage, "import"),
+      copySpecLabel: this.state.copied === "spec" ? "Copied" : "Copy spec",
+      copyImportLabel: this.state.copied === "import" ? "Copied" : "Copy usage",
+      groundBg: night ? "var(--am-night-ground)" : "var(--ga-ground)",
+      barBg: night ? "rgba(13,20,36,.72)" : "rgba(238,243,248,.74)",
+      pillBg: night ? "rgba(255,255,255,.06)" : "rgba(255,255,255,.7)",
+      fieldBg: night ? "rgba(255,255,255,.06)" : "rgba(255,255,255,.85)",
+      cardBg: night ? "rgba(255,255,255,.06)" : "#FFFFFF",
+      lineCol: night ? "rgba(255,255,255,.08)" : "rgba(15,21,34,.08)",
+      ink: night ? "#EEF2F9" : "#0F1522",
+      mute: night ? "#9AA6BA" : "#5D6778",
+    };
+  }
+}
+</script>
+</body>
+</html>
