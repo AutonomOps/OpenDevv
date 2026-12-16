@@ -1,0 +1,307 @@
+/**
+ * OpenDevv-v0/store/workspaces.ts
+ *
+ * Opening, switching and reconnecting workspaces (cloud sandbox, local folder, GitHub) and refreshing the preview.
+ */
+import { chooseFiles, selectedFiles } from '../../../workspaces/src/selectedFiles';
+import { forgetRepo } from '../../../graph/src/contracts';
+import type { Store } from './Store';
+import { GitHub, openGitHub, parseRepo } from '../../../workspaces/src/github';
+import { kv } from '../../../workspaces/src/kv';
+import { buildPreview } from '../../../workspaces/src/preview';
+import {
+  canPickDirectory,
+  createCloud,
+  folderAccessBlock,
+  loadCloud,
+  localFromFileList,
+  localFromHandle,
+  localIdFor,
+  openLocalFolder,
+  saveChangesToFolder,
+} from '../../../workspaces/src/sources';
+import { dropGraph } from '../../../graph/src';
+
+/** Store methods in this group; mixed into Store.prototype by Store.ts. */
+export const workspacesMethods = {
+  /* ------------------------------------------------------------ workspaces */
+  async useWorkspace(this: Store, ws?: any, { silent }: any = {}) {
+    if (this.running) {
+      this.notify('Stop the current run before switching workspace');
+      return;
+    }
+    if (this.wsUnsub) this.wsUnsub();
+    this.ws = ws;
+    this.wsUnsub = ws.on(() => this.onWsChange());
+    const rec = { id: ws.id, kind: ws.kind, name: ws.name, meta: { ...ws.meta }, at: Date.now() };
+    this.workspaces = [rec, ...this.workspaces.filter((w) => w.id !== ws.id)].slice(0, 12);
+    kv.set('workspaces', this.workspaces);
+    localStorage.setItem('opendevv-v0.ws', ws.id);
+    this.sessions = (await kv.get('sessions:' + ws.id)) || [];
+    if (!this.sessions.length) this.sessions = [this.makeSession()];
+    this.activeId = this.sessions[0].id;
+    this.ui.openFile = null;
+    this.ui.openChange = null;
+    this.ui.modal = null;
+    this.preview.logs = [];
+    this.preview.entryPref = null;
+    this.refreshPreview();
+    if (!silent) this.notify(`Opened ${ws.name}`);
+    this.changed();
+  },
+  onWsChange(this: Store) {
+    this.fileCache = { path: null, text: '' };
+    clearTimeout(this._pvT);
+    // live preview follows the files (Bolt-style) unless an agent is driving the page right now
+    this._pvT = setTimeout(() => {
+      if (Date.now() - this.preview.engineLoadAt > 4000) this.refreshPreview();
+    }, 700);
+    this.changed();
+  },
+  async refreshPreview(this: Store) {
+    if (!this.ws) return;
+    try {
+      const built = await buildPreview(this.ws, this.preview.entryPref);
+      this.preview.entry = built.entry;
+      this.preview.html = built.html;
+      this.preview.error = '';
+      if (built.html && this.frameRef.current) {
+        this.preview.logs = [];
+        this.previewHost.load(built.html).catch(() => {});
+      }
+    } catch (e) {
+      this.preview.error = e.message;
+    }
+    this.changed();
+  },
+  async newCloud(this: Store, template = 'web') {
+    const n = this.workspaces.filter((w) => w.kind === 'cloud').length + 1;
+    const ws = await createCloud(`Sandbox ${n}`, template);
+    await this.useWorkspace(ws);
+  },
+  async openFiles(this: Store) {
+    if (this.running) return this.notify('Stop the current run before switching workspace');
+    try {
+      const { handles, workspace } = await chooseFiles();
+      await kv.set('handle:' + workspace.id, handles);
+      await this.useWorkspace(workspace);
+    } catch (error) {
+      if (error.name !== 'AbortError') this.notify(error.message);
+    }
+  },
+  async openLocal(this: Store) {
+    const ui = this.ui as any;
+    // the picker has to be the first thing the click does: browsers only show it during a fresh user gesture
+    const block = folderAccessBlock();
+    if (block && block !== 'native') {
+      ui.localBlocked = block;
+      this.changed();
+      return;
+    }
+    try {
+      if (!canPickDirectory()) {
+        this.dirInputRef.current && this.dirInputRef.current.click();
+        return;
+      }
+      const ws = await openLocalFolder();
+      const handle = (ws as any).handle || null;
+      ws.id = handle ? await localIdFor(handle, ws.name, this.workspaces) : 'local:' + ws.name;
+      if (handle) await kv.set('handle:' + ws.id, handle); // one saved handle per folder, for Recent
+      ui.localBlocked = null;
+      await this.useWorkspace(ws);
+      if (ws.meta.capped) this.notify(`${ws.name} has more than 4,000 files: OpenDevv loaded the first 4,000 (node_modules, .git and build folders are skipped)`);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (e && (e.name === 'SecurityError' || e.name === 'NotAllowedError')) {
+        ui.localBlocked = 'frame';
+        this.changed();
+        return;
+      }
+      this.notify(e.message || String(e));
+    }
+  },
+  /** Opens this page in its own tab, where folder pickers are allowed. */
+  openInOwnTab(this: Store) {
+    window.open(location.href, '_blank', 'noopener');
+  },
+  /** Read-only fallback: the plain folder input works everywhere (edits are saved later with saveToFolder). */
+  importReadOnly(this: Store) {
+    (this.ui as any).localBlocked = null;
+    if (this.dirInputRef.current) this.dirInputRef.current.click();
+    this.changed();
+  },
+  /** Writes a read-only import's changes into the folder it came from. */
+  async saveToFolder(this: Store) {
+    if (!this.ws) return;
+    if (folderAccessBlock() === 'frame') {
+      this.notify('Saving to a folder is blocked inside this embedded preview. Open OpenDevv in its own tab, or download the zip or patch.');
+      return;
+    }
+    try {
+      const r = await saveChangesToFolder(this.ws);
+      this.notify(`Saved to ${r.folder}: ${r.written} written${r.removed ? `, ${r.removed} deleted` : ''}${r.failed.length ? `, ${r.failed.length} failed (${r.failed.slice(0, 3).join(', ')})` : ''}`);
+      if (!r.failed.length) await this.ws.commitBaseline();
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      this.notify(e.message || String(e));
+    }
+    this.changed();
+  },
+  /** Re-reads a live folder from disk (files added or edited outside OpenDevv). */
+  async rescanLocal(this: Store) {
+    if (!this.ws || !this.ws.live) return;
+    try {
+      const n = await this.ws.scan();
+      this.ws.meta.scannedAt = Date.now();
+      this.notify(`Rescanned ${this.ws.name}: ${n} files`);
+    } catch (e) {
+      this.notify(e.message || String(e));
+    }
+    this.changed();
+  },
+  /**
+   * Removes a repository from OpenDevv: its Recent entry, sessions, saved folder access, cloud files (sandboxes only),
+   * project memory and OpenDevv-Graph index. Never touches the folder on disk or the repository on GitHub. Two clicks.
+   */
+  async removeWorkspace(this: Store, id?: any) {
+    const ui = this.ui as any;
+    if (this.running) {
+      this.notify('Stop the current run before removing a repository');
+      return;
+    }
+    const rec = this.workspaces.find((w) => w.id === id) || (this.ws && this.ws.id === id ? { id, kind: this.ws.kind, name: this.ws.name } : null);
+    if (!rec) return;
+    if (ui.confirmRemove !== id) {
+      ui.confirmRemove = id;
+      this.changed();
+      setTimeout(() => {
+        if (ui.confirmRemove === id) {
+          ui.confirmRemove = null;
+          this.changed();
+        }
+      }, 4000);
+      return;
+    }
+    ui.confirmRemove = null;
+    this.workspaces = this.workspaces.filter((w) => w.id !== id);
+    await kv.set('workspaces', this.workspaces);
+    kv.del('sessions:' + id);
+    kv.del('handle:' + id);
+    if (rec.kind === 'cloud') kv.del('ws:' + id);
+    try {
+      localStorage.removeItem('opendevv.memory.' + id);
+    } catch {
+      /* storage unavailable */
+    }
+    dropGraph(id);
+    forgetRepo(rec.name || id); // its routes and tools no longer count as provided or consumed
+    if (this.ws && this.ws.id === id) {
+      const next = this.workspaces.find((w) => w.kind === 'cloud');
+      const ws = next ? await loadCloud(next.id) : null;
+      if (ws) await this.useWorkspace(ws, { silent: true });
+      else await this.newCloud('web');
+    }
+    this.notify(`Removed ${rec.name} from OpenDevv. ${rec.kind === 'cloud' ? 'Its sandbox files were deleted.' : rec.kind === 'github' ? 'Nothing changed on GitHub.' : 'Nothing changed on disk.'}`);
+    this.changed();
+  },
+  async onDirInput(this: Store, e?: any) {
+    try {
+      const ws = await localFromFileList(e.target.files);
+      ws.id = 'import:' + ws.name;
+      await this.useWorkspace(ws);
+    } catch (err) {
+      this.notify(err.message);
+    }
+    e.target.value = '';
+  },
+  async reconnectLocal(this: Store, rec?: any) {
+    try {
+      // the folder's own saved handle; older sessions only kept the last one
+      const h = rec?.id ? await kv.get('handle:' + rec.id) : await kv.get('local:last');
+      if (!h) throw new Error('OpenDevv has no saved access to this folder. Choose it again with "Choose folder".');
+      const ws = rec?.meta?.access === 'files' ? await selectedFiles(h) : await localFromHandle(h);
+      ws.id = rec && rec.id ? rec.id : 'local:' + ws.name;
+      await kv.set('handle:' + ws.id, h);
+      await this.useWorkspace(ws);
+    } catch (e) {
+      if (e && e.name === 'SecurityError') {
+        (this.ui as any).localBlocked = 'frame';
+        this.changed();
+        return;
+      }
+      this.notify(e.message);
+    }
+  },
+  async reopenGitHub(this: Store, rec?: any) {
+    const ws = await openGitHub({
+      token: this.settings.ghToken,
+      owner: rec.meta.owner,
+      repo: rec.meta.repo,
+      branch: rec.meta.branch,
+    });
+    ws.id = rec.id;
+    return ws;
+  },
+  async connectGitHub(this: Store, repoStr?: any) {
+    const parsed = parseRepo(repoStr || this.gh.repo);
+    if (!parsed) {
+      this.gh.error = 'Use owner/repo or a github.com URL';
+      this.changed();
+      return;
+    }
+    this.gh.busy = true;
+    this.gh.error = '';
+    this.changed();
+    try {
+      if (this.gh.token !== this.settings.ghToken) {
+        this.settings.ghToken = this.gh.token;
+        this.saveSettings();
+      }
+      const ws = await openGitHub({ token: this.settings.ghToken, ...parsed, branch: this.gh.branch || parsed.branch });
+      ws.id = `gh:${ws.meta.owner}/${ws.meta.repo}@${ws.meta.branch}`;
+      await this.useWorkspace(ws);
+    } catch (e) {
+      this.gh.error = e.message;
+    }
+    this.gh.busy = false;
+    this.changed();
+  },
+  async loadGhRepos(this: Store) {
+    this.gh.busy = true;
+    this.gh.error = '';
+    this.changed();
+    try {
+      const g = new GitHub(this.gh.token);
+      this.gh.user = await g.user();
+      this.gh.repos = await g.repos();
+      this.settings.ghToken = this.gh.token;
+      this.saveSettings();
+    } catch (e) {
+      this.gh.error = e.message;
+    }
+    this.gh.busy = false;
+    this.changed();
+  },
+  async openRecent(this: Store, rec?: any) {
+    if (rec.id === this.ws?.id) {
+      this.ui.modal = null;
+      this.changed();
+      return;
+    }
+    try {
+      if (rec.kind === 'cloud') {
+        const ws = await loadCloud(rec.id);
+        if (ws) return this.useWorkspace(ws);
+        throw new Error('Sandbox not found');
+      }
+      if (rec.kind === 'github') return this.useWorkspace(await this.reopenGitHub(rec));
+      if (rec.kind === 'local') return this.reconnectLocal(rec);
+      this.notify('Re-import this folder to continue');
+    } catch (e) {
+      this.notify(e.message);
+    }
+  },
+};
+
+/** Signatures of these methods, merged into the Store instance type. */
+export type WorkspacesMethods = typeof workspacesMethods;
