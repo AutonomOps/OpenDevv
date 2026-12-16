@@ -205,4 +205,5 @@ export const expectations = {
   'docs/Local.dc.html': guide('Local folders', 'Choose folder', 'Providers'),
   'docs/MCP.dc.html': guide('MCP servers', 'Handshake', 'Tools'),
   'docs/Memory.dc.html': guide('Project memory', 'Recall', 'Skills'),
+  'docs/Modes.dc.html': guide('Plan, Ask and Auto', 'Ask', 'Checkpoints'),
 }
