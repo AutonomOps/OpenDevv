@@ -2,7 +2,7 @@
  * opendevv-graph/indexer.ts
  *
  * CodeGraph: one indexed repository. `index(ws)` lists the workspace, reads and parses code files (parse facts are
- * cached in IndexedDB by content hash; GitHub repos reuse cached facts by size so nothing is downloaded twice), then
+ * cached in IndexedDB by content hash, including remote workspaces with local edits), then
  * resolves the graph, clusters it, traces flows and builds the search indexes. `refresh(ws, paths)` re-parses only
  * the touched files and rebuilds the derived layers. A small registry keeps one graph per workspace id, and
  * `graphConfig` carries the user's switches to the engine (OpenDevv-v0 has no access to OpenDevv's settings).
@@ -29,7 +29,7 @@ export interface WorkspaceLike {
 
 export const MAX_FILES = 4000;
 export const MAX_BYTES = 400 * 1024;
-const CACHE_V = 3;
+const CACHE_V = 4;
 
 export type GraphEvent = { type: 'progress' | 'ready' | 'error' | 'lit' | 'dropped' };
 
@@ -109,8 +109,13 @@ export class CodeGraph {
       this.files = keep;
       const cacheRead = kv.get<{ v: number; files: Record<string, { size: number; hash: string; facts: FileFacts }> }>('graph:' + this.repoId);
       // storage can hang (blocked IndexedDB, sandboxed frames): never wait more than 1.5 s for the cache
-      const cache = ((await Promise.race([cacheRead, new Promise((r) => setTimeout(() => r(undefined), 1500))])) || { v: 0, files: {} }) as { v: number; files: Record<string, { size: number; hash: string; facts: FileFacts }> };
-      const cached = cache.v === CACHE_V ? cache.files : {};
+      let cancelLimit: () => void = () => {};
+      const limit = new Promise<undefined>(resolve => {
+        const timer = setTimeout(() => resolve(undefined), 1500);
+        cancelLimit = () => clearTimeout(timer);
+      });
+      const cache = await Promise.race([cacheRead, limit]).finally(cancelLimit);
+      const cached = cache?.v === CACHE_V ? cache.files : {};
       const code = keep.filter((f) => langOf(f.path) !== 'other');
       const facts = new Map<string, FileFacts>();
       let parsed = 0;
@@ -124,19 +129,15 @@ export class CodeGraph {
           const f = queue.shift()!;
           const c = cached[f.path];
           try {
-            if (remote && c && c.size === f.size) {
+            // A rename or branch change can leave the byte count unchanged.
+            // Workspace.read already caches downloaded source within a session.
+            const text = await ws.read(f.path);
+            if (c && c.hash === hashText(text)) {
               facts.set(f.path, c.facts);
               reused++;
             } else {
-              const text = await ws.read(f.path);
-              const h = hashText(text);
-              if (c && c.hash === h) {
-                facts.set(f.path, c.facts);
-                reused++;
-              } else {
-                facts.set(f.path, parseFile(f.path, text));
-                parsed++;
-              }
+              facts.set(f.path, parseFile(f.path, text));
+              parsed++;
             }
           } catch {
             /* unreadable file: it stays a plain file node */
