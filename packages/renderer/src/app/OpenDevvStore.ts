@@ -15,7 +15,7 @@ import { buildContext } from '../../../harness/src/context/context';
 import { composePrompt, enhancePrompt } from '../../../harness/src/context/enhancer';
 import { Memory } from '../../../harness/src/context/memory';
 import { costOf } from '../../../providers/src/pricing';
-import { PROVIDERS } from '../../../providers/src/providers';
+import { ProviderSecrets, providerEndpoint } from '../../../providers/src/secrets';
 import { loadSkillBody, matchSkills } from '../../../harness/src/context/skills';
 import * as H from '../../../harness/src/context';
 import { mixin } from '../../../runtime/src/shared/mixin';
@@ -30,7 +30,7 @@ export class OpenDevvStore extends Store {
     /** Harness enhancements switched off by the user (engine/enhance.ts); missing ids are on. */
     enh?: Record<string, boolean>;
     pinnedSkills?: string[];
-    keys: any;
+    keys: Record<string, string>;
     models: any;
     testMode: boolean;
     provider: string;
@@ -47,6 +47,7 @@ export class OpenDevvStore extends Store {
     toolModes?: Record<string, 'native' | 'json'>;
     connectView?: 'graph' | 'classic';
   };
+  readonly providerSecrets: ProviderSecrets;
   declare eui: any;
   /** Unsubscribes the folder-access listener of the open workspace (useWorkspace). */
   declare _accessUnsub: (() => void) | null;
@@ -73,9 +74,15 @@ export class OpenDevvStore extends Store {
     super(o);
     let es: Record<string, any> = {};
     try {
-      es = JSON.parse(localStorage.getItem(ESET_KEY) || '{}');
+      es = JSON.parse(localStorage.getItem(ESET_KEY) || '{}') || {};
     } catch {}
-    this.es = { ...EDEF, ...es, keys: { ...(es.keys || {}) }, models: { ...(es.models || {}) }, bases: { ...(es.bases || {}) }, toolModes: { ...(es.toolModes || {}) } };
+    this.es = { ...EDEF, ...es, keys: {}, models: { ...(es.models || {}) }, bases: { ...(es.bases || {}) }, toolModes: { ...(es.toolModes || {}) } };
+    this.providerSecrets = new ProviderSecrets(this.es, this.native?.opendevv?.secret, message => this.notify(message), es.keys || {});
+    // Scrub legacy plaintext synchronously, even if startup later fails or the vault is unavailable.
+    if (Object.values(es.keys || {}).some(value => value !== '')) {
+      try { this.saveE(); }
+      catch { localStorage.removeItem(ESET_KEY); }
+    }
     this.eui = {
       page: 'home',
       projectsOpen: false,
@@ -189,32 +196,12 @@ export class OpenDevvStore extends Store {
     if (this.ws === ws) this.graphApply();
   }
   saveE() {
-    // Desktop: keys go to the OS keychain (~/.opendevv/secrets.json, encrypted with safeStorage); only the rest stays in localStorage.
-    const sec = this.native && this.native.opendevv && this.native.opendevv.secret;
-    if (sec) {
-      Object.entries(this.es.keys).forEach(([k, v]: any) =>
-        sec.set('key:' + k, v).catch((e) => this.notify(String(e.message || e))),
-      );
-      localStorage.setItem(
-        ESET_KEY,
-        JSON.stringify({ ...this.es, keys: Object.fromEntries(Object.keys(this.es.keys).map((k) => [k, ''])) }),
-      );
-      return;
-    }
-    localStorage.setItem(ESET_KEY, JSON.stringify(this.es));
+    // Never write credentials from a preferences event. Server drafts can contain pasted URL credentials.
+    const bases = Object.fromEntries(Object.entries(this.es.bases || {}).filter(([id, base]) => providerEndpoint(id, base)));
+    localStorage.setItem(ESET_KEY, JSON.stringify({ ...this.es, bases, keys: this.providerSecrets.publicKeys() }));
   }
   async loadSecrets() {
-    const sec = this.native && this.native.opendevv && this.native.opendevv.secret;
-    if (!sec) return;
-    // Every provider that can hold a key: API keys, the GLM Coding Plan and hosted servers started with --api-key.
-    for (const p of H.PROVIDERS.filter((x) => x.api === 'openai' || x.api === 'anthropic')) {
-      try {
-        const v = await sec.get('key:' + p.id);
-        if (v) this.es.keys[p.id] = v;
-        else if (this.es.keys[p.id] === '') delete this.es.keys[p.id];
-      } catch {}
-    }
-    this.changed();
+    if (await this.providerSecrets.load()) this.changed();
   }
   get mem() {
     if (!this.ws) return null;
@@ -437,6 +424,11 @@ export class OpenDevvStore extends Store {
     }
   }
   dispose() {
+    this.providerSecrets.dispose();
+    this.eui.keyDraft = {};
+    this.eui.connect = null;
+    this.eui.discover = {};
+    this.eui.doctor = {};
     if (this._unbindExtras) this._unbindExtras();
     window.removeEventListener('resize', this.onWinResize);
     if (this._gxKey) window.removeEventListener('keydown', this._gxKey);

@@ -4,17 +4,36 @@
  * Provider gating and the Connect window's actions. A task sent without a connected provider waits here and runs
  * as soon as a route connects (resumePending).
  *
- * Persisted (es, localStorage "opendevv.settings"; keys in the OS keychain on desktop):
- *   testMode, provider, keys[id], models[id], bases[id] (hosted server URLs), toolModes[id] ('json' when a server
+ * Persisted (es, localStorage "opendevv.settings"; credentials in tab storage or the host vault):
+ *   testMode, provider, empty key markers, models[id], bases[id] (hosted server URLs), toolModes[id] ('json' when a server
  *   rejected native tool calls), connectView ('graph' | 'classic').
  * Window state (eui): connect (open + pending task), connectMode (rail route), connectFocus (provider id),
  *   keyDraft[id], discover[id] (Load models), doctor[id] (Test results), connectCopied (copy feedback key).
  */
 import type { OpenDevvStore } from './OpenDevvStore';
 import * as H from '../../../harness/src/context';
-import { needsKey, normalizeBase, providerById, routeFor, validEndpoint, type ProviderGroup } from '../../../providers/src/providers';
+import { needsKey, normalizeBase, providerById, routeFor, type ProviderGroup } from '../../../providers/src/providers';
+import { providerEndpoint } from '../../../providers/src/secrets';
 import { listModels, runDoctor, type Target } from '../../../providers/src/diagnostics/doctor';
 import { acceptTrial, forgetConsent, logoutTrial, redeemTrial, trialApproved, trialStatus } from '../../../providers/src/trial';
+
+function activeRoute(st: OpenDevvStore) {
+  const p = providerById(st.es.provider);
+  if (!p || p.group === 'test' || st.providerSecrets?.matches(p.id) === false) return null;
+  return routeFor(p, st.es, !!st.native?.runtime);
+}
+
+function savedKey(st: OpenDevvStore, id: string) {
+  return st.providerSecrets?.matches(id) === false ? '' : st.es.keys[id] || '';
+}
+
+/** A pending connection check belongs to the dialog and the precise values used for the request. */
+function sameTarget(st: OpenDevvStore, target: Target) {
+  const { p } = target;
+  return providerEndpoint(p.id, st.es.bases?.[p.id]) === target.base
+    && ((st.eui.keyDraft[p.id] || '').trim() || savedKey(st, p.id)) === target.key
+    && (st.es.models[p.id] || p.defaultModel || '') === target.model;
+}
 
 /** OpenDevvStore methods in this group; mixed into OpenDevvStore.prototype by OpenDevvStore.ts. */
 export const connectMethods = {
@@ -24,25 +43,23 @@ export const connectMethods = {
     const base = { ...this.settings };
     const enh = this.es.enh || {};
     if (this.es.testMode) return { ...base, provider: this.connected() ? 'builtin' : 'none', model: this.es.models.test || '', apiKey: '', baseUrl: undefined, enh };
-    const p = H.providerById(this.es.provider);
-    if (!p) return { ...base, provider: 'none', enh };
-    const r = routeFor(p, this.es, !!(this.native && this.native.runtime));
+    const r = activeRoute(this);
     if (!r) return { ...base, provider: 'none', apiKey: '', baseUrl: undefined, enh };
     return {
       ...base,
-      provider: p.id,
+      provider: r.provider,
       apiKey: r.apiKey,
       model: r.model,
       baseUrl: r.baseUrl,
       // Set by the connection test when the server has no native tool calls (clients/openai.ts JSON tool mode).
-      toolMode: ((this.es.toolModes || {}) as Record<string, string>)[p.id] === 'json' ? 'json' : undefined,
+      toolMode: ((this.es.toolModes || {}) as Record<string, string>)[r.provider] === 'json' ? 'json' : undefined,
       // Harness enhancements (src/OpenDevv-v0/engine/enhance.ts): ids switched off in Settings; everything else is on.
       enh,
     };
   },
   connected(this: OpenDevvStore) {
     if (this.es.testMode) return trialApproved(this.es.models.test, this.eui.trial);
-    return !!routeFor(H.providerById(this.es.provider), this.es, !!(this.native && this.native.runtime));
+    return !!activeRoute(this);
   },
   /** Opens the window on the route of the current connection (test mode when nothing is connected). */
   openConnect(this: OpenDevvStore, pending?: any) {
@@ -53,7 +70,9 @@ export const connectMethods = {
     this.changed();
   },
   closeConnect(this: OpenDevvStore) {
-    delete this.eui.keyDraft.test;
+    this.eui.keyDraft = {};
+    this.eui.discover = {};
+    this.eui.doctor = {};
     this.eui.connect = null;
     this.changed();
   },
@@ -178,8 +197,8 @@ export const connectMethods = {
   connectTarget(this: OpenDevvStore, id: string): Target | null {
     const p = providerById(id);
     if (!p) return null;
-    const base = normalizeBase((this.es.bases || {})[id] || p.base);
-    if (!validEndpoint(p, base)) {
+    const base = providerEndpoint(id, this.es.bases?.[id]);
+    if (!base) {
       this.notify('Check the server URL for ' + p.name + '.');
       return null;
     }
@@ -187,13 +206,22 @@ export const connectMethods = {
     return {
       p,
       base,
-      key: draft || this.es.keys[id] || '',
+      key: draft || savedKey(this, id),
       model: this.es.models[id] || p.defaultModel || '',
       origin: typeof location !== 'undefined' ? location.origin : '',
     };
   },
   setBase(this: OpenDevvStore, id: string, value: string) {
-    this.es.bases = { ...(this.es.bases || {}), [id]: String(value || '').trim() };
+    const p = providerById(id);
+    if (!p || (p.group !== 'hosted' && !p.endpointHint)) return;
+    const next = String(value || '').trim();
+    if (normalizeBase(next || p.base) !== normalizeBase(this.es.bases?.[id] || p.base)) {
+      this.providerSecrets.invalidate(id);
+      if (this.es.provider === id) this.es.provider = '';
+      delete this.eui.keyDraft[id];
+      delete this.eui.discover[id];
+    }
+    this.es.bases = { ...(this.es.bases || {}), [id]: next };
     delete this.eui.doctor[id];
     // A different server may support native tool calls: let the next run (or Test) find out again.
     if (this.es.toolModes) delete this.es.toolModes[id];
@@ -212,9 +240,16 @@ export const connectMethods = {
   async discoverModels(this: OpenDevvStore, id: string) {
     const t = this.connectTarget(id);
     if (!t) return;
-    this.eui.discover[id] = { busy: true, ids: (this.eui.discover[id] || {}).ids || [], error: '' };
+    const request = { busy: true, ids: (this.eui.discover[id] || {}).ids || [], error: '' };
+    this.eui.discover[id] = request;
     this.changed();
     const r = await listModels(t);
+    if (this.eui.discover[id] !== request) return;
+    if (!sameTarget(this, t)) {
+      delete this.eui.discover[id];
+      this.changed();
+      return;
+    }
     this.eui.discover[id] = { busy: false, ids: r.ids, error: r.error || (r.ids.length ? '' : 'No models listed.') };
     // A hosted server with no model chosen yet: take the first one it serves.
     const p = t.p;
@@ -223,14 +258,22 @@ export const connectMethods = {
       this.saveE();
     }
     this.changed();
+    return true;
   },
   /** Test: the full connection check (doctor.ts). Remembers tool mode and a picked model. */
   async testProvider(this: OpenDevvStore, id: string) {
     const t = this.connectTarget(id);
     if (!t) return;
-    this.eui.doctor[id] = { busy: true };
+    const request = { busy: true };
+    this.eui.doctor[id] = request;
     this.changed();
     const r = await runDoctor(t);
+    if (this.eui.doctor[id] !== request) return;
+    if (!sameTarget(this, t)) {
+      delete this.eui.doctor[id];
+      this.changed();
+      return;
+    }
     this.eui.doctor[id] = { busy: false, ...r };
     if (r.models.length) this.eui.discover[id] = { busy: false, ids: r.models, error: '' };
     if (r.picked && !this.es.models[id]) this.es.models[id] = r.picked;
@@ -247,43 +290,51 @@ export const connectMethods = {
       this.notify(`${p.name} runs through ${p.vendor} in the OpenDevv desktop app`);
       return;
     }
-    if (!validEndpoint(p, normalizeBase(this.es.bases?.[id] || p.base))) {
+    if (p.api !== 'runtime' && !providerEndpoint(id, this.es.bases?.[id])) {
       this.notify('Check the server URL for ' + p.name + '.');
       this.focusProvider(id);
       return;
     }
     const draft = (this.eui.keyDraft[id] || '').trim();
-    if (draft) this.es.keys[id] = draft;
-    if (needsKey(p) && !this.es.keys[id]) {
+    if (needsKey(p) && !draft && !savedKey(this, id)) {
       this.notify(`Paste your ${p.name} key first`);
       this.focusProvider(id);
       return;
     }
     if (!this.es.models[id] && p.defaultModel) this.es.models[id] = p.defaultModel;
     // A hosted server with no model typed: ask it which models it serves.
-    if (!this.es.models[id] && p.discover && p.group === 'hosted') await this.discoverModels(id);
+    if (!this.es.models[id] && p.discover && p.group === 'hosted') {
+      const dialog = this.eui.connect;
+      if (!await this.discoverModels(id) || this.eui.connect !== dialog) return;
+    }
     if (p.api !== 'runtime' && !this.es.models[id]) {
       this.notify('Type the model id, or use Load models');
       this.focusProvider(id);
       return;
     }
-    delete this.eui.keyDraft[id];
+    // Only an accepted connection can replace a credential. Discovery and validation are read-only.
+    let saved: Promise<void> | undefined;
+    if (draft && p.api !== 'runtime') saved = this.providerSecrets.replace(id, draft);
+    else if (p.keyOptional && !savedKey(this, id)) saved = this.providerSecrets.selectKeyless(id);
     this.es.provider = id;
     this.es.testMode = false;
     forgetConsent();
     this.saveE();
     this.notify(`Connected · ${p.name} · ${(H.MODEL_LABEL as any)[this.es.models[id]] || this.es.models[id] || p.vendor}`);
     this.resumePending();
+    await saved;
   },
   forgetKey(this: OpenDevvStore, id?: any) {
-    delete this.es.keys[id];
+    const p = providerById(id);
+    if (!p || (p.api !== 'openai' && p.api !== 'anthropic')) return;
+    const removed = this.providerSecrets.forget(id);
     delete this.eui.keyDraft[id];
     delete this.eui.doctor[id];
-    const sec = this.native && this.native.opendevv && this.native.opendevv.secret;
-    if (sec) sec.set('key:' + id, '').catch(() => {});
-    if (this.es.provider === id && needsKey(H.providerById(id)!)) this.es.provider = '';
+    delete this.eui.discover[id];
+    if (this.es.provider === id) this.es.provider = '';
     this.saveE();
     this.changed();
+    return removed;
   },
   /** Copies a setup command; the button says Copied for a moment. */
   copyConnect(this: OpenDevvStore, text: string, key: string) {
@@ -318,9 +369,7 @@ export const connectMethods = {
   },
   resumePending(this: OpenDevvStore) {
     const c = this.eui.connect;
-    delete this.eui.keyDraft.test;
-    this.eui.connect = null;
-    this.changed();
+    this.closeConnect();
     if (c && c.pending && this.connected()) {
       this.composer = '';
       this.submit(c.pending, c.opts || {});
