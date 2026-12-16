@@ -93,3 +93,11 @@ test('unreadable bundle metadata and branches cannot hide valid workflows', () =
     assert.deepEqual(list[0].branches.map(b => b.stack), ['ts'])
   }
 })
+
+test('workflow alternatives keep directory and recursive matching semantics', () => {
+  const paths = ['README.md', 'README.md.bak', 'src/file.ts', 'src/deep/file.ts', 'src/other/nested/file.ts', 'lib/file.ts']
+  assert.deepEqual(matchFiles(paths, { files: ['{README.md,src/}'] }), [paths[0], ...paths.slice(2, 5)])
+  assert.deepEqual(matchFiles(paths, { files: ['src/{**,deep}/file.ts'] }), paths.slice(2, 5))
+  assert.deepEqual(matchFiles(paths, { files: ['{src,lib}/{file,other}.ts'] }), [paths[2], paths[5]])
+  assert.deepEqual(matchFiles(paths, { files: ['{src,lib}/'] }), paths.slice(2))
+})

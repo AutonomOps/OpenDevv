@@ -342,9 +342,15 @@ function globSource(s: string): string {
       const end = s.indexOf('}', i);
       const body = end > i ? s.slice(i + 1, end) : '';
       if (body.includes(',') && !body.includes('{')) {
-        // Each alternative follows the same wildcard and escaping rules as a path.
-        re += '(?:' + body.split(',').map(globSource).join('|') + ')';
-        i = end;
+        // Include a following slash so **/ can match zero directories. Keep
+        // folder selection local to the branch, without expanding later groups.
+        const slash = s[end + 1] === '/' ? '/' : '';
+        const choices = body.split(',').map(part => {
+          const folder = end === s.length - 1 && part.endsWith('/');
+          return globSource(part + slash) + (folder ? '.*' : '');
+        });
+        re += '(?:' + choices.join('|') + ')';
+        i = end + slash.length;
       } else re += '\\{';
     } else re += /[.+^$()|[\]\\]/.test(c) ? '\\' + c : c;
   }
