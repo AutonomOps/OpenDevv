@@ -9,4 +9,5 @@ export const cases: WidgetCase[] = [
   ['arch.subsystems', 'treemap', 'partitions all 70 symbols across subsystems', d => assert.equal(d.items.reduce((sum: number, x: { value: number }) => sum + x.value, 0), 70)],
   ['arch.subsystem-tree', 'tree', 'roots the tree at the indexed repository', d => assert.deepEqual(d.root, { label: 'helios-commerce', sub: '38 files' })],
   ['arch.layers', 'pyramid', 'orders the layers from the interface to storage', d => assert.deepEqual(d.levels.map((x: { label: string }) => x.label), ['Interface', 'Application', 'Domain', 'Data'])],
+  ['arch.cohesion', 'ranking', 'ranks cohesion on a ten point scale', d => assert.deepEqual(d.items.map((x: { score: number }) => x.score), [10, 10, 9, 8.4, 7.9, 7.8])],
 ]
