@@ -191,4 +191,5 @@ export const expectations = {
   'PresentPanel.dc.html': reveal('PDF summary', 'Quick PDF summary', 'tab'),
   'Studio Widgets Kitchensink.dc.html': reveal(/^Websites/, 'Navigation & banners', 'tab'),
   'Theme Gallery.dc.html': reveal(/^Systems/, 'Glass & light', 'tab'),
+  'assets/3d/300_glossy_objects_lab.dc.html': reveal(/^Structures/, 'Array blocks', 'radio'),
 }
