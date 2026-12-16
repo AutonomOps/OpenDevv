@@ -54,4 +54,5 @@ export const cases: WidgetCase[] = [
   ['tests.untested-hotspots', 'ranking', 'prioritizes untested queries with eight callers', d => assert.deepEqual(d.items[0], { label: 'query', note: 'src/db/client.ts:6', score: 8 })],
   ['tests.tests-for', 'checklist', 'checks off the linked orders test', d => assert.deepEqual(d.items, [{ text: 'src/api/orders.test.ts', done: true }])],
   ['tests.test-files', 'hbar', 'retains both files named orders.test.ts', d => assert.deepEqual(d.items.filter((x: { label: string }) => x.label === 'orders.test.ts').map((x: { value: number }) => x.value), [2, 1])],
+  ['tests.tested-by-subsystem', 'stackcols', 'splits the first API cluster into reached and unreached symbols', d => assert.deepEqual(d.series.map((s: { name: string, values: number[] }) => [s.name, s.values[0]]), [['Reached', 0], ['Not reached', 13]])],
 ]
