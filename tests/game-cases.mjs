@@ -175,4 +175,16 @@ export const games = [
       await stat('Score', 1, 'atLeast')
     },
   },
+  {
+    id: 'rope-rescue', label: 'Rope Rescue',
+    async play({ page, dialog, stat }) {
+      await stat('Ropes cut', 0)
+      await page.keyboard.press('Digit1')
+      await stat('Ropes cut', 1)
+      await dialog.getByText('Level 1 cleared', { exact: true }).waitFor()
+      await dialog.getByRole('button', { name: 'Next level' }).click()
+      await dialog.getByText('Level 2', { exact: true }).waitFor()
+      await stat('Room', 2)
+    },
+  },
 ]
