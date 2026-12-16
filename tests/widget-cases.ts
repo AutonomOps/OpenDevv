@@ -106,4 +106,5 @@ export const cases: WidgetCase[] = [
   ['docs.packages', 'hbar', 'counts files importing Express', d => assert.deepEqual(d.items[0], { label: 'express', value: 5 })],
 
   ['agent.graph-stats', 'stats', 'reports files, symbols, relations and flows', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['38', '70', '270', '21'])],
+  ['agent.token-kpi', 'kpi', 'compares graph answer tokens with repository tokens', d => assert.deepEqual([d.value, d.delta], ['3.6×', '6k tokens in the repo'])],
 ]
