@@ -1,10 +1,10 @@
-// Sixteen bars at 96 bpm. A new phrase starts on both chapter cuts.
+// Each bar lasts 2.5 seconds at 96 bpm. End both arrangements on the tonic.
 // Keep the bass and pulse centered. Spread the keys and their echoes
 // across the stereo field to leave room for a centered narrator.
-export function score({ stereo = false } = {}) {
+export function score({ stereo = false, duration = 40 } = {}) {
   const rate = 48000
   const channels = stereo ? 2 : 1
-  const samples = new Float32Array(rate * 40 * channels)
+  const samples = new Float32Array(rate * duration * channels)
   const tau = 2 * Math.PI
   const beat = 60 / 96
   function sound(time, seconds, volume, wave, pan = 0) {
@@ -30,10 +30,11 @@ export function score({ stereo = false } = {}) {
 
   const voicings = [[38, 57, 61, 64, 66], [45, 59, 61, 64, 68],
     [42, 57, 61, 64, 69], [40, 56, 59, 62, 66]]
-  for (let bar = 0; bar < 16; bar++) {
+  const bars = duration / (beat * 4)
+  for (let bar = 0; bar < bars; bar++) {
     const start = bar * beat * 4
-    const chord = voicings[bar === 15 ? 0 : bar % 4]
-    const last = bar === 15
+    const chord = voicings[bar === bars - 1 ? 0 : bar % 4]
+    const last = bar === bars - 1
     key(start, chord[0], 2.4, .12)
     for (let i = 1; i < chord.length; i++) key(start + i * .024, chord[i], 2.35, .052, (i - 2.5) * .3)
     // Open up the rhythm during the graph exploration. Repeat the
