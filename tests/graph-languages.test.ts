@@ -33,6 +33,7 @@ const examples: Example[] = [
   ['kt', 'java', 'keeps the wildcard on package imports', 'import app.orders.*\nfun save() = store()', f => assert.deepEqual([f.imports[0].spec, symbol(f, 'save').calls[0].name], ['app.orders.*', 'store'])],
   ['kts', 'java', 'finds top-level Kotlin script functions', 'fun start() { dispatch() }\nstart()', f => assert.deepEqual([symbol(f, 'start').kind, f.fileCalls[0].name], ['Function', 'start'])],
   ['scala', 'java', 'attributes expression bodies to singleton methods', 'object Clock {\n  def now(): Time = read()\n}', f => assert.deepEqual([symbol(f, 'Clock.now').owner, symbol(f, 'Clock.now').calls[0].name], ['Clock', 'read'])],
+  ['cs', 'cs', 'resolves expression-bodied methods in a namespace', 'namespace Shop;\nclass Reader {\n  public int Read() => Load();\n}', f => assert.deepEqual([f.pkg, symbol(f, 'Reader.Read').calls[0].name], ['Shop', 'Load'])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
