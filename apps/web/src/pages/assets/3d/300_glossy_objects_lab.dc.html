@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+<template id="__bundler_thumbnail" data-bg-color="#F2EBDD"><svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg"><rect width="1200" height="800" fill="#F2EBDD"/><circle cx="430" cy="400" r="190" fill="#D93A2B"/><rect x="620" y="250" width="260" height="260" fill="#1F4FA3" transform="rotate(12 750 380)"/><polygon points="760,620 900,380 1040,620" fill="#F2B705"/><text x="430" y="455" font-family="Arial Black, sans-serif" font-size="150" font-weight="900" fill="#FBF7EF" text-anchor="middle">300</text></svg></template>
+</head>
+<body>
+<x-dc>
+<helmet>
+
+
+
+  <style>html,body{margin:0;height:100%;background:#F2EBDD;overflow:hidden}body{font-synthesis:none}a{color:#7A5200}a:hover{color:#C23324}</style>
+  <script src="./explainer-gl-catalog.js"></script>
+  <script>window.OM_SCENES = '[{"name":"P01","dur":12.5},{"name":"P02","dur":6},{"name":"P03","dur":6},{"name":"P04","dur":6},{"name":"P05","dur":6},{"name":"P06","dur":6},{"name":"P07","dur":6},{"name":"P08","dur":6},{"name":"P09","dur":6},{"name":"P10","dur":6},{"name":"P11","dur":6},{"name":"P12","dur":6},{"name":"P13","dur":6},{"name":"P14","dur":6},{"name":"P15","dur":6},{"name":"P16","dur":6},{"name":"P17","dur":6},{"name":"P18","dur":6},{"name":"P19","dur":6},{"name":"P20","dur":6},{"name":"P21","dur":6},{"name":"P22","dur":6},{"name":"P23","dur":6},{"name":"P24","dur":6},{"name":"P25","dur":6},{"name":"P26","dur":6},{"name":"P27","dur":6},{"name":"P28","dur":6},{"name":"P29","dur":6},{"name":"P30","dur":6},{"name":"P31","dur":6},{"name":"P32","dur":6},{"name":"P33","dur":6},{"name":"P34","dur":6},{"name":"P35","dur":6},{"name":"P36","dur":6},{"name":"P37","dur":6},{"name":"P38","dur":6},{"name":"P39","dur":6},{"name":"P40","dur":6},{"name":"P41","dur":6},{"name":"P42","dur":6},{"name":"P43","dur":6},{"name":"P44","dur":6},{"name":"P45","dur":6},{"name":"P46","dur":6},{"name":"P47","dur":6},{"name":"P48","dur":6},{"name":"P49","dur":6},{"name":"P50","dur":10}]';</script>
+  <script>window.OM_PLAYBACK = '{"mode":"times","count":1}';</script>
+  <script>window.TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+    "motionEditor": true
+  }/*EDITMODE-END*/;</script>
+</helmet>
+<div data-screen-label="300 glossy objects lab" style="position:fixed; inset:0; display:flex; background:{{ pageBg }}; color:{{ ink }}; font-family:'Red Hat Display', sans-serif;">
+  <nav style="width:300px; flex:none; height:100%; box-sizing:border-box; border-right:1px solid {{ line }}; display:flex; flex-direction:column;">
+    <div style="display:flex; flex-direction:column; gap:10px; padding:26px 24px 18px; border-bottom:1px solid {{ line }};">
+      <span style="font:600 11px/1 'Red Hat Mono', monospace; letter-spacing:0.2em; color:{{ kicker }};">LAB · EXPLAINER-GL</span>
+      <span style="font:800 22px/1.15 'Unbounded', sans-serif;">300 glossy objects</span>
+      <span style="font:500 13px/1.45 'Red Hat Display', sans-serif; color:{{ muted }}; text-wrap:pretty;">Pick a group, then click a name to jump to it. Two objects per scene, each plays its emotion.</span>
+      <div role="radiogroup" aria-label="Group" style="display:flex; flex-direction:column; gap:4px; margin-top:4px;">
+        <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="3">
+          <button role="radio" aria-checked="{{ tb.on }}" onClick="{{ tb.pick }}" style="display:flex; align-items:center; gap:10px; height:40px; padding:0 14px; border:1px solid {{ line }}; border-radius:12px; background:{{ tb.bg }}; color:{{ tb.ink }}; font:700 14px/1 'Red Hat Display', sans-serif; text-align:left; cursor:pointer;">
+            <span style="width:9px; height:9px; flex:none; border-radius:50%; background:{{ tb.dot }};"></span>
+            <span style="flex:1;">{{ tb.label }}</span>
+            <span style="font:600 12px/1 'Red Hat Mono', monospace; opacity:0.75;">{{ tb.n }}</span>
+          </button>
+        </sc-for>
+      </div>
+      <div role="radiogroup" aria-label="Background" style="display:flex; gap:4px; padding:4px; margin-top:4px; align-self:flex-start; border-radius:999px; border:1px solid {{ line }}; background:{{ card }};">
+        <button role="radio" aria-checked="{{ isLight }}" onClick="{{ setLight }}" style="height:34px; padding:0 18px; border:0; border-radius:999px; background:{{ lightBg }}; color:{{ lightInk }}; font:700 13px/1 'Red Hat Display', sans-serif; cursor:pointer;">Light</button>
+        <button role="radio" aria-checked="{{ isDark }}" onClick="{{ setDark }}" style="height:34px; padding:0 18px; border:0; border-radius:999px; background:{{ darkBg }}; color:{{ darkInk }}; font:700 13px/1 'Red Hat Display', sans-serif; cursor:pointer;">Dark</button>
+      </div>
+    </div>
+    <div ref="{{ listRef }}" style="flex:1; min-height:0; overflow-x:hidden; overflow-y:auto; scrollbar-width:thin; color-scheme:{{ scheme }}; padding:12px 14px 40px; display:flex; flex-direction:column; gap:2px;">
+      <sc-for list="{{ items }}" as="it" hint-placeholder-count="24">
+        <button onClick="{{ it.go }}" style="display:flex; align-items:center; gap:12px; min-height:34px; padding:6px 10px; border:0; border-radius:10px; background:{{ it.bg }}; color:{{ it.ink }}; font:600 14px/1.2 'Red Hat Display', sans-serif; text-align:left; cursor:pointer;" style-hover="background:rgba(128,112,96,0.14);">
+          <span style="font:600 11px/1 'Red Hat Mono', monospace; color:{{ it.numInk }}; width:28px; flex:none;">{{ it.num }}</span>
+          <span style="flex:1; min-width:0;">{{ it.name }}</span>
+        </button>
+      </sc-for>
+    </div>
+  </nav>
+  <div style="position:relative; flex:1; min-width:0; height:100%;">
+    <x-import component-from-global-scope="GlossyLab300" from="./animations-v3.jsx ./explainer-gl.js ./explainer-gl-sections.js ./explainer-gl-sections-2.js ./explainer-gl-structures.js ./explainer-gl-ideas.js ./explainer-gl-ideas-2.js ./explainer-gl-sections-3.js ./explainer-gl-sections-4.js ./explainer-gl-sections-5.js ./explainer-gl-sections-6.js ./explainer-gl-sections-7.js ./explainer-gl-sections-8.js ./explainer-gl-sections-9.js ./explainer-gl-sections-10.js ./explainer-gl-sections-11.js ./explainer-gl-structures-2.js ./explainer-gl-structures-3.js ./explainer-gl-structures-4.js ./explainer-gl-structures-5.js ./explainer-gl-structures-6.js ./explainer-gl-structures-7.js ./explainer-gl-structures-8.js ./explainer-gl-structures-9.js ./explainer-gl-structures-10.js ./explainer-gl-ideas-3.js ./explainer-gl-ideas-4.js ./explainer-gl-ideas-5.js ./explainer-gl-ideas-6.js ./explainer-gl-ideas-7.js ./explainer-gl-ideas-8.js ./explainer-gl-ideas-9.js ./explainer-gl-ideas-10.js ./300_glossy_objects_lab.scenes.jsx" style="position:absolute; inset:0;" hint-size="100%,100%"></x-import>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = {
+    cur: -1, ready: !!window.X3G_CATALOG,
+    mode: (() => { try { return localStorage.getItem('wincode-3d/theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; } })(),
+    group: (() => { let g = null; try { g = localStorage.getItem('wincode-3d/lab-group'); } catch (e) {} return ['section', 'structure', 'idea'].includes(g) ? g : 'section'; })(),
+  };
+  listRef = React.createRef();
+  componentDidMount() {
+    // The host may restore an older state over the initializers, so re-read the shared settings and follow changes made
+    // on other pages (gallery, 50 lab) or by the stage.
+    const read = () => {
+      let m = 'light', g = 'section';
+      try { m = localStorage.getItem('wincode-3d/theme') === 'dark' ? 'dark' : 'light'; const sg = localStorage.getItem('wincode-3d/lab-group'); if (['section', 'structure', 'idea'].includes(sg)) g = sg; } catch (e) {}
+      return { m, g };
+    };
+    const s = read();
+    if (s.m !== this.state.mode || s.g !== this.state.group) this.setState({ mode: s.m, group: s.g });
+    window.GLOSSY_GROUP = s.g;
+    window.dispatchEvent(new CustomEvent('glossy-group', { detail: s.g }));
+    this.th = (e) => this.setState({ mode: e.detail === 'dark' ? 'dark' : 'light' });
+    window.addEventListener('wincode-3d-theme', this.th);
+    this.st = (e) => { if (e.key === 'wincode-3d/theme' || e.key === 'wincode-3d/lab-group') { const r = read(); this.setState({ mode: r.m }); window.dispatchEvent(new CustomEvent('wincode-3d-theme', { detail: r.m })); } };
+    window.addEventListener('storage', this.st);
+    this.h = (e) => this.setState({ cur: e.detail });
+    window.addEventListener('glossy-scene', this.h);
+    if (!window.X3G_CATALOG) this.poll = setInterval(() => { if (window.X3G_CATALOG) { clearInterval(this.poll); this.setState({ ready: true }); } }, 120);
+  }
+  componentWillUnmount() { window.removeEventListener('glossy-scene', this.h); window.removeEventListener('wincode-3d-theme', this.th); window.removeEventListener('storage', this.st); clearInterval(this.poll); }
+  seek(time) {
+    const nav = window.GLOSSY_NAV;
+    if (nav && nav.seek) nav.seek(time);
+    else { const el = document.querySelector('[data-om-exportable-video-with-duration-secs]'); if (el) el.dispatchEvent(new CustomEvent('data-om-seek-to-time-frame', { detail: { time, sync: false } })); }
+  }
+  renderVals() {
+    const dark = this.state.mode === 'dark', acc = dark ? '#F2B705' : '#7A5200', gk = this.state.group;
+    const CAT = (window.X3G_CATALOG || []).map((r, i) => ({ id: r[0], name: r[1], group: r[2], n: i + 1 }));
+    const pairStart = (i) => { const L = window.GLOSSY_LAB300; return L ? L.pairStart(i) : (i <= 0 ? 6.5 : 6.5 + 6 * i); };
+    const setMode = (m) => () => { try { localStorage.setItem('wincode-3d/theme', m); } catch (e) {} window.dispatchEvent(new CustomEvent('wincode-3d-theme', { detail: m })); this.setState({ mode: m }); };
+    const pickGroup = (g) => () => {
+      window.GLOSSY_GROUP = g; try { localStorage.setItem('wincode-3d/lab-group', g); } catch (e) {}
+      window.dispatchEvent(new CustomEvent('glossy-group', { detail: g }));
+      if (this.listRef.current) this.listRef.current.scrollTop = 0;
+      this.seek(0); this.setState({ group: g, cur: -1 });
+    };
+    const DOT = { section: dark ? '#ff6a5a' : '#C23324', structure: dark ? '#8fb2ff' : '#1F4FA3', idea: acc };
+    const tabs = [['section', 'Section starters'], ['structure', 'Structures'], ['idea', 'Ideas']].map(([g, label]) => {
+      const on = g === gk;
+      return { label, on, dot: DOT[g], n: CAT.filter((o) => o.group === g).length, pick: pickGroup(g), bg: on ? (dark ? '#F4ECDF' : '#161412') : 'transparent', ink: on ? (dark ? '#161412' : '#FBF7EF') : (dark ? '#F4ECDF' : '#161412') };
+    });
+    const items = CAT.filter((o) => o.group === gk).map((o, k) => {
+      const pair = Math.floor(k / 2), on = pair === this.state.cur;
+      return {
+        num: String(o.n).padStart(3, '0'), name: o.name,
+        go: () => { this.seek(pairStart(pair) + 0.05); this.setState({ cur: pair }); },
+        bg: on ? (dark ? 'rgba(242,183,5,0.16)' : 'rgba(242,183,5,0.26)') : 'transparent',
+        ink: on ? acc : (dark ? '#F4ECDF' : '#161412'), numInk: dark ? '#8f8476' : '#6b6258',
+      };
+    });
+    const seg = (on) => ({ bg: on ? (dark ? '#F4ECDF' : '#161412') : 'transparent', ink: on ? (dark ? '#161412' : '#FBF7EF') : (dark ? '#B8AA97' : '#5A5248') });
+    const sl = seg(!dark), sd = seg(dark);
+    return {
+      pageBg: dark ? '#0d0a08' : '#F2EBDD', ink: dark ? '#F4ECDF' : '#161412', muted: dark ? '#B8AA97' : '#5A5248',
+      line: dark ? 'rgba(244,236,223,0.1)' : 'rgba(22,20,18,0.12)', card: dark ? '#17120e' : '#FBF7EF', kicker: acc,
+      isLight: !dark, isDark: dark, setLight: setMode('light'), setDark: setMode('dark'),
+      lightBg: sl.bg, lightInk: sl.ink, darkBg: sd.bg, darkInk: sd.ink,
+      tabs, items, listRef: this.listRef, scheme: dark ? 'dark' : 'light',
+    };
+  }
+}
+</script>
+</body>
+</html>
