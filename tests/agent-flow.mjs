@@ -12,6 +12,25 @@ const summary = 'Preview confirms the heading update.'
 const criterion = { id: 'C1', text: 'Show the new heading', verify: 'Inspect the main heading in the preview.' }
 const check = 'return document.querySelector("main h1").textContent === ' + JSON.stringify(heading)
 const json = value => ({ content: JSON.stringify(value) })
+const guide = {
+  id: 'heading', name: 'Preview heading', tags: ['heading'], instructions: 'Verify heading changes in the live preview.',
+  automation: 'full', steps: [{ id: 'step1', instructions: 'Never include this follow-up.' }],
+}
+
+async function trustGuide(page, button) {
+  await page.evaluate(workflow => {
+    localStorage.setItem('opendevv.extras.workflows', JSON.stringify({ v: 2, workflows: [workflow] }))
+  }, guide)
+  await page.getByTitle('Settings', { exact: true }).click()
+  const toggle = page.getByRole('switch', { name: 'Automatic workflow lookup' })
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  await toggle.click()
+  await button('Review saved workflows').click()
+  await page.getByText(guide.name, { exact: true }).click()
+  await button('Trust in this workspace').click()
+  await button('Remove trust').waitFor()
+  await page.getByTitle('Home', { exact: true }).click()
+}
 
 // Exercise the real provider, tool loop and workspace. Only outbound HTTP is simulated.
 // Each response depends on what the app actually supplied to this turn of the model.
@@ -95,16 +114,17 @@ async function exercise(browser, strategy) {
     const url = new URL(request.url())
     if (url.origin === origin && request.method() === 'GET') return route.continue()
     try {
-      // Workspace skills can be selected dynamically. Never retrieve third-party instructions in this suite.
-      if (url.origin === 'https://raw.githubusercontent.com' && request.method() === 'GET' && url.pathname.endsWith('/SKILL.md')) {
-        assert.equal(request.headers().authorization, undefined)
-        return route.fulfill({ contentType: 'text/plain', body: 'Verify changes in the browser.' })
-      }
+      // No background requests for third-party skill instructions are permitted.
       assert.equal(url.href, endpoint)
       assert.equal(request.method(), 'POST')
       assert.ok(request.headers().authorization === 'Bearer ' + key, 'Unexpected provider credential')
       const body = request.postDataJSON()
       assert.equal(body.model, model)
+      const system = body.messages[0].content
+      const shouldAttach = strategy === 'Harness' && !system.includes('prompt enhancer')
+      assert.equal(system.includes('## Workflow guidance'), shouldAttach)
+      assert.equal(system.includes(guide.instructions), shouldAttach)
+      assert.equal(system.includes(guide.steps[0].instructions), false)
       const message = { role: 'assistant', ...completion(body, steps, before['index.html']) }
       return route.fulfill({ json: { choices: [{ message }], usage: { prompt_tokens: 32, completion_tokens: 16 } } })
     } catch (error) {
@@ -152,6 +172,7 @@ async function exercise(browser, strategy) {
       await page.reload()
       await page.waitForFunction(() => window.__opendevv?.ready && window.__opendevv.connected())
       assert.deepEqual(await snapshot(), before)
+      await trustGuide(page, button)
     }
     await button('Ask').click()
     await button(strategy).click()
@@ -159,6 +180,16 @@ async function exercise(browser, strategy) {
     await page.getByTitle('Send (Enter)').click()
 
     await button('Approve').waitFor()
+    if (strategy === 'Harness') {
+      await page.locator('[data-preparation="workflow"]').click()
+      const inspector = page.locator('[data-preparation-inspector="workflow"]')
+      await inspector.getByText(guide.name, { exact: true }).first().waitFor()
+      await inspector.locator('summary').click()
+      assert.ok((await inspector.locator('pre').innerText()).includes(guide.instructions))
+      await inspector.getByLabel('Close', { exact: true }).click()
+    } else {
+      assert.equal(await page.locator('[data-preparation="workflow"]').count(), 0)
+    }
     await page.getByText('<h1>' + heading + '</h1>', { exact: true }).waitFor()
     assert.deepEqual(await snapshot(), before, 'Edits must wait for permission')
     await button('Approve').click()
@@ -171,6 +202,9 @@ async function exercise(browser, strategy) {
     }
     await page.waitForFunction(() => !window.__opendevv.running)
     assert.equal(await page.evaluate(() => window.__opendevv.session.status), 'done')
+    const usage = await page.evaluate(() => window.__opendevv.session.usage)
+    assert.equal(usage.unpriced, true)
+    assert.equal(usage.in + usage.out, steps.length * 48)
     const expected = ['read_file', 'edit_file', 'check_preview', 'finish']
     assert.deepEqual(steps, strategy === 'Harness'
       ? ['enhance', 'plan', 'propose', 'agree', ...expected, 'review']

@@ -156,15 +156,10 @@ export async function fetchOriginalSkill(skill?: Skill): Promise<string | null> 
   }
 }
 
-/**
- * Instructions an agent receives for a picked skill. Every skill has them: the upstream SKILL.md when the catalog
- * links a raw file and it loads, otherwise the composed playbook (category workflow, technology specifics, quality
- * bar and checks; see src/opendevv/skills). Never empty.
- */
+/** Automatic selection uses bundled playbooks only. Even after a manual preview in the
+ * Skills drawer, the upstream text stays out of subsequent model instructions. */
 export async function loadSkillBody(skill?: Skill): Promise<string | null> {
   if (!skill) return null;
-  const original = await fetchOriginalSkill(skill);
-  if (original) return original;
   const repo = sourceRepo(skill);
   return toAgentBrief(composeSkill(skill, repo));
 }

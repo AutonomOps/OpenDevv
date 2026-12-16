@@ -7,7 +7,7 @@
  *   PROVIDERS       connection catalog behind the provider cards: test mode, API keys, native subscriptions
  *   OPUS / costOf   list prices and the "same tokens at Opus 5.5" comparison the meters and the landing page show
  *   matchSkills     ranks the 1,756-skill catalog (assets/data/skills.js → window.OPENDEVV_SKILLS) against a request
- *   loadSkillBody   fetches a skill's SKILL.md when the catalog knows a raw URL (5 s timeout, cached)
+ *   loadSkillBody   composes an agent brief from a bundled skill playbook without network access
  *   Memory          project memory: localStorage in the browser, mirrored to ~/.opendevv/projects/<id>/memory.json on desktop
  *   enhancePrompt   one model call that turns a short request into a build brief; deterministic fallback when it fails
  *   buildContext    brief + skills + memory → the text the engine appends to the project instructions

@@ -2,7 +2,7 @@
  * opendevv/app/OpenDevvStore.ts
  *
  * OpenDevvStore extends the OpenDevv-v0 Store with the OpenDevv pipeline that runs before the agents: memory recall,
- * prompt enhancement and skill selection, recorded as one Turn per request. Provider gating and shell state live in
+ * prompt enhancement, graph, skills and workflow selection, recorded as one Turn per request. Provider gating and shell state live in
  * connect.ts and shell.ts.
  */
 import { bindExtrasBridge } from './extras';
@@ -11,12 +11,10 @@ import { makeClient } from '../../../providers/src/clients/makeClient';
 import { Store } from '../store/Store';
 import { uid } from '../store/constants';
 import { EDEF, ESET_KEY, ensureSkills } from './constants';
-import { buildContext } from '../../../harness/src/context/context';
-import { composePrompt, enhancePrompt } from '../../../harness/src/context/enhancer';
+import { lookupWorkflow } from '../../../extras/src/workspace/guidance';
 import { Memory } from '../../../harness/src/context/memory';
-import { costOf } from '../../../providers/src/pricing';
+import { priceFor } from '../../../harness/src/models';
 import { ProviderSecrets, providerEndpoint } from '../../../providers/src/secrets';
-import { loadSkillBody, matchSkills } from '../../../harness/src/context/skills';
 import * as H from '../../../harness/src/context';
 import { mixin } from '../../../runtime/src/shared/mixin';
 import { connectMethods, type ConnectMethods } from './connect';
@@ -36,6 +34,7 @@ export class OpenDevvStore extends Store {
     provider: string;
     enhance: boolean;
     skills: boolean;
+    workflow: boolean;
     memory: boolean;
     /** OpenDevv-Graph: index the open repo and use it in runs (off by default) and its three sub-switches. */
     graph?: boolean;
@@ -76,7 +75,7 @@ export class OpenDevvStore extends Store {
     try {
       es = JSON.parse(localStorage.getItem(ESET_KEY) || '{}') || {};
     } catch {}
-    this.es = { ...EDEF, ...es, keys: {}, models: { ...(es.models || {}) }, bases: { ...(es.bases || {}) }, toolModes: { ...(es.toolModes || {}) } };
+    this.es = { ...EDEF, ...es, workflow: es.workflow === true, keys: {}, models: { ...(es.models || {}) }, bases: { ...(es.bases || {}) }, toolModes: { ...(es.toolModes || {}) } };
     this.providerSecrets = new ProviderSecrets(this.es, this.native?.opendevv?.secret, message => this.notify(message), es.keys || {});
     // Scrub legacy plaintext synchronously, even if startup later fails or the vault is unavailable.
     if (Object.values(es.keys || {}).some(value => value !== '')) {
@@ -181,6 +180,7 @@ export class OpenDevvStore extends Store {
   /** Opening a repo also indexes it with OpenDevv-Graph when the graph is on. */
   async useWorkspace(ws?: any, o: any = {}): Promise<void> {
     await super.useWorkspace(ws, o);
+    if (this.eui.workflowReview?.workspace !== this.ws) this.eui.workflowReview = undefined;
     // Lost folder access during a run (localfs.ts AccessLostError): show the Reconnect banner.
     if (this._accessUnsub) this._accessUnsub();
     this._accessUnsub =
@@ -275,10 +275,18 @@ export class OpenDevvStore extends Store {
     const auto = !opts.prompt && !opts.label && !o.review && !/^\//.test(text);
     let final = prompt;
     this.runContext = '';
-    if (auto && (this.es.enhance || this.es.skills || this.es.memory || this.graphOn())) {
+    const workspace = this.ws!;
+    if (auto && (this.es.enhance || this.es.skills || this.es.memory || this.graphOn() || this.es.workflow)) {
       this.running = true;
       s.status = 'running';
       this.preCtl = new AbortController();
+      const control = this.preCtl;
+      // Some reads cannot be interrupted (catalog script, IndexedDB). A stop
+      // while awaiting one must still prevent the next step and agent request.
+      const checkActive = () => {
+        if (this.ws !== workspace) control.abort();
+        control.signal.throwIfAborted();
+      };
       this.eui.follow = true;
       this.push(s, { type: 'pre', turnId: turn.id, cpId: o.cpId });
       const step = (id?: any, patch?: any) => {
@@ -312,12 +320,24 @@ export class OpenDevvStore extends Store {
           turn.brief = r.brief;
           turn.model = client.model;
           if (client.fallbackFrom) turn.fallback = client.fallbackFrom;
+          const price = priceFor(client.model, client.kind);
           turn.usage = {
             in: r.usage.in,
             out: r.usage.out,
             estimated: r.usage.estimated,
-            cost: H.costOf(client.model, r.usage.in, r.usage.out) || 0,
+            cost: price ? (price[0] * r.usage.in + price[1] * r.usage.out) / 1e6 : 0,
+            unpriced: !price && !!(r.usage.in || r.usage.out),
           };
+          // A completed enhancement still consumed tokens if the user stops
+          // during a later local lookup. Count it exactly once, before dispatch.
+          if (turn.usage.in || turn.usage.out) {
+            s.usage.in += turn.usage.in;
+            s.usage.out += turn.usage.out;
+            s.usage.cost += turn.usage.cost;
+            s.usage.unpriced ||= turn.usage.unpriced;
+            s.usage.estimated ||= turn.usage.estimated;
+          }
+          checkActive();
           step('enhance', {
             state: (r.brief as any).fallback ? 'warn' : 'done',
             ms: Date.now() - t0,
@@ -330,12 +350,14 @@ export class OpenDevvStore extends Store {
         }
         // OpenDevv-Graph: the code the request reaches, lit in the overlay and handed to every agent
         const graphCtx = this.graphOn() ? await this.graphStep(turn, text, step, this.preCtl.signal) : '';
+        checkActive();
         let picks: any[] = [];
         const bodies: Record<string, any> = {};
         if (this.es.skills) {
           const t0 = Date.now();
           step('skills', { state: 'running', sub: 'searching the skills catalog' });
           await ensureSkills();
+          checkActive();
           const b: Partial<Brief> = turn.brief || {};
           picks = H.matchSkills([text, (b.keywords || []).join(' ')].filter(Boolean).join(' '), 4, {
             soft: b.stack || '',
@@ -350,6 +372,7 @@ export class OpenDevvStore extends Store {
               if (body) bodies[p.skill.id] = body;
             }),
           );
+          checkActive();
           turn.skills = picks.map((p) => ({
             id: p.skill.id,
             name: p.skill.name,
@@ -368,9 +391,30 @@ export class OpenDevvStore extends Store {
             sub: picks.length ? `${picks.length} of ${total.toLocaleString()} picked` : 'no skill matched',
           });
         }
-        this.runContext = [H.buildContext({ skills: picks, bodies, memories: turn.memories }), graphCtx].filter(Boolean).join('\n\n');
+        if (this.es.workflow) {
+          const t0 = Date.now();
+          step('workflow', { state: 'running', sub: 'matching local guides' });
+          try {
+            const match = await lookupWorkflow(workspace, text, turn.brief?.keywords || [], control.signal);
+            checkActive();
+            turn.workflow = this.es.workflow ? match : undefined;
+            step('workflow', {
+              state: turn.workflow ? 'done' : 'skipped',
+              sub: turn.workflow?.name || (this.es.workflow ? 'no relevant workflow' : 'lookup switched off'),
+              ms: Date.now() - t0,
+            });
+          } catch {
+            checkActive();
+            step('workflow', { state: 'skipped', sub: 'workflow library unavailable', ms: Date.now() - t0 });
+          }
+        }
+        const context = H.prepareContext({
+          skills: picks, bodies, memories: turn.memories, graph: graphCtx, workflow: turn.workflow,
+        });
+        turn.prepared = context.sections;
+        this.runContext = context.text;
       } catch (e) {
-        if (this.preCtl && this.preCtl.signal.aborted) {
+        if (control.signal.aborted || this.ws !== workspace) {
           Object.values(turn.steps).forEach((x: any) => {
             if (x.state === 'running') x.state = 'stopped';
           });
@@ -382,6 +426,11 @@ export class OpenDevvStore extends Store {
           this.changed();
           return;
         }
+        for (const x of Object.values(turn.steps)) {
+          if (x.state === 'running') x.state = 'failed';
+        }
+        turn.prepared = {};
+        final = prompt;
         console.warn('[opendevv] harness step failed; continuing with the raw request', e);
       }
       this.preCtl = null as any;
@@ -404,11 +453,6 @@ export class OpenDevvStore extends Store {
         const n = this.changesSince(o.cpId).length;
         if (n) this.notify(`${n} file${n > 1 ? 's' : ''} saved to ${this.ws.name} on disk`);
       }
-      if (turn.usage.in || turn.usage.out) {
-        s.usage.in += turn.usage.in;
-        s.usage.out += turn.usage.out;
-        s.usage.cost += turn.usage.cost;
-      }
       if (this.es.memory && this.mem && (s.status === 'done' || s.status === 'attention' || s.status === 'waiting')) {
         turn.learned = this.mem
           .learn({
@@ -424,6 +468,7 @@ export class OpenDevvStore extends Store {
     }
   }
   dispose() {
+    this.preCtl?.abort();
     this.providerSecrets.dispose();
     this.eui.keyDraft = {};
     this.eui.connect = null;

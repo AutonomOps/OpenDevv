@@ -6,6 +6,8 @@
  * values onto ctx.out.
  */
 import { ENHANCEMENTS, loadTrust } from '../../../../harness/src/enhance';
+import { isWorkflowTrusted, reviewableWorkflows, setWorkflowTrust } from '../../../../extras/src/workspace/guidance';
+import type { Workflow } from '../../../../extras/src/workspace/workflows';
 import { buildView } from '../../classic/buildView';
 import { DOCK, PAGES, PROP, ROBOT, STATE, truncate, usd } from '../constants';
 import { fmtMs, graphModel, nodeView, toolKind } from '../graph';
@@ -60,6 +62,39 @@ export function connectSection(ctx: ViewCtx): void {
   out.tgEnhance = tog('enhance');
   out.tgSkills = tog('skills');
   out.tgMemory = tog('memory');
+  out.tgWorkflow = tog('workflow');
+  if (page === 'settings' && st.es.workflow) {
+    const workspace = st.ws;
+    const review = workspace && e.workflowReview?.workspace === workspace ? e.workflowReview : null;
+    out.onReviewGuides = async () => {
+      if (!workspace) return st.notify('Open a workspace to review your saved workflows.');
+      const current = { workspace, list: [] as Workflow[], message: 'Reading saved workflows…' };
+      e.workflowReview = current;
+      st.changed();
+      try {
+        current.list = await reviewableWorkflows(workspace);
+        current.message = current.list.length ? '' : 'No eligible saved workflows. Add one in Workflows.';
+      } catch {
+        current.message = 'Could not read your workflow library. Try again after opening Workflows.';
+      }
+      if (st.ws === workspace && e.workflowReview === current) st.changed();
+    };
+    out.reviewGuidesLabel = review ? 'Refresh saved workflows' : 'Review saved workflows';
+    out.reviewGuidesMessage = review?.message || '';
+    out.workflowGuides = (review?.list || []).map((guide: Workflow) => {
+      const trusted = isWorkflowTrusted(workspace, guide);
+      return {
+        key: guide.id, name: guide.name, instructions: guide.instructions,
+        tags: [guide.category, ...guide.tags].join(' · '),
+        action: trusted ? 'Remove trust' : 'Trust in this workspace',
+        onToggle: () => {
+          if (st.ws !== workspace || review !== e.workflowReview || !st.es.workflow) return;
+          setWorkflowTrust(workspace, guide, !trusted);
+          st.changed();
+        },
+      };
+    });
+  }
   // Harness enhancements: one toggle each, on unless switched off (es.enh[id] === false).
   const off = (st.es.enh || {}) as Record<string, boolean>;
   out.enhToggles = ENHANCEMENTS.map((x) => {

@@ -4,7 +4,7 @@
  * The execution graph model: one lane per turn with the memory, enhance and skills steps followed by the agent nodes
  * of the chosen strategy, laid out to the canvas width, plus the per-node view values.
  */
-import { PROP, ROBOT, ROLE_SUB, STATE, truncate } from './constants';
+import { PREPARATION_STEPS, PROP, ROBOT, ROLE_SUB, STATE, truncate } from './constants';
 
 /* ═════════════════════════════════════════════════════════════ view model ═════════════════════════════════════════════════════════════ */
 export const toolKind = (name?: any) => {
@@ -108,7 +108,7 @@ export function graphModel(st?: any, s?: any) {
       sub: truncate(t.text, 54),
       icon: ti ? 'M3 12h13M12 7l5 5-5 5' : 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
     });
-    ['memory', 'enhance', 'graph', 'skills'].forEach((id) => {
+    PREPARATION_STEPS.forEach((id) => {
       const stp = t.steps[id];
       if (stp)
         seq.push({
@@ -116,7 +116,7 @@ export function graphModel(st?: any, s?: any) {
           kind: 'node',
           id,
           turn: t,
-          title: ({ memory: 'Memory recall', enhance: 'Prompt enhanced', graph: 'OpenDevv-Graph lookup', skills: 'Skills picked' } as any)[id],
+          title: { memory: 'Memory recall', enhance: 'Prompt enhanced', graph: 'OpenDevv-Graph lookup', skills: 'Skills picked', workflow: 'Workflow lookup' }[id],
           sub: stp.sub || '',
           state: stp.state,
           ms: stp.ms,
@@ -215,7 +215,7 @@ export function graphModel(st?: any, s?: any) {
             x: (n as any).x + (n as any).w + 26,
             y: (n as any).y - 6 + i * 23,
             text: sk.name,
-            tone: 'violet',
+            tone: 'blue',
             icon: 'M12 3l2.4 5.6L20 9.3l-4.4 3.9 1.3 5.8L12 16l-4.9 3 1.3-5.8L4 9.3l5.6-.7z',
             parent: n,
           }),
@@ -287,10 +287,10 @@ export function graphModel(st?: any, s?: any) {
       nodes.push(n);
       prev = n;
     });
-    // skills and memory feed the agent that is working right now
+    // Only draw links for guidance included in the active agent request.
     if (live && active && !active.harness) {
       seq
-        .filter((n) => (n as any).id === 'skills' || (n as any).id === 'memory' || (n as any).id === 'graph')
+        .filter((n: any) => n.harness && (t.prepared ? !!t.prepared[n.id] : n.id !== 'enhance'))
         .forEach((src) => {
           const x1 = (src as any).x,
             y1 = (src as any).y + (src as any).h / 2,
@@ -300,7 +300,7 @@ export function graphModel(st?: any, s?: any) {
           links.push({
             key: src.key + '~' + active.key,
             d: `M${x1} ${y1} C${bend} ${y1} ${bend} ${y2} ${x2 - 4} ${y2}`,
-            stroke: (src as any).id === 'skills' ? 'var(--e-violet)' : (src as any).id === 'graph' ? 'var(--e-accent)' : 'var(--e-green)',
+            stroke: (src as any).id === 'memory' ? 'var(--e-green)' : 'var(--e-accent)',
           });
         });
     }
@@ -392,7 +392,7 @@ export function nodeView(st?: any, n?: any) {
       : sel
         ? '0 0 0 3px var(--e-blue-soft), var(--e-node-shadow)'
         : 'var(--e-node-shadow)',
-    tileBg: `radial-gradient(circle at 50% 32%, var(--e-card) 0%, ${n.harness ? 'var(--e-violet-soft)' : 'var(--e-blue-soft)'} 74%)`,
+    tileBg: n.harness ? 'var(--e-blue-soft)' : 'radial-gradient(circle at 50% 32%, var(--e-card) 0%, var(--e-blue-soft) 74%)',
     opacity: dim ? 0.35 : 1,
     running: run,
     pillBg:

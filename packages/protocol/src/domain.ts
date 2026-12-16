@@ -240,6 +240,20 @@ export interface TurnStep {
   ms?: number;
 }
 
+export interface WorkflowMatch {
+  name: string;
+  source: 'built-in' | 'saved';
+  why: string[];
+  instructions: string;
+}
+
+/** The actual section included in the agent request, alongside its length before budgeting. */
+export interface ContextSection {
+  text: string;
+  originalLength: number;
+}
+export type PreparedContext = Partial<Record<'graph' | 'skills' | 'memory' | 'workflow', ContextSection>>;
+
 /** One user request and everything OpenDevv did for it; the graph draws one lane per turn. */
 export interface Turn {
   id: string;
@@ -248,7 +262,9 @@ export interface Turn {
   text: string;
   mode: Mode;
   strategy: Strategy | 'plan';
-  steps: Partial<Record<'memory' | 'enhance' | 'skills', TurnStep>>;
+  steps: Partial<Record<'enhance' | keyof PreparedContext, TurnStep>>;
+  workflow?: WorkflowMatch;
+  prepared?: PreparedContext;
   brief: Brief | null;
   skills: {
     id: string;
@@ -270,10 +286,10 @@ export interface Turn {
   verdict?: string | null;
   model?: string;
   fallback?: string;
-  usage: Usage & { cost: number; estimated: boolean };
+  usage: Usage & { cost: number; estimated: boolean; unpriced?: boolean };
   ms?: number;
   /** Usage reported by the engine run itself (the brief and skills steps are counted in `usage`). */
-  runUsage?: (Usage & { cost: number; estimated: boolean }) | null;
+  runUsage?: (Usage & { cost: number; estimated: boolean; unpriced?: boolean }) | null;
   provider?: string;
 }
 

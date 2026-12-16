@@ -6,8 +6,16 @@
 import { ROBOT, ROLE_SUB, STATE, truncate, usd } from './constants';
 import { KIND_ROW, agentNode, fmtMs, toolKind } from './graph';
 import { MEMORY_KINDS } from '../../../harness/src/context/memory';
-import { MODEL_LABEL } from '../../../providers/src/pricing';
+import type { Turn } from '../../../protocol/src/domain';
 import * as H from '../../../harness/src/context';
+
+function turnSpend(turn?: Turn) {
+  if (!turn?.usage) return '—';
+  const { usage, runUsage } = turn;
+  if (usage.unpriced || runUsage?.unpriced) return 'Unpriced';
+  const total = usage.cost + (runUsage?.cost || 0);
+  return total > 0 ? 'Est. ' + usd(total) : '—';
+}
 
 /** Everything known about one graph node, shared by the hover card and the inspector. Every value comes from a recorded
  * event: harness steps, the engine's node events, or the tool blocks the node's agent produced in that turn. */
@@ -42,7 +50,7 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
       { k: 'Strategy', v: tt && tt.strategy ? tt.strategy[0].toUpperCase() + tt.strategy.slice(1) : '—' },
       { k: 'Mode', v: tt && tt.mode ? tt.mode[0].toUpperCase() + tt.mode.slice(1) : '—' },
       { k: 'Duration', v: (tt && fmtMs(tt.ms)) || (tt && tt.status === 'running' ? 'running' : '—') },
-      { k: 'Spend', v: tt && tt.usage ? usd(tt.usage.cost + ((tt.runUsage && tt.runUsage.cost) || 0)) : '—' },
+      { k: 'Spend', v: turnSpend(tt) },
     ];
     return {
       ...empty,
@@ -77,7 +85,7 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
   if (n.id === 'enhance' && t.usage && (t.usage.in || t.usage.out))
     rows.push({
       k: 'Tokens',
-      v: `${t.usage.estimated ? '≈ ' : ''}${t.usage.in.toLocaleString()} in · ${t.usage.out.toLocaleString()} out · ${usd(t.usage.cost)}`,
+      v: `${t.usage.estimated ? '≈ ' : ''}${t.usage.in.toLocaleString()} in · ${t.usage.out.toLocaleString()} out · ${t.usage.unpriced ? 'Unpriced' : t.usage.cost ? 'Est. ' + usd(t.usage.cost) : '—'}`,
     });
   const tools = [];
   let cur = null;
@@ -96,6 +104,10 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
         tools.push(b);
     }
   const brief = n.id === 'enhance' && t.brief;
+  const workflow = n.id === 'workflow' && t.workflow;
+  const section = t?.prepared?.[n.id];
+  const included = section?.text.length ?? 0;
+  const shortened = section && included < section.originalLength;
   // tool activity: counts per kind (bars) and the files this agent touched, edits first
   const kc: Record<string, any> = {};
   tools.forEach((b) => {
@@ -151,15 +163,13 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
     { k: 'Duration', v: fmtMs(nMs) || (n.state === 'running' ? 'running' : '—') },
     { k: 'Model', v: t && t.model ? (H.MODEL_LABEL as any)[t.model] || t.model : '—' },
     {
-      k: 'Tool calls',
+      k: n.harness ? 'Preparation' : 'Tool calls',
       v: n.harness
         ? n.id === 'skills'
           ? (t.skills || []).length + ' skills'
           : n.id === 'memory'
             ? (t.memories || []).length + ' memories'
-            : n.id === 'graph'
-              ? 'no model call'
-              : '1 model call'
+            : n.id === 'enhance' ? 'Model request' : 'Local lookup'
         : String(tools.length),
     },
   ];
@@ -171,10 +181,23 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
         ? truncate(t.memories.map((m: any) => m.text).join(' · '), 220)
         : n.id === 'graph' && t && t.graphLookup
           ? truncate(t.graphLookup.files.map((f: any) => f.path).join(' · '), 240)
-          : '';
+          : workflow ? workflow.name : '';
   return {
     ...empty,
     has: true,
+    preparationId: n.harness ? n.id : undefined,
+    hasSection: !!section,
+    sectionText: section?.text || '',
+    sectionLabel: shortened
+      ? `Shortened · ${included.toLocaleString()} of ${section.originalLength.toLocaleString()} characters`
+      : `Included · ${included.toLocaleString()} characters`,
+    omitted: n.harness && n.id !== 'enhance' && !!t.prepared && !section,
+    omittedReason: n.sub,
+    hasWorkflow: !!workflow,
+    workflowName: workflow?.name,
+    workflowSource: workflow?.source === 'saved' ? 'Trusted in this workspace' : 'Built-in guide',
+    workflowWhy: workflow ? workflow.why.join(', ') : '',
+    workflowText: workflow?.instructions,
     hasObj: true,
     title: n.title,
     sub: n.sub,
@@ -184,9 +207,9 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
     stateLabel: S.label,
     stateFg: S.fg,
     stateBg: S.bg,
-    rows,
+    rows: n.harness ? rows.filter(row => row.k === 'Tokens') : rows,
     onClose: close,
-    headBg: n.harness ? 'var(--e-violet-soft)' : 'var(--e-blue-soft)',
+    headBg: 'var(--e-blue-soft)',
     /* OpenDevv-Graph lookup step: what it found and a way back into the overlay */
     isGraph: n.id === 'graph' && !!(t && t.graphLookup),
     graphFiles: n.id === 'graph' && t && t.graphLookup ? t.graphLookup.files.slice(0, 8).map((f: any) => ({ key: f.path, path: f.path, why: f.why })) : [],
@@ -236,11 +259,11 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
             key: k.id,
             name: k.name,
             owner: k.owner,
-            desc: k.desc,
+            desc: truncate(k.desc, 130),
             url: k.url,
             category: k.category,
-            why: (k.why || []).join(', '),
-            loaded: k.loaded ? 'SKILL.md loaded' : 'description only',
+            why: (k.why || []).join(', ') || 'preferred skill',
+            loaded: t.prepared ? (section ? 'Local playbook' : 'Omitted') : 'Recorded skill',
           }))
         : [],
     hasMems: n.id === 'memory' && t.memories.length > 0,

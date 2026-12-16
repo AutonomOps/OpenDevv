@@ -51,7 +51,8 @@ export const shellMethods = {
     this.eui.sel = key && this.eui.sel !== key ? key : null;
     this.eui.hover = null;
     // the OpenDevv-Graph step reopens its lookup in the overlay
-    if (this.eui.sel && String(key).endsWith(':graph')) this.openGraph(String(key).slice(0, -':graph'.length), 'lookup');
+    if (this.eui.sel && this.es.graphOverlay !== false && String(key).endsWith(':graph'))
+      this.openGraph(String(key).slice(0, -':graph'.length), 'lookup');
     this.changed();
   },
   hoverNode(this: OpenDevvStore, key?: any) {

@@ -9,6 +9,7 @@
  */
 import { makeClient } from '../../providers/src/clients/makeClient';
 import { wsHeader } from './rules';
+import { CONTEXT_LIMIT } from './context/context';
 import type { Workspace } from '../../workspaces/src/Workspace';
 import type { PreviewHost } from '../../workspaces/src/preview';
 import type { StoppedError } from '../../protocol/src/domain';
@@ -47,6 +48,7 @@ export class Engine {
   declare mode: string;
   declare t0: number;
   declare agentsMd: string;
+  private preparedContext = '';
   declare observed: any;
   declare _fallbackNoted: boolean;
   declare budgetHit: boolean;
@@ -128,8 +130,10 @@ export class Engine {
   async run({ prompt, strategy = 'solo', mode = 'ask', history = [], context = '' }: any) {
     this.mode = mode;
     this.t0 = Date.now();
-    // context: OpenDevv's skills + project memory, appended to the project instructions every agent sees
-    this.agentsMd = [await this.instructions(), context].filter(Boolean).join('\n\n');
+    // Keep the project's full existing allowance. Appending before wsHeader clips
+    // long instructions used to silently discard some or all of the prepared text.
+    this.agentsMd = (await this.instructions()).slice(0, 6000);
+    this.preparedContext = context.slice(0, CONTEXT_LIMIT);
     try {
       if (mode === 'plan') return await this.runPlan(prompt, history);
       if (strategy === 'harness') return await this.runHarness(prompt, history);
@@ -141,7 +145,8 @@ export class Engine {
   }
 
   sys(role?: any, extra = '') {
-    return `You are OpenDevv, ${role}, running inside a coding harness that shows every step to the user. You change the workspace only through tools.\n\n${wsHeader(this.ws, this.agentsMd)}\n\n${extra}`;
+    const guidance = this.preparedContext ? '\n\n' + this.preparedContext : '';
+    return `You are OpenDevv, ${role}, running inside a coding harness that shows every step to the user. You change the workspace only through tools.\n\n${wsHeader(this.ws, this.agentsMd)}${guidance}\n\n${extra}`;
   }
 
   /** /compact — summarise a long session into one message (keeps the next run's context small). */

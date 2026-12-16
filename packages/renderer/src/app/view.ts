@@ -4,7 +4,7 @@
  * buildOpenDevvView(store): every value the OpenDevv template binds to, on top of the OpenDevv-v0 view.
  */
 import { buildView } from '../classic/buildView';
-import { DOCK, PAGES, PROP, ROBOT, STATE, truncate } from './constants';
+import { DOCK, PAGES, PREPARATION_STEPS, PROP, ROBOT, STATE, truncate } from './constants';
 import { fmtMs, graphModel, nodeView, toolKind } from './graph';
 import { hoverCard, inspector } from './inspector';
 import { MEMORY_KINDS } from '../../../harness/src/context/memory';
@@ -291,14 +291,16 @@ export function buildOpenDevvView(st?: any) {
           st.changed();
         },
         preChevron: ex ? 'rotate(180deg)' : 'none',
-        preSteps: ['memory', 'enhance', 'graph', 'skills']
+        preSteps: PREPARATION_STEPS
           .filter((id) => t.steps[id])
           .map((id) => {
             const x = t.steps[id];
             const S = (STATE as any)[x.state] || STATE.idle;
             return {
               key: id,
-              label: ({ memory: 'Memory', enhance: 'Enhance', graph: 'Graph', skills: 'Skills' } as any)[id],
+              label: { memory: 'Memory', enhance: 'Enhance', graph: 'Graph', skills: 'Skills', workflow: 'Workflow' }[id],
+              onInspect: () => st.selectNode(t.id + ':' + id),
+              active: e.sel === t.id + ':' + id,
               sub: x.sub || '',
               fg: S.fg,
               bg: S.bg,

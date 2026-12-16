@@ -5,12 +5,15 @@
  */
 export const ESET_KEY = 'opendevv.settings';
 
-export const EDEF = { testMode: false, provider: '', keys: {}, models: {}, enhance: true, skills: true, memory: true, graph: false, graphOverlay: true, graphTools: true, graphImpact: true, bases: {}, toolModes: {}, connectView: 'graph' as 'graph' | 'classic' };
+export const EDEF = { testMode: false, provider: '', keys: {}, models: {}, enhance: true, skills: true, memory: true, workflow: false, graph: false, graphOverlay: true, graphTools: true, graphImpact: true, bases: {}, toolModes: {}, connectView: 'graph' as 'graph' | 'classic' };
+
+export const PREPARATION_STEPS = ['memory', 'enhance', 'graph', 'skills', 'workflow'] as const;
 
 /** Robot mascot per graph node id (assets/3d/opendevv-gl-robots.js), utility prop per harness step. */
 export const ROBOT = {
   enhance: 'bot-prompt-enhancer',
   skills: 'bot-skill-scout',
+  workflow: 'bot-orchestrator',
   memory: 'bot-memory-keeper',
   graph: 'bot-context-curator',
   impact: 'bot-arch-validator',
@@ -30,11 +33,12 @@ export const ROBOT = {
   end: 'bot-completion',
 };
 
-export const PROP = { enhance: 'u-wand', skills: 'u-skill-card', memory: 'u-memory-crystal', graph: 'u-radar', impact: 'u-trace' };
+export const PROP = { enhance: 'u-wand', skills: 'u-skill-card', memory: 'u-memory-crystal', graph: 'u-radar', workflow: 'u-trace', impact: 'u-trace' };
 
 export const ROLE_SUB = {
   enhance: 'Prompt enhancer',
   skills: 'Skill scout',
+  workflow: 'Workflow lookup',
   memory: 'Memory keeper',
   graph: 'OpenDevv-Graph',
   impact: 'Graph impact check',
