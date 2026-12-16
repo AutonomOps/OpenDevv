@@ -99,4 +99,5 @@ export const cases: WidgetCase[] = [
   ['docs.doc-coverage', 'progress', 'measures documentation against exported symbols', d => assert.deepEqual([d.value, d.target], [57, 67])],
   ['docs.definition', 'definition', 'identifies the method and both callers', d => assert.deepEqual([d.term, d.related], ['PaymentService.charge', ['chargeHandler', 'retryFailedCharges']])],
   ['docs.code', 'code', 'pairs the payment method source with its location', d => assert.deepEqual([d.lang, d.file, d.code.includes('async charge(')], ['ts', 'src/services/payments.ts:13', true])],
+  ['docs.doc-mentions', 'table', 'links the checkout section in the README', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'Checkout' && r[1] === 'README.md:8'))],
 ]
