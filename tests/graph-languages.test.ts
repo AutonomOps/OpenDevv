@@ -30,6 +30,7 @@ const examples: Example[] = [
   ['py', 'py', 'keeps one-line suites separate from later calls', 'def f(n: int): return add(n)\ndef g(): return read()\nmain()', f => assert.deepEqual([symbol(f, 'f').end, symbol(f, 'f').calls[0].name, f.fileCalls.map(c => c.name)], [1, 'add', ['main']])],
   ['go', 'go', 'preserves grouped import locations and ignores comments', 'package api\nimport (\n  db "shop/store"\n)\n// r.GET("/old", retired)\nfunc Serve() { r.GET("/new", list) }', f => assert.deepEqual([f.imports[0].line, f.imports[0].ns, f.routes.map(r => r.handler), f.fileCalls], [3, 'db', ['list'], []])],
   ['java', 'java', 'links only the active mapping to its method', 'class Api {\n  // @GetMapping("/old")\n  @GetMapping("/new")\n  String list() { return data(); }\n}', f => assert.deepEqual(f.routes, [{ method: 'GET', path: '/new', line: 3, handler: 'list' }])],
+  ['kt', 'java', 'keeps the wildcard on package imports', 'import app.orders.*\nfun save() = store()', f => assert.deepEqual([f.imports[0].spec, symbol(f, 'save').calls[0].name], ['app.orders.*', 'store'])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
