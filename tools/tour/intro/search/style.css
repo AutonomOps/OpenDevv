@@ -1,0 +1,23 @@
+* { box-sizing: border-box }
+body {
+  margin: 0; min-height: 100vh; display: grid; align-content: center;
+  font: 15px/1.5 system-ui, sans-serif; color: #122942; background: #f6f9fe;
+}
+main { width: min(88%, 430px); margin: 28px auto }
+header, label, li { display: flex; align-items: center; gap: 10px }
+header { font-size: 18px; font-weight: 700; letter-spacing: -.5px }
+svg { color: #1851c7; flex: none }
+h1 { margin: 26px 0 18px; font-size: clamp(26px, 7vw, 37px); line-height: 1.15; letter-spacing: -.045em }
+label, ol { border: 1px solid #d1ddec; background: white; border-radius: 10px }
+label { padding: 0 14px }
+label:focus-within { outline: 2px solid #1851c7 }
+input { border: 0; font: inherit; color: inherit; background: transparent; min-width: 0; width: 100%; padding: 11px 0; outline: none }
+output { display: block; margin: 24px 0 10px; color: #405978; font-size: 14px }
+ol { list-style: none; margin: 0; padding: 0 }
+ol:empty { display: none }
+li { padding: 18px 16px; font-weight: 550; letter-spacing: -.02em }
+li + li { border-top: 1px solid #e2eaf5 }
+time { margin-left: auto; font: 14px ui-monospace, monospace; white-space: nowrap; color: #3b526d }
+li:first-child { color: #1444ad }
+li:first-child time { color: inherit; font-weight: 650 }
+@media (max-width: 350px) { li { flex-wrap: wrap; padding: 12px } }
