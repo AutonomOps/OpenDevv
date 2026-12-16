@@ -152,4 +152,5 @@ export const expectations = {
   'BeatBoredomSuggest.dc.html': suggestions,
   'Charts.dc.html': reveal(/^Correlation/, 'Scatter plot with trend line'),
   'Chat Visuals Kitchensink.dc.html': search('Search visuals', 'recipe', 'Recipe steps'),
+  'Code Widgets.dc.html': search('Search code widgets', 'impact', 'Changing PaymentService.charge'),
 }
