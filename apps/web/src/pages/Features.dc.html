@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>OpenDevv features</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+  <script src="assets/3d/explainer-gl.js"></script>
+  <script src="assets/3d/opendevv-gl-motion.js"></script>
+  <script src="assets/3d/opendevv-gl-robots.js"></script>
+  <script src="assets/3d/opendevv-gl-utility.js"></script>
+  <script src="dist/mascot.js"></script>
+  <style>
+    html,body{margin:0;background:#030407;color:#F2F4F8;font-family:'Geist',ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} a{color:#8FB0FF;text-decoration:none} a:hover{color:#B8CCFF}
+    .tour-nav{flex-wrap:wrap}
+    @media(max-width:980px){
+      .tour-steps{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important}
+      .tour-detail{grid-template-columns:minmax(0,1fr)!important}
+    }
+    @media(max-width:660px){
+      .tour{padding:0 14px!important;gap:16px!important;overflow-wrap:anywhere}
+      .tour section{padding:24px 18px!important}
+      .tour-hero{grid-template-columns:minmax(0,1fr)!important;justify-items:center}
+      .tour-library{grid-template-columns:minmax(0,1fr)!important}
+      .tour-steps{grid-template-columns:minmax(0,1fr)!important}
+    }
+  </style>
+</helmet>
+<div data-screen-label="OpenDevv features" style="min-height:100vh;background:#030407;padding:28px 0 80px">
+  <div class="tour" style="max-width:1240px;margin:0 auto;padding:0 32px;display:flex;flex-direction:column;gap:28px">
+    <div class="tour-nav" style="display:flex;align-items:center;gap:12px"><a href="OpenDevv Landing.dc.html" style="display:flex;align-items:center;gap:10px;color:#fff"><span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(160deg,#5B8CFF,#1F4FE0);display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><path d="M17 5H7v14h10M7 12h8"></path></svg></span><span style="font-size:16px;font-weight:600;letter-spacing:-.02em">OpenDevv<span style="color:#6E7891">.dev</span></span></a><span style="flex:1"></span><a href="docs/Docs.dc.html" style="font-size:13.5px;color:#A4ABB8">Docs</a><a href="OpenDevv.dc.html" style="display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:10px;background:linear-gradient(180deg,#5B8CFF,#2F6BFF);color:#fff;font-size:13px;font-weight:600">Open the app</a></div>
+    <section style="position:relative;border-radius:26px;background:linear-gradient(180deg,#0A1024,#05070C);border:1px solid rgba(91,140,255,.25);padding:44px 44px 40px;overflow:hidden">
+      <div style="position:absolute;inset:0;background:radial-gradient(700px 300px at 85% 0%,rgba(47,107,255,.25),transparent 70%)"></div>
+      <div class="tour-hero" style="position:relative;display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:24px;align-items:center">
+        <div>
+          <div style="font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.14em;color:#5B8CFF">OPENDEVV · FEATURES</div>
+          <h1 style="margin:12px 0 0;font-size:clamp(40px,5vw,64px);line-height:1.02;letter-spacing:-.04em;font-weight:600">Follow a task from prompt to review</h1>
+          <p style="margin:16px 0 0;max-width:720px;font-size:17px;line-height:1.6;color:#9AA1AE">See how OpenDevv chooses context, plans changes and reports checks. The examples use a local sandbox and sample model responses. No paid account was used.</p>
+        </div>
+        <div style="width:220px;height:220px"><x-import component-from-global-scope="OpenDevvMascot" obj="bot-orchestrator" play="{{ true }}" hint-size="220px,220px" style="width:220px;height:220px;display:block"></x-import></div>
+      </div>
+      <div class="tour-steps" style="position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:30px">
+        <sc-for list="{{ steps }}" as="s"><div style="padding:16px;border-radius:16px;border:1px solid rgba(91,140,255,.35);background:rgba(10,16,36,.8)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#5B8CFF">{{ s.n }}</div><div style="font-size:20px;font-weight:600;margin-top:6px">{{ s.t }}</div><div style="font-size:13px;line-height:1.5;color:#9AA1AE;margin-top:6px">{{ s.d }}</div></div></sc-for>
+      </div>
+    </section>
+    <sc-for list="{{ features }}" as="f" hint-placeholder-count="3">
+      <section data-screen-label="{{ f.label }}" style="border-radius:26px;background:linear-gradient(180deg,#0B0E14,#06080C);border:1px solid rgba(255,255,255,.07);padding:40px 44px 26px;display:flex;flex-direction:column;gap:24px">
+        <div class="tour-detail" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:36px;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.14em;color:#5B8CFF">{{ f.round }}</div>
+            <h2 style="margin:0;font-size:clamp(30px,3.4vw,44px);line-height:1.05;letter-spacing:-.035em;font-weight:600;text-wrap:balance">{{ f.title }}</h2>
+            <p style="margin:0;font-size:16px;line-height:1.65;color:#AEB4C0;text-wrap:pretty">{{ f.lead }}</p>
+            <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+              <sc-for list="{{ f.points }}" as="p"><div style="display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;font-size:14.5px;line-height:1.55;color:#C8CEDA"><span style="width:22px;height:22px;border-radius:7px;background:rgba(47,107,255,.15);color:#8FB0FF;display:grid;place-items:center;font-family:'Geist Mono',monospace;font-size:11px">{{ p.n }}</span><span><b style="color:#F2F4F8;font-weight:600">{{ p.k }}</b> {{ p.v }}</span></div></sc-for>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;margin-top:6px"><div style="width:72px;height:72px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ f.obj }}" play="{{ true }}" hint-size="72px,72px" style="width:72px;height:72px;display:block"></x-import></div><a href="{{ f.doc }}" style="font-size:13.5px">Read the guide →</a></div>
+          </div>
+          <figure style="margin:0;display:flex;flex-direction:column;gap:10px">
+            <div style="border-radius:18px;padding:10px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 80px -40px rgba(47,107,255,.45)"><img loading="lazy" width="1500" height="900" src="{{ f.shot }}" alt="{{ f.caption }}" style="display:block;width:100%;height:auto;border-radius:10px"></div>
+            <figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">{{ f.caption }}</figcaption>
+          </figure>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:.12em;color:#4A5160;padding-top:14px;border-top:1px solid rgba(255,255,255,.05)"><span>OPENDEVV · FEATURES · {{ f.area }}</span><span>{{ f.page }}</span></div>
+      </section>
+    </sc-for>
+    <section data-screen-label="Extras" style="border-radius:26px;background:linear-gradient(180deg,#0A1024,#05070C);border:1px solid rgba(91,140,255,.25);padding:40px 44px 34px;display:flex;flex-direction:column;gap:22px">
+      <div style="display:flex;flex-direction:column;gap:12px;max-width:760px">
+        <div style="font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.14em;color:#5B8CFF">EXTRAS · {{ extrasCount }} TOOLS</div>
+        <h2 style="margin:0;font-size:clamp(30px,3.4vw,44px);line-height:1.05;letter-spacing:-.035em;font-weight:600;text-wrap:balance">Tools for the work around your code</h2>
+        <p style="margin:0;font-size:16px;line-height:1.65;color:#AEB4C0;text-wrap:pretty">Open a tool to compare files, draw a diagram, prepare a review or explore a project. Some actions need a connected model.</p>
+      </div>
+      <div class="tour-library" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px">
+        <sc-for list="{{ extras }}" as="x" hint-placeholder-count="6"><a href="{{ x.href }}" style="text-decoration:none;color:#E6ECF7;padding:16px 16px 14px;border-radius:18px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:9px;transition:border-color .15s,transform .15s" style-hover="border-color:rgba(91,140,255,.6);transform:translateY(-2px)">
+          <div style="display:flex;align-items:center;gap:8px"><span style="font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:{{ x.tagBg }};color:{{ x.tagFg }}">{{ x.group }}</span><span style="margin-left:auto;font-size:12px;color:#5B8CFF">Open →</span></div>
+          <div style="font-size:17px;font-weight:600;letter-spacing:-.01em">{{ x.label }}</div>
+          <div style="font-size:13px;line-height:1.5;color:#AEB4C0">{{ x.blurb }}</div>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:2px"><sc-for list="{{ x.points }}" as="p"><div style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;font-size:12.5px;line-height:1.5;color:#C8CEDA"><span style="color:#5B8CFF">•</span><span>{{ p.text }}</span></div></sc-for></div>
+        </a></sc-for>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  // OpenDevv feature tour: one section per feature, each with what it does, the specifics and a capture from the app.
+  renderVals() {
+    const F = [
+      ['HOME', 'Start with a task', 'Choose where to work, connect a model and describe what you need. Use Plan to explore first or Ask to review each proposed change.', [['Workspace', 'Choose a sandbox, a local folder or a GitHub repository.'], ['Examples', 'Try one of the four starting prompts.'], ['Provider', 'Open the model picker from the header or composer.']], 'assets/shots/01-app.jpg', 'Home with workspace choices and sample prompts', 'bot-orchestrator', 'docs/Commands.dc.html'],
+      ['EXECUTION GRAPH', 'Follow the work step by step', 'The graph puts context, agents and tool calls in the order they ran. A follow-up adds another lane. In this example the planner read two files and proposed three steps.', [['Status', 'See which steps finished and which need your input.'], ['Focus', 'Filter to agents or harness steps.'], ['Approval', 'Read the proposed plan before deciding whether to build.']], 'assets/shots/02-app.jpg', 'Sample plan in AI Coding, waiting for approval', 'bot-builder', 'docs/Agents.dc.html'],
+      ['NODE INSPECTOR', 'See what informed a decision', 'Select a node to inspect its details. The Skills node lists the matches selected for the task. Open the brief or an agent node to see the instructions or tools behind a step.', [['Skills', 'Review names, sources and matched terms.'], ['Brief', 'Compare the enhanced prompt and acceptance checks with your request.'], ['Tools', 'Inspect the calls made during the turn.']], 'assets/shots/03-app.jpg', 'Skills selected for the sample keyboard navigation task', 'bot-skill-scout', 'docs/Skills.dc.html'],
+      ['PROVIDERS', 'Four routes to a model', 'Check whether the operator offers a trial, bring your own API key, use an eligible subscription or connect an inference server. The 18 key providers include Azure OpenAI, Amazon Bedrock, Cloudflare Workers AI and Cerebras.', [['Route map', 'Select a provider to open its card.'], ['Connection test', 'Check the endpoint and model before sharing project data.'], ['Hosted', 'Use one of six engine presets or enter a compatible server URL.']], 'assets/shots/connect-hosted-map.png', 'Hosted model routes in Connect a model', 'u-model-dial', 'Model_integrations.dc.html'],
+      ['3D LIBRARY', 'Browse the 3D library', 'Explore the models and icons by collection, then compare finishes and inspect a single object. The gallery includes assets for product demos, reports and training materials.', [['Collections', 'Choose models, glossy objects or icons.'], ['Search', 'Find an object by name or use.'], ['Interaction', 'Hover to play an animation or click to inspect the object.']], 'assets/shots/05-app.jpg', '3D Assets with team filters and finish options', 'u-skill-card', '3D Assets.dc.html'],
+      ['SKILLS', 'Find skills for your task', 'Search the catalog of 1,756 skills or enter a request to preview the matches. The harness can add up to four selected skills to the task context.', [['Categories', 'Filter by testing, security, frontend and other disciplines.'], ['Ranking', 'Preview which skills match the terms in your request.'], ['Pins', 'Keep a skill available for future runs.']], 'assets/shots/06-app.jpg', 'Skills library with search and category filters', 'bot-skill-scout', 'docs/Skills.dc.html'],
+      ['MEMORY', 'Keep project notes close', 'Record conventions for the workspace. When memory is enabled, OpenDevv can recall relevant notes and details from earlier runs.', [['Notes', 'Add a project rule with Remember.'], ['Review', 'Inspect the notes recalled in the execution graph.'], ['Removal', 'Delete a single note or clear the workspace memory.']], 'assets/shots/07-app.jpg', 'Two sample keyboard accessibility notes in the sandbox', 'u-memory-crystal', 'docs/Memory.dc.html'],
+      ['FISHEYE DOCK', 'Inspect files alongside the graph', 'The dock on the right opens Preview, Files, Changes, Tests, Harness and Terminal. Hover over a tool to enlarge its icon, then select it to open the panel.', [['Changes', 'Select a file to review its diff.'], ['Badges', 'See the number of changed files.'], ['Download', 'Save a copy of the workspace as a ZIP.']], 'assets/shots/08-app.jpg', 'Changes in the sample sandbox, showing the starter files', 'u-diff', 'docs/Sandbox.dc.html'],
+      ['TESTS AND EVALUATION', 'See which checks actually ran', 'Open Tests to review preview checks and recorded test, lint or build commands. The example shows a read-only plan before any checks have run.', [['Counts', 'See passed and failed checks separately.'], ['Output', 'Expand a recorded check to inspect its output.'], ['Evaluation', 'Review scores and findings when a run includes an evaluator.']], 'assets/shots/09-app.jpg', 'Tests before implementation in the sample plan', 'bot-evaluator', 'docs/Agents.dc.html'],
+      ['SETTINGS', 'Choose how the harness works', 'Switch layouts, change the model or decide which context steps run. Configure the evaluation threshold, round limit and step budget for your project.', [['Design', 'Choose the execution graph or the three-column layout.'], ['Harness steps', 'Configure prompt enhancement, skill selection and memory.'], ['Trial', 'Check availability on this installation before connecting.']], 'assets/shots/10-app.jpg', 'Settings for the model, layout and harness', 'u-model-dial', 'docs/Providers.dc.html'],
+    ];
+    // Every Extras tool, grouped as in the OpenDevv menu, with what it actually does today.
+    const TAG = { Context: ['rgba(91,140,255,.16)', '#9DB8FF'], Create: ['rgba(167,139,250,.16)', '#C9B6FF'], Code: ['rgba(95,211,141,.14)', '#8FE3B0'] };
+    const X = [
+      ['Amplify Prompt', 'Context', 'Extras - Amplify Prompt.dc.html', 'Pick files, shape the instructions, copy a structured prompt', ['Smart select ranks the files for the task; @mentions add more', '16 intents and 8 reasoning styles shape the instructions', 'XML, Markdown, JSON, compact or plain, with a token budget', 'Dictation, AI enhance, open in 12 chat apps or send to AI Coding']],
+      ['Workspaces', 'Context', 'Extras - Workspaces.dc.html', 'Every project you opened, with stats', ['Detected frameworks, language mix and size', 'Search and pins; how often each project was used', 'Sample projects and sandboxes reopen in one click']],
+      ['Workflows', 'Context', 'Extras - Workflows.dc.html', 'Saved file sets and prompts you reuse', ['Category filters and a three-step wizard', 'Search over names, prompts and paths; delete with Undo; JSON import and export', 'Apply opens Amplify with files, instructions and styles set']],
+      ['File Compare', 'Context', 'Extras - File Compare.dc.html', 'Text, file and folder diffs with an AI summary', ['Text, dropped files or whole folders, with rename detection', 'Accept or keep each hunk, then download the merged file', 'Syntax colours over word-level highlights, change map, n / p keys', 'AI explain, review, commit message, PR text; .patch, Markdown and HTML reports']],
+      ["What's on Your Mind", 'Create', "Extras - What's on Your Mind.dc.html", 'Turn rough thoughts into a clear message', ['Six formats, tone and audience; eleven fill-in templates and dictation', 'Three versions as cards, refine chips and a change request, versions v1, v2 …', 'Reading statistics, Open in Claude or ChatGPT, send to AI Coding']],
+      ['1 Million Prompts', 'Create', 'Extras - 1 Million Prompts.dc.html', 'A generative library of expert prompts', ['4,725,000 prompts from roles, tasks, stacks and formats', 'Search, filters, #number to open one, Surprise me, shareable links', 'Fill-in fields, AI remix, then save to Prompt Lab']],
+      ['Prompt Lab', 'Create', 'Extras - Prompt Lab.dc.html', 'Your prompts, expert network and framework builder', ['My Prompts: library, favourites, editor and test runs', 'Expert Network of twelve specialists', 'Framework Builder: RTF, CO-STAR, RISEN and five more, filled from one line']],
+      ['Experts Chat', 'Create', 'Extras - Experts Chat.dc.html', 'Chat with specialist AI experts', ['Twelve experts in a scrolling ribbon', 'Streaming answers with project files attached', 'New chat, copy or download per expert']],
+      ['Blueprint AI', 'Create', 'Extras - Blueprint AI.dc.html', 'PRDs, tech specs and architecture from an idea', ['Nine document types in the blue band, MVP to scale-up', 'Complete suite: eight documents in turn, each one given the PRD', 'Reader with a status per document, Stop at any point, .zip download']],
+      ['DocForge AI', 'Create', 'Extras - DocForge AI.dc.html', 'READMEs, API references and guides from code', ['Doc health computed locally in ten languages, with the least documented files', 'Document the weakest files in one click', 'Eight document types, each kept in one Diátaxis kind']],
+      ['CodeWhisper', 'Code', 'Extras - CodeWhisper.dc.html', 'Explain, improve, complete or translate code', ['Pasted code, a dropped file or project files', 'Only the options the action needs (level for Explain, language for Translate)', 'Copy code, download it, or compare it with your code in File Compare']],
+      ['TestPilot AI', 'Code', 'Extras - TestPilot AI.dc.html', 'Pick a module, see what is untested, generate tests that fit your stack', ['Local gap analysis per folder: untested functions, components, hooks and routes, ranked by risk with reasons', 'Detects the runner and test layout (Vitest, Jest, Playwright, pytest, JUnit, go test, xUnit, RSpec, cargo, k6); imports lcov, Istanbul, Cobertura, JaCoCo and Go coverage', '10 test types and 10 specialists; files stream in batches and are checked for assertions, error paths, edge cases and smells', 'Refine, cover what was missed, then download a .zip, write to your folder, add to the sandbox or run in AI Coding']],
+      ['CodeHawk AI', 'Code', 'Extras - CodeHawk AI.dc.html', 'Severity-ranked code review with line references', ['Local checks run first: string-built SQL, secrets, missing alt text', 'Findings ranked by severity with file and line']],
+      ['CodeInsights AI', 'Code', 'Extras - CodeInsights AI.dc.html', 'Pain-point dashboards for frontend and Spring Boot', ['31 dashboards: frontend P1 to P10, Spring Boot P11 to P31', 'Local signals plus a focused model review']],
+      ['Flow IQ', 'Code', 'Extras - Flow IQ.dc.html', 'Schemas, UML, sequences and flows from a sentence or code', ['Schema designer: ER diagram, DDL for PostgreSQL, MySQL, SQLite, SQL Server and Oracle 23ai, plus MongoDB, Prisma and Drizzle', 'Seven templates, .sql import, table editor, design review with one-click fixes, CRUD and Zod types', 'Seven diagram types draw while the answer streams, with versions and Refine', 'Artefacts: TypeScript, Gherkin, runbook, OpenAPI 3.1, dbt SQL, user stories, XState v5']],
+      ['CodeViz AI', 'Code', 'Extras - CodeViz AI.dc.html', 'See how your code fits together', ['Whole-project analysis in the browser: JS / TS, Python, Java, Kotlin, C#, Go, Rust', 'Interactive graph with cycles, hotspots, orphans and instability', 'Call trees, package audit, React state flow and architecture layers', 'Ask questions or trace a flow with real file names']],
+    ];
+    const extras = X.map(([label, group, file, blurb, points]) => ({ key: label, label, group, blurb, href: encodeURI(file).replace(/'/g, '%27'), tagBg: TAG[group][0], tagFg: TAG[group][1], points: points.map((t, i) => ({ key: i, text: t })) }));
+    return {
+      extras,
+      extrasCount: String(extras.length),
+      steps: [['01', 'Ask', 'One line in the composer, in a sandbox, a folder or a repo.'], ['02', 'Enhance', 'Turn the request into a brief with acceptance checks.'], ['03', 'Context', 'Add relevant skills and project notes.'], ['04', 'Build', 'Planner, builder and workers edit files through tools.'], ['05', 'Verify', 'Read the checks and review the diff before sharing changes.']].map(([n, t, d]) => ({ key: n, n, t, d })),
+      features: F.map(([area, title, lead, points, shot, caption, obj, doc], i) => ({ key: i, area, title, lead, shot, caption, obj, doc, label: String(i + 1).padStart(2, '0') + ' ' + area, round: 'ROUND ' + (i + 1) + ' · ' + area, page: String(i + 2).padStart(2, '0'),
+        points: points.map(([k, v], j) => ({ key: j, n: j + 1, k, v })) })),
+    };
+  }
+}
+</script>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0B1220"/><text x="50" y="62" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="34" font-weight="700" fill="#38BDF8">F</text></svg></template>
+</body>
+</html>
