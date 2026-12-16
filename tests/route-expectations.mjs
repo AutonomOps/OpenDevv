@@ -180,4 +180,5 @@ export const expectations = {
   'ExtrasReview.dc.html': reveal('GitHub PR', 'Load PR'),
   'ExtrasStudio.dc.html': reveal(/State management/, /P2 · State management/i),
   'Features.dc.html': featureTour,
+  'Glossy 3D Assets.dc.html': glossyGallery,
 }
