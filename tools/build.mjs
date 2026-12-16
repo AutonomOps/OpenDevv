@@ -92,13 +92,15 @@ await build({
 for (const file of pages) {
   const prefix = relative(dirname(file), '.').split('\\').join('/') || '.'
   const head = ['<link rel="stylesheet" href="' + prefix + '/vendor/fonts.css">']
+  let html = await read(file)
   if (/^OpenDevv(-v0)?\.dc\.html$/.test(file)) {
     head.push('<script src="./__opendevv/bridge.js"></script>', '<script src="./vendor/connection.js"></script>')
+    html = html.replace('</head>', '<link rel="stylesheet" href="./vendor/responsive.css">\n</head>')
   }
-  const html = await read(file)
   if (!/<head>/i.test(html)) throw Error('Missing document head in ' + file)
   await write(file, html.replace(/<head>/i, '<head>\n' + head.join('\n')))
 }
+await copyFile('apps/web/src/responsive.css', join(root, 'vendor/responsive.css'))
 await copyFile('LICENSE', join(root, 'LICENSE.txt'))
 await copyFile('apps/web/src/preview.html', join(root, 'preview.html'))
 await copyFile(join(root, 'OpenDevv.dc.html'), join(root, 'index.html'))

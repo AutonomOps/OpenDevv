@@ -1,0 +1,576 @@
+/*
+ * The app template sets desktop dimensions inline. Keep the overrides below
+ * scoped to the main app, so embedded galleries and standalone pages keep
+ * their own layouts. The app header is always followed by the page viewport.
+ */
+/* Both two-row composers have a rounded focus-within border. Put the
+   keyboard ring on that same outline instead of boxing the text area. */
+[data-screen-label="OpenDevv app"] div:has(> textarea[rows="2"]:focus-visible) {
+  outline: 2px solid var(--e-accent);
+  outline-offset: -1px;
+  & > textarea { box-shadow: none !important; }
+}
+
+@media (max-width: 1080px) {
+  [data-screen-label="OpenDevv app"] {
+    --page-edge: clamp(10px, 3vw, 22px);
+
+    & > nav {
+      overflow-y: auto;
+      scrollbar-width: thin;
+      & > :is(a, button) { flex-shrink: 0 !important; }
+    }
+
+    & > div > header {
+      padding: 0 var(--page-edge) !important;
+      gap: 8px !important;
+      & > h1 {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      & > button { flex-shrink: 0 !important; }
+      & > [title="Switch workspace"],
+      & > [title="Model and provider"] {
+        min-width: 0;
+        max-width: 24vw !important;
+        flex-shrink: 1 !important;
+        & > span:first-child { flex: none; }
+      }
+      & > [title="Switch workspace"] > span:nth-child(2),
+      & > [title="Model and provider"] > span:nth-child(3) { display: none !important; }
+      & > [title="Model and provider"] > span:nth-child(2) {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
+    /* Reserve a spot on the rail for the closed games launcher. Its open
+       state keeps the original bottom-right animation origin. */
+    &:has([data-bb-fab]) > nav { padding-bottom: 80px !important; }
+    & [data-bb-fab][aria-label="Games"] {
+      z-index: 40 !important;
+      left: 6px;
+      right: auto !important;
+      bottom: 8px !important;
+      scale: .75;
+    }
+
+    & > div > header + div > div {
+      padding-inline: var(--page-edge) !important;
+    }
+    & > div > header + div > div:has([data-graph-scroll]) {
+      padding-right: 84px !important;
+    }
+    /* The dock already includes Preview. Keep the send button clear. */
+    & > div:has(> button[aria-label="Preview"]) ~ button:has(> span:empty) {
+      display: none !important;
+    }
+
+    /* Narrow chat can be as small as 300px, even on tablets. Present the
+       widget categories above the independently scrollable result list. */
+    & section[aria-label="Ask Code"] [aria-label="Widget library"] {
+      grid-template-columns: minmax(0, 1fr) !important;
+      grid-template-rows: auto minmax(0, 1fr);
+      height: clamp(245px, 100dvh - 290px, 450px);
+      & > div:first-child {
+        flex-direction: row !important;
+        overflow: auto hidden !important;
+        padding: 8px !important;
+        scrollbar-width: thin;
+        & > div { display: none; }
+        & > button {
+          width: auto !important;
+          flex: none;
+          white-space: nowrap;
+          & > span:nth-child(2) { flex: none !important; }
+        }
+      }
+      & > div:last-child > div:last-child > button { flex-shrink: 0; }
+    }
+
+    /* The hero and composer scroll together on short screens. The examples
+       should never squeeze the heading or the text input out of view. */
+    & > div > header + div > div:has(> div > h2 > button) {
+      overflow-y: auto !important;
+      padding-bottom: max(12px, env(safe-area-inset-bottom)) !important;
+      & > div:first-child {
+        flex: 1 0 auto !important;
+        overflow: visible !important;
+        & > h2 { overflow-wrap: anywhere; }
+      }
+      & > div:nth-child(2) > div:nth-child(2) {
+        & > button:last-child { max-width: 100%; }
+        & > button:last-child > span:last-child {
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      }
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  [data-screen-label="OpenDevv app"] {
+    /* Give the composer the first full-width panel. Metrics can scroll
+       sideways and the graph retains its own pan and zoom controls. */
+    & > div > header + div > div:has([data-graph-scroll]) {
+      overflow-y: auto !important;
+      padding-right: var(--page-edge) !important;
+      bottom: calc(58px + env(safe-area-inset-bottom)) !important;
+      gap: 10px !important;
+      & > div:first-child:not(:has([data-graph-scroll])) {
+        grid-template-columns: repeat(4, minmax(175px, 1fr)) !important;
+        gap: 8px !important;
+        overflow-x: auto;
+        scrollbar-width: thin;
+      }
+      & > div:has([data-graph-scroll]) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-rows: max(460px, calc(100dvh - 320px)) max(360px, 55dvh);
+        flex: none !important;
+        gap: 10px !important;
+        & > div:last-child { grid-row: 1; }
+      }
+    }
+
+    /* Dock panels slide above the tool strip. The preview iframe lives in
+       a sibling window so align it below the panel's 58px title bar. */
+    & > div:has(> button[aria-label="Preview"]) {
+      inset: auto 0 0 !important;
+      transform: none !important;
+      flex-direction: row !important;
+      justify-content: center;
+      gap: clamp(4px, 2vw, 14px) !important;
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom)) !important;
+      border-radius: 16px 16px 0 0 !important;
+      & > button {
+        width: 42px !important;
+        height: 42px !important;
+        transform: none !important;
+        /* The desktop tooltip follows vertical cursor position. Use the
+           native button title on the horizontal strip and keep badges. */
+        & > span[style*="pointer-events: none"] { display: none; }
+      }
+      & + div:has(button[aria-label="Close"]) {
+        inset: 8px 8px calc(64px + env(safe-area-inset-bottom)) !important;
+        width: auto !important;
+        & + div:has(button[title="Minimize"]) {
+          inset: 66px 8px calc(64px + env(safe-area-inset-bottom)) !important;
+          width: auto !important;
+          height: auto !important;
+        }
+      }
+    }
+  }
+}
+
+@media (max-width: 800px) {
+  [data-screen-label="OpenDevv app"] {
+    /* One horizontally scrollable strip keeps every destination reachable
+       without consuming the narrow reading column. */
+    flex-direction: column;
+    & > nav {
+      flex-direction: row !important;
+      flex: none !important;
+      width: auto !important;
+      padding: 6px 8px !important;
+      gap: 4px !important;
+      overflow: auto hidden !important;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+      & > :is(a, button) {
+        width: 42px !important;
+        height: 42px !important;
+        margin: 0 !important;
+      }
+    }
+    &:has([data-bb-fab]) > nav {
+      margin-right: 58px;
+      padding-bottom: 6px !important;
+    }
+    & [data-bb-fab][aria-label="Games"] {
+      top: -4px;
+      left: auto;
+      right: -2px !important;
+      bottom: auto !important;
+      scale: .63;
+    }
+    & > aside {
+      left: 8px !important;
+      top: 8px !important;
+      bottom: 8px !important;
+      max-width: calc(100vw - 32px);
+    }
+    & > aside[aria-label="Extras"] { width: min(360px, calc(100vw - 16px)) !important; }
+
+    & > div:has(> header) {
+      min-height: 0;
+      & > header {
+        height: auto !important;
+        min-height: 54px;
+        padding-block: 8px !important;
+        flex-wrap: wrap;
+        gap: 6px !important;
+        & > h1 { font-size: 18px !important; }
+        & > [title="Model and provider"] { max-width: min(180px, 42vw) !important; }
+      }
+    }
+
+    /* Keep a pair of examples on each row. The model chip repeats the
+       primary header action, so its explanatory text can be condensed. */
+    & > div > header + div > div:has(> div > h2 > button) {
+      & > div:first-child {
+        gap: 8px !important;
+        & > div:first-child {
+          width: clamp(72px, 13dvh, 112px) !important;
+          height: clamp(72px, 13dvh, 112px) !important;
+        }
+        & > h2 { font-size: clamp(22px, 5.9vw, 30px) !important; }
+        & > p { font-size: 13px !important; }
+      }
+      & > div:nth-child(2) {
+        gap: 10px !important;
+        & > div:first-child {
+          grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+          gap: 8px !important;
+          & > button { padding: 10px 12px !important; }
+        }
+        & > div:nth-child(2) {
+          display: grid !important;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          padding: 0 !important;
+          & > span { display: none; }
+          & > button {
+            justify-content: center;
+            height: 34px !important;
+            font-size: 12px !important;
+            gap: 6px !important;
+            padding-inline: 6px !important;
+          }
+          & > button:last-child { font-size: 0 !important; gap: 0 !important; }
+          & > button:last-child > span:first-child { margin-right: 6px; }
+          & > button:last-child > span:nth-child(2) {
+            font-size: 12px;
+            text-overflow: ellipsis;
+            overflow: hidden;
+          }
+          & > button:last-child > span:last-child { display: none; }
+        }
+      }
+    }
+
+    & textarea + div:has(> button[title="Model settings"]) {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px !important;
+      & > div:nth-child(-n+2) {
+        grid-column: 1 / -1;
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        & > button {
+          height: 34px !important;
+          padding-inline: 2px !important;
+          justify-content: center;
+        }
+      }
+      & > div:empty { display: none; }
+      & > button[title="Model settings"] {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        text-align: left;
+      }
+    }
+
+    /* Stack settings controls that otherwise have a desktop minimum width. */
+    & section:has(~ [data-sc-name="BeatBoredomSettings"]),
+    & [data-sc-name="BeatBoredomSettings"] section,
+    & [data-sc-name="BeatBoredomSettings"] ~ :is(section, div) {
+      min-width: 0;
+      max-width: 100% !important;
+      overflow-wrap: anywhere;
+      & div { min-width: 0 !important; }
+      & :is(button, input, pre, code) { max-width: 100%; }
+      & > div, & section > div { flex-wrap: wrap; }
+    }
+  }
+}
+
+@media (max-width: 750px) {
+  [data-screen-label="OpenDevv app"] {
+    /* Both panels need space to remain interactive. The split-width control
+       only applies when the repository graph and chat sit side by side. */
+    & > div > header + div > div:has(> section[aria-label="Ask Code"]) {
+      grid-template-columns: minmax(0, 1fr) !important;
+      grid-template-rows: max(475px, 100% - 58px) max(420px, 65dvh);
+      overflow-y: auto !important;
+      & > section[aria-label="Ask Code"] {
+        grid-row: 1;
+        & > div:first-child > div:first-child { flex-basis: 184px !important; }
+      }
+      & [aria-label="Chat width"] { display: none !important; }
+      & [aria-label="Graph view"] > button {
+        white-space: nowrap;
+        padding-inline: 8px !important;
+      }
+    }
+
+    /* Keep the library artwork beside the heading without letting it
+       consume the input's typing area or constrain the example tasks. */
+    & section:has(input[placeholder^="Describe a task"]) {
+      grid-template-columns: minmax(0, 1fr) !important;
+      padding: 18px !important;
+      & > div:first-child {
+        & > :first-child, & > h2 { padding-right: 80px; }
+        & > h2 { font-size: clamp(23px, 6vw, 29px) !important; }
+        & > label > input { padding-right: 94px !important; }
+        & > div:has(> button) > button {
+          min-height: 32px;
+          height: auto !important;
+        }
+      }
+      & > div:has(canvas) {
+        position: absolute;
+        top: 14px;
+        right: 10px;
+        width: 88px !important;
+        height: 88px !important;
+        pointer-events: none;
+        & div, & canvas {
+          width: 100% !important;
+          height: 100% !important;
+        }
+      }
+    }
+  }
+}
+
+@media (max-width: 570px) {
+  [data-screen-label="OpenDevv app"] {
+    & > div > header {
+      & > [title^="OpenDevv-Graph:"] {
+        width: 36px;
+        justify-content: center;
+        padding: 0 !important;
+        gap: 3px !important;
+        font-size: 0 !important;
+        & > span:last-child { display: none !important; }
+      }
+      & > [title="Switch workspace"] {
+        width: 36px;
+        justify-content: center;
+        padding: 0 !important;
+        & > span:not(:first-child) { display: none !important; }
+      }
+      & > [title="New session"] {
+        width: 36px !important;
+        padding: 0 !important;
+        font-size: 0 !important;
+        gap: 0 !important;
+        justify-content: center;
+      }
+    }
+    /* Indexing adds a graph button. Let the page name absorb the extra
+       width and leave the optional pull-request action room to wrap. */
+    & > div:has(> header) > header:has(> [title^="OpenDevv-Graph:"]) {
+      gap: 4px !important;
+      & > h1 { flex: 1 1 0%; max-width: none; }
+      & > div:empty { display: none; }
+      & > [title="Model and provider"] {
+        padding-inline: 5px !important;
+        gap: 4px !important;
+        max-width: min(150px, 100vw - 238px) !important;
+        & > span:nth-child(2) {
+          white-space: normal;
+          line-height: 1.1;
+        }
+      }
+    }
+    & > div > header + div > div:has([data-sc-name="BeatBoredomSettings"]) {
+      & section {
+        padding: 14px !important;
+        & > div { grid-template-columns: minmax(0, 1fr) !important; }
+      }
+      & section > div:has(> button:only-of-type) > div:first-child { flex-basis: 150px !important; }
+    }
+    & > div:has(input[placeholder^="owner/repo"]) > div {
+      padding: 16px !important;
+      & > div:has(input) { grid-template-columns: minmax(0, 1fr) !important; }
+    }
+    & section:has(input[placeholder="https://example.com/mcp"]) {
+      padding: 16px !important;
+      & > div:first-child { grid-template-columns: minmax(0, 1fr) !important; }
+      & input { min-width: 0 !important; }
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  [data-screen-label="OpenDevv app"] {
+    & > div > header {
+      & > h1 {
+        font-size: 16px !important;
+        margin: 0 !important;
+        max-width: calc(100vw - 274px);
+      }
+      & > [title="Model and provider"] {
+        padding-inline: 8px !important;
+        font-size: 12px !important;
+      }
+    }
+    & > div > header + div > div:has(> div > h2 > button) {
+      & > div:first-child > div:first-child {
+        width: 80px !important;
+        height: 80px !important;
+      }
+      & > div:nth-child(2) > div:first-child > button {
+        padding: 8px 10px !important;
+        & > span:nth-child(2) { -webkit-line-clamp: 1 !important; }
+        @media (max-height: 775px) {
+          & > span:nth-child(2) { display: none !important; }
+        }
+      }
+    }
+  }
+}
+
+@media (max-width: 375px) {
+  [data-screen-label="OpenDevv app"] section[aria-label="Repository graph"] {
+    & > div:has(> [aria-label="Graph view"]) {
+      gap: 6px !important;
+      padding-inline: 10px !important;
+      & > div:first-child { display: none !important; }
+    }
+  }
+  [data-screen-label="OpenDevv app"] > div:has(> header) > header {
+    gap: 4px !important;
+    & > h1 { max-width: calc(100vw - 270px); }
+    & > [title="Model and provider"] {
+      padding-inline: 5px !important;
+      gap: 4px !important;
+      max-width: 120px !important;
+    }
+  }
+}
+
+@media (max-width: 570px) and (max-height: 830px) {
+  [data-screen-label="OpenDevv app"] > div > header + div > div:has(> div > h2 > button) {
+    & > div:first-child > p { display: none; }
+  }
+}
+
+@media (max-width: 570px) and (max-height: 720px) {
+  [data-screen-label="OpenDevv app"] > div > header + div > div:has(> div > h2 > button) {
+    & > div:first-child > div:first-child {
+      width: 54px !important;
+      height: 54px !important;
+    }
+    & > div:nth-child(2) > div:first-child {
+      /* Short screens use a single, horizontally scrollable sample row. */
+      grid-template-columns: repeat(4, minmax(136px, 46%)) !important;
+      overflow-x: auto;
+      scroll-snap-type: x proximity;
+      scrollbar-width: thin;
+      & > button {
+        scroll-snap-align: start;
+        padding: 6px 8px !important;
+        & > span:nth-child(2) { display: none !important; }
+      }
+    }
+  }
+}
+
+/* The provider map uses absolute coordinates with a 480px minimum scene.
+   Scroll that scene independently while the selected provider card stays
+   at the viewport width. Classic mode uses the same responsive cards. */
+@media (max-width: 880px) {
+  [data-cm] {
+    padding: 8px !important;
+    & > [role="dialog"] {
+      height: calc(100dvh - 16px) !important;
+      & > div:first-child {
+        position: relative;
+        padding: 14px !important;
+        gap: 10px !important;
+        & > div:first-child { display: none !important; }
+        & > div:nth-child(2) {
+          flex: 1 1 100% !important;
+          min-width: 0 !important;
+          & > div:first-child {
+            padding-right: 40px;
+            gap: 6px !important;
+          }
+        }
+        & > button[aria-label="Close"] {
+          position: absolute;
+          top: 10px;
+          right: 12px;
+        }
+        & > a { margin-left: auto; }
+      }
+      & > div:last-child { flex-direction: column; }
+    }
+    & nav[aria-label="Routes"] {
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      width: 100% !important;
+      gap: 6px !important;
+      padding: 8px 12px !important;
+      & > div { display: none; }
+      & > button > span {
+        height: 100%;
+        min-height: 38px !important;
+        gap: 6px !important;
+        padding: 6px 8px !important;
+        align-items: center !important;
+        clip-path: none !important;
+        border-radius: 10px !important;
+        & > span:first-child { display: none !important; }
+        & > span:nth-child(2) > span:not(:first-child) { display: none !important; }
+      }
+    }
+    & [data-connect-scroll] {
+      min-height: 0;
+      padding: 12px 12px 20px !important;
+      gap: 14px !important;
+      & > div:has(> div > svg) {
+        overflow-x: auto;
+        & > div:has(> svg) { min-width: 480px; }
+      }
+      & > * { flex-shrink: 0; }
+    }
+  }
+}
+
+@media (max-width: 600px) {
+  [data-cm] {
+    & > [role="dialog"] > div:first-child {
+      padding: 12px !important;
+      gap: 8px !important;
+      & > div:nth-child(2) > div:last-child { display: none; }
+      & > div[aria-label="View"] button {
+        padding-inline: clamp(4px, calc(10vw - 28px), 8px) !important;
+        & > svg { display: none; }
+      }
+      & > a {
+        font-size: 12px !important;
+        padding-inline: clamp(3px, calc(10vw - 29px), 6px) !important;
+        & > svg { display: none; }
+      }
+    }
+    & nav[aria-label="Routes"] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      & > button > span > span:nth-child(2) > span:first-child { font-size: 13px !important; }
+    }
+    & [data-connect-scroll] > div:has(> div > svg) { scrollbar-width: thin; }
+    & div:has(> [data-connect-card]),
+    & [data-connect-card] > div:has(input) { grid-template-columns: minmax(0, 1fr) !important; }
+    & [data-connect-card] {
+      grid-column: auto !important;
+      padding: 14px !important;
+      overflow-wrap: anywhere;
+      & input { min-width: 0; }
+    }
+  }
+}
