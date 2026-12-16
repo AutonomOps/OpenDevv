@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>OpenDevv · Code widgets</title>
+  <link rel="stylesheet" href="design-system/styles.css">
+
+
+  <script src="dist/present.js"></script>
+  <style>
+    html, body { margin: 0; }
+    body { background: #EEF3F8; color: #0F1522; -webkit-font-smoothing: antialiased; }
+    *, *::before, *::after { box-sizing: border-box; }
+    a { color: #2F6FEB; } a:hover { color: #2459C9; }
+    input::placeholder { color: #98A2B3; }
+    @keyframes cw-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0B2A2C"></rect><circle cx="50" cy="50" r="17" fill="#E9C27B"></circle><circle cx="50" cy="50" r="27" fill="none" stroke="#47DCCB" stroke-width="3" stroke-dasharray="4 5"></circle></svg></template>
+<div data-screen-label="Code widgets" style="min-height:100%; background:{{ pageBg }}; color:{{ ink }}; font-family:var(--ga-font-ui); transition:background .4s ease, color .4s ease;">
+  <div style="max-width:1760px; margin:0 auto; padding:clamp(18px, 3vw, 40px) clamp(14px, 2.8vw, 34px) 64px; display:flex; flex-direction:column; gap:20px;">
+    <div style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:18px 28px;">
+      <div style="flex:1 1 560px; min-width:0; display:flex; flex-direction:column; gap:14px;">
+        <span style="align-self:flex-start; height:30px; padding:0 12px; display:inline-flex; align-items:center; gap:8px; border-radius:9px; box-shadow:inset 0 0 0 1px {{ line }}; font:500 12px/1 var(--ga-font-mono); letter-spacing:.12em; text-transform:uppercase; color:{{ mute }};"><span style="width:7px; height:7px; border-radius:50%; background:{{ liveDot }}; box-shadow:0 0 10px {{ liveDot }};"></span>Ask Code · OpenDevv-Graph</span>
+        <h1 style="margin:0; font:400 clamp(40px, 5vw, 72px)/1.02 var(--ga-font-serif); letter-spacing:-0.01em;">A Hundred Widgets For Code</h1>
+        <p style="margin:0; max-width:780px; font:400 17px/1.55 var(--ga-font-ui); color:{{ mute }}; text-wrap:pretty;">Ask Code draws these from the live code graph of the open repository: architecture, tracing, impact, tests, review, security, quality, data, docs and agents. Shown here on the sample repository helios-commerce and its pull request #214, in either skin.</p>
+      </div>
+      <div style="flex:0 1 460px; min-width:0; display:flex; flex-direction:column; gap:10px;">
+        <div role="radiogroup" aria-label="Widget skin" style="align-self:flex-end; display:flex; gap:4px; padding:4px; border-radius:14px; background:{{ segBg }}; box-shadow:inset 0 0 0 1px {{ line }};">
+          <sc-for list="{{ skins }}" as="sk" hint-placeholder-count="2">
+            <button role="radio" aria-checked="{{ sk.on }}" onClick="{{ sk.pick }}" style="height:36px; padding:0 16px; display:flex; align-items:center; gap:8px; border:0; border-radius:10px; cursor:pointer; background:{{ sk.bg }}; color:{{ sk.fg }}; box-shadow:{{ sk.sh }}; font:600 13.5px/1 var(--ga-font-ui); transition:background .2s ease, color .2s ease;">
+              <span style="width:14px; height:14px; border-radius:50%; background:{{ sk.dot }};"></span>{{ sk.label }}
+            </button>
+          </sc-for>
+        </div>
+        <label style="height:46px; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:14px; background:{{ fieldBg }}; box-shadow:inset 0 0 0 1px {{ line }};">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:{{ mute }}; flex:none;"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+          <input value="{{ q }}" onInput="{{ onQ }}" placeholder="Search 100 widgets: impact, callers, coverage…" aria-label="Search code widgets" style="flex:1; min-width:0; border:0; outline:none; background:transparent; font:400 14.5px/1 var(--ga-font-ui); color:{{ ink }};">
+        </label>
+      </div>
+    </div>
+
+    <div style="position:sticky; top:0; z-index:5; margin:0 -6px; padding:8px 6px; display:flex; flex-wrap:wrap; gap:8px; background:{{ stickyBg }}; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);">
+      <sc-for list="{{ chips }}" as="c" hint-placeholder-count="11">
+        <button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="height:38px; padding:0 13px 0 7px; display:flex; align-items:center; gap:8px; border:0; border-radius:999px; cursor:pointer; background:{{ c.bg }}; color:{{ c.fg }}; box-shadow:{{ c.sh }}; font:550 14px/1 var(--ga-font-ui); transition:transform .15s ease, background .15s ease;" style-hover="transform:translateY(-1px)">
+          <span style="width:22px; height:22px; border-radius:50%; flex:none; background:{{ c.dot }}; box-shadow:inset 0 1px 0 rgba(255,255,255,.45);"></span>{{ c.label }}<span style="font:500 12px/1 var(--ga-font-mono); opacity:.6;">{{ c.count }}</span>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font:450 13px/1.4 var(--ga-font-ui); color:{{ mute }};">{{ status }}</div>
+
+    <sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}">
+      <div style="columns:360px; column-gap:16px;">
+        <sc-for list="{{ skel }}" as="k" hint-placeholder-count="9"><span style="display:block; break-inside:avoid; margin-bottom:16px; height:{{ k.h }}; border-radius:22px; background:linear-gradient(100deg, rgba(127,140,160,.10) 20%, rgba(127,140,160,.20) 40%, rgba(127,140,160,.10) 60%); background-size:200% 100%; animation:cw-shimmer 1.4s linear infinite;"></span></sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ hasError }}"><div role="alert" style="padding:14px 16px; border-radius:16px; background:#FEECEC; color:#B42318; font-size:14px;">{{ error }}</div></sc-if>
+
+    <sc-if value="{{ ready }}">
+      <div style="columns:360px; column-gap:16px;">
+        <sc-for list="{{ cards }}" as="it" hint-placeholder-count="9">
+          <article style="break-inside:avoid; margin:0 0 16px; display:flex; flex-direction:column; gap:8px;">
+            <x-import component-from-global-scope="OpenDevvCodeWidget" spec="{{ it.spec }}" skin="{{ skin }}" hint-size="100%,300px"></x-import>
+            <div style="display:flex; align-items:center; gap:8px; min-width:0; padding:0 6px;">
+              <span style="width:8px; height:8px; border-radius:50%; flex:none; background:{{ it.dot }};"></span>
+              <span style="font:600 13.5px/1.25 var(--ga-font-ui); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ it.name }}<span style="font-weight:400; color:{{ mute }};"> · {{ it.catName }}</span></span>
+              <button onClick="{{ it.copy }}" title="Copy the widget id for a ```widget block" style="height:26px; padding:0 9px; border:0; border-radius:8px; cursor:pointer; background:{{ chipBg }}; color:{{ ink }}; font:500 11.5px/1 var(--ga-font-mono);">{{ it.idLabel }}</button>
+              <button onClick="{{ it.open }}" aria-label="Open larger" title="Open larger" style="width:26px; height:26px; border:0; border-radius:8px; cursor:pointer; display:grid; place-items:center; background:{{ chipBg }}; color:{{ ink }};"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path></svg></button>
+            </div>
+          </article>
+        </sc-for>
+      </div>
+      <sc-if value="{{ more }}"><button onClick="{{ onMore }}" style="align-self:center; height:44px; padding:0 22px; border:0; border-radius:14px; cursor:pointer; background:{{ fieldBg }}; color:{{ ink }}; box-shadow:inset 0 0 0 1px {{ line }}; font:550 14px/1 var(--ga-font-ui);">{{ moreLabel }}</button></sc-if>
+      <sc-if value="{{ none }}"><div style="padding:40px 0; text-align:center; font:450 15px/1.5 var(--ga-font-ui); color:{{ mute }};">No widget matches “{{ q }}”.</div></sc-if>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{ hasOpen }}">
+    <div role="dialog" aria-modal="true" aria-label="{{ openName }}" onClick="{{ onClose }}" style="position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:clamp(12px, 3vw, 40px); background:{{ scrim }}; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);">
+      <div onClick="{{ stop }}" style="width:min(920px, 100%); max-height:100%; overflow:auto; display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span style="flex:1; min-width:0; font:600 15px/1.3 var(--ga-font-ui); color:#FFFFFF;">{{ openName }} <span style="font:500 12px/1 var(--ga-font-mono); opacity:.7;">{{ openId }}</span></span>
+          <button onClick="{{ copyBlock }}" style="height:34px; padding:0 12px; border:0; border-radius:10px; cursor:pointer; background:rgba(255,255,255,.14); color:#FFFFFF; font:550 13px/1 var(--ga-font-ui);">{{ blockLabel }}</button>
+          <button onClick="{{ toggleJson }}" style="height:34px; padding:0 12px; border:0; border-radius:10px; cursor:pointer; background:rgba(255,255,255,.14); color:#FFFFFF; font:550 13px/1 var(--ga-font-ui);">{{ jsonLabel }}</button>
+          <button onClick="{{ onClose }}" aria-label="Close" style="width:34px; height:34px; border:0; border-radius:10px; cursor:pointer; display:grid; place-items:center; background:rgba(255,255,255,.14); color:#FFFFFF;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        </div>
+        <x-import component-from-global-scope="OpenDevvCodeWidget" spec="{{ openSpec }}" skin="{{ skin }}" caption="{{ openCat }}" hint-size="100%,420px"></x-import>
+        <sc-if value="{{ showJson }}"><pre style="margin:0; max-height:320px; overflow:auto; padding:14px 16px; border-radius:16px; background:rgba(4,12,16,.85); color:#CFE3E0; font:500 12px/1.55 var(--ga-font-mono); white-space:pre-wrap;">{{ openJson }}</pre></sc-if>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1280,&quot;height&quot;:900},&quot;embedded&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;onReady&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;() =&gt; void&quot;}}">
+// The 10 categories' colour voices (AIMinds voice palette).
+const VOICE = { violet: "#8E6CF6", rose: "#F2557F", azure: "#3F7EF6", sky: "#2FB5E8", lime: "#22B573", magenta: "#EE4FD6", ocean: "#0E9AAE", amber: "#E8920C" };
+const PAGE = 36;
+const SKIN_KEY = "opendevv.cw.skin";
+class Component extends DCLogic {
+  // Design Library tab "Code widgets": the 100 OpenDevv code widgets (src/askcode/widgets), each drawn from the real
+  // graph of the sample repository helios-commerce by window.OpenDevvPresent.codeWidgetGallery() (dist/present.js) and
+  // rendered by OpenDevv's code-widget renderer (window.OpenDevvCodeWidget) in the regular or glossy skin.
+  // Props: embedded (inside the Design Library), onReady (lifts the library's skeleton).
+  state = { data: null, error: "", cat: "all", q: "", limit: PAGE, copied: "", skin: "light", open: "", json: false, blockCopied: false };
+  componentDidMount() {
+    try { const s = localStorage.getItem(SKIN_KEY); if (s === "glossy" || s === "light") this.setState({ skin: s }); } catch (e) { /* storage off */ }
+    this._key = (e) => { if (e.key === "Escape" && this.state.open) this.setState({ open: "", json: false }); };
+    window.addEventListener("keydown", this._key);
+    const t0 = Date.now();
+    const go = () => {
+      const P = window.OpenDevvPresent;
+      if (!P) { if (Date.now() - t0 < 30000) { this._t = setTimeout(go, 50); return; } this.setState({ error: "The OpenDevv runtime (dist/present.js) did not load." }); this.ready(); return; }
+      P.codeWidgetGallery().then((data) => { this.setState({ data }); this.ready(); }, (e) => { this.setState({ error: String((e && e.message) || e) }); this.ready(); });
+    };
+    go();
+  }
+  componentWillUnmount() { clearTimeout(this._t); clearTimeout(this._c); clearTimeout(this._b); window.removeEventListener("keydown", this._key); }
+  ready() { if (!this._r) { this._r = true; if (this.props.onReady) this.props.onReady(); } }
+  copy(text, key) {
+    try { navigator.clipboard.writeText(text); } catch (e) { /* clipboard off */ }
+    if (key === "block") { this.setState({ blockCopied: true }); clearTimeout(this._b); this._b = setTimeout(() => this.setState({ blockCopied: false }), 1600); return; }
+    this.setState({ copied: key });
+    clearTimeout(this._c);
+    this._c = setTimeout(() => this.setState({ copied: "" }), 1600);
+  }
+  setSkin(skin) { this.setState({ skin }); try { localStorage.setItem(SKIN_KEY, skin); } catch (e) { /* storage off */ } }
+  renderVals() {
+    const s = this.state, d = s.data, dark = s.skin === "glossy";
+    const cats = d ? d.categories : [];
+    const q = s.q.trim().toLowerCase();
+    const all = d ? d.items : [];
+    const list = all.filter((x) => (s.cat === "all" || x.cat === s.cat) && (!q || `${x.name} ${x.blurb} ${x.type} ${x.catName} ${x.id}`.toLowerCase().includes(q)));
+    const voiceOf = (cat) => dark ? "#47DCCB" : VOICE[(cats.find((c) => c.id === cat) || {}).voice] || "#3F7EF6";
+    const ink = dark ? "#EAF5F3" : "#0F1522", mute = dark ? "#8DA9A5" : "#5D6778", line = dark ? "rgba(140,240,225,.16)" : "rgba(15,21,34,.10)";
+    const chip = (key, label, count, dot) => {
+      const on = s.cat === key;
+      return { key, label, count: String(count), dot, on: String(on), pick: () => this.setState({ cat: key, limit: PAGE }),
+        bg: on ? (dark ? "#E9C27B" : "#0F1522") : (dark ? "rgba(255,255,255,.05)" : "#FFFFFF"),
+        fg: on ? (dark ? "#1A1405" : "#FFFFFF") : ink,
+        sh: on ? (dark ? "0 0 24px rgba(233,194,123,.35)" : "0 12px 26px -16px rgba(15,21,34,.8)") : `inset 0 0 0 1px ${line}` };
+    };
+    const shown = list.slice(0, s.limit);
+    const drawn = all.filter((x) => x.spec).length;
+    const open = all.find((x) => x.id === s.open);
+    const skinBtn = (key, label, dot) => {
+      const on = s.skin === key;
+      return { key, label, dot, on: String(on), pick: () => this.setSkin(key),
+        bg: on ? (dark ? "rgba(71,220,203,.18)" : "#FFFFFF") : "transparent",
+        fg: on ? ink : mute,
+        sh: on ? (dark ? "inset 0 0 0 1px rgba(71,220,203,.45), 0 0 18px rgba(71,220,203,.18)" : "0 1px 2px rgba(15,21,34,.12), inset 0 0 0 1px rgba(15,21,34,.06)") : "none" };
+    };
+    return {
+      skin: s.skin,
+      pageBg: dark ? "radial-gradient(1100px 620px at 78% -8%, #15484A 0%, rgba(21,72,74,0) 62%), radial-gradient(900px 520px at -6% 104%, #0D3436 0%, rgba(13,52,54,0) 60%), #061416" : "radial-gradient(900px 420px at 100% 0%, rgba(63,126,246,.10), transparent 70%), #F4F7FB",
+      ink, mute, line,
+      segBg: dark ? "rgba(255,255,255,.04)" : "rgba(15,21,34,.04)",
+      fieldBg: dark ? "rgba(255,255,255,.05)" : "#FFFFFF",
+      chipBg: dark ? "rgba(255,255,255,.08)" : "#EEF2F8",
+      stickyBg: dark ? "rgba(6,20,22,.72)" : "rgba(244,247,251,.82)",
+      scrim: dark ? "rgba(2,10,12,.72)" : "rgba(8,14,28,.55)",
+      skins: [skinBtn("light", "Regular", "radial-gradient(circle at 35% 30%, #FFFFFF, #8CB6FF 55%, #2F6FEB)"), skinBtn("glossy", "Glossy", "radial-gradient(circle at 35% 30%, #FFFFFF, #E9C27B 45%, #8A6420)")],
+      q: s.q,
+      onQ: (e) => this.setState({ q: e.target.value, limit: PAGE }),
+      chips: [chip("all", "All", all.length || 100, dark ? "radial-gradient(circle at 35% 30%, #FFFFFF, #47DCCB 50%, #0B6F66)" : "radial-gradient(circle at 30% 30%, #8CB6FF, #1F4FE0)"), ...cats.map((c) => chip(c.id, c.name, c.count, `radial-gradient(circle at 30% 30%, #FFFFFF 0%, ${dark ? "#47DCCB" : VOICE[c.voice] || "#3F7EF6"} 60%)`))],
+      loading: !d && !s.error,
+      ready: !!d,
+      hasError: !!s.error,
+      error: s.error,
+      skel: Array.from({ length: 9 }, (_, i) => ({ key: i, h: `${260 + ((i * 97) % 180)}px` })),
+      liveDot: d ? (dark ? "#47DCCB" : "#22B573") : "#E8920C",
+      status: d ? `${d.repo}: ${d.stats} · pull request #214 with ${d.findings || 9} review findings · ${drawn} of ${all.length} widgets drawn` : s.error ? "Not loaded" : "Indexing the sample repository…",
+      cards: shown.map((x) => ({ key: x.id, name: x.name, catName: x.catName, spec: x.spec, dot: voiceOf(x.cat), idLabel: s.copied === x.id ? "Copied" : x.id.split(".").pop(), copy: () => this.copy(x.id, x.id), open: () => this.setState({ open: x.id, json: false }) })),
+      more: list.length > shown.length,
+      moreLabel: `Show all ${list.length}`,
+      onMore: () => this.setState({ limit: 1000 }),
+      none: !!d && !list.length,
+      hasOpen: !!open,
+      openName: open ? open.name : "",
+      openId: open ? open.id : "",
+      openCat: open ? `${open.catName} · ${open.type}` : "",
+      openSpec: open ? open.spec : null,
+      openJson: open ? JSON.stringify(open.spec, null, 2) : "",
+      showJson: !!open && s.json,
+      jsonLabel: s.json ? "Hide data" : "Show data",
+      toggleJson: () => this.setState({ json: !s.json }),
+      blockLabel: s.blockCopied ? "Copied" : "Copy ```widget block",
+      copyBlock: () => open && this.copy("```widget\n" + JSON.stringify({ id: open.id }) + "\n```", "block"),
+      onClose: () => this.setState({ open: "", json: false }),
+      stop: (e) => e.stopPropagation(),
+    };
+  }
+}
+</script>
+</body>
+</html>
