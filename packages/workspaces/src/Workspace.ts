@@ -1,0 +1,270 @@
+/**
+ * OpenDevv-v0/workspace/Workspace.ts
+ *
+ * The single interface every workspace kind implements: scan, list, read, write, remove, track changes against a
+ * baseline, snapshot and restore. The source object decides where bytes live (IndexedDB, disk, GitHub).
+ */
+import { diffStats } from './diff';
+import { kv } from './kv';
+import { MAX_FILE, normPath, skipPath } from './paths';
+
+/* ================================================================ Workspace */
+/**
+ * A Workspace keeps three maps so every kind of source can be diffed, checkpointed and undone the same way:
+ *   paths – every file known in the source (path -> size)
+ *   base  – original content of files that have been loaded
+ *   cur   – content written during this workspace's life (null = deleted)
+ * Sources implement: scan(), load(path), and optionally save(path, text) / remove(path) for live disk writes.
+ */
+export class Workspace {
+  declare id: any;
+  declare kind: any;
+  declare name: any;
+  declare source: any;
+  declare meta: Record<string, any>;
+  declare paths: Map<any, any>;
+  declare base: Map<any, any>;
+  declare cur: Map<any, any>;
+  declare listeners: Set<any>;
+  /** GitHub client attached by openGitHub() for GitHub workspaces. */
+  declare gh?: any;
+
+  constructor({ id, kind, name, source, meta = {} }: any) {
+    this.id = id || 'ws_' + Math.random().toString(36).slice(2, 9);
+    this.kind = kind;
+    this.name = name;
+    this.source = source;
+    this.meta = meta;
+    this.paths = new Map();
+    this.base = new Map();
+    this.cur = new Map();
+    this.listeners = new Set();
+  }
+  on(fn?: any) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+  emit(change?: any) {
+    this.listeners.forEach((fn) => {
+      try {
+        fn(change);
+      } catch (e) {
+        console.error(e);
+      }
+    });
+  }
+
+  get live() {
+    return !!(this.source && this.source.save);
+  } // writes reach disk immediately
+  get readOnlySource() {
+    return this.kind === 'local' && !this.live;
+  }
+
+  async scan() {
+    this.paths = new Map();
+    const entries = await this.source.scan();
+    for (const e of entries) if (!skipPath(e.path)) this.paths.set(e.path, e.size || 0);
+    this.emit({ type: 'scan' });
+    return this.paths.size;
+  }
+  list() {
+    const all = new Map(this.paths);
+    for (const [p, v] of this.cur) {
+      if (v === null) all.delete(p);
+      else all.set(p, v.length);
+    }
+    return [...all.entries()].map(([path, size]: any) => ({ path, size })).sort((a, b) => a.path.localeCompare(b.path));
+  }
+  has(p?: any) {
+    p = normPath(p);
+    return this.cur.has(p) ? this.cur.get(p) !== null : this.paths.has(p);
+  }
+  /**
+   * Reads a file. `fresh` (the read_file tool) first checks a live folder for edits made outside OpenDevv to files
+   * OpenDevv has not changed, so the agent works from what is on disk. Internal reads (the "before" of a write) stay
+   * on the version OpenDevv last saw: if the disk moved on since, the write is refused as a conflict instead of
+   * silently overwriting someone else's edit (optimistic concurrency, see localfs.ts).
+   */
+  async read(p?: any, { fresh = false }: { fresh?: boolean } = {}) {
+    p = normPath(p);
+    if (this.cur.has(p)) {
+      const v = this.cur.get(p);
+      if (v === null) throw new Error(`File not found: ${p} (deleted)`);
+      return v;
+    }
+    if (this.base.has(p)) {
+      if (fresh && this.live && this.source.changedOnDisk && (await this.source.changedOnDisk(p).catch(() => false))) {
+        const fresh = await this.source.load(p);
+        this.base.set(p, fresh);
+        this.paths.set(p, fresh.length);
+        this.emit({ type: 'disk', path: p });
+        return fresh;
+      }
+      return this.base.get(p);
+    }
+    if (!this.paths.has(p)) throw new Error(`File not found: ${p}`);
+    if (this.paths.get(p) > MAX_FILE)
+      throw new Error(`${p} is ${(this.paths.get(p) / 1024).toFixed(0)} KB, too large to read into context`);
+    const text = await this.source.load(p);
+    this.base.set(p, text);
+    return text;
+  }
+  async original(p?: any) {
+    // content before this workspace's edits, or null for new files
+    p = normPath(p);
+    if (this.base.has(p)) return this.base.get(p);
+    if (!this.paths.has(p)) return null;
+    try {
+      const t = await this.source.load(p);
+      this.base.set(p, t);
+      return t;
+    } catch {
+      return null;
+    }
+  }
+  async write(p?: any, text?: any) {
+    p = normPath(p);
+    if (!p) throw new Error('Empty path');
+    if (this.paths.has(p) && !this.base.has(p)) await this.original(p);
+    const t = String(text);
+    // Live folders: disk first. A refused or failed write leaves the workspace exactly as it was, so the changes list
+    // never shows an edit that is not on disk.
+    if (this.live) await this.toDisk(p, () => this.source.save(p, t));
+    this.cur.set(p, t);
+    this.emit({ type: 'write', path: p });
+    await this.persist();
+  }
+  async remove(p?: any) {
+    p = normPath(p);
+    if (!this.has(p)) throw new Error(`File not found: ${p}`);
+    if (this.paths.has(p) && !this.base.has(p)) await this.original(p);
+    if (this.live && this.source.remove) await this.toDisk(p, () => this.source.remove(p));
+    if (this.paths.has(p)) this.cur.set(p, null);
+    else this.cur.delete(p);
+    this.emit({ type: 'delete', path: p });
+    await this.persist();
+  }
+  /**
+   * Runs a disk operation of a live source. A ConflictError (the file changed outside OpenDevv) makes the disk version
+   * what OpenDevv sees from now on; an AccessLostError is announced so the app can offer Reconnect. Both are rethrown
+   * so the agent's tool call reports them.
+   */
+  async toDisk(p: string, op: () => Promise<unknown>) {
+    try {
+      await op();
+    } catch (e: any) {
+      if (e && e.name === 'ConflictError') this.acceptDisk(p, e.disk);
+      if (e && e.name === 'AccessLostError') {
+        this.meta.accessLost = true;
+        this.emit({ type: 'access-lost', path: p, message: e.message });
+      }
+      throw e;
+    }
+  }
+  /**
+   * The disk wins after a conflict. A file OpenDevv never changed takes the disk version as its new baseline (the
+   * user's own edit is not an OpenDevv change); a file OpenDevv changed shows the disk version as its current text.
+   */
+  acceptDisk(p: string, disk: string | null) {
+    if (disk == null) {
+      if (this.cur.has(p) || this.base.has(p)) this.cur.set(p, null);
+      this.paths.delete(p);
+    } else if (!this.cur.has(p)) {
+      this.base.set(p, disk);
+      this.paths.set(p, disk.length);
+    } else this.cur.set(p, disk);
+    this.emit({ type: 'disk', path: p });
+  }
+  /** Changes relative to the source: [{path, status, before, after, stats}] */
+  changes() {
+    const out = [];
+    for (const [path, after] of this.cur) {
+      const before = this.base.has(path) ? this.base.get(path) : null;
+      if (after === null) out.push({ path, status: 'deleted', before, after: null });
+      else if (before === null && !this.paths.has(path)) out.push({ path, status: 'added', before: null, after });
+      else if (before !== after) out.push({ path, status: 'modified', before, after });
+    }
+    return out.map((c) => ({ ...c, stats: diffStats(c.before, c.after) })).sort((a, b) => a.path.localeCompare(b.path));
+  }
+  snapshot() {
+    return new Map(this.cur);
+  }
+  /**
+   * Roll back to a checkpoint; for live folders the disk is rewritten too. Files that changed outside OpenDevv since
+   * are not overwritten: they keep the disk version and are returned in `skipped` (with the reason).
+   */
+  async restore(snap?: any): Promise<{ skipped: { path: string; reason: string }[] }> {
+    const touched = new Set([...this.cur.keys(), ...snap.keys()]);
+    const skipped: { path: string; reason: string }[] = [];
+    const conflicts = new Map<string, string | null>();
+    for (const p of touched) {
+      const want = snap.has(p) ? snap.get(p) : this.base.has(p) ? this.base.get(p) : undefined;
+      const now = this.cur.has(p) ? this.cur.get(p) : this.base.has(p) ? this.base.get(p) : undefined;
+      if (want === now) continue;
+      if (!this.live) continue;
+      try {
+        if (want === null || want === undefined) {
+          if (this.source.remove) await this.source.remove(p);
+        } else await this.source.save(p, want);
+      } catch (e: any) {
+        skipped.push({ path: p, reason: (e && e.message) || String(e) });
+        if (e && e.name === 'ConflictError') conflicts.set(p, e.disk);
+      }
+    }
+    const next = new Map(snap);
+    // A path whose disk write failed keeps what is really on disk.
+    for (const s of skipped) if (!conflicts.has(s.path)) {
+      if (this.cur.has(s.path)) next.set(s.path, this.cur.get(s.path));
+      else next.delete(s.path);
+    }
+    this.cur = next;
+    for (const [p, disk] of conflicts) this.acceptDisk(p, disk);
+    this.emit({ type: 'restore' });
+    await this.persist();
+    return { skipped };
+  }
+  /** Mark everything current as the new baseline (after a GitHub commit or a disk export). */
+  commitBaseline() {
+    for (const [p, v] of this.cur) {
+      if (v === null) {
+        this.paths.delete(p);
+        this.base.delete(p);
+      } else {
+        this.paths.set(p, v.length);
+        this.base.set(p, v);
+      }
+    }
+    this.cur = new Map();
+    this.emit({ type: 'baseline' });
+    return this.persist();
+  }
+  async persist() {
+    if (this.kind !== 'cloud') return;
+    await kv.set('ws:' + this.id, {
+      id: this.id,
+      kind: this.kind,
+      name: this.name,
+      meta: this.meta,
+      files: Object.fromEntries(
+        this.list().map((f) => [f.path, this.cur.has(f.path) ? this.cur.get(f.path) : (this.base.get(f.path) ?? '')]),
+      ),
+    });
+  }
+  describe() {
+    const files = this.list();
+    const k = ({
+      cloud: 'Cloud sandbox',
+      local: this.live ? 'Local folder' : 'Local folder (read-only import)',
+      github: 'GitHub repository',
+    } as any)[this.kind];
+    return {
+      kind: this.kind,
+      kindLabel: k,
+      name: this.name,
+      fileCount: files.length,
+      changeCount: this.changes().length,
+      meta: this.meta,
+    };
+  }
+}
