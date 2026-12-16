@@ -32,6 +32,7 @@ const contracts: Contract[] = [
   { id: 'azure', auth: 'bearer', base: 'https://dev-team.openai.azure.com/openai/v1', model: 'engineering-deployment', source: 'input', endpoint: 'configured' },
   { id: 'bedrock', auth: 'bearer', base: 'https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1', model: 'openai.gpt-oss-20b-1:0', source: 'input' },
   { id: 'cloudflare', auth: 'bearer', base: 'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1', model: '@cf/meta/llama-3.1-8b-instruct', source: 'input', endpoint: 'configured' },
+  { id: 'cerebras', auth: 'bearer', base: 'https://api.cerebras.ai/v1', model: 'llama-3.3-70b', source: 'input' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
