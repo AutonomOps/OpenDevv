@@ -27,4 +27,6 @@ export const cases: WidgetCase[] = [
   ['trace.path-confidence', 'gauge', 'reports full confidence for the two extracted edges', d => assert.deepEqual([d.value, d.display, d.label], [100, '100%', '2 hops · weakest hop'])],
   ['trace.neighbour-tags', 'donut', 'separates extracted links from inferred links', d => assert.deepEqual(d.items, [{ label: 'EXTRACTED', value: 6 }, { label: 'INFERRED', value: 2 }])],
   ['trace.entry-points', 'table', 'recognizes the six step order creation flow', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'createOrderHandler' && r[2] === '6 steps'))],
+
+  ['impact.blast-stats', 'stats', 'distinguishes direct and indirect payment impact', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['2', '2', '0', 'MEDIUM'])],
 ]
