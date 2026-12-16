@@ -29,4 +29,5 @@ export const cases: WidgetCase[] = [
   ['trace.entry-points', 'table', 'recognizes the six step order creation flow', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'createOrderHandler' && r[2] === '6 steps'))],
 
   ['impact.blast-stats', 'stats', 'distinguishes direct and indirect payment impact', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['2', '2', '0', 'MEDIUM'])],
+  ['impact.blast-rings', 'rings', 'preserves the three depth values', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [6, 12, 12])],
 ]
