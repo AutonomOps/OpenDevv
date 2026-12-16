@@ -81,4 +81,5 @@ export const cases: WidgetCase[] = [
   ['prs.pr-checklist', 'checklist', 'leaves missing test and documentation changes unchecked', d => assert.deepEqual(d.items.slice(0, 2), [{ text: 'Tests added or updated', done: false }, { text: 'Docs updated', done: false }])],
   ['prs.pr-tests', 'progress', 'shows zero directly reached changed symbols', d => assert.deepEqual([d.value, d.target], [0, 6])],
   ['prs.pr-flow', 'flow', 'stops the merge step after a failing review', d => assert.deepEqual(d.nodes.at(-1), { label: 'Merge', note: 'blocked' })],
+  ['prs.pr-risk-split', 'versus', 'recommends three areas for a high risk change', d => assert.deepEqual([d.a.points[0], d.b.name, d.verdict.startsWith('Split')], ['Risk HIGH', '3 areas', true])],
 ]
