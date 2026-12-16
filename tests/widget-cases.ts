@@ -96,4 +96,5 @@ export const cases: WidgetCase[] = [
 
   ['docs.rationale', 'callout', 'retains the reason for charge idempotency', d => assert.match(d.items.find((x: { k: string }) => x.k === 'WHY').t, /idempotency key is the order id/)],
   ['docs.todos', 'board', 'groups partial refunds under FIXME', d => assert.deepEqual(d.columns.find((c: { title: string }) => c.title === 'FIXME').cards, [{ title: 'partial refunds are not supported yet', tag: 'payments.ts:24' }])],
+  ['docs.doc-coverage', 'progress', 'measures documentation against exported symbols', d => assert.deepEqual([d.value, d.target], [57, 67])],
 ]
