@@ -193,4 +193,5 @@ export const expectations = {
   'Theme Gallery.dc.html': reveal(/^Systems/, 'Glass & light', 'tab'),
   'assets/3d/300_glossy_objects_lab.dc.html': reveal(/^Structures/, 'Array blocks', 'radio'),
   'assets/3d/3d_objects_gallery.dc.html': search('Search objects', 'Rocket', 'Rocket'),
+  'docs/Agents.dc.html': guide('Solo, Harness and Swarm', 'Planner', 'Modes'),
 }
