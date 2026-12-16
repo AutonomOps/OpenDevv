@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict'
+
+// The shell, navigation and article headings often repeat the same phrases.
+// Scope each check to the control or panel that owns the behavior under test.
+const visible = locator => locator.waitFor({ state: 'visible' })
+const heading = (page, name) => visible(page.getByRole('heading', { name, exact: true }).first())
+const control = (page, name, role = 'button') => page.getByRole(role, { name, exact: true }).first()
+const text = (page, label) => page.getByText(label, { exact: true }).first()
+
+function reveal(name, result, role = 'button') {
+  return async page => {
+    const target = text(page, result)
+    assert.ok(!await target.isVisible(), 'Already open before selecting ' + name)
+    await control(page, name, role).click()
+    await visible(target)
+  }
+}
+
+function compose(title, field, value) {
+  return async page => {
+    await heading(page, title)
+    const input = page.getByLabel(field, { exact: true })
+    await input.fill(value)
+    await input.blur()
+    assert.equal(await input.inputValue(), value, 'Draft was lost after leaving ' + field)
+  }
+}
+
+// A result already in the unfiltered gallery cannot establish that typing
+// works. Exclude it first, then bring it back with a real search term.
+function search(field, query, result) {
+  return async page => {
+    const input = page.getByLabel(field, { exact: true })
+    const item = text(page, result)
+    await input.fill('no-match-a8dc2f')
+    await item.waitFor({ state: 'hidden' })
+    await input.fill(query)
+    await visible(item)
+    assert.equal(await input.inputValue(), query)
+  }
+}
+
+function guide(title, step, next) {
+  return async page => {
+    const article = page.getByRole('article')
+    await heading(article, title)
+    const button = article.getByRole('button').filter({ has: page.getByText(step, { exact: true }) })
+    await button.click()
+    await visible(article.getByText(/pinned, click again to replay/))
+    await button.click()
+    await visible(article.getByText(/click a step · replaying/))
+    await visible(article.locator('a[href="' + next + '.dc.html"]').filter({ hasText: /^Next:/ }))
+    assert.ok((await article.locator('pre').innerText()).trim(), 'Missing code example for ' + title)
+  }
+}
+
+async function screenshots(page, count) {
+  const images = page.locator('figure img')
+  assert.equal(await images.count(), count, 'Unexpected number of documentation figures')
+  for (const image of await images.all()) {
+    await image.scrollIntoViewIfNeeded()
+    await image.evaluate(img => img.decode())
+    assert.ok((await image.getAttribute('alt'))?.trim(), 'Screenshot needs a description')
+  }
+}
+
+async function modelGuide(page) {
+  await heading(page, 'Four routes to a model')
+  const tabs = page.getByRole('tab')
+  assert.equal(await tabs.count(), 4)
+  for (const [index, key] of ['test', 'key', 'sub', 'hosted'].entries()) {
+    await tabs.nth(index).click()
+    await page.waitForURL(url => url.hash === '#' + key)
+    const panel = page.getByRole('tabpanel')
+    assert.equal(await panel.getAttribute('aria-labelledby'), await tabs.nth(index).getAttribute('id'))
+    if (key === 'test') await heading(panel, 'Check trial availability')
+    if (key === 'key') {
+      for (const name of ['Azure OpenAI', 'Amazon Bedrock', 'Cloudflare Workers AI', 'Cerebras']) {
+        await visible(text(panel, name))
+      }
+    }
+    await screenshots(page, [2, 3, 3, 5][index])
+  }
+  await tabs.last().press('ArrowRight')
+  await page.waitForURL(url => url.hash === '#test')
+  assert.equal(await tabs.first().getAttribute('aria-selected'), 'true')
+}
+
+async function featureTour(page) {
+  await heading(page, 'Follow a task from prompt to review')
+  await visible(page.locator('a[href="Model_integrations.dc.html"]'))
+  await screenshots(page, 10)
+}
+
+async function overview(page) {
+  await heading(page, 'How the harness works')
+  const links = await page.locator('main a[href]').evaluateAll(nodes => nodes.map(a => a.pathname))
+  const topics = Object.keys(expectations).filter(name => name.startsWith('docs/') &&
+    !['docs/Docs.dc.html', 'docs/DocPage.dc.html'].includes(name))
+  assert.deepEqual(links.sort(), topics.map(name => '/' + name).sort(), 'Guide cards and topics differ')
+}
+
+async function suggestions(page) {
+  // Suggestions are intentionally delayed until a task has run for six seconds.
+  await control(page, 'Not now').click({ timeout: 12000 })
+  await control(page, 'Show games').click()
+  await visible(control(page, 'Suggest another game'))
+}
+
+async function launcher(page) {
+  await control(page, 'Games').click()
+  await control(page, 'Open all games').click()
+  await visible(text(page, 'Play while OpenDevv works'))
+}
+
+async function glossyGallery(page) {
+  await heading(page, 'Glossy 3D assets')
+  await visible(text(page, 'Hub sphere'))
+  await visible(text(page, 'Route sphere'))
+  await page.locator('canvas').first().hover()
+}
+
+async function landing(page) {
+  for (const [name, href] of [['Features', 'Features.dc.html'], ['Docs', 'docs/Docs.dc.html']]) {
+    const link = control(page, name, 'link')
+    await visible(link)
+    assert.equal(await link.getAttribute('href'), href)
+  }
+}
+
+async function modelPicker(page) {
+  await visible(text(page, 'Connect a model'))
+  await visible(control(page, 'Route map'))
+  await visible(control(page, 'Classic'))
+  await visible(control(page, 'Close'))
+}
+
+async function folderPicker(page) {
+  for (const name of ['Sample project', 'Pick a folder', 'OpenDevv sandbox']) {
+    await visible(control(page, name))
+  }
+}
+
+// Every standalone entry, including components that also run inside a parent,
+// gets its own assertion. Keep keys equal to the build manifest's relative paths.
+export const expectations = {
+  '3D Assets.dc.html': search('Search 3D assets', 'Laptop', 'Laptop'),
+}
