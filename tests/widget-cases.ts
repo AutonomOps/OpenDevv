@@ -11,4 +11,5 @@ export const cases: WidgetCase[] = [
   ['arch.layers', 'pyramid', 'orders the layers from the interface to storage', d => assert.deepEqual(d.levels.map((x: { label: string }) => x.label), ['Interface', 'Application', 'Domain', 'Data'])],
   ['arch.cohesion', 'ranking', 'ranks cohesion on a ten point scale', d => assert.deepEqual(d.items.map((x: { score: number }) => x.score), [10, 10, 9, 8.4, 7.9, 7.8])],
   ['arch.kinds', 'donut', 'counts routes separately from functions', d => assert.deepEqual(d.items.slice(0, 2), [{ label: 'Function', value: 48 }, { label: 'Route', value: 8 }])],
+  ['arch.languages', 'donut', 'distinguishes TypeScript from TSX', d => assert.deepEqual(d.items, [{ label: '.ts', value: 28 }, { label: '.tsx', value: 5 }])],
 ]
