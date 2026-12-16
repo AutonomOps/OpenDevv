@@ -107,3 +107,8 @@ test('a pull request review cannot be forwarded to another destination', async (
   checkGitHub('POST')
   assert.equal(calls[0].url.pathname, '/repos/team/project/pulls/8/reviews')
 })
+
+test('FAQ generation protects authenticated issue reads', async () => {
+  await issuesContext(repo, token)
+  checkGitHub('GET')
+})
