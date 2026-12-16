@@ -48,4 +48,16 @@ export const games = [
       await stat('Flips', 2)
     },
   },
+  {
+    id: 'lights-out', label: 'Lights Out',
+    async play({ board, stat }) {
+      await stat('Lights on', 4)
+      const middle = board.locator('[data-i="4"]')
+      await middle.click()
+      await stat('Lights on', 5)
+      await middle.click()
+      await stat('Moves', 2)
+      await stat('Lights on', 4)
+    },
+  },
 ]
