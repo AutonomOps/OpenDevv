@@ -65,13 +65,47 @@ export interface PrData {
   commits: number;
 }
 
-export async function loadPr(ref: PrRef, token: string): Promise<PrData> {
+const commitId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
+
+/** Shared by comparison and graph readers. Resolve aliases before starting parallel file requests. */
+export async function pinRevision(owner: string, repo: string, revision: string, token: string): Promise<string> {
+  if (commitId(revision)) return revision;
+  if (!revision || /^\.+$/.test(revision)) throw new Error('Choose a GitHub revision.');
+  const commit = await api(`/repos/${owner}/${repo}/commits/${encodeURIComponent(revision)}?per_page=1`, token);
+  if (!commitId(commit?.sha)) throw new Error('GitHub could not resolve the requested commit.');
+  return commit.sha;
+}
+
+/** The files endpoint follows a PR number. Detect a force-push or base update during pagination. */
+export async function pullSnapshot(ref: PrRef, token: string) {
   const base = `/repos/${ref.owner}/${ref.repo}/pulls/${ref.number}`;
-  const [pr, files] = await Promise.all([api(base, token), api(`${base}/files?per_page=100`, token)]);
+  const pr = await api(base, token);
+  const count = pr?.changed_files;
+  if (!commitId(pr?.head?.sha) || !commitId(pr?.base?.sha) || !Number.isSafeInteger(count) || count < 0 || count > 3000) {
+    throw new Error('GitHub cannot provide a complete pull request. Try a smaller change.');
+  }
+  const files: any[] = [];
+  for (let page = 1; files.length < count; page++) {
+    const batch = await api(`${base}/files?per_page=100&page=${page}`, token);
+    if (!Array.isArray(batch) || batch.length !== Math.min(count - files.length, 100) || batch.some(f => !f?.filename)) {
+      throw new Error('GitHub returned an incomplete pull request. Reload the change.');
+    }
+    files.push(...batch);
+  }
+  const current = await api(base, token);
+  if (current?.head?.sha !== pr.head.sha || current?.base?.sha !== pr.base.sha
+    || current.changed_files !== count || new Set(files.map(f => f.filename)).size !== count) {
+    throw new Error('The pull request changed while loading. Reload before reviewing.');
+  }
+  return { pr, files };
+}
+
+export async function loadPr(ref: PrRef, token: string): Promise<PrData> {
+  const { pr, files } = await pullSnapshot(ref, token);
   return {
     ref, title: pr.title || '', body: pr.body || '', author: pr.user ? pr.user.login : '', state: pr.merged_at ? 'merged' : pr.state,
     base: pr.base ? pr.base.ref : '', head: pr.head ? pr.head.ref : '', headSha: pr.head ? pr.head.sha : '', url: pr.html_url,
-    additions: pr.additions || 0, deletions: pr.deletions || 0, files: Array.isArray(files) ? files : [], commits: pr.commits || 0,
+    additions: pr.additions || 0, deletions: pr.deletions || 0, files, commits: pr.commits || 0,
   };
 }
 

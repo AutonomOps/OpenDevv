@@ -26,6 +26,7 @@ import { dataFlow } from '../../../graph/src/dataflow';
 import { contractBreaks, contractsOf, loadRegistry, repoKey } from '../../../graph/src/contracts';
 import { langOf } from '../../../graph/src/parse';
 import type { DFile, Finding, Severity } from './diff';
+import { pinRevision } from './github';
 
 /** The old text of a changed file, rebuilt from its new text and the diff's hunks (null for added files). */
 export function beforeOf(f: DFile, after: string | null): string | null {
@@ -86,11 +87,15 @@ function memoryWorkspace(id: string, name: string, files: { path: string; text: 
  * `want` replaces the default file filter (Amplify Prompt loads every text file, not only code and docs).
  */
 export async function loadCommitFiles(owner: string, repo: string, sha: string, token: string, cap = 450, want?: (path: string) => boolean): Promise<{ files: { path: string; text: string }[]; truncated: boolean }> {
+  sha = await pinRevision(owner, repo, sha, token);
   const headers: Record<string, string> = { accept: 'application/vnd.github+json', ...(token ? { authorization: 'Bearer ' + token } : {}) };
   const tr = await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/${sha}?recursive=1`, { redirect: token ? 'error' : 'follow', headers });
   if (!tr.ok) throw new Error(tr.status === 404 ? 'GitHub returned 404 for the repository tree: for a private repository add a token with Contents: read.' : `GitHub tree request failed (${tr.status}).`);
   const tree = await tr.json();
-  const wanted = (tree.tree || []).filter((t: any) => t.type === 'blob' && (t.size || 0) < 300_000 && (want ? want(t.path) : CODE.test(t.path) || DOCS.test(t.path) || MANIFEST.test(t.path)) && !/(^|\/)(node_modules|dist|build|vendor|\.git)\//.test(t.path));
+  if (tree?.truncated !== false || !Array.isArray(tree.tree)) throw new Error('GitHub returned an incomplete repository tree.');
+  const wanted = tree.tree.filter((t: any) => t.type === 'blob' && (t.mode === '100644' || t.mode === '100755')
+    && t.size < 300_000 && (want ? want(t.path) : CODE.test(t.path) || DOCS.test(t.path) || MANIFEST.test(t.path))
+    && !/(^|\/)(node_modules|dist|build|vendor|\.git)\//.test(t.path));
   const pick = wanted.slice(0, cap);
   const out: { path: string; text: string }[] = [];
   let i = 0;
@@ -107,7 +112,7 @@ export async function loadCommitFiles(owner: string, repo: string, sha: string, 
     }
   };
   await Promise.all(Array.from({ length: 8 }, worker));
-  return { files: out, truncated: wanted.length > pick.length || !!tree.truncated };
+  return { files: out, truncated: wanted.length > out.length };
 }
 
 /** The new side of a diff, as partial files (pasted diffs carry no full files). */
@@ -244,7 +249,7 @@ export async function runGraphLane(o: {
   if (crossRepo.length)
     add({ file: [...diffPaths][0] || '', line: 1, severity: 'major', category: 'graph: cross-repo', title: `${crossRepo.length} file${crossRepo.length > 1 ? 's' : ''} in other repositories import changed exports`, body: crossRepo.slice(0, 8).map((c) => `- ${c.repo}: \`${c.file}\` uses ${c.names.join(', ')}`).join('\n') });
   const notChecked = ['Tests were not run: test reach is a static estimate from imports and calls.', 'No formal proof of behaviour.'];
-  if (o.partial) notChecked.push('Only the new side of the diff was available, so callers outside the changed files are not known.');
+  if (o.partial) notChecked.push('Some repository files were unavailable. The graph may omit callers and tests.');
   const unknown = o.files.filter((f) => CODE.test(f.path) && langOf(f.path) === 'other').map((f) => f.path);
   if (unknown.length) notChecked.push(`No parser for ${unknown.slice(0, 4).join(', ')}.`);
   if (g.stats.skipped) notChecked.push(`${g.stats.skipped} files were skipped (binary or over 400 KB).`);

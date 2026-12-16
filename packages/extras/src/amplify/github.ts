@@ -41,10 +41,11 @@ export async function loadGitHubProject(input: string, token = ''): Promise<XPro
     if (!res.ok) throw new Error(`GitHub answered ${res.status}.`);
     ref = (await res.json()).default_branch || 'main';
   }
-  // Every text file (binaries and lock files stay out), so HTML, CSS, SQL and config load too.
-  const { files, truncated } = await loadCommitFiles(r.owner, r.repo, ref, token, 600, (p) => !BINARY.test(p) && !/(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(p));
   const prefix = r.path ? r.path + '/' : '';
-  const kept = files.filter((f) => !prefix || f.path.startsWith(prefix)).map((f) => toFile(prefix ? f.path.slice(prefix.length) : f.path, f.text));
+  // Filter the selected folder before the file cap. An unrelated directory must never fill its budget.
+  const { files, truncated } = await loadCommitFiles(r.owner, r.repo, ref, token, 600, (p) =>
+    p.startsWith(prefix) && !BINARY.test(p) && !/(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(p));
+  const kept = files.map((f) => toFile(f.path.slice(prefix.length), f.text));
   if (!kept.length) throw new Error(prefix ? `No readable files under ${r.path} on ${ref}.` : `No readable files on ${ref}.`);
   return { name: `${r.owner}/${r.repo}${r.path ? '/' + r.path : ''}@${ref}`, kind: 'files', files: sortFiles(kept), skipped: truncated ? 1 : 0 };
 }

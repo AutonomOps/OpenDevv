@@ -19,6 +19,8 @@ import { downloadBlob } from '../exporters';
 import { zipBytes } from '../zip';
 import { COMPARE_HANDOFF_KEY } from '../compare/controller';
 import type { StudioFile } from './types';
+import { openGitHub, shipToGitHub } from '../../../workspaces/src/github';
+import { normPath } from '../../../workspaces/src/paths';
 
 const read = <T>(k: string, d: T): T => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : (v as T); } catch { return d; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked */ } };
@@ -276,20 +278,25 @@ export function downloadFiles(files: { path: string; data: Uint8Array }[], zipNa
 
 /* ───────────── GitHub pull request ───────────── */
 
-/** Commits `files` to a new branch of `repo` ("owner/name") and opens a pull request. Returns its URL. */
+/** A confirmed branch is durable even when GitHub cannot confirm a pull request. */
+export class DocsPrPending extends Error {
+  constructor(message: string, readonly compareUrl: string) { super(message); }
+}
+
+/** Commit the entire document set before publishing its branch, preserving existing file modes. */
 export async function openDocsPr(o: { repo: string; token: string; title: string; body: string; files: { path: string; text: string }[] }): Promise<string> {
-  const api = (p: string, init: RequestInit = {}) => fetch('https://api.github.com/repos/' + o.repo + p, { ...init, redirect: 'error', headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + o.token, 'Content-Type': 'application/json', ...(init.headers || {}) } }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(`GitHub ${r.status}: ${(j && j.message) || r.statusText}`); return j; });
-  const repo = await api('');
-  const base = repo.default_branch;
-  const ref = await api('/git/ref/heads/' + encodeURIComponent(base));
-  const branch = 'opendevv/docs-' + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
-  await api('/git/refs', { method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + branch, sha: ref.object.sha }) });
-  const b64 = (s: string) => { const b = new TextEncoder().encode(s); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(bin); };
-  for (const f of o.files) {
-    let sha: string | undefined;
-    try { sha = (await api('/contents/' + f.path.split('/').map(encodeURIComponent).join('/') + '?ref=' + branch)).sha; } catch { sha = undefined; }
-    await api('/contents/' + f.path.split('/').map(encodeURIComponent).join('/'), { method: 'PUT', body: JSON.stringify({ message: `docs: ${f.path}`, content: b64(f.text), branch, ...(sha ? { sha } : {}) }) });
+  if (!/^[\w.-]+\/[\w.-]+$/.test(o.repo) || !o.token) throw new Error('Enter owner/repo and a GitHub token.');
+  const files = new Map<string, string>();
+  for (const { path, text } of o.files) {
+    if (!path || normPath(path) !== path || files.has(path)) throw new Error('Invalid or duplicate document path.');
+    files.set(path, text);
   }
-  const pr = await api('/pulls', { method: 'POST', body: JSON.stringify({ title: o.title, head: branch, base, body: o.body }) });
-  return pr.html_url;
+  const [owner, repo] = o.repo.split('/');
+  const ws = await openGitHub({ owner, repo, token: o.token });
+  for (const [path, text] of files) await ws.write(path, text);
+  const result = await shipToGitHub(ws, {
+    branch: 'opendevv/docs-' + crypto.randomUUID(), message: o.title, prTitle: o.title, prBody: o.body,
+  });
+  if (result.prError) throw new DocsPrPending(result.prError, result.compareUrl);
+  return result.url;
 }

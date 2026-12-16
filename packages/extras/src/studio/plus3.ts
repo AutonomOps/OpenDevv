@@ -35,7 +35,7 @@ interface P3 {
   facts: boolean;
   snapshot: W.SuiteSnapshot | null; snapChecked: boolean;
   secInstr: Record<number, string>; secBusy: number; comment: Record<number, string>;
-  repo: string; token: string; prUrl: string; issuesRepo: string;
+  repo: string; token: string; prUrl: string; pendingPr?: string; issuesRepo: string;
   lang: string; showDocumented: boolean; threshold: number; collapsed: boolean; preview: string;
   patches: D.Patch[]; batch: { path: string; status: string }[];
   drift: ReturnType<typeof D.endpointDrift> | null; examples: { checked: number; issues: D.ExampleIssue[] } | null;
@@ -193,13 +193,24 @@ export function studioPlus3(c: StudioController, prev: Record<string, AnyObj> = 
     p3HasTestPlan: /test/i.test(docLabel) || /##\s*(test|qa)/i.test(text), onP3TestPilot: () => W.toTestPilot(text, docLabel),
     onP3Svg: () => run('Diagrams', async () => { const f = await W.diagramFiles(reader(), false, base); if (!f.length) return 'No rendered diagram in this document'; W.downloadFiles(f, base + '-diagrams.zip'); return `${f.length} SVG diagram${f.length === 1 ? '' : 's'} saved`; }),
     onP3Png: () => run('Diagrams', async () => { const f = await W.diagramFiles(reader(), true, base); if (!f.length) return 'No rendered diagram in this document'; W.downloadFiles(f, base + '-diagrams.zip'); return `${f.length} PNG diagram${f.length === 1 ? '' : 's'} saved`; }),
-    p3Repo: s.repo, onP3Repo: (e: Ev) => { s.repo = e.target.value.trim(); ch(); }, p3Token: s.token, onP3Token: (e: Ev) => { s.token = e.target.value.trim(); ch(); },
+    p3Repo: s.repo, onP3Repo: (e: Ev) => { s.repo = e.target.value.trim(); s.prUrl = ''; s.pendingPr = undefined; ch(); }, p3Token: s.token, onP3Token: (e: Ev) => { s.token = e.target.value.trim(); ch(); },
     p3PrUrl: s.prUrl, p3HasPr: !!s.prUrl,
     onP3Pr: () => run('Pull request', async () => {
       if (!/^[\w.-]+\/[\w.-]+$/.test(s.repo) || !s.token) return 'Enter owner/repo and a token with contents and pull-request write access';
       const docs = suite.docs.filter((d) => d.text.trim());
       const out = docs.length ? docs.map((d, i) => ({ path: `docs/${isBlue ? 'blueprint' : 'docforge'}/${String(i + 1).padStart(2, '0')}-${d.id}.md`, text: `# ${d.label}\n\n${d.text.trim()}\n` })) : [{ path: `docs/${base}.md`, text: text.trim() + '\n' }];
-      s.prUrl = await W.openDocsPr({ repo: s.repo, token: s.token, title: `docs: ${docLabel}`, body: `Written with OpenDevv ${isBlue ? 'Blueprint' : 'DocForge'} AI.\n\n${out.map((f) => '- ' + f.path).join('\n')}`, files: out });
+      const request = JSON.stringify([s.repo, out]);
+      if (s.pendingPr === request) return 'The branch is already published. Follow the pull request link to finish on GitHub.';
+      s.prUrl = '';
+      s.pendingPr = undefined;
+      try {
+        s.prUrl = await W.openDocsPr({ repo: s.repo, token: s.token, title: `docs: ${docLabel}`, body: `Written with OpenDevv ${isBlue ? 'Blueprint' : 'DocForge'} AI.\n\n${out.map((f) => '- ' + f.path).join('\n')}`, files: out });
+      } catch (error) {
+        if (!(error instanceof W.DocsPrPending)) throw error;
+        s.prUrl = error.compareUrl;
+        s.pendingPr = request;
+        return error.message;
+      }
       return 'Pull request opened';
     }),
     p3Project: project && project.name ? project.name : '', p3HasProject: !!(project && project.name),
