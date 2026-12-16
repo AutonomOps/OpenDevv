@@ -359,7 +359,10 @@ export function check(g: CodeGraph): ToolResult<{ cycles: string[][]; orphans: s
 /* ───────────── route_map ───────────── */
 
 const routeKey = (p: string): string[] => p.replace(/\{[^}]+\}|\[[^\]]+\]|:[\w]+/g, '*').split('/').filter(Boolean);
-const segEq = (a: string[], b: string[]): boolean => a.length === b.length && a.every((s, i) => s === b[i] || s === '*' || b[i] === '*');
+// A variable in a request can fill a route parameter, but cannot prove a
+// literal segment. Otherwise /api/orders/:id also matches /orders after
+// removing the two leading segments.
+const segEq = (a: string[], b: string[]): boolean => a.length === b.length && a.every((s, i) => s === b[i] || s === '*');
 /** Route path (a) vs requested URL (b). Routers are often mounted under a prefix (app.use('/api', router)), so the URL
  *  may carry up to two extra leading segments ("/api/orders/:id" requests the router's "/orders/:id"). */
 const routeMatch = (a: string[], b: string[]): boolean => {

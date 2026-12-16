@@ -13,6 +13,7 @@ test('route consumers match complete segments through at most two mount prefixes
     ['deep.ts', "fetch('/internal/api/v1/accounts/7/profile')"],
     ['other.ts', "fetch('/api/v1/accounts/7/profiles')"],
     ['partial.ts', "fetch('/api/v1/subaccounts/7/profile')"],
+    ['unknown.ts', "apiGet('/api/v1/accounts/7/' + tab)"],
     ['short.ts', "fetch('/api/accounts/profile')"],
     ['nested.ts', "fetch('/api/v1/accounts/7/profile/photos')"],
   ])
@@ -42,4 +43,28 @@ test('route consumers match complete segments through at most two mount prefixes
   files.set('versioned.ts', original)
   await graph.refresh(ws, ['versioned.ts'])
   assert.deepEqual(consumers(), matches)
+})
+
+test('a dynamic item identifier cannot stand in for a collection route', async t => {
+  const files = new Map([
+    ['routes.ts', "router.get('/orders/:id', getOrder)\nrouter.post('/orders', createOrder)"],
+    ['history.ts', "apiGet('/api/orders/' + id)"],
+    ['detail.ts', "fetch('/api/v1/orders/' + id)"],
+    ['lookup.ts', "axios.get('/api/orders/' + id)"],
+    ['create.ts', "apiPost('/api/v1/orders', data)"],
+    ['query.ts', "fetch('/api/orders?filter=' + filter, { method: 'POST' })"],
+  ])
+  const ws = {
+    id: 'orders', name: 'Orders', kind: 'local',
+    list: () => Array.from(files, ([path, source]) => ({ path, size: source.length })),
+    has: (path: string) => files.has(path),
+    read: async (path: string) => files.get(path)!,
+  }
+  setKvBackend({ async get() {}, async set() {} })
+  t.after(() => setKvBackend(null))
+  const graph = new CodeGraph(ws.id, ws.name, ws.kind)
+  await graph.index(ws)
+  const consumers = Object.fromEntries(routeMap(graph).data.routes.map(r => [r.name, r.consumers.sort()]))
+  assert.deepEqual(consumers['GET /orders/:id'], ['detail.ts', 'history.ts', 'lookup.ts'])
+  assert.deepEqual(consumers['POST /orders'], ['create.ts', 'query.ts'])
 })

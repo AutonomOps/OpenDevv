@@ -328,14 +328,18 @@ export function parseJs(path: string, src: string): LangFacts {
   if (apiPage) f.routes.push({ method: 'ALL', path: '/api/' + apiPage[2].replace(/(^|\/)index$/, ''), line: 1, handler: f.defaultName || '' });
 
   /* URLs this file requests */
-  for (const m of src.matchAll(/\b(?:fetch|axios(?:\s*\.\s*(?:get|post|put|patch|delete))?|\$\s*\.\s*(?:get|post|ajax)|ky(?:\s*\.\s*(?:get|post|put|delete))?)\s*\(\s*['"`]([^'"`]*\/[^'"`]*)['"`]/g))
-    if (real(m.index ?? 0)) f.urls.push({ path: normUrl(m[1]), line: L(m.index ?? 0) });
+  const requestPath = (literal: string, plus?: string) =>
+    plus && literal.endsWith('/') && !/[?#]/.test(literal)
+      ? normUrl(literal).replace(/\/+$/, '') + '/:param'
+      : normUrl(literal);
+  for (const m of src.matchAll(/\b(?:fetch|axios(?:\s*\.\s*(?:get|post|put|patch|delete))?|\$\s*\.\s*(?:get|post|ajax)|ky(?:\s*\.\s*(?:get|post|put|delete))?)\s*\(\s*['"`]([^'"`]*\/[^'"`]*)['"`]\s*(\+)?/g))
+    if (real(m.index ?? 0)) f.urls.push({ path: requestPath(m[1], m[2]), line: L(m.index ?? 0) });
   // API helpers called with a path literal: apiGet('/api/orders/' + id), http.post('/v1/x'), client.request('/a').
   // A concatenated tail becomes one :param segment.
   for (const m of src.matchAll(/\b([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)?)\s*\(\s*['"`](\/[^'"`\s]*)['"`]\s*(\+)?/g)) {
     if (!real(m.index ?? 0) || !/(fetch|api|http|request|client|axios|ky|get|post|put|patch|delete|load|send)/i.test(m[1]) || /^(fetch|axios|ky)$/.test(m[1])) continue;
     if (/\.(get|post|put|patch|delete|all|use|options|head)$/i.test(m[1].replace(/\s/g, '')) && /^(app|router|server|api|routes?|fastify|r)\./.test(m[1].replace(/\s/g, ''))) continue; // a route definition, not a request
-    const p = m[3] && m[2].endsWith('/') ? normUrl(m[2]).replace(/\/+$/, '') + '/:param' : normUrl(m[2]);
+    const p = requestPath(m[2], m[3]);
     if (!f.urls.some((u) => u.path === p && u.line === L(m.index ?? 0))) f.urls.push({ path: p, line: L(m.index ?? 0) });
   }
 

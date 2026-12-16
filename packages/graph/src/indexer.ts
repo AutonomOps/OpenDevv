@@ -29,7 +29,8 @@ export interface WorkspaceLike {
 
 export const MAX_FILES = 4000;
 export const MAX_BYTES = 400 * 1024;
-const CACHE_V = 4;
+// Version 5 keeps concatenated URL parameters in request facts.
+const CACHE_V = 5;
 
 export type GraphEvent = { type: 'progress' | 'ready' | 'error' | 'lit' | 'dropped' };
 
