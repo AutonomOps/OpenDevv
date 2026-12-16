@@ -23,6 +23,34 @@
     *{box-sizing:border-box} a{color:#1F55E0;text-decoration:none} a:hover{text-decoration:underline}
     @keyframes doc-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
     @keyframes doc-dash{to{stroke-dashoffset:-16}}
+    @media (max-width: 800px) {
+      [data-screen-label="OpenDevv docs"] {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-rows: auto 1fr;
+        overflow-wrap: anywhere;
+      }
+      aside {
+        height: auto !important;
+        padding: 10px !important;
+        flex-direction: row !important;
+        align-items: center;
+        z-index: 1;
+        border-bottom: 1px solid #e6e9ef;
+      }
+      aside a { flex: none; white-space: nowrap; }
+      aside a:first-child { padding-bottom: 0 !important; }
+      aside a:nth-last-child(2) { margin-top: 0 !important; padding: 0 12px; }
+      main { padding: 22px 14px 48px !important; }
+      main h1 { font-size: clamp(28px, 7vw, 38px) !important; }
+      article > div { grid-template-columns: minmax(0, 1fr) !important; }
+      article > div:first-child > div:first-child { padding: 18px !important; }
+      article > div:first-child > div:last-child { min-height: min(70vw, 360px) !important; }
+      article > section > div:first-child { flex-wrap: wrap; }
+      article > section > div:last-child { scrollbar-width: thin; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      main a, main path { animation: none !important; }
+    }
   </style>
 </helmet>
 <div data-screen-label="OpenDevv docs" style="min-height:100vh;display:grid;grid-template-columns:260px minmax(0,1fr)">
@@ -114,7 +142,11 @@ class Component extends DCLogic {
   componentWillUnmount() { clearInterval(this.timer); clearInterval(this.poll); window.removeEventListener('hashchange', this.onHash); }
   renderVals() {
     const D = window.OPENDEVV_DOCS; if (!D) return { nav: [], cards: [], isIndex: false, isTopic: false, flow: [], facts: [], sections: [], t: {} };
-    const id = this.props.topic || (location.hash || '').slice(1) || 'index';
+    // Deep links from the app can select a topic on the overview route.
+    // Keep standalone guide pages anchored to their own topic.
+    const target = location.hash.slice(1) || new URLSearchParams(location.search).get('topic');
+    const id = this.props.topic === 'index' && D.order.includes(target)
+      ? target : this.props.topic || 'index';
     const order = D.order; const href = (k) => D.topics[k].file + '.dc.html'; const num = (k) => String(order.indexOf(k) + 1).padStart(2, '0');
     const nav = [{ key: 'index', href: 'Docs.dc.html', title: 'Overview', num: '··', fg: id === 'index' ? '#1F55E0' : '#4A5465', bg: id === 'index' ? '#EAF1FF' : 'transparent', weight: id === 'index' ? 600 : 400 }]
       .concat(order.map((k) => ({ key: k, href: href(k), title: D.topics[k].title, num: num(k), fg: id === k ? '#1F55E0' : '#4A5465', bg: id === k ? '#EAF1FF' : 'transparent', weight: id === k ? 600 : 400 })));
