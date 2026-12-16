@@ -47,6 +47,7 @@ const examples: Example[] = [
   ['hh', 'cpp', 'distinguishes local headers from system headers', '#include "cart.hh"\n#include <vector>', f => assert.deepEqual(f.imports.map(i => i.spec), ['./cart.hh', 'vector'])],
   ['hpp', 'cpp', 'owns inline struct methods', 'struct Store {\n  void close() { release(); }\n};', f => assert.equal(symbol(f, 'Store.close').kind, 'Method')],
   ['hxx', 'cpp', 'indexes a union as a composite type', 'union Value { int n; char c; };', f => assert.equal(symbol(f, 'Value').kind, 'Class')],
+  ['ino', 'cpp', 'keeps Arduino setup and loop calls separate', 'void setup() { pinMode(1, OUTPUT); }\nvoid loop() { tick(); }', f => assert.deepEqual(symbol(f, 'loop').calls.map(c => c.name), ['tick'])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
