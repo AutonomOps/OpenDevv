@@ -63,6 +63,7 @@ const examples: Example[] = [
   ['htm', 'other', 'legacy web page', '<body onload="boot()">'],
   ['html', 'other', 'inline scripts in static markup', '<script>function local() {}</script>'],
   ['css', 'other', 'custom property references', 'a { color: var(--ink) }'],
+  ['scss', 'other', 'Sass mixins', '@mixin button() { padding: 0; }'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
