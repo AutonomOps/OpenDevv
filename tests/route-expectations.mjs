@@ -154,4 +154,5 @@ export const expectations = {
   'Chat Visuals Kitchensink.dc.html': search('Search visuals', 'recipe', 'Recipe steps'),
   'Code Widgets.dc.html': search('Search code widgets', 'impact', 'Changing PaymentService.charge'),
   'ConnectModel.dc.html': modelPicker,
+  'Design Library.dc.html': reveal(/^Charts/, 'Correlation', 'tab'),
 }
