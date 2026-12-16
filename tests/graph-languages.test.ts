@@ -66,6 +66,7 @@ const examples: Example[] = [
   ['scss', 'other', 'Sass mixins', '@mixin button() { padding: 0; }'],
   ['sass', 'other', 'indented Sass', '=button()\n  padding: 0'],
   ['less', 'other', 'Less mixins', '.button() { padding: 0; }'],
+  ['md', 'other', 'fenced JavaScript examples', '~~~js\nfunction example() {}\n~~~'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
