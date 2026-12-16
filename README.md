@@ -6,7 +6,7 @@
 
 [![Watch the 40-second OpenDevv walkthrough. A checkout fix passes its first test, then review catches a negative cart total.](docs/tour/watch.gif)](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)
 
-**[Watch in 1080p](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)** · [Interactive tour on your local server](http://127.0.0.1:3001/tour/) · [Offline player](docs/tour/index.html)
+**[Download the 1080p MP4](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)** · [Interactive tour on your local server](http://127.0.0.1:3001/tour/) · [Offline player source](docs/tour/index.html)
 
 `00:00` Coding harness & model setup　 `00:20` Graph & Ask Code　 `00:30` CodeHawk AI
 
@@ -56,7 +56,7 @@ Choose **Connect a model** in the workspace to [see the available routes](docs/t
 | Route | What to bring |
 | --- | --- |
 | API key | A key from a supported provider and the model ID you want to use |
-| Subscription | A supported coding plan or a signed-in local CLI for desktop-only connections |
+| Subscription | A supported coding plan or a signed-in CLI through Electron or the paired companion |
 | Hosted | Your own inference server, such as Ollama or an OpenAI-compatible endpoint |
 | Trial | An operator must [configure and fund the service](apps/trial/README.md) first |
 
