@@ -116,10 +116,11 @@ export const games = [
       assert.ok(count > 0)
       await page.keyboard.press('ArrowLeft')
       await board.getByText(/press an arrow key to start/i).waitFor({ state: 'hidden' })
-      await page.waitForFunction(initial => {
-        const text = document.querySelector('[data-bb-host]').innerText
-        return Number(text.match(/(\d+) tokens left/)?.[1]) < initial
-      }, count)
+      // A software GPU can spend seconds per frame. Wait for the visible
+      // counter to change without reading the entire board on each frame.
+      await remaining.filter({ hasNotText: new RegExp('^' + count + ' ') })
+        .waitFor({ timeout: process.env.CI ? 120_000 : 30_000 })
+      assert.ok(parseInt(await remaining.innerText(), 10) < count)
     },
   },
   {
