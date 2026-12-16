@@ -1,0 +1,79 @@
+/* ==========================================================================
+   Vigil Lantern · motion
+   Glide for things that arrive, spring for things you touch, linear only for loops.
+   Every animation is disabled by prefers-reduced-motion or [data-motion="reduced"].
+   ========================================================================== */
+:root {
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);     /* arrivals, panels, tabs, liquids */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* toggles, badges, checks, counters */
+  --ease-snap: cubic-bezier(0.2, 0, 0, 1);          /* hover / press feedback */
+  --ease-inout: cubic-bezier(0.65, 0, 0.35, 1);     /* ambient breathing, theme reveal */
+
+  --dur-press: 90ms;
+  --dur-hover: 160ms;
+  --dur-ui: 240ms;
+  --dur-panel: 380ms;
+  --dur-chart: 600ms;
+  --dur-liquid: 1100ms;
+  --dur-reveal: 680ms;
+  --dur-ambient: 42s;
+  --stagger: 45ms;
+}
+
+/* Registered so liquid levels and rings can transition smoothly. */
+@property --level { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+@keyframes vg-rise { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes vg-rise-blur { from { opacity: 0; transform: translateY(16px) scale(0.985); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes vg-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vg-pop { from { opacity: 0; transform: scale(0.94) translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes vg-drawer { from { opacity: 0; transform: translateX(48px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes vg-toast { from { opacity: 0; transform: translateY(18px) scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes vg-slide-r { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
+@keyframes vg-slide-l { from { opacity: 0; transform: translateX(-22px); } to { opacity: 1; transform: none; } }
+@keyframes vg-shimmer { to { background-position: -200% 0; } }
+@keyframes vg-text-shimmer { to { background-position: -200% center; } }
+@keyframes vg-spin { to { transform: rotate(360deg); } }
+@keyframes vg-ping { 0% { transform: scale(1); opacity: 0.75; } 80%, 100% { transform: scale(2.8); opacity: 0; } }
+@keyframes vg-breathe { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+@keyframes vg-twinkle { 0%, 100% { transform: scale(1) rotate(0deg); } 45% { transform: scale(0.8) rotate(14deg); } 60% { transform: scale(1.08) rotate(-4deg); } }
+@keyframes vg-drift-a { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(5vw, 4vh, 0) scale(1.1); } 100% { transform: translate3d(-4vw, 1vh, 0) scale(0.95); } }
+@keyframes vg-drift-b { 0% { transform: translate3d(0, 0, 0) scale(1.05); } 50% { transform: translate3d(-6vw, -3vh, 0) scale(0.92); } 100% { transform: translate3d(3vw, 5vh, 0) scale(1.12); } }
+@keyframes vg-surface { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(1.5px) scaleY(0.78); } }
+@keyframes vg-bubble { 0% { transform: translateY(0) scale(0.5); opacity: 0; } 15% { opacity: 0.85; } 100% { transform: translateY(-70px) scale(1); opacity: 0; } }
+@keyframes vg-dash { to { stroke-dashoffset: -24; } }
+@keyframes vg-orb-pulse { 0% { box-shadow: 0 0 0 0 var(--accent-glow); } 70% { box-shadow: 0 0 0 14px rgba(0, 0, 0, 0); } 100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); } }
+@keyframes vg-warn-pulse { 0% { box-shadow: 0 0 0 0 var(--tile-glow-warn); } 70% { box-shadow: 0 0 0 12px rgba(0, 0, 0, 0); } 100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); } }
+@keyframes vg-sheen { from { transform: translateX(-130%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+@keyframes vg-caret { 50% { opacity: 0; } }
+@keyframes vg-typing { 0%, 60%, 100% { transform: translateY(0); opacity: 0.35; } 30% { transform: translateY(-4px); opacity: 1; } }
+@keyframes vg-check { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes vg-stripes { to { background-position: 28px 0; } }
+@keyframes vg-orbit { to { transform: rotate(360deg); } }
+@keyframes vg-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes vg-count { 0% { transform: scale(0.3); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+@keyframes vg-orb-spin { to { transform: rotate(360deg); } }
+@keyframes vg-orb-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+@keyframes vg-mic { 0% { transform: scale(1); opacity: 0.55; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes vg-flash { 0% { box-shadow: 0 0 0 0 var(--accent-glow); } 100% { box-shadow: 0 0 0 18px rgba(0, 0, 0, 0); } }
+
+/* Motion utilities */
+.vg-enter { animation: vg-rise-blur var(--dur-panel) var(--ease-glide) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.vg-stagger > * { animation: vg-rise var(--dur-panel) var(--ease-glide) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+.vg-float { animation: vg-float 6s var(--ease-inout) infinite; }
+.vg-spin { animation: vg-spin 0.9s linear infinite; }
+.vg-breathe { animation: vg-breathe 2.4s var(--ease-inout) infinite; }
+
+/* Theme switch: circular reveal driven by the View Transitions API (see lib/theme.js). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}
+[data-motion="reduced"] *, [data-motion="reduced"] *::before, [data-motion="reduced"] *::after {
+  animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important;
+}
+[data-ambient="off"] .atmo__fog { animation: none !important; }
