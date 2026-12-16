@@ -62,4 +62,5 @@ export const cases: WidgetCase[] = [
   ['tests.risk-untested', 'matrix', 'separates untested query from tested transaction', d => assert.deepEqual(d.items.slice(0, 2), [{ label: 'query', x: 0.2, y: 0.95 }, { label: 'transaction', x: 0.8, y: 0.625 }])],
 
   ['review.change-stats', 'stats', 'summarizes the changed files, lines, symbols and risk', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['3', '+19', '6', 'HIGH'])],
+  ['review.severity', 'donut', 'groups the nine findings by severity', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [2, 2, 3, 2])],
 ]
