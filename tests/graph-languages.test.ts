@@ -22,6 +22,7 @@ const examples: Example[] = [
   ['mjsx', 'js', 'identifies a component with a null render', 'export function Empty() { return null }', f => assert.equal(symbol(f, 'Empty').kind, 'Component')],
   ['mts', 'js', 'tracks type-only imports under aliases', "import type { Row as Record } from './schema'", f => assert.deepEqual(f.imports[0].names, [{ name: 'Row', alias: 'Record' }])],
   ['mtsx', 'js', 'associates nested components with a typed view', 'export function Panel(title: string) { return <UI.Title text={title}/> }', f => assert.deepEqual(symbol(f, 'Panel').renders, ['UI.Title'])],
+  ['cjs', 'js', 'marks named CommonJS exports', 'function start() {}\nmodule.exports = { start }', f => assert.equal(symbol(f, 'start').exported, true)],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
