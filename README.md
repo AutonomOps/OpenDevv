@@ -150,6 +150,7 @@ node /path/to/OpenDevv/tools/opendevv-graph-mcp.mjs --repo /path/to/project
 | `pnpm test:scenario` | Rehearse both walkthroughs in Chrome with simulated services |
 | `pnpm verify:tour` | Check both films, audio, looping previews and screenshot galleries |
 | `pnpm test:desktop` | Test the built app using an isolated profile |
+| `pnpm test:recovery` | Repeat scenarios in Chrome and Electron with missing inputs or unavailable storage, then check recovery |
 | `pnpm package:desktop` | Produce an unpacked development app for the current platform |
 | `pnpm verify:release` | Inventory installed packages and hash the renderer under `test-results/` |
 
