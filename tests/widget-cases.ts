@@ -44,4 +44,5 @@ export const cases: WidgetCase[] = [
   ['quality.orphans', 'table', 'lists only the detached tool module', d => assert.deepEqual(d.rows, [['src/mcp/tools.ts', '14']])],
   ['quality.unresolved', 'kpi', 'separates unresolved calls from ambiguous ones', d => assert.deepEqual([d.value, d.delta], ['145', '0 ambiguous'])],
   ['quality.provenance', 'donut', 'counts all relation sources', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [255, 15, 0])],
+  ['quality.size-vs-callers', 'scatter', 'highlights the service with five importers', d => assert.deepEqual(d.points[0], { x: 38, y: 5, label: 'orders.ts', highlight: true })],
 ]
