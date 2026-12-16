@@ -197,4 +197,5 @@ export const expectations = {
   'docs/Checkpoints.dc.html': guide('Checkpoints, undo and fork', 'Restore', 'Sandbox'),
   'docs/Commands.dc.html': guide('Slash commands', '/build', 'Extras'),
   'docs/Context.dc.html': guide('Context assembly', 'Workspace', 'Memory'),
+  'docs/Desktop.dc.html': guide('Desktop app', 'Package', 'Commands'),
 }
