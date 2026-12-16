@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>3D Studio · OpenDevv Extras</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+
+  <link rel="stylesheet" href="tokens/colors.css">
+  <link rel="stylesheet" href="tokens/typography.css">
+  <link rel="stylesheet" href="tokens/spacing.css">
+  <link rel="stylesheet" href="tokens/elevation.css">
+  <link rel="stylesheet" href="tokens/motion.css">
+  <link rel="stylesheet" href="tokens/opendevv-theme.css">
+  <script>(function(){try{var d=document.documentElement;d.setAttribute('data-design','opendevv');var s=JSON.parse(localStorage.getItem('opendevv-v0.settings')||'{}');var p=s.themePref||'light';d.setAttribute('data-theme',p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <script src="assets/3d/explainer-gl.js"></script>
+  <script src="assets/3d/opendevv-gl-glossy.js"></script>
+  <script src="assets/3d/opendevv-gl-motion.js"></script>
+  <script src="assets/3d/opendevv-gl-robots.js"></script>
+  <script src="assets/3d/opendevv-gl-utility.js"></script>
+  <script src="dist/mascot.js"></script>
+  <script src="dist/extras.js"></script>
+  <style>
+    html,body{margin:0;min-height:100%;background:var(--e-page);color:var(--e-text);font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} button,input,select,textarea{font:inherit;color:inherit}
+    a{color:var(--e-accent)} a:hover{color:var(--e-blue-ink)}
+    button:focus-visible,select:focus-visible,input:focus-visible,[data-tile]:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(120,160,255,.55)}
+    input[type=range]{accent-color:var(--e-accent)}
+    @keyframes s3-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes s3-in{from{opacity:0}to{opacity:1}}
+    @keyframes s3-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+    @keyframes s3-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+    @media (prefers-reduced-motion: reduce){*{animation-duration:0s!important;transition-duration:0s!important}}
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A2A9E"/><stop offset="1" stop-color="#2E6BFF"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#g)"/><path d="M50 26l22 12v24L50 74 28 62V38z" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/><path d="M50 50v24M50 50l22-12M50 50L28 38" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/></svg></template>
+
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}">
+  <div aria-busy="true" aria-label="Loading the 3D Studio" style="max-width:1480px;margin:0 auto;padding:18px 16px;display:flex;flex-direction:column;gap:16px">
+    <div style="height:84px;border-radius:20px;background:linear-gradient(90deg,var(--e-card) 0%,var(--e-card-2) 50%,var(--e-card) 100%);background-size:200% 100%;animation:s3-shimmer 1.4s linear infinite"></div>
+    <div style="height:64px;border-radius:22px;background:linear-gradient(120deg,#0B2BA6,#1745E0 55%,#3B78FF);opacity:.55"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px">
+      <div style="aspect-ratio:.82;border-radius:18px;background:linear-gradient(90deg,var(--e-card) 0%,var(--e-card-2) 50%,var(--e-card) 100%);background-size:200% 100%;animation:s3-shimmer 1.4s linear infinite"></div>
+      <div style="aspect-ratio:.82;border-radius:18px;background:linear-gradient(90deg,var(--e-card) 0%,var(--e-card-2) 50%,var(--e-card) 100%);background-size:200% 100%;animation:s3-shimmer 1.4s linear infinite"></div>
+      <div style="aspect-ratio:.82;border-radius:18px;background:linear-gradient(90deg,var(--e-card) 0%,var(--e-card-2) 50%,var(--e-card) 100%);background-size:200% 100%;animation:s3-shimmer 1.4s linear infinite"></div>
+      <div style="aspect-ratio:.82;border-radius:18px;background:linear-gradient(90deg,var(--e-card) 0%,var(--e-card-2) 50%,var(--e-card) 100%);background-size:200% 100%;animation:s3-shimmer 1.4s linear infinite"></div>
+      <div style="aspect-ratio:.82;border-radius:18px;background:linear-gradient(90deg,var(--e-card) 0%,var(--e-card-2) 50%,var(--e-card) 100%);background-size:200% 100%;animation:s3-shimmer 1.4s linear infinite"></div>
+      <div style="aspect-ratio:.82;border-radius:18px;background:linear-gradient(90deg,var(--e-card) 0%,var(--e-card-2) 50%,var(--e-card) 100%);background-size:200% 100%;animation:s3-shimmer 1.4s linear infinite"></div>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="3D Studio library" style="max-width:1480px;margin:0 auto;padding:14px 16px 56px;display:flex;flex-direction:column;gap:16px">
+  <header style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <div style="position:relative;width:86px;height:86px;flex:none">
+      <x-import component-from-global-scope="OpenDevvMascot" obj="bot-ui-architect" state="{{ heroState }}" play="{{ heroPlay }}" fps="{{ 60 }}" hint-size="86px,86px" style="width:86px;height:86px;display:block"></x-import>
+    </div>
+    <div style="min-width:220px;flex:1;display:flex;flex-direction:column;gap:3px">
+      <sc-if value="{{ standalone }}"><div style="display:flex;gap:8px;font-size:12px;color:var(--e-text-3)"><a href="OpenDevv.dc.html" style="color:var(--e-text-2);text-decoration:none;font-weight:600">OpenDevv</a><span>/</span><span>Extras</span></div></sc-if>
+      <h1 style="margin:0;font-size:28px;font-weight:650;letter-spacing:-.03em">3D Studio</h1>
+      <span style="font-size:13.5px;line-height:1.45;color:var(--e-text-3);text-wrap:pretty">{{ total }} robots and props made in code. Turn them, pose them, and take them into your app as GLB, USDZ, PNG, GIF or video. Everything stays in this browser.</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <label style="position:relative;display:flex;align-items:center">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" style="position:absolute;left:12px;color:var(--e-text-3);pointer-events:none" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input value="{{ q }}" onInput="{{ onQ }}" onKeyDown="{{ onQKey }}" type="search" placeholder="Search name, job, mood, #tag" aria-label="Search assets" style="height:40px;width:min(280px,72vw);padding:0 14px 0 36px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);font-size:13.5px;outline:none">
+      </label>
+      <button onClick="{{ onImportClick }}" style="height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:13px;font-weight:600" style-hover="background:var(--e-card-2)">Open a GLB</button>
+      <input ref="{{ fileRef }}" type="file" accept=".glb,model/gltf-binary" onChange="{{ onImportFile }}" style="display:none" aria-label="Choose a GLB file">
+    </div>
+  </header>
+  <nav aria-label="Studio panels" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:-6px">
+    <button onClick="{{ onPanelCollections }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--e-text-2)" style-hover="background:var(--e-card)">Collections</button>
+    <button onClick="{{ onPanelRequests }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--e-text-2)" style-hover="background:var(--e-card)">Request an asset</button>
+    <button onClick="{{ onPanelSettings }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--e-text-2)" style-hover="background:var(--e-card)">Settings</button>
+    <button onClick="{{ onPanelAbout }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--e-text-2)" style-hover="background:var(--e-card)">Kits, changelog and credits</button>
+    <button onClick="{{ onPanelDiag }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--e-text-2)" style-hover="background:var(--e-card)">Diagnostics</button>
+  </nav>
+
+  <sc-if value="{{ greeting }}">
+    <div role="status" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;background:var(--e-blue-soft);color:var(--e-blue-ink);animation:s3-pop .4s both">
+      <span style="flex:1;min-width:220px;font-size:13.5px;line-height:1.5"><b style="font-weight:650">Hi, I'm the UI Architect.</b> Hover a tile to see it move, open one to turn it with your mouse, then pick a look and export it. Your favourites, tags and collections stay on this device.</span>
+      <button onClick="{{ onGreeted }}" style="height:32px;padding:0 14px;border-radius:999px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:12.5px;font-weight:650">Got it</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ hasEngineError }}"><div role="alert" style="padding:12px 14px;border-radius:14px;background:var(--e-amber-soft);font-size:13px;line-height:1.5">{{ engineErrorText }}</div></sc-if>
+
+  <section aria-label="Kits and filters" style="position:relative;overflow:hidden;border-radius:22px;padding:14px;background:linear-gradient(120deg,#0B2BA6 0%,#1745E0 55%,#3B78FF 100%);box-shadow:0 26px 50px -30px rgba(23,69,224,.8);display:flex;flex-direction:column;gap:12px">
+    <div role="group" aria-label="Kits" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin">
+      <sc-for list="{{ kitChips }}" as="k" hint-placeholder-count="5">
+        <button onClick="{{ k.onClick }}" aria-pressed="{{ k.pressed }}" style="flex:none;height:38px;padding:0 14px;border-radius:999px;border:1px solid {{ k.border }};background:{{ k.bg }};color:{{ k.fg }};cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;white-space:nowrap">{{ k.label }}<span style="font-family:var(--font-mono);font-size:11px;font-weight:500;opacity:.8">{{ k.n }}</span></button>
+      </sc-for>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <div role="group" aria-label="Colour" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.78)">Colour</span>
+        <sc-for list="{{ buckets }}" as="b" hint-placeholder-count="8">
+          <button onClick="{{ b.onClick }}" aria-pressed="{{ b.pressed }}" aria-label="{{ b.label }}" title="{{ b.label }} · {{ b.n }}" style="width:22px;height:22px;border-radius:50%;border:0;background:{{ b.swatch }};box-shadow:{{ b.ring }};cursor:pointer"></button>
+        </sc-for>
+      </div>
+      <div style="flex:1"></div>
+      <div role="group" aria-label="Group by" style="display:flex;align-items:center;gap:4px;padding:3px;border-radius:999px;background:rgba(255,255,255,.12)">
+        <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.78);padding:0 6px 0 8px">Group</span>
+        <sc-for list="{{ groupOpts }}" as="g" hint-placeholder-count="3">
+          <button onClick="{{ g.onClick }}" aria-pressed="{{ g.pressed }}" style="height:28px;padding:0 11px;border-radius:999px;border:0;background:{{ g.bg }};color:{{ g.fg }};cursor:pointer;font-size:12px;font-weight:650">{{ g.label }}</button>
+        </sc-for>
+      </div>
+      <button onClick="{{ onSelectMode }}" style="height:32px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#FFFFFF;cursor:pointer;font-size:12.5px;font-weight:650">{{ selectLabel }}</button>
+    </div>
+  </section>
+
+  <sc-if value="{{ hasFams }}">
+    <div role="group" aria-label="Families" style="display:flex;gap:6px;flex-wrap:wrap">
+      <sc-for list="{{ fams }}" as="f" hint-placeholder-count="6">
+        <button onClick="{{ f.onClick }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid {{ f.border }};background:{{ f.bg }};color:{{ f.fg }};cursor:pointer;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:{{ f.color }}"></span>{{ f.label }}<span style="font-family:var(--font-mono);font-size:10.5px;opacity:.75">{{ f.n }}</span></button>
+      </sc-for>
+    </div>
+  </sc-if>
+  <sc-if value="{{ hasTags }}">
+    <div role="group" aria-label="Your tags" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--e-text-3)">Your tags</span>
+      <sc-for list="{{ tagChips }}" as="t" hint-placeholder-count="3">
+        <button onClick="{{ t.onClick }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ t.border }};background:{{ t.bg }};color:{{ t.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ t.label }} <span style="opacity:.7">{{ t.n }}</span></button>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showWeek }}">
+    <section aria-label="Asset of the week" style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px">
+      <div style="position:relative;overflow:hidden;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:16px 18px;border-radius:22px;background:radial-gradient(70% 120% at 0% 50%, var(--e-blue-soft), transparent 70%), var(--e-card);border:1px solid var(--e-line);animation:s3-rise .4s both">
+        <div style="width:150px;height:150px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ week.obj }}" play="{{ heroPlay }}" fps="{{ 60 }}" hint-size="150px,150px" style="width:150px;height:150px;display:block"></x-import></div>
+        <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:6px">
+          <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--e-accent)">{{ week.label }} · {{ week.code }}</div>
+          <div style="font-size:24px;font-weight:650;letter-spacing:-.025em">{{ week.name }}</div>
+          <div style="font-size:13.5px;line-height:1.5;color:var(--e-text-2)">{{ week.use }} · it {{ week.emotion }}</div>
+          <div><button onClick="{{ week.onOpen }}" style="margin-top:4px;height:36px;padding:0 16px;border-radius:999px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#FFFFFF;cursor:pointer;font-size:13px;font-weight:650;box-shadow:0 12px 24px -12px rgba(23,69,224,.9)">Open in the studio</button></div>
+        </div>
+      </div>
+      <sc-if value="{{ hasRecent }}">
+        <div style="padding:14px;border-radius:22px;background:var(--e-card);border:1px solid var(--e-line);display:flex;flex-direction:column;gap:10px">
+          <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--e-text-3)">Recently opened</div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+            <sc-for list="{{ recentTiles }}" as="t" hint-placeholder-count="3">
+              <button onClick="{{ t.onClick }}" aria-label="{{ t.label }}" style="border:1px solid var(--e-line);background:var(--e-canvas);border-radius:14px;padding:4px 4px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0" style-hover="border-color:var(--e-accent)">
+                <div style="width:100%;aspect-ratio:1"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ t.obj }}" tint="{{ t.tint }}" hint-size="100%,100%" style="width:100%;height:100%;display:block"></x-import></div>
+                <span style="font-size:11.5px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ t.name }}</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{ selectMode }}">
+    <div role="toolbar" aria-label="Selection" style="position:sticky;top:8px;z-index:5;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 8px 8px 16px;border-radius:999px;background:var(--e-text);color:var(--e-card);box-shadow:var(--shadow-pop)">
+      <span style="font-size:13px;font-weight:650;flex:1;min-width:120px">{{ selCount }}</span>
+      <button onClick="{{ onSelectVisible }}" style="height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:inherit;cursor:pointer;font-size:12.5px;font-weight:600">Select all shown</button>
+      <input value="{{ colDraft }}" onInput="{{ onColDraft }}" placeholder="Collection name" aria-label="Name of a new collection" style="height:32px;width:150px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:inherit;font-size:12.5px;outline:none">
+      <button onClick="{{ onSelToCollection }}" style="height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:transparent;color:inherit;cursor:pointer;font-size:12.5px;font-weight:600">Save as collection</button>
+      <button onClick="{{ onExportSel }}" style="height:32px;padding:0 14px;border-radius:999px;border:0;background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12.5px;font-weight:650">Export .zip (GLB + PNG)</button>
+      <button onClick="{{ onClearSel }}" style="height:32px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:inherit;cursor:pointer;font-size:12.5px;font-weight:600;opacity:.8">Clear</button>
+    </div>
+  </sc-if>
+
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <div aria-live="polite" style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">{{ resultLine }}</div>
+  </div>
+  <sc-if value="{{ noResults }}">
+    <div style="display:grid;place-items:center;gap:10px;padding:48px 16px;border-radius:22px;border:1px dashed var(--e-line);text-align:center">
+      <div style="font-size:14px;color:var(--e-text-2)">{{ noResultsText }}</div>
+      <button onClick="{{ onClearFilters }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Show everything</button>
+    </div>
+  </sc-if>
+
+  <div ref="{{ gridRef }}" onKeyDown="{{ onGridKey }}" style="display:flex;flex-direction:column;gap:22px">
+    <sc-for list="{{ sections }}" as="s" hint-placeholder-count="1">
+      <section aria-label="{{ s.label }}" style="display:flex;flex-direction:column;gap:10px">
+        <sc-if value="{{ s.hasLabel }}">
+          <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:0 2px">
+            <h2 style="margin:0;font-size:17px;font-weight:650;letter-spacing:-.015em">{{ s.label }} <span style="font-family:var(--font-mono);font-size:12px;font-weight:500;color:var(--e-text-3)">{{ s.n }}</span></h2>
+            <span style="font-size:12.5px;color:var(--e-text-3)">{{ s.blurb }}</span>
+          </div>
+        </sc-if>
+        <div role="list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px">
+          <sc-for list="{{ s.tiles }}" as="t" hint-placeholder-count="12">
+            <div role="listitem" style="position:relative;animation:s3-rise .35s both;animation-delay:{{ t.delay }}">
+              <button data-tile="{{ t.key }}" onClick="{{ t.onClick }}" onMouseEnter="{{ t.onEnter }}" onMouseLeave="{{ t.onLeave }}" onFocus="{{ t.onEnter }}" onBlur="{{ t.onLeave }}" aria-label="{{ t.label }}" aria-pressed="{{ t.selected }}" style="width:100%;padding:0;border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:{{ t.ring }};cursor:pointer;text-align:left;overflow:hidden;display:flex;flex-direction:column;transition:transform .18s var(--ease-glide, ease), box-shadow .18s" style-hover="transform:translateY(-2px)">
+                <div style="position:relative;width:100%;aspect-ratio:1;background:radial-gradient(70% 70% at 50% 40%, var(--e-blue-soft), transparent 75%), var(--e-canvas)">
+                  <sc-if value="{{ t.ok }}"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ t.obj }}" play="{{ t.play }}" tint="{{ t.tint }}" on-error="{{ t.onError }}" hint-size="100%,100%" style="position:absolute;inset:0;width:100%;height:100%;display:block"></x-import></sc-if>
+                  <sc-if value="{{ t.failed }}"><div style="position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:6px;text-align:center;padding:10px"><div aria-hidden="true" style="width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 35% 30%, #FFFFFF, {{ t.color }} 72%)"></div><span style="font-size:11.5px;color:var(--e-text-3)">{{ t.failText }}</span></div></sc-if>
+                </div>
+                <div style="padding:9px 11px 11px;display:flex;flex-direction:column;gap:2px;min-width:0">
+                  <span style="font-size:13.5px;font-weight:620;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ t.name }}</span>
+                  <span style="display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:10.5px;color:var(--e-text-3);min-width:0"><span aria-hidden="true" style="flex:none;width:7px;height:7px;border-radius:50%;background:{{ t.color }}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ t.code }} · {{ t.family }}</span></span>
+                </div>
+              </button>
+              <sc-if value="{{ t.selectMode }}"><span aria-hidden="true" style="position:absolute;top:10px;left:10px;width:24px;height:24px;border-radius:8px;border:2px solid var(--e-accent);background:var(--e-card);display:grid;place-items:center;color:var(--e-accent);font-size:14px;font-weight:800;pointer-events:none">{{ t.check }}</span></sc-if>
+              <sc-if value="{{ t.canRetry }}"><button onClick="{{ t.onRetry }}" style="position:absolute;left:50%;top:62%;transform:translateX(-50%);height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:11.5px;font-weight:650">Retry</button></sc-if>
+              <button onClick="{{ t.onFav }}" aria-label="Favourite {{ t.name }}" aria-pressed="{{ t.fav }}" style="position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;background:color-mix(in oklab, var(--e-card) 80%, transparent);cursor:pointer;display:grid;place-items:center;color:var(--e-text-3)" style-hover="color:var(--e-amber)"><sc-if value="{{ t.fav }}"><svg viewBox="0 0 24 24" width="15" height="15" fill="#F5A524" stroke="#F5A524" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"></path></svg></sc-if><sc-if value="{{ t.notFav }}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"></path></svg></sc-if></button>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+  <sc-if value="{{ hasMore }}"><div style="display:flex;justify-content:center"><button onClick="{{ onMore }}" style="height:40px;padding:0 20px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:13px;font-weight:650">{{ moreLabel }}</button></div></sc-if>
+  <footer style="font-size:12px;line-height:1.6;color:var(--e-text-3);text-align:center;padding-top:8px">Rendered with three.js (MIT) by OpenDevv's X3G engine. Drag in the studio to turn an asset; arrow keys move between tiles.</footer>
+</div>
+</sc-if>
+
+<sc-if value="{{ isOpen }}">
+  <div role="dialog" aria-modal="true" aria-label="{{ aName }} in the 3D Studio" onKeyDown="{{ onStageKey }}" data-screen-label="3D Studio stage" style="position:fixed;inset:0;z-index:80;background:var(--e-page);animation:s3-in .22s both">
+    <div aria-hidden="true" style="position:absolute;inset:0;background:{{ stageBg }}"></div>
+    <div style="position:absolute;left:0;right:{{ L.stageRight }};top:0;bottom:{{ L.stageBottom }}">
+      <x-import component-from-global-scope="OpenDevvStage3D" asset="{{ st.asset }}" partner="{{ st.partner }}" compose="{{ st.compose }}" look="{{ st.look }}" clip="{{ st.clip }}" playing="{{ st.playing }}" scrub="{{ st.scrub }}" reduced="{{ st.reduced }}" label="{{ st.label }}" color="{{ st.color }}" on-orbit="{{ st.onOrbit }}" on-built="{{ st.onBuilt }}" on-fps="{{ st.onFps }}" hint-size="100%,100%" style="position:absolute;inset:0"></x-import>
+    </div>
+
+    <div style="position:absolute;top:12px;left:12px;right:12px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;pointer-events:none">
+      <div style="pointer-events:auto;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:18px;background:color-mix(in oklab, var(--e-card) 84%, transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);min-width:0;max-width:100%">
+        <button onClick="{{ onClose }}" aria-label="Close the studio (Esc)" style="width:36px;height:36px;border-radius:12px;border:0;background:var(--e-card-2);cursor:pointer;display:grid;place-items:center;color:var(--e-text)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        <div style="min-width:0;display:flex;flex-direction:column">
+          <span style="display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;color:var(--e-text-3)"><span aria-hidden="true" style="width:7px;height:7px;border-radius:50%;background:{{ aColor }}"></span>{{ aCode }} · {{ aFamily }}</span>
+          <h2 style="margin:0;font-size:17px;font-weight:650;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ aName }}</h2>
+        </div>
+        <button onClick="{{ onPrev }}" aria-label="Previous asset" style="width:32px;height:32px;border-radius:10px;border:1px solid var(--e-line);background:transparent;cursor:pointer;display:grid;place-items:center"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+        <button onClick="{{ onNext }}" aria-label="Next asset" style="width:32px;height:32px;border-radius:10px;border:1px solid var(--e-line);background:transparent;cursor:pointer;display:grid;place-items:center"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+        <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--e-text-3);white-space:nowrap">{{ aPos }}</span>
+      </div>
+      <div style="flex:1"></div>
+      <div style="pointer-events:auto;display:flex;align-items:center;gap:6px;padding:6px;border-radius:18px;background:color-mix(in oklab, var(--e-card) 84%, transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--e-line);box-shadow:var(--shadow-pop)">
+        <button onClick="{{ onCompose }}" aria-pressed="{{ composeOn }}" style="height:34px;padding:0 12px;border-radius:12px;border:0;background:{{ composeBg }};color:{{ composeFg }};cursor:pointer;font-size:12.5px;font-weight:650">{{ composeLabel }}</button>
+        <button onClick="{{ onShare }}" style="height:34px;padding:0 12px;border-radius:12px;border:0;background:var(--e-card-2);cursor:pointer;font-size:12.5px;font-weight:650">Copy link</button>
+        <button onClick="{{ onFav }}" aria-label="{{ favLabel }}" aria-pressed="{{ isFav }}" style="width:34px;height:34px;border-radius:12px;border:0;background:var(--e-card-2);cursor:pointer;display:grid;place-items:center;color:{{ favFg }}"><svg viewBox="0 0 24 24" width="17" height="17" fill="{{ favFill }}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"></path></svg></button>
+      </div>
+    </div>
+
+    <div role="group" aria-label="Camera" style="position:absolute;left:12px;top:{{ L.camTop }};display:flex;flex-direction:{{ L.camDir }};gap:4px;padding:6px;border-radius:16px;background:color-mix(in oklab, var(--e-card) 84%, transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);max-width:calc(100vw - 24px);overflow-x:auto">
+      <sc-for list="{{ cams }}" as="m" hint-placeholder-count="7">
+        <button onClick="{{ m.onClick }}" aria-pressed="{{ m.pressed }}" style="flex:none;height:30px;padding:0 11px;border-radius:10px;border:0;background:{{ m.bg }};color:{{ m.fg }};cursor:pointer;font-size:12px;font-weight:600;text-align:left;white-space:nowrap">{{ m.label }}</button>
+      </sc-for>
+      <sc-if value="{{ orbiting }}"><span style="padding:4px 8px;font-family:var(--font-mono);font-size:10px;color:var(--e-text-3);white-space:nowrap">{{ orbitText }}</span></sc-if>
+    </div>
+
+    <div style="position:absolute;left:12px;right:{{ L.barRight }};bottom:{{ L.barBottom }};display:flex;justify-content:center;pointer-events:none">
+      <div role="group" aria-label="Clips" style="pointer-events:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:18px;background:color-mix(in oklab, var(--e-card) 86%, transparent);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);max-width:100%">
+        <button onClick="{{ onPlay }}" aria-label="{{ playLabel }} (Space)" style="width:38px;height:38px;border-radius:50%;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#FFFFFF;cursor:pointer;display:grid;place-items:center;flex:none"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="{{ playIcon }}"></path></svg></button>
+        <sc-for list="{{ clips }}" as="cl" hint-placeholder-count="4">
+          <button onClick="{{ cl.onClick }}" aria-pressed="{{ cl.pressed }}" title="{{ cl.hint }}" style="height:32px;padding:0 12px;border-radius:999px;border:1px solid {{ cl.border }};background:{{ cl.bg }};color:{{ cl.fg }};cursor:pointer;font-size:12.5px;font-weight:600;white-space:nowrap">{{ cl.label }}</button>
+        </sc-for>
+        <sc-if value="{{ canScrub }}"><input type="range" min="0" max="100" value="{{ scrubVal }}" onInput="{{ onScrub }}" aria-label="Pose within the take" style="width:140px"></sc-if>
+        <span style="font-size:12px;color:var(--e-text-3);max-width:260px">{{ clipHint }}</span>
+        <sc-if value="{{ hasReducedNote }}"><span style="font-size:11.5px;color:var(--e-text-3)">{{ reducedNote }}</span></sc-if>
+      </div>
+    </div>
+
+    <aside aria-label="Inspector" style="position:absolute;top:{{ L.insTop }};right:12px;left:{{ L.insLeft }};bottom:12px;width:{{ L.insW }};height:{{ L.insH }};display:flex;flex-direction:column;border-radius:20px;background:color-mix(in oklab, var(--e-card) 92%, transparent);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);overflow:hidden;animation:s3-pop .3s both">
+      <div role="tablist" aria-label="Inspector tabs" style="display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--e-line);overflow-x:auto;flex:none">
+        <sc-for list="{{ dockTabs }}" as="tb" hint-placeholder-count="6">
+          <button role="tab" aria-selected="{{ tb.pressed }}" onClick="{{ tb.onClick }}" style="flex:none;height:32px;padding:0 12px;border-radius:10px;border:0;background:{{ tb.bg }};color:{{ tb.fg }};cursor:pointer;font-size:12.5px;font-weight:650">{{ tb.label }}</button>
+        </sc-for>
+      </div>
+      <div style="flex:1;min-height:0;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ composeOn }}">
+          <div style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:var(--e-blue-soft)">
+            <div style="font-size:12.5px;font-weight:650;color:var(--e-blue-ink)">Composer: a second asset in the same scene</div>
+            <select onChange="{{ dk.onPartner }}" aria-label="Second asset" style="height:34px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);padding:0 8px;font-size:12.5px"><sc-for list="{{ dk.partners }}" as="pp" hint-placeholder-count="3"><option value="{{ pp.key }}" selected="{{ pp.selected }}">{{ pp.label }}</option></sc-for></select>
+            <label style="display:grid;grid-template-columns:70px 1fr;align-items:center;gap:8px;font-size:12px">Spacing<input type="range" min="0.6" max="2" step="0.05" value="{{ dk.gap }}" onInput="{{ dk.onGap }}"></label>
+            <label style="display:grid;grid-template-columns:70px 1fr;align-items:center;gap:8px;font-size:12px">Size<input type="range" min="0.4" max="1.8" step="0.05" value="{{ dk.pscale }}" onInput="{{ dk.onPScale }}"></label>
+            <label style="display:grid;grid-template-columns:70px 1fr;align-items:center;gap:8px;font-size:12px">Turn<input type="range" min="-3.14" max="3.14" step="0.05" value="{{ dk.pyaw }}" onInput="{{ dk.onPYaw }}"></label>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ dk.isLook }}">
+          <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Background</div>
+            <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px"><sc-for list="{{ dk.bgs }}" as="b" hint-placeholder-count="7"><button onClick="{{ b.onClick }}" aria-pressed="{{ b.pressed }}" aria-label="{{ b.label }} background" title="{{ b.label }}" style="aspect-ratio:1;border-radius:10px;border:0;background:{{ b.css }};box-shadow:{{ b.ring }};cursor:pointer"></button></sc-for></div></div>
+          <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Lighting</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ dk.lights }}" as="x" hint-placeholder-count="6"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for></div></div>
+          <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Material</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ dk.materials }}" as="x" hint-placeholder-count="5"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for></div></div>
+          <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Colour variant</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><sc-for list="{{ dk.tints }}" as="x" hint-placeholder-count="9"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" aria-label="{{ x.label }}" title="{{ x.label }}" style="width:26px;height:26px;border-radius:50%;border:0;background:{{ x.swatch }};box-shadow:{{ x.ring }};cursor:pointer"></button></sc-for>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--e-text-3)">Any<input type="color" value="{{ dk.tintValue }}" onInput="{{ dk.onTintInput }}" aria-label="Custom colour" style="width:30px;height:26px;border:0;background:transparent;padding:0"></label></div></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button onClick="{{ dk.onShadow }}" aria-pressed="{{ dk.shadowOn }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid {{ dk.shadowBorder }};background:{{ dk.shadowBg }};color:{{ dk.shadowFg }};cursor:pointer;font-size:12px;font-weight:600">{{ dk.shadowLabel }}</button>
+            <button onClick="{{ dk.onWire }}" aria-pressed="{{ dk.wireOn }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid {{ dk.wireBorder }};background:{{ dk.wireBg }};color:{{ dk.wireFg }};cursor:pointer;font-size:12px;font-weight:600">{{ dk.wireLabel }}</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Level of detail</div>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><sc-for list="{{ dk.lods }}" as="x" hint-placeholder-count="3"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="padding:7px 6px;border-radius:12px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;display:flex;flex-direction:column;gap:1px;font-size:12px;font-weight:650">{{ x.label }}<span style="font-family:var(--font-mono);font-size:10px;font-weight:500;opacity:.8">{{ x.tris }}</span></button></sc-for></div></div>
+          <div><button onClick="{{ dk.onResetLook }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12px;font-weight:600;color:var(--e-text-2)">Reset look</button></div>
+        </sc-if>
+
+        <sc-if value="{{ dk.isPose }}">
+          <sc-if value="{{ dk.isRobot }}">
+            <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Expression</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ dk.faces }}" as="x" hint-placeholder-count="8"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for></div></div>
+            <div style="display:flex;flex-direction:column;gap:10px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Pose</div>
+              <sc-for list="{{ dk.poses }}" as="x" hint-placeholder-count="5"><label style="display:grid;grid-template-columns:84px 1fr 44px;align-items:center;gap:8px;font-size:12.5px">{{ x.label }}<input type="range" min="{{ x.min }}" max="{{ x.max }}" step="{{ x.step }}" value="{{ x.value }}" onInput="{{ x.onInput }}"><span style="font-family:var(--font-mono);font-size:11px;color:var(--e-text-3);text-align:right">{{ x.shown }}</span></label></sc-for></div>
+            <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:650;color:var(--e-text-2)">Name tag on the chest
+              <input value="{{ dk.nameTag }}" onInput="{{ dk.onNameTag }}" maxlength="18" placeholder="e.g. ACME or Sprint 12" style="height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);font-size:13px;font-weight:500;outline:none"></label>
+            <div><button onClick="{{ dk.onResetPose }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12px;font-weight:600;color:var(--e-text-2)">Reset pose, face and tag</button></div>
+          </sc-if>
+          <sc-if value="{{ dk.isNotRobot }}"><p style="margin:0;font-size:13px;line-height:1.55;color:var(--e-text-2)">Poses, expressions and name tags belong to the robots. This object moves through its clips; use the camera and the Look tab to stage it.</p></sc-if>
+        </sc-if>
+
+        <sc-if value="{{ dk.isExport }}">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Images</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ dk.sizes }}" as="x" hint-placeholder-count="2"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for><sc-for list="{{ dk.scales }}" as="x" hint-placeholder-count="2"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for>
+              <button onClick="{{ dk.onTrim }}" aria-pressed="{{ dk.trimOn }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ dk.trimBorder }};background:{{ dk.trimBg }};color:{{ dk.trimFg }};cursor:pointer;font-size:12px;font-weight:600">Trim edges</button></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ dk.exBgs }}" as="x" hint-placeholder-count="8"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ dk.styles }}" as="x" hint-placeholder-count="3"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for></div>
+            <input value="{{ dk.caption }}" onInput="{{ dk.onCaption }}" placeholder="{{ dk.captionPh }}" aria-label="Caption for the poster and the social card" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);font-size:12.5px;outline:none">
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+              <button onClick="{{ dk.onPng }}" style="height:36px;border-radius:12px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#FFFFFF;cursor:pointer;font-size:12.5px;font-weight:650">PNG snapshot</button>
+              <button onClick="{{ dk.onPoster }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Poster 1080 × 1350</button>
+              <button onClick="{{ dk.onSocial }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Social card 1200 × 630</button>
+              <button onClick="{{ dk.onIcons }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">App icons + favicon</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Motion · {{ dk.clipName }}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ dk.frameOpts }}" as="x" hint-placeholder-count="3"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for></div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+              <button onClick="{{ dk.onGif }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">GIF of the clip</button>
+              <button onClick="{{ dk.onTurnGif }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Turntable GIF</button>
+              <sc-if value="{{ dk.canWebm }}"><button onClick="{{ dk.onWebm }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">WebM video</button></sc-if>
+              <sc-if value="{{ dk.canWebm }}"><button onClick="{{ dk.onTurnWebm }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Turntable WebM</button></sc-if>
+              <button onClick="{{ dk.onSprite }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Sprite sheet + JSON</button>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="font-size:12px;font-weight:650;color:var(--e-text-2)">3D files</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button onClick="{{ dk.onFeet }}" aria-pressed="{{ dk.feetOn }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ dk.feetBorder }};background:{{ dk.feetBg }};color:{{ dk.feetFg }};cursor:pointer;font-size:12px;font-weight:600">Pivot at feet</button>
+              <sc-for list="{{ dk.heights }}" as="x" hint-placeholder-count="3"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;color:var(--e-text-3)">Compression</span><sc-for list="{{ dk.compressions }}" as="x" hint-placeholder-count="3"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for></div>
+            <div style="font-size:11.5px;line-height:1.5;color:var(--e-text-3)">{{ dk.compressNote }}</div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
+              <button onClick="{{ dk.onGlb }}" style="height:36px;border-radius:12px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#FFFFFF;cursor:pointer;font-size:12.5px;font-weight:650">GLB</button>
+              <button onClick="{{ dk.onGlbClip }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">GLB with this clip</button>
+              <button onClick="{{ dk.onObj }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">OBJ + MTL</button>
+              <button onClick="{{ dk.onUsdz }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">USDZ</button>
+              <button onClick="{{ dk.onLods }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">LOD set (3 GLB)</button>
+              <sc-if value="{{ dk.arSupported }}"><button onClick="{{ dk.onAr }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Prepare AR</button></sc-if>
+            </div>
+            <sc-if value="{{ dk.arReady }}"><a rel="ar" href="{{ dk.arHref }}" style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:650"><img alt="" width="1" height="1" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">View in AR (Quick Look)</a></sc-if>
+            <sc-if value="{{ dk.arNote }}"><div style="font-size:11.5px;line-height:1.5;color:var(--e-text-3)">AR Quick Look opens USDZ files on iPhone and iPad. Here, download the USDZ and open it on an Apple device.</div></sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ dk.isCode }}">
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ dk.snippets }}" as="x" hint-placeholder-count="5"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for></div>
+          <div style="position:relative">
+            <pre style="margin:0;max-height:46vh;overflow:auto;padding:12px 14px;border-radius:14px;background:#0B1020;color:#DCE6FF;font-family:var(--font-mono);font-size:11.5px;line-height:1.6;white-space:pre">{{ dk.snipCode }}</pre>
+            <button onClick="{{ dk.onCopySnip }}" style="position:absolute;top:8px;right:8px;height:28px;padding:0 10px;border-radius:999px;border:0;background:#FFFFFF;color:#0B1020;cursor:pointer;font-size:11.5px;font-weight:700">Copy</button>
+          </div>
+          <div style="font-size:12px;line-height:1.5;color:var(--e-text-3)">{{ dk.snipNote }}</div>
+        </sc-if>
+
+        <sc-if value="{{ dk.isInfo }}">
+          <p style="margin:0;font-size:13px;line-height:1.55;color:var(--e-text-2)"><b style="font-weight:650;color:var(--e-text)">{{ dk.useLine }}.</b> {{ dk.story }}</p>
+          <sc-if value="{{ dk.hasStats }}"><dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12.5px"><sc-for list="{{ dk.statRows }}" as="r" hint-placeholder-count="7"><dt style="color:var(--e-text-3)">{{ r.k }}</dt><dd style="margin:0;font-family:var(--font-mono);font-size:11.5px">{{ r.v }}</dd></sc-for></dl></sc-if>
+          <div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:12px;font-weight:650;color:var(--e-text-2)">Quality</span><sc-for list="{{ dk.budgets }}" as="x" hint-placeholder-count="3"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:24px;padding:0 9px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:11px;font-weight:600">{{ x.label }}</button></sc-for></div>
+            <sc-for list="{{ dk.checks }}" as="ck" hint-placeholder-count="5"><div style="display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:baseline;font-size:12.5px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:{{ ck.dot }};transform:translateY(-1px)"></span><span><b style="font-weight:620">{{ ck.label }}</b> <span style="color:var(--e-text-3)">{{ ck.detail }}</span></span><span style="font-size:11px;font-weight:650;color:var(--e-text-3)">{{ ck.word }}</span></div></sc-for></div>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.5"><div><span style="color:var(--e-text-3)">Used in OpenDevv · </span>{{ dk.used }}</div><div><span style="color:var(--e-text-3)">Kit · </span>{{ dk.kitLine }}</div><div><span style="color:var(--e-text-3)">Licence · </span>{{ dk.licence }}</div></div>
+          <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Your tags</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><sc-for list="{{ dk.myTags }}" as="tg" hint-placeholder-count="0"><span style="display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 4px 0 10px;border-radius:999px;background:var(--e-card-2);font-size:12px">{{ tg.label }}<button onClick="{{ tg.onRemove }}" aria-label="Remove tag {{ tg.label }}" style="width:20px;height:20px;border-radius:50%;border:0;background:transparent;cursor:pointer;color:var(--e-text-3)">×</button></span></sc-for>
+              <input value="{{ dk.tagDraft }}" onInput="{{ dk.onTagDraft }}" onKeyDown="{{ dk.onTagKey }}" placeholder="Add a tag, Enter" aria-label="Add a tag" style="height:28px;width:130px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);font-size:12px;outline:none"></div></div>
+          <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Collections</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ dk.colChips }}" as="x" hint-placeholder-count="0"><button onClick="{{ x.onClick }}" aria-pressed="{{ x.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ x.border }};background:{{ x.bg }};color:{{ x.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ x.label }}</button></sc-for><button onClick="{{ dk.onNewColWithAsset }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px dashed var(--e-line);background:transparent;cursor:pointer;font-size:12px;font-weight:600;color:var(--e-text-2)">+ New collection</button></div></div>
+          <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Similar</div>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><sc-for list="{{ dk.similar }}" as="t" hint-placeholder-count="6"><button onClick="{{ t.onClick }}" aria-label="{{ t.label }}" style="border:1px solid var(--e-line);background:var(--e-canvas);border-radius:12px;padding:3px 3px 5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0"><div style="width:100%;aspect-ratio:1"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ t.obj }}" hint-size="100%,100%" style="width:100%;height:100%;display:block"></x-import></div><span style="font-size:10.5px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ t.name }}</span></button></sc-for></div></div>
+        </sc-if>
+
+        <sc-if value="{{ dk.isUse }}">
+          <sc-if value="{{ dk.canBeToolRobot }}">
+            <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">Robot of an Extras tool</div>
+              <div style="display:flex;gap:6px"><select onChange="{{ dk.onToolPick }}" aria-label="Extras tool" style="flex:1;min-width:0;height:34px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);padding:0 8px;font-size:12.5px"><sc-for list="{{ dk.tools }}" as="o" hint-placeholder-count="5"><option value="{{ o.key }}" selected="{{ o.selected }}">{{ o.label }}</option></sc-for></select><button onClick="{{ dk.onUseForTool }}" style="height:34px;padding:0 12px;border-radius:10px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:12.5px;font-weight:650">Use</button></div>
+              <span style="font-size:11.5px;line-height:1.5;color:var(--e-text-3)">The tool's hero robot becomes this one the next time the tool opens.</span></div>
+          </sc-if>
+          <sc-if value="{{ dk.hasOverrides }}"><div style="display:flex;flex-direction:column;gap:6px"><sc-for list="{{ dk.overrides }}" as="o" hint-placeholder-count="1"><div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="flex:1;min-width:0">{{ o.label }} → <b style="font-weight:620">{{ o.robot }}</b></span><button onClick="{{ o.onReset }}" style="height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:11.5px;font-weight:600">Default</button></div></sc-for></div></sc-if>
+          <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:12px;font-weight:650;color:var(--e-text-2)">OpenDevv's mascot</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap"><button onClick="{{ dk.onAppMascot }}" style="height:34px;padding:0 12px;border-radius:10px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:12.5px;font-weight:650">{{ dk.appMascotLabel }}</button><button onClick="{{ dk.onAppMascotReset }}" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12.5px;font-weight:600">Back to the Orchestrator</button></div>
+            <span style="font-size:11.5px;line-height:1.5;color:var(--e-text-3)">Shown on OpenDevv's home, in the empty agent graph and on the Extras hub.</span></div>
+        </sc-if>
+      </div>
+    </aside>
+  </div>
+</sc-if>
+
+<sc-if value="{{ panelOpen }}">
+  <div onClick="{{ onPanelClose }}" aria-hidden="true" style="position:fixed;inset:0;z-index:90;background:var(--scrim, rgba(8,12,24,.45));animation:s3-in .18s both"></div>
+  <div role="dialog" aria-modal="true" aria-label="{{ panelTitle }}" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:91;width:min(720px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;border-radius:22px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);padding:20px;display:flex;flex-direction:column;gap:14px;animation:s3-pop .25s both">
+    <div style="display:flex;align-items:center;gap:10px"><h2 style="margin:0;flex:1;font-size:19px;font-weight:650;letter-spacing:-.02em">{{ panelTitle }}</h2><button onClick="{{ onPanelClose }}" aria-label="Close" style="width:34px;height:34px;border-radius:10px;border:0;background:var(--e-card-2);cursor:pointer;font-size:18px">×</button></div>
+
+    <sc-if value="{{ isAbout }}">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px"><sc-for list="{{ kits }}" as="k" hint-placeholder-count="5"><div style="padding:10px 12px;border-radius:14px;border:1px solid var(--e-line);display:flex;flex-direction:column;gap:3px"><b style="font-size:13px;font-weight:650">{{ k.name }}</b><span style="font-family:var(--font-mono);font-size:10.5px;color:var(--e-text-3)">{{ k.line }}</span><span style="font-size:12px;color:var(--e-text-2)">{{ k.note }}</span></div></sc-for></div>
+      <div style="display:flex;flex-direction:column;gap:10px"><div style="font-size:13px;font-weight:650">Changelog</div><sc-for list="{{ changelog }}" as="e" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:110px 1fr;gap:10px;font-size:12.5px;line-height:1.5"><span style="font-family:var(--font-mono);font-size:11px;color:var(--e-text-3)">{{ e.date }}</span><div><b style="font-weight:650">{{ e.title }}</b><ul style="margin:4px 0 0;padding-left:18px;color:var(--e-text-2)"><sc-for list="{{ e.items }}" as="it" hint-placeholder-count="2"><li>{{ it.t }}</li></sc-for></ul></div></div></sc-for></div>
+      <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:13px;font-weight:650">Credits</div><sc-for list="{{ credits }}" as="cr" hint-placeholder-count="5"><div style="font-size:12.5px;line-height:1.5"><b style="font-weight:620">{{ cr.what }}</b> · {{ cr.who }} · <span style="color:var(--e-text-3)">{{ cr.licence }}</span> <sc-if value="{{ cr.hasUrl }}"><a href="{{ cr.url }}" target="_blank" rel="noopener">source</a></sc-if></div></sc-for></div>
+    </sc-if>
+
+    <sc-if value="{{ isRequests }}">
+      <p style="margin:0;font-size:13px;line-height:1.55;color:var(--e-text-2)">Missing a robot, an object or a format? Write it down here. Requests stay in this browser; download them as a Markdown checklist to share.</p>
+      <input value="{{ req.title }}" onInput="{{ onReqTitle }}" placeholder="What should it be? e.g. a robot that runs database migrations" aria-label="Request title" style="height:38px;padding:0 12px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);font-size:13px;outline:none">
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><select onChange="{{ onReqKind }}" aria-label="Kind" style="height:34px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);padding:0 8px;font-size:12.5px"><sc-for list="{{ reqKinds }}" as="o" hint-placeholder-count="5"><option value="{{ o.key }}" selected="{{ o.selected }}">{{ o.label }}</option></sc-for></select><select onChange="{{ onReqPriority }}" aria-label="Priority" style="height:34px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);padding:0 8px;font-size:12.5px"><sc-for list="{{ reqPriorities }}" as="o" hint-placeholder-count="3"><option value="{{ o.key }}" selected="{{ o.selected }}">{{ o.label }}</option></sc-for></select></div>
+      <textarea value="{{ req.detail }}" onInput="{{ onReqDetail }}" rows="3" placeholder="Details: where you would use it, mood, colours, poses" aria-label="Details" style="padding:10px 12px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);font-size:13px;line-height:1.5;resize:vertical;outline:none"></textarea>
+      <div style="display:flex;gap:8px"><button onClick="{{ onReqAdd }}" style="height:36px;padding:0 16px;border-radius:999px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:13px;font-weight:650">Save request</button><sc-if value="{{ hasRequests }}"><button onClick="{{ onReqExport }}" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:13px;font-weight:600">Download as Markdown</button></sc-if></div>
+      <sc-for list="{{ requests }}" as="r" hint-placeholder-count="0"><div style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--e-card-2)"><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><b style="font-size:13px;font-weight:650">{{ r.title }}</b><span style="font-size:11.5px;color:var(--e-text-3)">{{ r.meta }}</span><span style="font-size:12.5px;color:var(--e-text-2);white-space:pre-wrap">{{ r.detail }}</span></div><button onClick="{{ r.onRemove }}" aria-label="Delete request" style="width:28px;height:28px;border-radius:8px;border:0;background:transparent;cursor:pointer;color:var(--e-text-3)">×</button></div></sc-for>
+    </sc-if>
+
+    <sc-if value="{{ isSettings }}">
+      <div style="display:flex;flex-direction:column;gap:8px"><div style="font-size:13px;font-weight:650">Brand colour</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><input type="color" value="{{ brand }}" onInput="{{ onBrand }}" aria-label="Brand colour" style="width:44px;height:34px;border:0;background:transparent;padding:0"><button onClick="{{ onBrandToggle }}" aria-pressed="{{ brandOn }}" style="height:32px;padding:0 12px;border-radius:999px;border:1px solid {{ brandChipBorder }};background:{{ brandChipBg }};color:{{ brandChipFg }};cursor:pointer;font-size:12.5px;font-weight:600">{{ brandLabel }}</button></div>
+        <span style="font-size:12px;line-height:1.5;color:var(--e-text-3)">Recolours every asset's accent in the library and offers the colour in the Look tab and as an export background. Signal colours (green pass, red fail) stay as they are.</span></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:13px;font-weight:650">OpenDevv's mascot</div><div style="display:flex;align-items:center;gap:10px;font-size:12.5px"><span style="flex:1">{{ appMascot }}</span><button onClick="{{ onAppMascotReset2 }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12px;font-weight:600">Reset</button></div></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><div style="font-size:13px;font-weight:650">Robots of the Extras tools</div><sc-if value="{{ hasSetOverrides }}"><sc-for list="{{ setOverrides }}" as="o" hint-placeholder-count="1"><div style="display:flex;align-items:center;gap:10px;font-size:12.5px"><span style="flex:1">{{ o.label }} → <b style="font-weight:620">{{ o.robot }}</b></span><button onClick="{{ o.onReset }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12px;font-weight:600">Default</button></div></sc-for></sc-if><span style="font-size:12px;color:var(--e-text-3)">Open a robot, then Use → Robot of an Extras tool.</span></div>
+    </sc-if>
+
+    <sc-if value="{{ isCollections }}">
+      <div style="display:flex;gap:8px"><input value="{{ colName }}" onInput="{{ onColName }}" placeholder="New collection name" aria-label="New collection name" style="flex:1;height:36px;padding:0 12px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);font-size:13px;outline:none"><button onClick="{{ onColCreate }}" style="height:36px;padding:0 14px;border-radius:999px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:13px;font-weight:650">Create</button></div>
+      <sc-if value="{{ hasColList }}"><sc-for list="{{ cols }}" as="x" hint-placeholder-count="2"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--e-card-2)"><b style="flex:1;min-width:120px;font-size:13px;font-weight:650">{{ x.name }} <span style="font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--e-text-3)">{{ x.n }}</span></b><button onClick="{{ x.onOpen }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Show</button><button onClick="{{ x.onExport }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Export .zip</button><button onClick="{{ x.onDelete }}" style="height:28px;padding:0 10px;border-radius:999px;border:0;background:transparent;cursor:pointer;font-size:12px;font-weight:600;color:var(--e-text-3)">Delete</button></div></sc-for></sc-if>
+    </sc-if>
+
+    <sc-if value="{{ isDiag }}">
+      <p style="margin:0;font-size:13px;line-height:1.55;color:var(--e-text-2)">Measure preview speed, memory and export quality. Extended checks also test meshopt and Draco compression, the three.js GLTFLoader and the Khronos glTF-Validator. All checks run locally.</p>
+      <div style="font-family:var(--font-mono);font-size:11px;line-height:1.6;color:var(--e-text-3)">{{ perfLine }}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button onClick="{{ onDiagRun }}" style="height:34px;padding:0 14px;border-radius:999px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:12.5px;font-weight:650">Run checks</button><button onClick="{{ onDiagNet }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12.5px;font-weight:600">Extended checks</button><button onClick="{{ onDiagScale }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:transparent;cursor:pointer;font-size:12.5px;font-weight:600">Scale report (all assets)</button></div>
+      <sc-if value="{{ hasDiag }}"><div style="font-size:12.5px;font-weight:650">{{ diagSummary }}</div><div id="s3-diag" style="display:flex;flex-direction:column;gap:6px"><sc-for list="{{ diagRows }}" as="r" hint-placeholder-count="3"><div style="display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:baseline;font-size:12.5px;line-height:1.45"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:{{ r.dot }}"></span><span><b style="font-weight:620">{{ r.name }}</b> <span style="color:var(--e-text-3)">{{ r.detail }}</span></span><span style="font-size:11px;font-weight:650;color:var(--e-text-3)">{{ r.word }}</span></div></sc-for></div></sc-if>
+    </sc-if>
+  </div>
+</sc-if>
+
+<sc-if value="{{ busy }}">
+  <div role="status" aria-live="polite" style="position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:120;min-width:240px;max-width:calc(100vw - 24px);border-radius:14px;background:var(--e-text);color:var(--e-card);padding:10px 14px;box-shadow:var(--shadow-pop);font-size:12.5px;font-weight:600;overflow:hidden">{{ busyText }}<div style="position:absolute;left:0;bottom:0;height:3px;width:{{ busyW }};background:#3B78FF;transition:width .2s"></div></div>
+</sc-if>
+<sc-if value="{{ legacyFlash }}">
+  <div role="status" aria-live="polite" style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:121;max-width:calc(100vw - 24px);border-radius:14px;background:{{ flashBg }};color:var(--e-card);padding:10px 16px;box-shadow:var(--shadow-pop);font-size:13px;font-weight:600;animation:s3-pop .25s both">{{ flash }}</div>
+</sc-if>
+<x-import component-from-global-scope="OpenDevvToast" hint-size="0px,0px"></x-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = { v: 0 };
+  gridRef = React.createRef();
+  fileRef = React.createRef();
+  componentDidMount() {
+    const started = Date.now();
+    const boot = () => {
+      const X = window.OpenDevv && window.OpenDevv.extras;
+      if (!X || !X.Studio3DController) { if (Date.now() - started > 20000) return; this._t = setTimeout(boot, 25); return; }
+      const q = new URLSearchParams(location.search);
+      this.X = X;
+      this.embedded = q.get('embed') === '1' || X.isEmbedded();
+      this.untheme = X.syncTheme(() => this.forceUpdate());
+      this.ctl = new X.Studio3DController(() => this.setState((s) => ({ v: s.v + 1 })));
+      const tab = q.get('tab');
+      if (tab && ['robots', 'utility', 'glossy'].includes(tab)) this.ctl.kit = tab;
+      window.__studio3d = this.ctl;
+      this._reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      this._resize = () => this.forceUpdate();
+      window.addEventListener('resize', this._resize);
+      // The hero robot greets for a few seconds, then rests.
+      this._calm = setTimeout(() => this.forceUpdate(), 4200);
+      this.forceUpdate();
+    };
+    boot();
+  }
+  componentWillUnmount() { clearTimeout(this._t); clearTimeout(this._calm); if (this._resize) window.removeEventListener('resize', this._resize); if (this.untheme) this.untheme(); }
+  // Arrow keys move between tiles (columns measured from the layout), Home / End jump to the ends.
+  onGridKey = (e) => {
+    const keys = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
+    if (!keys.includes(e.key) || !e.target || !e.target.getAttribute || !e.target.getAttribute('data-tile')) return;
+    const root = this.gridRef.current;
+    if (!root) return;
+    const tiles = Array.from(root.querySelectorAll('[data-tile]'));
+    const i = tiles.indexOf(e.target);
+    if (i < 0) return;
+    const top = tiles[0].offsetTop;
+    let cols = tiles.findIndex((t) => t.getBoundingClientRect().top > tiles[i].getBoundingClientRect().top - 2 && t.getBoundingClientRect().top !== tiles[i].getBoundingClientRect().top);
+    const rowTop = tiles[i].getBoundingClientRect().top;
+    const sameRow = tiles.filter((t) => Math.abs(t.getBoundingClientRect().top - rowTop) < 2);
+    cols = Math.max(1, sameRow.length);
+    void top;
+    const to = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'ArrowDown' ? i + cols : e.key === 'ArrowUp' ? i - cols : e.key === 'Home' ? 0 : tiles.length - 1;
+    if (to < 0 || to >= tiles.length) return;
+    e.preventDefault();
+    tiles[to].focus();
+  };
+  onImportClick = () => { if (this.fileRef.current) this.fileRef.current.click(); };
+  onImportFile = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f || !this.ctl) return;
+    if (f.size > 25 * 1024 * 1024) { this.ctl.say('That file is over 25 MB; the Studio previews files up to 25 MB', 'err'); return; }
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const r = await this.X.importGlb(f.name.replace(/\.glb$/i, ''), bytes);
+      this.ctl.assets = [...this.ctl.assets.filter((a) => a.id !== r.asset.id), r.asset];
+      this.ctl.openAsset(r.asset.id);
+      this.ctl.say('Opened ' + f.name + (r.report.warnings.length ? ' · ' + r.report.warnings[0] : ''));
+    } catch (err) {
+      this.ctl.say('Could not open ' + f.name + ': ' + String((err && err.message) || err), 'err');
+    }
+  };
+  renderVals() {
+    if (!this.ctl) return { ready: false, loading: true };
+    const reduced = !!(this._reduced && this._reduced.matches);
+    // window.__s3narrow forces a layout (checks); otherwise the viewport decides.
+    const narrow = window.__s3narrow != null ? !!window.__s3narrow : Math.min(window.innerWidth, document.body ? document.body.getBoundingClientRect().width || window.innerWidth : window.innerWidth) < 900;
+    // The inspector floats on the right on wide screens and becomes a bottom sheet under 900 px.
+    const L = narrow
+      ? { stageBottom: '46vh', stageRight: '0', insTop: 'auto', insLeft: '12px', insW: 'auto', insH: 'calc(46vh - 12px)', barRight: '12px', barBottom: 'calc(46vh + 10px)', camTop: '78px', camDir: 'row' }
+      : { stageBottom: '92px', stageRight: '396px', insTop: '78px', insLeft: 'auto', insW: '372px', insH: 'auto', barRight: '396px', barBottom: '12px', camTop: '78px', camDir: 'column' };
+    const v = this.X.studio3dView(this.ctl, reduced);
+    if (v.dk) { v.dk.isNotRobot = !v.dk.isRobot; v.dk.arNote = !v.dk.arSupported; }
+    return { ...v, L, standalone: !this.embedded, gridRef: this.gridRef, onGridKey: this.onGridKey, fileRef: this.fileRef, onImportClick: this.onImportClick, onImportFile: this.onImportFile };
+  }
+}
+</script>
+</body>
+</html>
