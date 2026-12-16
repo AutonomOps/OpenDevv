@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
-import { verifyPreview } from './preview-smoke.mjs'
+import { verifyPreview, verifyWorker } from './preview-smoke.mjs'
 import { ENTRY } from './protocol.mjs'
 
 // Supplying a packaged executable exercises the installed resource paths too.
@@ -41,6 +41,7 @@ try {
   assert.equal(details.blocked, true)
   assert.deepEqual(Object.keys(details.runtimes).sort(), ['claude-code', 'codex'])
   await verifyPreview(page)
+  await verifyWorker(page)
   await page.getByText('Connect a model', { exact: true }).first().click()
   await page.getByText('Bring your API key', { exact: false }).first().waitFor({ timeout: 7000 })
   await page.keyboard.press('Escape')

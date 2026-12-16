@@ -139,7 +139,9 @@ export class PreviewHost {
     });
     this.transfer = { ticket, html };
     f.setAttribute('sandbox', 'allow-scripts');
-    f.src = 'preview.html#' + ticket;
+    // A fragment-only change reuses the previous document, whose one-shot
+    // receiver has already gone away. Keep the ticket out of the HTTP request.
+    f.src = 'preview.html?load=' + crypto.randomUUID() + '#' + ticket;
     const ok = await ready;
     await new Promise((r) => setTimeout(r, 450)); // let first-frame scripts run and report errors
     return { ok, title: this.title, logs: this.logs.slice() };

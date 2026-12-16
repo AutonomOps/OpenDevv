@@ -26,6 +26,10 @@ export async function verifyPreview(page) {
       })
       const response = await host.load(html)
       if (!response.ok) throw new Error('Preview failed to load.')
+      await host.evaluate("window.__opendevv.click('#count'); return true")
+      // A second run of the same artifact must create a fresh document and
+      // attach a new listener rather than retaining the previous counter.
+      if (!(await host.load(html)).ok) throw new Error('Repeated preview failed to load.')
       const evidence = await host.evaluate(`
         window.__opendevv.click('#count')
         let isolated = false
@@ -39,4 +43,30 @@ export async function verifyPreview(page) {
     }
   })
   assert.deepEqual(result, { value: '1', isolated: true, node: 'undefined', native: 'undefined' })
+}
+
+/** Run the same sample executor that backs the test and document tools. */
+export async function verifyWorker(page) {
+  const { outputFiles } = await build({
+    entryPoints: [path.resolve(import.meta.dirname, '../../packages/extras/src/studio/plus2Tools.ts')],
+    write: false, bundle: true, format: 'iife', globalName: 'SampleTools',
+  })
+  await page.evaluate(outputFiles[0].text + '\nwindow.sampleTools = SampleTools;')
+  const result = await page.evaluate(async () => {
+    const { runInWorker, syntaxCheck } = window.sampleTools
+    const isolated = await runInWorker("console.log(typeof window, typeof require, typeof opendevvNative); return 42")
+    const error = await runInWorker("throw new Error('example error')")
+    const timeout = await runInWorker('while(true) {}', 350)
+    return {
+      logs: isolated.logs, error: error.error, stopped: timeout.error,
+      valid: syntaxCheck('export const value = 1'), invalid: !!syntaxCheck('const a = ;'),
+      frames: document.querySelectorAll('iframe[hidden][src^="/preview.html#"]').length,
+    }
+  })
+  assert.deepEqual(result.logs, ['undefined undefined undefined', '→ 42'])
+  assert.equal(result.error, 'example error')
+  assert.match(result.stopped, /Stopped after/)
+  assert.equal(result.valid, '')
+  assert.ok(result.invalid)
+  assert.equal(result.frames, 0)
 }
