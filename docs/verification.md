@@ -4,10 +4,18 @@ The [Verify workflow](../.github/workflows/verify.yml) runs on pull requests, pu
 
 | Job | Environment | What it verifies |
 | --- | --- | --- |
-| Chrome and release checks | Ubuntu 24.04, Node 22 | Type checks, build, unit and integration tests, CLI tools, release inventory and browser workflows |
+| Agent flows and release checks | Ubuntu 24.04, Node 22 | Type checks, build, unit and integration tests, CLI tools, release inventory, approvals and diagnostics |
+| Workspace and tour | Ubuntu 24.04, Node 22 | Responsive workspace, isolated previews and the web and offline players |
+| Standalone routes | Ubuntu 24.04, Node 22 | Browser acceptance checks for every template |
+| Gallery and games | Ubuntu 24.04, Node 22 | Graph guide, design library, 3D export and interactive games |
 | Electron smoke and packaging | macOS 15, Apple silicon, Node 24 | The source app and unpacked desktop bundle both launch and pass the same workspace checks |
 
 ## Browser and release checks
+
+The Linux jobs run the groups in `pnpm test:web` on independent runners.
+Each starts a browser-only server on its own loopback interface. To isolate
+one group locally, reuse your running server and run the corresponding
+commands in the [workflow](../.github/workflows/verify.yml).
 
 Use an unprivileged account with the PostgreSQL server tools installed. The trial tests start a disposable cluster on a private Unix socket. CI checks for `initdb`, `postgres` and `pg_ctl` before running the suite so a missing installation fails the job.
 

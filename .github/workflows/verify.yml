@@ -22,9 +22,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - suite: Chrome and release checks
+          - suite: Agent flows and release checks
             runner: ubuntu-24.04
             node: 22
+            browser: agents
+          - suite: Workspace and tour
+            runner: ubuntu-24.04
+            node: 22
+            browser: workspace
+          - suite: Standalone routes
+            runner: ubuntu-24.04
+            node: 22
+            browser: routes
+          - suite: Gallery and games
+            runner: ubuntu-24.04
+            node: 22
+            browser: gallery
           - suite: Electron smoke and packaging
             runner: macos-15
             node: 24
@@ -44,7 +57,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Check types, build and run tests with PostgreSQL
-        if: runner.os == 'Linux'
+        if: matrix.browser == 'agents'
         run: |
           # Require the tools up front so database tests cannot silently skip.
           test "$(id -u)" -ne 0
@@ -54,10 +67,15 @@ jobs:
           done
           OPENDEVV_TEST_PG_BIN="$pg_bin" pnpm check
       - name: Verify the release inventory and renderer
-        if: runner.os == 'Linux'
+        if: matrix.browser == 'agents'
         run: pnpm verify:release
-      - name: Exercise the workspace and tour in Chrome
+      - name: Build the renderer for an independent browser suite
+        if: runner.os == 'Linux' && matrix.browser != 'agents'
+        run: pnpm build
+      - name: Exercise the browser suite in Chrome
         if: runner.os == 'Linux'
+        env:
+          SUITE: ${{ matrix.browser }}
         run: |
           google-chrome --version
           # Own the server PID directly and keep pairing codes out of the log.
@@ -67,7 +85,15 @@ jobs:
           curl --fail --silent --show-error --head --retry 20 --retry-connrefused \
             --retry-delay 1 --max-time 5 http://127.0.0.1:3001/
           kill -0 "$server"
-          pnpm test:web
+          # Keep each group on its own runner. A slow 4K decode or a failed
+          # approval should never prevent the other browser suites from running.
+          case "$SUITE" in
+            agents) pnpm test:agent && pnpm test:diagnostics ;;
+            workspace) node tests/web.mjs && pnpm test:tour ;;
+            routes) pnpm test:routes ;;
+            gallery) pnpm test:gallery && pnpm test:games ;;
+            *) echo "Unknown browser suite" >&2; exit 1 ;;
+          esac
 
       - name: Build the unpacked macOS app
         if: runner.os == 'macOS'
