@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>OpenDevv · 253 charts</title>
+  <link rel="stylesheet" href="design-system/styles.css">
+  <script src="design-system/assets/icons/lucide-icons.js"></script>
+  <script src="design-system/assets/icons/lucide-icons-extra.js"></script>
+  <script src="app/aiminds-reveal.js"></script>
+  <script src="app/aiminds-design.js"></script>
+  <script src="app/charts/core.js"></script>
+  <script src="app/charts/r-compare.js"></script>
+  <script src="app/charts/r-time.js"></script>
+  <script src="app/charts/catalog.js"></script>
+  <style>
+    /* Phones: iOS zooms the page when a focused field has text under 16 px. Fields that are already larger carry data-fs-keep. */
+    @media (max-width: 859.98px) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([data-fs-keep]), textarea:not([data-fs-keep]), select { font-size: 16px !important; } }
+    html, body { margin: 0; }
+    body { background: var(--am-ground, #EEF3F8); color: var(--am-ink, #0F1522); -webkit-font-smoothing: antialiased; }
+    *, *::before, *::after { box-sizing: border-box; }
+    a { color: #2F6FEB; } a:hover { color: #2459C9; }
+    @keyframes chFade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes chRise { from { opacity: 0; transform: translateY(22px) scale(.985); } to { opacity: 1; transform: none; } }
+    @keyframes chShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#10295F"></rect><rect x="30" y="62" width="12" height="26" rx="3" fill="#7DB2FF"></rect><rect x="50" y="44" width="12" height="44" rx="3" fill="#F2557F"></rect><rect x="70" y="32" width="12" height="56" rx="3" fill="#34C96B"></rect></svg></template>
+<div data-screen-label="Charts" style="min-height:{{ rootMin }}; display:grid; grid-template-columns:{{ cols }}; font-family:var(--ga-font-ui); color:var(--am-ink);">
+  <nav aria-label="Goals" style="display:{{ railShow }}; position:sticky; top:0; height:{{ railH }}; flex-direction:column; gap:6px; padding:12px 8px; overflow-y:auto; scrollbar-width:none; background:linear-gradient(180deg, #0A1840 0%, #10295F 55%, #17408F 100%);">
+    <a href="OpenDevv.dc.html" title="OpenDevv" style="display:{{ logoShow }}; align-self:center; width:40px; height:40px; margin-bottom:8px; border-radius:12px; align-items:center; justify-content:center; background:var(--ga-tile-azure); color:#FFFFFF; text-decoration:none; font:400 19px/1 var(--ga-font-serif);">O</a>
+    <sc-for list="{{ rail }}" as="r" hint-placeholder-count="11"><button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" title="{{ r.label }}" style="position:relative; flex:none; width:100%; min-height:58px; border:0; border-radius:14px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:8px 4px; background:{{ r.bg }}; color:{{ r.fg }}; box-shadow:{{ r.sh }}; font:500 11px/1.15 var(--ga-font-ui); text-align:center; transition:transform .18s cubic-bezier(.2,.8,.2,1), background .2s ease" style-hover="transform:translateY(-1px); background:rgba(255,255,255,.12)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="{{ r.icon }}" size="{{ 18 }}" hint-size="18px,18px"></x-import><span>{{ r.label }}</span><span style="position:absolute; top:4px; right:6px; font:600 9.5px/1 var(--ga-font-mono); color:rgba(207,224,255,.75);">{{ r.count }}</span></button></sc-for>
+  </nav>
+  <main style="min-width:0; padding:clamp(14px, 2.2vw, 26px); display:flex; flex-direction:column; gap:18px;">
+    <header style="display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px 18px;">
+      <div style="flex:1 1 360px; display:flex; flex-direction:column; gap:6px;"><h1 style="margin:0; font:650 clamp(28px, 3vw, 40px)/1.05 var(--ga-font-ui); letter-spacing:-0.035em;">{{ count }} charts</h1><p style="margin:0; max-width:760px; font:400 15.5px/1.55 var(--ga-font-ui); color:var(--am-mute); text-wrap:pretty;">Every chart from the Datylon guide and many more, drawn as live SVG. Slides, Docs, Websites and chat use the same engine: the model picks a chart with the decision tree below and returns a small JSON block that renders here.</p></div>
+      <label style="display:flex; flex-direction:column; gap:6px;"><span style="font:500 12.5px/1 var(--ga-font-ui); color:var(--am-mute);">Design system</span><select value="{{ ds }}" onChange="{{ onDs }}" aria-label="Design system" style="height:40px; min-width:220px; max-width:280px; padding:0 12px; border:0; border-radius:12px; background:var(--am-card); color:var(--am-ink); box-shadow:inset 0 0 0 1px var(--am-line2); font:500 14px/1 var(--ga-font-ui);"><option value="">OpenDevv default</option><sc-for list="{{ dsList }}" as="o" hint-placeholder-count="8"><option value="{{ o.id }}">{{ o.name }}</option></sc-for></select></label>
+      <div role="tablist" aria-label="View" style="display:flex; padding:4px; gap:2px; border-radius:14px; background:var(--am-chip);"><sc-for list="{{ views }}" as="v" hint-placeholder-count="2"><button role="tab" aria-selected="{{ v.on }}" onClick="{{ v.pick }}" style="height:34px; padding:0 13px; border:0; border-radius:11px; cursor:pointer; background:{{ v.bg }}; color:{{ v.fg }}; box-shadow:{{ v.sh }}; font:550 13.5px/1 var(--ga-font-ui); transition:background .15s ease, color .15s ease;">{{ v.label }}</button></sc-for></div>
+      <nav style="display:{{ linksShow }}; gap:6px;"><a href="Theme Gallery.dc.html" style="height:40px; padding:0 13px; display:inline-flex; align-items:center; border-radius:12px; background:var(--am-card); color:var(--am-ink); box-shadow:inset 0 0 0 1px var(--am-line2); text-decoration:none; font:500 14px/1 var(--ga-font-ui);">Themes</a><a href="Design Library.dc.html" style="height:40px; padding:0 13px; display:inline-flex; align-items:center; border-radius:12px; background:var(--am-card); color:var(--am-ink); box-shadow:inset 0 0 0 1px var(--am-line2); text-decoration:none; font:500 14px/1 var(--ga-font-ui);">Design library</a></nav>
+    </header>
+
+    <sc-if value="{{ isGallery }}" hint-placeholder-val="{{ true }}">
+      <section aria-label="Help me choose" style="padding:18px; border-radius:22px; color:#EAF2FF; background:radial-gradient(90% 120% at 100% 0%, rgba(64,156,255,.35), transparent 60%), linear-gradient(135deg, #0E2456, #173A80); box-shadow:0 30px 60px -40px rgba(14,36,86,.8); display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;"><span style="font:650 18px/1.2 var(--ga-font-ui);">What do you want to show with your data?</span><span style="flex:1;"></span><button onClick="{{ wz.reset }}" style="display:{{ wz.resetShow }}; height:32px; padding:0 12px; border:0; border-radius:10px; cursor:pointer; background:rgba(255,255,255,.12); color:#FFFFFF; font:500 13px/1 var(--ga-font-ui);" style-hover="background:rgba(255,255,255,.2)">Start over</button></div>
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;"><sc-for list="{{ wz.crumbs }}" as="c" hint-placeholder-count="0"><button onClick="{{ c.go }}" style="height:26px; padding:0 10px; border:0; border-radius:999px; cursor:pointer; background:rgba(255,255,255,.14); color:#CFE0FF; font:500 12.5px/1 var(--ga-font-ui);">{{ c.label }} ›</button></sc-for></div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;"><sc-for list="{{ wz.opts }}" as="o" hint-placeholder-count="9"><button onClick="{{ o.pick }}" style="min-height:44px; padding:10px 16px; border:0; border-radius:14px; cursor:pointer; text-align:start; display:flex; align-items:center; gap:10px; background:{{ o.bg }}; color:#FFFFFF; box-shadow:inset 0 0 0 1px rgba(255,255,255,.16); font:550 14.5px/1.2 var(--ga-font-ui); transition:transform .18s cubic-bezier(.2,.8,.2,1), background .2s ease" style-hover="transform:translateY(-2px); background:rgba(255,255,255,.2)">{{ o.label }}<span style="font:500 12px/1 var(--ga-font-mono); opacity:.75;">{{ o.hint }}</span></button></sc-for></div>
+      </section>
+
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+        <label style="flex:1 1 320px; height:44px; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:14px; background:var(--am-card); box-shadow:inset 0 0 0 1px var(--am-line2);"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="search" size="{{ 17 }}" hint-size="17px,17px"></x-import><input value="{{ q }}" onChange="{{ onQ }}" placeholder="Search charts and use cases: funnel, retention, gap, map…" aria-label="Search charts" style="flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; color:var(--am-ink); font:400 15px/1 var(--ga-font-ui);"><span style="font:500 12.5px/1 var(--ga-font-mono); color:var(--am-faint);">{{ shown }}</span></label>
+        <select value="{{ shape }}" onChange="{{ onShape }}" aria-label="Data shape" style="height:44px; padding:0 12px; border:0; border-radius:14px; background:var(--am-card); color:var(--am-ink2); box-shadow:inset 0 0 0 1px var(--am-line2); font:500 14px/1 var(--ga-font-ui);"><option value="">Any data shape</option><sc-for list="{{ shapes }}" as="o" hint-placeholder-count="8"><option value="{{ o }}">{{ o }}</option></sc-for></select>
+        <div role="radiogroup" aria-label="Show" style="display:flex; padding:4px; gap:2px; border-radius:14px; background:var(--am-chip);"><sc-for list="{{ kinds }}" as="k" hint-placeholder-count="3"><button role="radio" aria-checked="{{ k.on }}" onClick="{{ k.pick }}" style="height:36px; padding:0 12px; border:0; border-radius:11px; cursor:pointer; background:{{ k.bg }}; color:{{ k.fg }}; box-shadow:{{ k.sh }}; font:500 13.5px/1 var(--ga-font-ui);">{{ k.label }}</button></sc-for></div>
+      </div>
+
+      <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><div style="padding:48px 20px; border-radius:22px; background:var(--am-card); text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px;"><span style="font:600 17px/1.3 var(--ga-font-ui);">No chart matches those filters</span><button onClick="{{ clearAll }}" style="height:36px; padding:0 14px; border:0; border-radius:11px; cursor:pointer; background:var(--am-inverse); color:var(--am-on-inverse); font:500 14px/1 var(--ga-font-ui);">Clear filters</button></div></sc-if>
+
+      <div ref="{{ gridRef }}" style="display:grid; grid-template-columns:{{ gridCols }}; gap:16px; align-items:stretch;">
+        <sc-for list="{{ cards }}" as="c" hint-placeholder-count="9">
+          <article data-reveal="rise" style="min-width:0; display:flex; flex-direction:column; border-radius:22px; background:var(--am-card); box-shadow:{{ c.ring }}; transition:transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s ease;" style-hover="transform:translateY(-3px); box-shadow:0 0 0 1px rgba(63,126,246,.28), 0 1px 2px rgba(20,32,60,.06), 0 28px 54px -30px rgba(30,60,130,.62)">
+            <div style="display:flex; align-items:flex-start; gap:10px; padding:14px 14px 2px 16px;">
+              <button onClick="{{ c.main }}" style="flex:1; min-width:0; padding:0; border:0; background:transparent; cursor:pointer; text-align:start; display:flex; flex-direction:column; gap:6px; color:var(--am-ink);">
+                <span style="align-self:flex-start; height:20px; padding:0 8px; display:inline-flex; align-items:center; border-radius:999px; background:{{ c.chipBg }}; color:{{ c.chipFg }}; font:600 11px/1 var(--ga-font-ui);">{{ c.goal }}</span>
+                <span style="max-width:100%; font:650 16px/1.25 var(--ga-font-ui); letter-spacing:-0.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ c.name }}</span>
+              </button>
+              <button onClick="{{ c.max }}" aria-label="Open {{ c.name }} full screen" title="Open full screen" style="flex:none; width:34px; height:34px; border:0; border-radius:11px; cursor:pointer; display:flex; align-items:center; justify-content:center; background:var(--am-chip); color:var(--am-ink2); transition:background .15s ease, transform .18s cubic-bezier(.2,.8,.2,1);" style-hover="background:var(--am-hover); transform:scale(1.08)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="maximize-2" size="{{ 15 }}" hint-size="15px,15px"></x-import></button>
+            </div>
+            <button onClick="{{ c.main }}" aria-label="{{ c.mainLabel }}" style="display:block; width:100%; height:{{ chartH }}; padding:8px 16px 0; border:0; background:transparent; cursor:pointer;"><div style="width:100%; height:100%;" dangerouslySetInnerHTML="{{ c.html }}"></div></button>
+            <div style="margin-top:auto; display:flex; align-items:center; gap:8px; padding:10px 14px 14px 16px;">
+              <span style="flex:1; min-width:0; min-height:2.8em; font:450 12.5px/1.4 var(--ga-font-ui); color:var(--am-mute); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">{{ c.when }}</span>
+              <span style="flex:none; height:22px; padding:0 8px; display:inline-flex; align-items:center; border-radius:999px; background:var(--am-chip); color:var(--am-ink2); font:500 11px/1 var(--ga-font-mono);">{{ c.shape }}</span>
+            </div>
+          </article>
+        </sc-for>
+      </div>
+      <div ref="{{ sentRef }}" style="display:{{ moreShow }}; height:1px;"></div>
+      <div style="display:{{ moreShow }}; justify-content:center; padding:4px 0 8px;"><button onClick="{{ more }}" style="height:40px; padding:0 18px; border:0; border-radius:12px; cursor:pointer; background:var(--am-card); color:var(--am-ink); box-shadow:inset 0 0 0 1px var(--am-line2); font:500 14px/1 var(--ga-font-ui);" style-hover="background:var(--am-hover)">Show more · {{ left }} left</button></div>
+    </sc-if>
+
+    <sc-if value="{{ isParsing }}" hint-placeholder-val="{{ false }}">
+      <section id="parsing" aria-label="Prompt and parsing" data-reveal="fade" style="display:flex; flex-direction:column; gap:14px; padding:clamp(16px, 2.4vw, 26px); border-radius:26px; background:var(--am-card); box-shadow:0 0 0 1px var(--am-line), 0 30px 60px -44px rgba(30,60,130,.5);">
+        <h2 style="margin:0; font:650 24px/1.15 var(--ga-font-ui); letter-spacing:-0.02em;">How prompts become charts</h2>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px;"><sc-for list="{{ steps }}" as="s" hint-placeholder-count="4"><div style="padding:14px; border-radius:18px; background:var(--am-soft); display:flex; flex-direction:column; gap:8px;"><span style="width:28px; height:28px; border-radius:9px; display:flex; align-items:center; justify-content:center; background:var(--am-inverse); color:var(--am-on-inverse); font:650 13px/1 var(--ga-font-mono);">{{ s.n }}</span><span style="font:650 15px/1.25 var(--ga-font-ui);">{{ s.title }}</span><span style="font:400 13.5px/1.55 var(--ga-font-ui); color:var(--am-mute); text-wrap:pretty;">{{ s.text }}</span></div></sc-for></div>
+        <div style="display:grid; grid-template-columns:{{ playCols }}; gap:14px; align-items:start;">
+          <label style="display:flex; flex-direction:column; gap:8px;"><span style="font:600 13px/1 var(--ga-font-ui);">Model output (edit it)</span><textarea value="{{ play }}" onChange="{{ onPlay }}" rows="14" aria-label="Model output" style="width:100%; padding:12px; border:0; border-radius:14px; outline:none; resize:vertical; background:#0E1424; color:#D8E3FF; font:500 12.5px/1.55 var(--ga-font-mono);"></textarea></label>
+          <div style="display:flex; flex-direction:column; gap:10px;"><span style="font:600 13px/1 var(--ga-font-ui);">Parsed and validated · {{ parsedCount }}</span><sc-for list="{{ parsed }}" as="p" hint-placeholder-count="1"><div style="display:flex; flex-direction:column; gap:8px;"><div dangerouslySetInnerHTML="{{ p.html }}"></div><span style="font:500 12.5px/1.45 var(--ga-font-mono); color:{{ p.noteColor }};">{{ p.note }}</span></div></sc-for></div>
+        </div>
+        <details style="border-radius:14px; background:var(--am-soft); padding:12px 14px;"><summary style="cursor:pointer; font:600 14px/1.3 var(--ga-font-ui);">The guide added to every Slides, Docs, Websites and chat prompt ({{ guideChars }} characters)</summary><pre style="margin:10px 0 0; white-space:pre-wrap; font:500 12px/1.5 var(--ga-font-mono); color:var(--am-ink2);">{{ guide }}</pre></details>
+      </section>
+    </sc-if>
+  </main>
+
+  <sc-if value="{{ m.open }}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-modal="true" aria-label="{{ m.name }}" onClick="{{ m.backdrop }}" style="position:fixed; inset:0; z-index:90; display:flex; padding:clamp(8px, 1.6vw, 22px); background:rgba(8,14,32,.5); backdrop-filter:blur(10px) saturate(1.1); -webkit-backdrop-filter:blur(10px) saturate(1.1); overflow:auto; overscroll-behavior:contain; animation:chFade .2s ease both;">
+      <div data-panel="1" style="flex:1; min-width:0; min-height:min(560px, 100%); display:grid; grid-template-columns:{{ m.cols }}; border-radius:26px; overflow:hidden; background:var(--am-pk-bg, #F4F7FB); box-shadow:0 50px 120px -40px rgba(0,0,0,.6), 0 0 0 1px var(--am-line2); animation:chRise .36s cubic-bezier(.16,1,.3,1) both;">
+        <section style="min-width:0; min-height:{{ m.stageMin }}; display:flex; flex-direction:column; gap:14px; padding:clamp(14px, 1.8vw, 22px);">
+          <header style="display:flex; align-items:flex-start; gap:12px;">
+            <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:6px;">
+              <span style="align-self:flex-start; height:22px; padding:0 9px; display:inline-flex; align-items:center; border-radius:999px; background:{{ m.chipBg }}; color:{{ m.chipFg }}; font:600 11.5px/1 var(--ga-font-ui);">{{ m.goal }}</span>
+              <h2 style="margin:0; font:650 clamp(22px, 2.2vw, 30px)/1.1 var(--ga-font-ui); letter-spacing:-0.025em;">{{ m.name }}</h2>
+              <span style="font:450 14.5px/1.45 var(--ga-font-ui); color:var(--am-mute); text-wrap:pretty;">{{ m.when }}</span>
+            </div>
+            <div style="flex:none; display:flex; align-items:center; gap:6px;">
+              <span style="font:500 12.5px/1 var(--ga-font-mono); color:var(--am-faint); margin-right:4px;">{{ m.pos }}</span>
+              <button onClick="{{ m.prev }}" aria-label="Previous chart" title="Previous (←)" style="width:38px; height:38px; border:0; border-radius:12px; cursor:pointer; display:flex; align-items:center; justify-content:center; background:var(--am-card); color:var(--am-ink); box-shadow:inset 0 0 0 1px var(--am-line2);" style-hover="background:var(--am-hover)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="chevron-left" size="{{ 17 }}" hint-size="17px,17px"></x-import></button>
+              <button onClick="{{ m.next }}" aria-label="Next chart" title="Next (→)" style="width:38px; height:38px; border:0; border-radius:12px; cursor:pointer; display:flex; align-items:center; justify-content:center; background:var(--am-card); color:var(--am-ink); box-shadow:inset 0 0 0 1px var(--am-line2);" style-hover="background:var(--am-hover)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="chevron-right" size="{{ 17 }}" hint-size="17px,17px"></x-import></button>
+              <button ref="{{ m.closeRef }}" onClick="{{ m.close }}" aria-label="Close" title="Close (Esc)" style="width:38px; height:38px; border:0; border-radius:12px; cursor:pointer; display:flex; align-items:center; justify-content:center; background:var(--am-inverse); color:var(--am-on-inverse);" style-hover="opacity:.88"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="x" size="{{ 17 }}" hint-size="17px,17px"></x-import></button>
+            </div>
+          </header>
+          <div ref="{{ m.stageRef }}" style="flex:1; min-height:0; display:flex; padding:18px; border-radius:22px; background:var(--am-card); box-shadow:inset 0 0 0 1px var(--am-line), 0 30px 60px -44px rgba(30,60,130,.5);"><div style="flex:1; min-width:0; min-height:0;" dangerouslySetInnerHTML="{{ m.html }}"></div></div>
+        </section>
+        <aside aria-label="Chart details" style="min-width:0; min-height:0; overflow-x:hidden; overflow-y:auto; display:flex; flex-direction:column; gap:16px; padding:clamp(14px, 1.8vw, 22px); background:var(--am-card); box-shadow:inset 1px 0 0 var(--am-line);">
+          <div style="display:{{ m.useShow }}; flex-direction:column;"><button onClick="{{ m.use }}" style="height:46px; border:0; border-radius:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; background:var(--ga-btn); color:#FFFFFF; box-shadow:var(--ga-btn-shadow); font:600 15px/1 var(--ga-font-ui);" style-hover="filter:brightness(1.05)">Use this chart</button></div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;"><sc-for list="{{ m.tags }}" as="t" hint-placeholder-count="3"><span style="height:26px; padding:0 10px; display:inline-flex; align-items:center; border-radius:999px; background:var(--am-chip); color:var(--am-ink2); font:500 12.5px/1 var(--ga-font-ui);">{{ t }}</span></sc-for></div>
+          <div style="display:flex; flex-direction:column; gap:7px;"><span style="font:600 12px/1 var(--ga-font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--am-faint);">Data shape</span><code style="padding:11px 12px; border-radius:12px; background:var(--am-soft); font:500 12.5px/1.5 var(--ga-font-mono); color:var(--am-ink2); white-space:pre-wrap; word-break:break-word;">{{ m.schema }}</code></div>
+          <div style="display:flex; flex-direction:column; gap:7px;"><span style="display:flex; align-items:center; gap:8px; font:600 12px/1 var(--ga-font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--am-faint);">Block the model returns<span style="flex:1;"></span><button onClick="{{ m.copy }}" style="height:28px; padding:0 11px; border:0; border-radius:9px; cursor:pointer; background:var(--am-chip); color:var(--am-ink); letter-spacing:0; text-transform:none; font:550 12.5px/1 var(--ga-font-ui);" style-hover="background:var(--am-hover)">{{ m.copyLabel }}</button></span><pre style="margin:0; max-height:300px; overflow:auto; padding:12px; border-radius:14px; background:#0E1424; color:#D8E3FF; font:500 12px/1.55 var(--ga-font-mono); white-space:pre-wrap; word-break:break-word;">{{ m.block }}</pre></div>
+          <div style="display:{{ m.relShow }}; flex-direction:column; gap:8px;"><span style="font:600 12px/1 var(--ga-font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--am-faint);">More {{ m.goalLower }} charts</span><div style="display:flex; flex-wrap:wrap; gap:6px;"><sc-for list="{{ m.related }}" as="r" hint-placeholder-count="6"><button onClick="{{ r.go }}" style="height:32px; padding:0 12px; border:0; border-radius:10px; cursor:pointer; background:var(--am-soft); color:var(--am-ink); box-shadow:inset 0 0 0 1px var(--am-line2); font:500 13px/1 var(--ga-font-ui); transition:background .15s ease, transform .15s ease;" style-hover="background:var(--am-hover); transform:translateY(-1px)">{{ r.name }}</button></sc-for></div></div>
+        </aside>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;embedded&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: false, &quot;tsType&quot;: &quot;boolean&quot;}, &quot;onReady&quot;: {&quot;editor&quot;: null, &quot;tsType&quot;: &quot;() =&gt; void&quot;}}">
+const CQ = new URLSearchParams(location.search), PICK = CQ.get("pick") === "1";
+const BATCH = 12; const LOOKAHEAD = 1100;
+const GOAL_ICON = { Comparison: "chart-column", Correlation: "activity", "Part-to-whole": "layers", "Data over time": "chart-line", Hierarchy: "workflow", Distribution: "hash", Flow: "workflow", Relationship: "users", Geospatial: "compass", Numbers: "trophy" };
+const GOAL_TINT = { Comparison: ["rgba(76,116,245,.12)", "#2F55D4"], Correlation: ["rgba(142,108,246,.13)", "#6A46D8"], "Part-to-whole": ["rgba(242,85,127,.12)", "#C2335E"], "Data over time": ["rgba(30,167,232,.13)", "#0F78B0"], Hierarchy: ["rgba(34,181,115,.13)", "#13804F"], Distribution: ["rgba(232,146,12,.14)", "#A3620A"], Flow: ["rgba(14,154,174,.13)", "#0B7584"], Relationship: ["rgba(210,75,216,.12)", "#9C2FA0"], Geospatial: ["rgba(61,141,240,.13)", "#2468C8"], Numbers: ["rgba(76,116,245,.12)", "#2F55D4"] };
+class Component extends DCLogic {
+  state = { goal: "", q: "", shape: "", kind: "all", ds: CQ.get("ds") || "", limit: BATCH, path: [], copied: false, w: window.innerWidth, gw: 0, open: "", mw: 0, mh: 0, view: "gallery",
+    play: 'Summer is the peak season for fruit sales.\n\n```visual\n{"type":"chart","chart":"dot-plot","title":"Summer is the peak season for fruit sales","subtitle":"Seasonally weighted units · illustrative","data":{"labels":["Grape","Banana","Blueberry","Orange","Apple"],"series":[{"name":"Winter","values":[1050,840,720,750,800]},{"name":"Spring","values":[930,1050,900,1050,1170]},{"name":"Summer","values":[1310,1760,1690,1970,2090]},{"name":"Autumn","values":[1470,1380,1330,1550,1650]}]}}\n```\n\n```visual\n{type:"hexbin", title:"Banana and strawberry sales move together", data:{points:[{x:120,y:400},{x:180,y:520},{x:260,y:560},{x:300,y:600},{x:340,y:610},{x:420,y:420},],}}\n```' };
+  gridRef = React.createRef(); sentRef = React.createRef(); stageRef = React.createRef(); closeRef = React.createRef();
+  cache = new Map();
+  componentDidMount() {
+    if (CQ.get("theme")) document.documentElement.setAttribute("data-theme", CQ.get("theme"));
+    this._fit = () => this.setState({ w: window.innerWidth });
+    window.addEventListener("resize", this._fit);
+    this._key = (e) => this.onKey(e);
+    window.addEventListener("keydown", this._key);
+    const ok = () => !!(window.AIM_CHARTS && window.AIM_CHARTS.isReady && window.AIM_CHARTS.isReady());
+    const ready = () => { this.forceUpdate(); if (this.props.onReady) this.props.onReady(); const C = window.AIM_CHARTS; if (C.loadWorld) C.loadWorld().then(() => { this.cache.clear(); this.forceUpdate(); }); };
+    if (ok()) ready(); else this._wait = setInterval(() => { if (ok()) { clearInterval(this._wait); ready(); } }, 50);
+    this.observe();
+  }
+  componentDidUpdate() {
+    // DCLogic passes only prevProps here, so "just opened" is tracked by hand.
+    this.observe();
+    const s = this.state;
+    if (s.open && !this._wasOpen && this.closeRef.current) this.closeRef.current.focus({ preventScroll: true });
+    this._wasOpen = !!s.open;
+    const fk = `${s.goal}|${s.q}|${s.shape}|${s.kind}|${s.ds}`;
+    if (this._fk !== undefined && fk !== this._fk && window.AIM_REVEAL) { const g = this.gridRef.current; requestAnimationFrame(() => window.AIM_REVEAL.replay(g)); }
+    this._fk = fk;
+    this.autoMore();
+  }
+  componentWillUnmount() {
+    window.removeEventListener("resize", this._fit); window.removeEventListener("keydown", this._key); clearInterval(this._wait);
+    [this._ro, this._ro2, this._io].forEach((o) => o && o.disconnect());
+    if (this._la) this._la();
+  }
+  observe() {
+    const g = this.gridRef.current;
+    if (g !== this._gEl) {
+      if (this._ro) this._ro.disconnect();
+      this._gEl = g;
+      if (g && typeof ResizeObserver !== "undefined") { this._ro = new ResizeObserver(() => {
+        const w = Math.round(g.clientWidth); if (!w) return;
+        // A scrollbar that comes and goes with the content flips the width A→B→A (and re-lays every chart each time).
+        // Settle on the narrower width for a moment instead of resizing forever.
+        const now = performance.now(), hist = (this._gwH = (this._gwH || []).filter((x) => now - x[1] < 900));
+        hist.push([w, now]);
+        let next = w;
+        if (hist.length >= 3) { const [a, b, c] = hist.slice(-3); if (a[0] === c[0] && a[0] !== b[0]) next = Math.min(a[0], b[0]); }
+        if (this._gwLock && now < this._gwLock.until) next = Math.min(next, this._gwLock.w);
+        if (next !== w) this._gwLock = { w: next, until: now + 2000 };
+        if (Math.abs(next - this.state.gw) > 1) this.setState({ gw: next });
+      }); this._ro.observe(g); }
+    }
+    const st = this.stageRef.current;
+    if (st !== this._stEl) {
+      if (this._ro2) this._ro2.disconnect();
+      this._stEl = st;
+      if (st && typeof ResizeObserver !== "undefined") { this._ro2 = new ResizeObserver(() => { const mw = Math.round(st.clientWidth - 36), mh = Math.round(st.clientHeight - 36); if (mw > 0 && mh > 0 && (Math.abs(mw - this.state.mw) > 1 || Math.abs(mh - this.state.mh) > 1)) this.setState({ mw, mh }); }); this._ro2.observe(st); }
+    }
+    const sn = this.sentRef.current, R = window.AIM_REVEAL, can = !!(R && R.lookahead);
+    if (sn !== this._sEl || (sn && can && !this._la)) {
+      if (this._la) this._la();
+      if (this._io) this._io.disconnect();
+      this._la = this._io = null;
+      this._sEl = sn;
+      if (sn && can) this._la = R.lookahead(sn, LOOKAHEAD, () => this.more());
+      else if (sn && typeof IntersectionObserver !== "undefined") { this._io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) this.more(); }, { rootMargin: `${LOOKAHEAD}px 0px` }); this._io.observe(sn); }
+    }
+  }
+  /** Keep a screenful of charts ready ahead of the scroll position, one small batch per idle slot. */
+  autoMore() {
+    const sn = this.sentRef.current;
+    if (!sn || this.state.view !== "gallery" || !this._total || this.state.limit >= this._total) return;
+    const R = window.AIM_REVEAL;
+    if (R && R.near) { if (R.near(sn, LOOKAHEAD)) this.more(); return; }
+    const r = sn.getBoundingClientRect();
+    if ((r.width || r.height) && r.top < (window.innerHeight || 800) + LOOKAHEAD) this.more();
+  }
+  more() {
+    if (this._mq) return;
+    const run = () => { this._mq = 0; if (this._total && this.state.limit < this._total) this.setState((x) => ({ limit: x.limit + BATCH })); };
+    this._mq = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 140 }) : setTimeout(run, 24);
+  }
+  html(id, w, h, ds) {
+    const k = `${id}|${w}|${h}|${ds}`;
+    let v = this.cache.get(k);
+    if (!v) {
+      const C = window.AIM_CHARTS;
+      v = { __html: C.cardHTML({ type: "chart", chart: id, title: C.byId[id].name, ds: ds || undefined, data: C.sample(id) }, { bare: true, w, h }) };
+      if (this.cache.size > 1200) this.cache.clear();
+      this.cache.set(k, v);
+    }
+    return v;
+  }
+  openChart(id) { this._back = document.activeElement; this.setState({ open: id, copied: false }); }
+  closeChart() { const b = this._back; this.setState({ open: "" }, () => { if (b && b.focus && document.contains(b)) b.focus({ preventScroll: true }); }); }
+  use(id) { if (window.parent !== window) window.parent.postMessage({ type: "aim-chart-use", id }, "*"); }
+  step(d) {
+    const s = this.state, list = this._list && this._list.some((e) => e.id === s.open) ? this._list : window.AIM_CHARTS.CATALOG, i = list.findIndex((e) => e.id === s.open);
+    if (i < 0 || !list.length) return;
+    this.setState({ open: list[(i + d + list.length) % list.length].id, copied: false });
+  }
+  onKey(e) {
+    if (!this.state.open) return;
+    const t = e.target && e.target.tagName;
+    if (e.key === "Escape") { e.preventDefault(); this.closeChart(); }
+    else if (t !== "INPUT" && t !== "TEXTAREA" && t !== "SELECT" && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); this.step(e.key === "ArrowRight" ? 1 : -1); }
+  }
+  renderVals() {
+    const C = window.AIM_CHARTS, D = window.AIM_DESIGN, s = this.state, emb = !!this.props.embedded || CQ.get("embed") === "1", narrow = s.w < 860;
+    const base = { cols: narrow ? "minmax(0,1fr)" : "92px minmax(0,1fr)", railShow: narrow ? "none" : "flex", railH: emb ? "calc(100vh - var(--lib-top, 0px))" : "100vh", rootMin: emb ? "100%" : "100vh", logoShow: emb ? "none" : "flex", linksShow: emb || narrow ? "none" : "flex",
+      gridRef: this.gridRef, sentRef: this.sentRef, isGallery: s.view === "gallery", isParsing: s.view === "parsing", playCols: narrow ? "minmax(0,1fr)" : "minmax(0,1fr) minmax(0,1fr)",
+      views: [["gallery", "Gallery"], ["parsing", "Prompt and parsing"]].map(([id, label]) => { const on = s.view === id; return { label, on: String(on), pick: () => this.setState({ view: id }), bg: on ? "var(--am-card)" : "transparent", fg: on ? "var(--am-ink)" : "var(--am-mute)", sh: on ? "0 1px 2px rgba(16,24,40,.12)" : "none" }; }) };
+    if (!C || !C.isReady || !C.isReady()) return { ...base, count: "253", rail: [], cards: [], shapes: [], kinds: [], dsList: [], wz: { crumbs: [], opts: [], resetShow: "none" }, m: { open: false }, steps: [], parsed: [], moreShow: "none", gridCols: "repeat(3, minmax(0,1fr))", chartH: "260px", empty: false, shown: "", left: "", q: "", shape: "", ds: "", play: "", parsedCount: "", guide: "", guideChars: "" };
+    const setF = (p) => this.setState({ ...p, limit: BATCH });
+    const rail = [["", "All", "layout-grid", C.CATALOG.length], ...C.GOALS.map((g) => [g, g.replace("Data over time", "Over time").replace("Part-to-whole", "Part to whole"), GOAL_ICON[g] || "chart-column", C.CATALOG.filter((e) => e.goal === g).length])].map(([id, label, icon, count]) => { const on = s.goal === id; return { label, icon, count: String(count), on: String(on), bg: on ? "linear-gradient(180deg, #7DB2FF 0%, #3F7EF6 55%, #2B66E6 100%)" : "rgba(255,255,255,.06)", fg: on ? "#FFFFFF" : "rgba(207,224,255,.82)", sh: on ? "inset 0 1px 0 rgba(255,255,255,.5), 0 10px 24px -10px rgba(63,126,246,.9)" : "none", pick: () => setF({ goal: on ? "" : id }) }; });
+    const words = s.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const list = C.CATALOG.filter((e) => (!s.goal || e.goal === s.goal) && (!s.shape || e.shape === s.shape) && (s.kind === "all" || (s.kind === "core" ? e.base === e.id : e.base !== e.id)) && words.every((w) => `${e.id} ${e.name} ${e.when} ${e.goal} ${e.shape}`.toLowerCase().includes(w)));
+    this._list = list; this._total = list.length;
+    // Grid geometry: 3 columns from 860 px of grid width, 2 from 540, else 1. Charts draw on exactly the card's chart box.
+    const gw = s.gw || Math.max(300, s.w - (narrow ? 0 : 92) - 52), nc = gw >= 860 ? 3 : gw >= 540 ? 2 : 1, colW = (gw - 16 * (nc - 1)) / nc, cw = Math.max(180, Math.floor(colW - 32)), ch = Math.round(Math.max(210, Math.min(300, cw * 0.66)));
+    const tint = (g) => GOAL_TINT[g] || GOAL_TINT.Comparison;
+    const cards = list.slice(0, s.limit).map((e) => ({ id: e.id, name: e.name, goal: e.base !== e.id ? `${e.goal} · use case` : e.goal, chipBg: tint(e.goal)[0], chipFg: tint(e.goal)[1], when: e.when, shape: e.shape,
+      html: this.html(e.id, cw, ch - 8, s.ds), ring: e.id === s.open ? "0 0 0 2.5px #3F7EF6" : "0 0 0 1px var(--am-line), 0 1px 2px rgba(20,32,60,.05), 0 22px 44px -34px rgba(30,60,130,.5)",
+      mainLabel: PICK ? `Use ${e.name}` : `Open ${e.name}`, main: () => (PICK ? this.use(e.id) : this.openChart(e.id)), max: () => this.openChart(e.id) }));
+    // decision tree wizard
+    let node = C.TREE; const crumbs = [];
+    s.path.forEach((label, k) => { const hit = (node || []).find((x) => x[0] === label); if (hit && Array.isArray(hit[1])) { crumbs.push({ label, go: () => this.setState({ path: s.path.slice(0, k) }) }); node = hit[1]; } });
+    const opts = (node || []).map(([label, kids]) => ({ label, hint: Array.isArray(kids) ? "›" : `→ ${C.byId[kids] ? C.byId[kids].name : kids}`, bg: Array.isArray(kids) ? "rgba(255,255,255,.1)" : "rgba(125,178,255,.28)", pick: () => (Array.isArray(kids) ? this.setState({ path: [...s.path, label] }) : C.byId[kids] && this.openChart(kids)) }));
+    // detail view
+    let m = { open: false };
+    if (s.open && C.byId[s.open]) {
+      const e = C.byId[s.open], nav = list.some((x) => x.id === e.id) ? list : C.CATALOG, i = nav.findIndex((x) => x.id === e.id), wide = s.w >= 980;
+      const mw = s.mw || Math.max(300, (wide ? s.w - 420 : s.w) - 110), mh = s.mh || Math.max(260, (window.innerHeight || 800) * (wide ? 0.66 : 0.5)), k = Math.max(1, Math.min(1.45, mw / 860));
+      const block = JSON.stringify({ type: "chart", chart: e.id, title: "Takeaway as a sentence", subtitle: "Unit · period · source", data: C.sample(e.id) }, null, 1).replace(/\n\s*(?=[\]}0-9"-])/g, " ").slice(0, 2400);
+      const related = C.CATALOG.filter((x) => x.goal === e.goal && x.id !== e.id && x.base === x.id).slice(0, 10);
+      m = { open: true, name: e.name, when: e.when, goal: e.base !== e.id ? `${e.goal} · use case of ${C.byId[e.base].name}` : e.goal, goalLower: e.goal.toLowerCase(), chipBg: tint(e.goal)[0], chipFg: tint(e.goal)[1], pos: `${i + 1} / ${nav.length}`,
+        cols: wide ? "minmax(0,1fr) 380px" : "minmax(0,1fr)", stageMin: wide ? "0" : "min(70vh, 560px)", stageRef: this.stageRef, closeRef: this.closeRef,
+        html: this.html(e.id, Math.round(mw / k), Math.round(mh / k), s.ds), tags: [e.goal, e.shape, e.base !== e.id ? `Use case of ${C.byId[e.base].name}` : "Core chart"], schema: `${e.shape} ${C.SHAPES[e.shape]}`,
+        block: "```visual\n" + block + "\n```", copyLabel: s.copied ? "Copied" : "Copy", copy: () => { try { navigator.clipboard.writeText("```visual\n" + block + "\n```"); } catch (err) { /* clipboard blocked */ } this.setState({ copied: true }); },
+        related: related.map((x) => ({ name: x.name, go: () => this.setState({ open: x.id, copied: false }) })), relShow: related.length ? "flex" : "none",
+        useShow: PICK ? "flex" : "none", use: () => this.use(e.id), prev: () => this.step(-1), next: () => this.step(1), close: () => this.closeChart(),
+        backdrop: (ev) => { if (ev.target === ev.currentTarget) this.closeChart(); } };
+    }
+    // playground (only built on its tab)
+    let parsed = [], g = "";
+    if (s.view === "parsing") { parsed = C.parse(s.play).map((sp) => { const v = C.validate(sp); return { html: { __html: C.cardHTML({ ...v.spec, ds: s.ds || undefined }) }, note: v.ok ? `✓ ${v.spec.chart} · ${C.detect(v.spec.data)} data · valid` : `Repaired → ${v.spec.chart}: ${v.errors.join("; ")}`, noteColor: v.ok ? "#13804F" : "#A86A06" }; }); g = C.guide({ compact: true }); }
+    return { ...base, count: String(C.CATALOG.length), rail, cards, m, shown: String(list.length), empty: !list.length, gridCols: `repeat(${nc}, minmax(0,1fr))`, chartH: `${ch}px`,
+      q: s.q, onQ: (ev) => setF({ q: ev.target.value }), shape: s.shape, shapes: Object.keys(C.SHAPES), onShape: (ev) => setF({ shape: ev.target.value }),
+      clearAll: () => setF({ goal: "", q: "", shape: "", kind: "all" }),
+      kinds: [["all", "All"], ["core", "Core 100"], ["use", "Use cases"]].map(([id, label]) => { const on = s.kind === id; return { label, on: String(on), pick: () => setF({ kind: id }), bg: on ? "var(--am-card)" : "transparent", fg: on ? "var(--am-ink)" : "var(--am-mute)", sh: on ? "0 1px 2px rgba(16,24,40,.12)" : "none" }; }),
+      ds: s.ds, dsList: D ? D.systems().map((x) => ({ id: x.id, name: `${x.name} · ${x.familyName}` })) : [], onDs: (ev) => { const v = ev.target.value; if (D && v) D.fonts.ensureFor([v]); this.setState({ ds: v }); },
+      moreShow: s.limit < list.length ? "flex" : "none", more: () => this.more(), left: String(Math.max(0, list.length - s.limit)),
+      wz: { crumbs, opts, resetShow: s.path.length ? "inline-flex" : "none", reset: () => this.setState({ path: [] }) },
+      steps: s.view === "parsing" ? [
+        { n: "1", title: "The guide joins the prompt", text: `Slides, Docs, Websites and chat add a ${g.length.toLocaleString()}-character guide: the decision tree, ${Object.keys(C.SHAPES).length} data shapes and the chart ids, so the model picks the chart that fits what the data should show.` },
+        { n: "2", title: "The model returns a block", text: "Answers carry a fenced ```visual block: {\"type\":\"chart\", \"chart\", \"title\", \"subtitle\", \"data\"}. Slides put it in slide.visual, websites in web.visual." },
+        { n: "3", title: "Lenient parse and validate", text: "JSON is read leniently (comments, trailing commas, unquoted keys, single quotes). Chart names are matched loosely (\"dumbell\", \"boxplot\", a bare type like \"hexbin\"). Numbers are coerced and lists capped." },
+        { n: "4", title: "Shape check and fallback", text: "The data shape is detected. If it does not fit the chart it is converted when possible (one series ↔ many, matrix ↔ series, list ↔ tree); otherwise the best chart for that shape is used, so nothing breaks." },
+      ] : [],
+      play: s.play, onPlay: (ev) => this.setState({ play: ev.target.value }), parsed, parsedCount: `${parsed.length} block${parsed.length === 1 ? "" : "s"}`, guide: g, guideChars: g.length.toLocaleString() };
+  }
+}
+</script>
+</body>
+</html>
