@@ -58,6 +58,7 @@ const examples: Example[] = [
   ['cbl', 'cobol', 'excludes calls inside free-format comments', "PROGRAM-ID. INIT.\nPROCEDURE DIVISION.\nSTART-JOB.\n*> CALL 'OLD'.\nCALL 'SAVE'.", f => assert.deepEqual(symbol(f, 'INIT.START-JOB').calls.map(c => c.name), ['SAVE'])],
   ['cob', 'cobol', 'ignores sequence numbers and fixed-format comments', "000100 PROGRAM-ID. CLOCK.\n000200*CALL 'SKIP'.\n000300 PROCEDURE DIVISION.\n000400 MAIN.\n000500     PERFORM RESET.", f => assert.deepEqual(symbol(f, 'CLOCK.MAIN').calls, [{ name: 'RESET', recv: 'this', line: 5 }])],
   ['cpy', 'cobol', 'resolves nested copybook references', 'COPY CUSTOMER-REC.', f => assert.equal(f.imports[0].spec, './customer-rec.cpy')],
+  ['cobol', 'cobol', 'indexes long extension programs and section ranges', 'program-id. report.\nprocedure division.\nrun section.\nperform first-step thru last-step.', f => assert.deepEqual(symbol(f, 'REPORT.RUN').calls.map(c => c.name), ['FIRST-STEP', 'LAST-STEP'])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
