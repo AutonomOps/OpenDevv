@@ -194,4 +194,5 @@ export const expectations = {
   'assets/3d/300_glossy_objects_lab.dc.html': reveal(/^Structures/, 'Array blocks', 'radio'),
   'assets/3d/3d_objects_gallery.dc.html': search('Search objects', 'Rocket', 'Rocket'),
   'docs/Agents.dc.html': guide('Solo, Harness and Swarm', 'Planner', 'Modes'),
+  'docs/Checkpoints.dc.html': guide('Checkpoints, undo and fork', 'Restore', 'Sandbox'),
 }
