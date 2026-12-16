@@ -1,0 +1,58 @@
+// Execute domain tests in the browser and native renderer with the same
+// language runtime, URL policy and storage APIs used by the application.
+import { chromium, _electron as electron } from 'playwright'
+import { createRequire } from 'node:module'
+import { build } from 'esbuild'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir, platform, arch } from 'node:os'
+import { join, resolve } from 'node:path'
+import assert from 'node:assert/strict'
+
+const host = process.argv[2]
+assert.ok(['web', 'desktop'].includes(host), 'Choose web or desktop')
+const files = (await readdir(import.meta.dirname)).filter(n => n.endsWith('.cases.mjs')).sort()
+assert.ok(files.length)
+const desktop = resolve('apps/desktop')
+const profile = await mkdtemp(join(tmpdir(), 'opendevv-recovery-'))
+const rows = []
+const errors = []
+let driver
+try {
+  const remote = host === 'web'
+  driver = remote
+    ? await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
+    : await electron.launch({
+        executablePath: createRequire(join(desktop, 'package.json'))('electron'),
+        args: [desktop, '--user-data-dir=' + profile],
+        env: { ...process.env, HOME: profile, USERPROFILE: profile },
+      })
+  const page = remote ? await driver.newPage() : await driver.firstWindow()
+  page.on('pageerror', e => errors.push(e.message))
+  if (remote) await page.goto('http://127.0.0.1:3001/')
+  await page.waitForFunction(() => window.__opendevv?.ready)
+  assert.equal(await page.evaluate(() => !!window.opendevvNative?.isElectron), !remote)
+  const environment = [platform(), arch(), await page.evaluate(() => navigator.userAgent)].join(' ')
+  for (const filename of files) {
+    const test = 'tests/recovery/' + filename
+    // Bundle the actual implementation together with its assertions. Do not
+    // add debug exports to the shipped application or weaken the host CSP.
+    const { outputFiles } = await build({
+      entryPoints: [test], platform: 'browser', format: 'iife', globalName: 'cases',
+      bundle: true, write: false,
+    })
+    const results = await page.evaluate('(() => {\n' + outputFiles[0].text + '\nreturn cases.run()\n})()')
+    assert.ok(results.length > 0, test)
+    for (const row of results) {
+      assert.ok(!rows.some(other => other.name === row.name), row.name)
+      rows.push({ ...row, test, host, environment })
+      if (row.result !== 'pass') errors.push(row)
+    }
+  }
+} finally {
+  await driver?.close()
+  await rm(profile, { recursive: true, force: true })
+  await mkdir('test-results', { recursive: true })
+  await writeFile('test-results/recovery-' + host + '.json', JSON.stringify({ rows, errors }, null, 2))
+}
+assert.deepEqual(errors, [])
+console.info(host, rows.length, 'recovery scenarios passed')
