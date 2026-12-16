@@ -176,4 +176,5 @@ export const expectations = {
   'Extras - Workflows.dc.html': search('Search workflows', 'Refactor', 'Accessibility fixes for components'),
   'Extras - Workspaces.dc.html': reveal('Start with the sample', 'React 1'),
   'ExtrasDiagram.dc.html': reveal(/Sequence Diagram/, 'Your Sequence Diagram appears here'),
+  'ExtrasFilePicker.dc.html': folderPicker,
 }
