@@ -18,4 +18,5 @@ export const cases: WidgetCase[] = [
   ['arch.cluster-compare', 'compare', 'compares symbol counts for the three largest clusters', d => assert.deepEqual(d.rows[0], ['Symbols', '13', '11', '10'])],
 
   ['trace.proof-path', 'flow', 'follows the shared transaction edge back to order creation', d => assert.deepEqual(d.nodes.slice(1), [{ label: 'transaction', note: 'calls · extracted' }, { label: 'createOrder', note: '← calls · extracted' }])],
+  ['trace.call-chain', 'flow', 'traces a payment handler down to the database', d => assert.deepEqual(d.nodes.map((x: { note: string }) => x.note), ['payments.ts', 'payments.ts', 'orders.repo.ts', 'client.ts'])],
 ]
