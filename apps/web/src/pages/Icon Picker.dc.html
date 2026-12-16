@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>Icons</title>
+  <link rel="stylesheet" href="design-system/styles.css">
+  <script src="app/aiminds-reveal.js"></script>
+  <script src="app/aiminds-icons.js"></script>
+  <style>
+    /* Phones: iOS zooms the page when a focused field has text under 16 px. Fields that are already larger carry data-fs-keep. */
+    @media (max-width: 859.98px) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([data-fs-keep]), textarea:not([data-fs-keep]), select { font-size: 16px !important; } }
+    html, body { margin: 0; }
+    body { background: var(--am-pk-bg, #F7F8FA); color: var(--am-ink, #0F1522); -webkit-font-smoothing: antialiased; }
+    *, *::before, *::after { box-sizing: border-box; }
+    a { color: #2F6FEB; } a:hover { color: #2459C9; }
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#10295F"></rect><circle cx="60" cy="60" r="22" fill="none" stroke="#7DB2FF" stroke-width="8"></circle></svg></template>
+<div data-screen-label="Icon picker" style="height:{{ rootH }}; display:grid; grid-template-columns:{{ cols }}; font-family:var(--ga-font-ui); color:var(--am-ink); background:var(--am-pk-bg, #F7F8FA);">
+  <nav aria-label="Categories" style="display:{{ railShow }}; flex-direction:column; gap:4px; padding:12px 8px; overflow-y:auto; scrollbar-width:none; background:linear-gradient(180deg, #0A1840 0%, #10295F 55%, #17408F 100%);"><sc-for list="{{ cats }}" as="c" hint-placeholder-count="12"><button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="flex:none; min-height:34px; padding:6px 10px; border:0; border-radius:10px; cursor:pointer; text-align:start; background:{{ c.bg }}; color:{{ c.fg }}; font:500 12.5px/1.2 var(--ga-font-ui); text-transform:capitalize;" style-hover="background:rgba(255,255,255,.12)">{{ c.label }}</button></sc-for></nav>
+  <main style="min-width:0; min-height:0; display:flex; flex-direction:column;">
+    <header style="flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px 14px; box-shadow:0 1px 0 var(--am-line);">
+      <label style="flex:1 1 260px; height:40px; display:flex; align-items:center; gap:8px; padding:0 12px; border-radius:12px; background:var(--am-card); box-shadow:inset 0 0 0 1px var(--am-line2);"><input value="{{ q }}" onChange="{{ onQ }}" placeholder="{{ ph }}" aria-label="Search icons" style="flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; color:var(--am-ink); font:400 15px/1 var(--ga-font-ui);"><span style="font:500 12px/1 var(--ga-font-mono); color:var(--am-faint);">{{ shown }}</span></label>
+      <div role="radiogroup" aria-label="Weight" style="display:flex; padding:3px; gap:2px; border-radius:11px; background:var(--am-chip);"><sc-for list="{{ weights }}" as="w" hint-placeholder-count="6"><button role="radio" aria-checked="{{ w.on }}" onClick="{{ w.pick }}" style="height:32px; padding:0 10px; border:0; border-radius:9px; cursor:pointer; background:{{ w.bg }}; color:{{ w.fg }}; box-shadow:{{ w.sh }}; font:500 12.5px/1 var(--ga-font-ui); text-transform:capitalize;">{{ w.label }}</button></sc-for></div>
+      <button onClick="{{ close }}" aria-label="Close" hidden="{{ browse }}" style="display:{{ closeShow }}; width:38px; height:38px; border:0; border-radius:11px; cursor:pointer; background:var(--am-chip); color:var(--am-ink); font:500 18px/1 var(--ga-font-ui);" style-hover="background:var(--am-hover)">×</button>
+    </header>
+    <div style="flex:1; min-height:0; overflow:auto; padding:12px 14px 20px; scrollbar-width:thin;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(92px, 1fr)); gap:8px;">
+        <sc-for list="{{ icons }}" as="i" hint-placeholder-count="24"><button data-reveal="pop" onClick="{{ i.pick }}" title="{{ i.name }}" style="height:92px; padding:10px 6px 8px; border:0; border-radius:14px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:space-between; gap:6px; background:{{ i.bg }}; box-shadow:{{ i.ring }}; color:var(--am-ink); transition:transform .18s cubic-bezier(.2,.8,.2,1), background .2s ease" style-hover="transform:translateY(-2px); background:var(--am-card)"><span aria-hidden="true" style="width:32px; height:32px; background:currentColor; -webkit-mask:{{ i.mask }}; mask:{{ i.mask }};"></span><span style="max-width:100%; font:450 10.5px/1.2 var(--ga-font-ui); color:var(--am-mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ i.name }}</span></button></sc-for>
+      </div>
+      <div style="display:{{ moreShow }}; justify-content:center; padding:16px 0 4px;"><button ref="{{ moreRef }}" data-more="1" onClick="{{ more }}" style="height:38px; padding:0 16px; border:0; border-radius:12px; cursor:pointer; background:var(--am-chip); color:var(--am-ink); font:500 14px/1 var(--ga-font-ui);">Show more · {{ left }} left</button></div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+const IQ = new URLSearchParams(location.search);
+class Component extends DCLogic {
+  state = { list: null, q: "", cat: "", weight: IQ.get("weight") || "regular", limit: 120, w: window.innerWidth };
+  moreRef = React.createRef();
+  componentDidUpdate() { this.autoFill(); }
+  /** Next 120 icons per idle slot while "Show more" is within ~900 px (each icon is a CSS mask, so only visible ones download). */
+  autoFill() {
+    cancelAnimationFrame(this._af);
+    this._af = requestAnimationFrame(() => {
+      const m = this.moreRef.current; if (!m || this._mq) return;
+      const R = window.AIM_REVEAL;
+      if (R && R.near) { if (!R.near(m, 900)) return; } else { const r = m.getBoundingClientRect(); if (!(r.width || r.height) || r.top > (window.innerHeight || 800) + 900) return; }
+      const run = () => { this._mq = 0; this.setState((x) => ({ limit: x.limit + 120 })); };
+      this._mq = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 140 }) : setTimeout(run, 24);
+    });
+  }
+  componentDidMount() {
+    this._sc = () => this.autoFill(); window.addEventListener("scroll", this._sc, { passive: true, capture: true });
+    if (IQ.get("theme")) document.documentElement.setAttribute("data-theme", IQ.get("theme"));
+    this._fit = () => this.setState({ w: window.innerWidth });
+    window.addEventListener("resize", this._fit);
+    const go = () => (window.AIM_ICONS ? window.AIM_ICONS.catalog().then((list) => this.setState({ list }, () => { if (this.props.onReady) requestAnimationFrame(() => this.props.onReady()); })) : setTimeout(go, 80));
+    go();
+  }
+  componentWillUnmount() { window.removeEventListener("resize", this._fit); window.removeEventListener("scroll", this._sc, { capture: true }); cancelAnimationFrame(this._af); }
+  send(msg) { if (window.parent !== window) window.parent.postMessage(msg, "*"); }
+  renderVals() {
+    const I = window.AIM_ICONS, s = this.state, list = s.list || [], cur = IQ.get("current") || "";
+    const found = I ? I.search(list, s.q, { category: s.cat }) : [];
+    const cats = I ? ["", ...I.categories(list)] : [""];
+    return { rootH: this.props.embedded ? "100%" : "100vh", closeShow: this.props.embedded ? "none" : "block", moreRef: this.moreRef, cols: s.w < 700 ? "minmax(0,1fr)" : "170px minmax(0,1fr)", railShow: s.w < 700 ? "none" : "flex",
+      cats: cats.map((c) => { const on = s.cat === c; return { label: c || "All icons", on: String(on), bg: on ? "rgba(255,255,255,.18)" : "transparent", fg: on ? "#FFFFFF" : "rgba(207,224,255,.82)", pick: () => this.setState({ cat: c, limit: 120 }) }; }),
+      q: s.q, onQ: (ev) => this.setState({ q: ev.target.value, limit: 120 }), ph: `Search ${list.length ? list.length.toLocaleString() : "1,500"} icons × 6 weights`, shown: String(found.length),
+      weights: (I ? I.WEIGHTS : []).map((w) => { const on = s.weight === w; return { label: w, on: String(on), pick: () => this.setState({ weight: w }), bg: on ? "var(--am-card)" : "transparent", fg: on ? "var(--am-ink)" : "var(--am-mute)", sh: on ? "0 1px 2px rgba(16,24,40,.12)" : "none" }; }),
+      icons: found.slice(0, s.limit).map((x) => ({ name: x.name, mask: I.mask(x.name, s.weight), bg: x.name === cur ? "var(--am-card)" : "transparent", ring: x.name === cur ? "inset 0 0 0 2px #3F7EF6" : "none", pick: () => (this.props.onUse ? this.props.onUse(x.name, s.weight) : this.send({ type: "aim-icon-use", name: x.name, weight: s.weight })) })),
+      moreShow: s.limit < found.length ? "flex" : "none", more: () => this.setState((x) => ({ limit: x.limit + 120 })), left: String(Math.max(0, found.length - s.limit)), close: () => this.send({ type: "aim-pick-close" }), browse: IQ.get("browse") === "1" };
+  }
+}
+</script>
+</body>
+</html>
