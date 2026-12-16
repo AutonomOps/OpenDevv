@@ -27,6 +27,19 @@ function savedKey(st: OpenDevvStore, id: string) {
   return st.providerSecrets?.matches(id) === false ? '' : st.es.keys[id] || '';
 }
 
+// Preferences are optional after a Connect action. Keep consent, credentials
+// and the constructor's mandatory legacy-key scrub outside this catch.
+function savePreference(st: OpenDevvStore, notice?: string, change = 'Settings changed for this session.') {
+  try {
+    st.saveE();
+  } catch (error) {
+    if (!(error instanceof DOMException) || (error.name !== 'QuotaExceededError' && error.name !== 'SecurityError')) throw error;
+    st.notify(`${notice || change} Could not save your preference.`);
+    return;
+  }
+  if (notice) st.notify(notice);
+}
+
 /** A pending connection check belongs to the dialog and the precise values used for the request. */
 function sameTarget(st: OpenDevvStore, target: Target) {
   const { p } = target;
@@ -87,7 +100,7 @@ export const connectMethods = {
   /** Graph (route map, default) or Classic (every route stacked, the original layout). */
   setConnectView(this: OpenDevvStore, view: 'graph' | 'classic') {
     this.es.connectView = view;
-    this.saveE();
+    savePreference(this);
     this.changed();
   },
   /** Selects a provider on the map: lights its route and scrolls its card into view. */
@@ -139,7 +152,7 @@ export const connectMethods = {
     try {
       if (action === 'logout') {
         this.es.testMode = false;
-        this.saveE();
+        savePreference(this);
         await logoutTrial();
       }
       if (action === 'invite') await redeemTrial(e.keyDraft.test || '');
@@ -169,8 +182,7 @@ export const connectMethods = {
     }
     forgetConsent();
     this.es.testMode = false;
-    this.saveE();
-    this.notify('Trial off · OpenDevv uses your provider');
+    savePreference(this, 'Trial off · OpenDevv uses your provider');
     this.changed();
   },
   useTrial(this: OpenDevvStore) {
@@ -189,8 +201,7 @@ export const connectMethods = {
     catch (error) { this.notify(error instanceof Error ? error.message : 'Check trial status.'); return; }
     this.es.models.test = e.trial.models[0];
     this.es.testMode = true;
-    this.saveE();
-    this.notify('Trial connected · ' + this.es.models.test);
+    savePreference(this, 'Trial connected · ' + this.es.models.test);
     this.resumePending();
   },
   /** The key, base URL and model the Test and Load models buttons use (an unsaved key draft wins). */
@@ -225,13 +236,7 @@ export const connectMethods = {
     delete this.eui.doctor[id];
     // A different server may support native tool calls: let the next run (or Test) find out again.
     if (this.es.toolModes) delete this.es.toolModes[id];
-    // Keep the endpoint and credential invalidation in effect even if storage is full.
-    try {
-      this.saveE();
-    } catch (error) {
-      if (!(error instanceof DOMException)) throw error;
-      this.notify('Server address changed for this session. Could not save your preference.');
-    }
+    savePreference(this, undefined, 'Server address changed for this session.');
     this.changed();
   },
   setModel(this: OpenDevvStore, id: string, value: string) {
@@ -239,7 +244,7 @@ export const connectMethods = {
     // Tool support is per model (Ollama's "tools" badge, a vLLM parser): forget the old model's tool mode.
     if (next !== this.es.models[id] && this.es.toolModes) delete this.es.toolModes[id];
     this.es.models[id] = next;
-    this.saveE();
+    savePreference(this);
     this.changed();
   },
   /** Load models: GET {base}/models with the key (or none for local servers). */
@@ -261,7 +266,7 @@ export const connectMethods = {
     const p = t.p;
     if (r.ids.length && p.group === 'hosted' && !this.es.models[id]) {
       this.es.models[id] = r.ids[0];
-      this.saveE();
+      savePreference(this);
     }
     this.changed();
     return true;
@@ -284,8 +289,7 @@ export const connectMethods = {
     if (r.models.length) this.eui.discover[id] = { busy: false, ids: r.models, error: '' };
     if (r.picked && !this.es.models[id]) this.es.models[id] = r.picked;
     if (r.toolMode) this.es.toolModes = { ...(this.es.toolModes || {}), [id]: r.toolMode };
-    this.saveE();
-    this.notify(`${t.p.name} · ${r.summary}`);
+    savePreference(this, `${t.p.name} · ${r.summary}`);
     this.changed();
   },
   async pickProvider(this: OpenDevvStore, id?: any) {
@@ -325,8 +329,7 @@ export const connectMethods = {
     this.es.provider = id;
     this.es.testMode = false;
     forgetConsent();
-    this.saveE();
-    this.notify(`Connected · ${p.name} · ${(H.MODEL_LABEL as any)[this.es.models[id]] || this.es.models[id] || p.vendor}`);
+    savePreference(this, `Connected · ${p.name} · ${(H.MODEL_LABEL as any)[this.es.models[id]] || this.es.models[id] || p.vendor}`);
     this.resumePending();
     await saved;
   },
@@ -338,7 +341,7 @@ export const connectMethods = {
     delete this.eui.doctor[id];
     delete this.eui.discover[id];
     if (this.es.provider === id) this.es.provider = '';
-    this.saveE();
+    savePreference(this);
     this.changed();
     return removed;
   },

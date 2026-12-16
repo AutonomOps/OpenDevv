@@ -87,6 +87,8 @@ export async function checkWorkbench(page) {
 
     await opener.click()
     await dialog.getByLabel('Close', { exact: true }).and(page.locator(':focus')).waitFor()
+    const settings = () => page.evaluate(() => localStorage.getItem('opendevv.settings'))
+    const initialSettings = await settings()
     await page.keyboard.press('Tab')
     const trapped = await dialog.locator(':focus').count()
     const routes = ['Trial', 'Bring your API key', 'Subscription', 'Hosted']
@@ -95,6 +97,23 @@ export async function checkWorkbench(page) {
       if (await dialog.getByText(route, { exact: true }).first().isVisible()) available.push(route)
     }
     record('Model connection route map', available, routes)
+    await dialog.getByText('Classic', { exact: true }).click()
+    const cards = dialog.locator('[data-connect-card]')
+    await cards.locator('input[placeholder="sk-ant-…"]').waitFor()
+    await dialog.locator('[data-connect-card="ollama"]').waitFor()
+    const providers = await cards.evaluateAll(elements => elements.map(el => el.dataset.connectCard))
+    record('Classic cards show every route together',
+      [providers.length, new Set(providers).size, ...['test', 'openai', 'zai-plan', 'ollama'].map(id => providers.includes(id))],
+      [29, 29, true, true, true, true])
+    const logos = await cards.locator('img').evaluateAll(async images => {
+      await Promise.all(images.map(image => image.decode()))
+      return images.filter(image => image.naturalWidth > 0 && image.naturalHeight > 0)
+        .map(image => image.closest('[data-connect-card]').dataset.connectCard)
+    })
+    record('Provider logos decode on the matching cards',
+      [logos.length, new Set(logos).size, ...['anthropic', 'openai', 'ollama'].map(id => logos.includes(id))],
+      [16, 16, true, true, true])
+    await dialog.getByText('Route map', { exact: true }).click()
     await dialog.getByText('Bring your API key', { exact: true }).click()
     const secret = dialog.getByPlaceholder('sk-ant-…', { exact: true })
     await secret.fill('local-unsaved-value')
@@ -127,6 +146,34 @@ export async function checkWorkbench(page) {
       visited.push(name)
     }
     record('Navigation rail destinations', visited, ['AI Coding', 'Skills', 'Memory', 'MCP', 'Settings', 'Home'])
+
+    // An explicit model skips discovery. Selecting it should close the
+    // dialog and update the next run even if no preference can be saved.
+    await opener.click()
+    await dialog.getByText('Hosted', { exact: true }).first().click()
+    const engine = dialog.locator('[data-connect-card="ollama"]')
+    await engine.getByText('Set up and connect', { exact: true }).click()
+    await engine.getByPlaceholder(/^e\.g\./).fill('sample-model')
+    await engine.getByRole('button', { name: 'Connect', exact: true }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await opener.getByText('sample-model', { exact: true }).waitFor()
+    const handoff = await page.evaluate(() => {
+      const app = window.__opendevv
+      const route = app.runSettings()
+      return [app.connected(), route.provider, route.model, route.baseUrl, !!route.apiKey]
+    })
+    const persisted = await settings()
+    record('Keyless model handoff to the next run', handoff,
+      [true, 'ollama', 'sample-model', 'http://localhost:11434/v1', false])
+    if (blocked) assert.equal(persisted, initialSettings)
+    else {
+      assert.equal(JSON.parse(persisted).models.ollama, 'sample-model')
+      // Start the next navigation from the same disconnected profile.
+      await page.evaluate(value => {
+        if (value === null) localStorage.removeItem('opendevv.settings')
+        else localStorage.setItem('opendevv.settings', value)
+      }, initialSettings)
+    }
     const after = await snapshot()
     assert.deepEqual(after, before)
     assert.equal(await page.evaluate(() => [localStorage, sessionStorage].some(store =>
