@@ -79,11 +79,16 @@ export function runInWorker(code: string, timeoutMs = 2000): Promise<{ logs: str
     const frame = document.createElement('iframe');
     const ticket = crypto.randomUUID();
     const channel = new MessageChannel();
-    const started = performance.now();
+    let started = performance.now();
+    let running = false;
+    let finished = false;
     function finish(logs: string[], error: string, ms = Math.round(performance.now() - started)) {
+      if (finished) return;
+      finished = true;
       clearTimeout(timer);
       window.removeEventListener('message', ready);
       channel.port1.close();
+      channel.port2.close();
       frame.remove();
       resolve({ logs, error, ms });
     }
@@ -94,8 +99,18 @@ export function runInWorker(code: string, timeoutMs = 2000): Promise<{ logs: str
       const body = code.replace(/^\s*import\s.*$/gm, '').replace(/^\s*export\s+(default\s+)?/gm, '');
       frame.contentWindow?.postMessage({ kind: 'run', ticket, code: body }, '*', [channel.port2]);
     }
-    const timer = setTimeout(() => finish([], 'Stopped after ' + timeoutMs / 1000 + ' s (endless loop?)', timeoutMs), timeoutMs);
+    // Loading the frame and starting its worker have a separate deadline.
+    // The sample cannot consume or renew the startup allowance.
+    let timer = setTimeout(() => finish([], 'Timed out starting the isolated runner.'), 5000);
     channel.port1.onmessage = ({ data }) => {
+      if (finished) return;
+      if (!running && data?.kind === 'started') {
+        running = true;
+        started = performance.now();
+        clearTimeout(timer);
+        timer = setTimeout(() => finish([], 'Stopped after ' + timeoutMs / 1000 + ' s (endless loop?)', timeoutMs), timeoutMs);
+        return;
+      }
       if (typeof data?.error !== 'string' || (!data.error && !Array.isArray(data.logs))) {
         finish([], 'Invalid worker response.');
         return;

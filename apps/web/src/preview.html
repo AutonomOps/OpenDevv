@@ -24,9 +24,15 @@
         }
         try {
           worker = new Worker(url)
-          worker.onmessage = e => finish(e.data)
           worker.onerror = e => finish({ error: e.message || 'Worker error' })
-          worker.postMessage(event.data.code)
+          // Only the bootstrap can announce readiness. Replace the listener
+          // before handing control to the sample, which can also post messages.
+          worker.onmessage = e => {
+            if (e.data !== 'ready') return finish({ error: 'Invalid worker startup.' })
+            worker.onmessage = result => finish(result.data)
+            port.postMessage({ kind: 'started' })
+            worker.postMessage(event.data.code)
+          }
         } catch (error) { finish({ error: error.message }) }
         return
       }
@@ -37,7 +43,10 @@
       document.close()
     }
     addEventListener('message', receive)
-    parent.postMessage({ __opendevv: 1, kind: 'preview-host', ticket }, '*')
+    // A fast parent can answer before the parser reaches the worker below.
+    document.addEventListener('DOMContentLoaded', () => {
+      parent.postMessage({ __opendevv: 1, kind: 'preview-host', ticket }, '*')
+    }, { once: true })
   }
 </script>
 <script type="text/plain" id="worker">
@@ -62,6 +71,7 @@
     } catch (e) { error = String(e?.message || e) }
     send({ logs, error, ms: Math.round(performance.now() - start) })
   }
+  self.postMessage('ready')
 </script>
 </body>
 </html>

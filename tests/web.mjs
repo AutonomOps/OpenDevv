@@ -40,6 +40,18 @@ try {
   assert.equal(await page.evaluate(() => typeof window.opendevvNative), 'undefined')
   await verifyPreview(page)
   await verifyWorker(page)
+  // A cold app can spend longer loading its frame than the entire sample
+  // budget. Delay the real frame and keep the normal origin checks in place.
+  let delayed = false
+  await page.route('**/preview.html*', async route => {
+    delayed = true
+    await new Promise(resolve => setTimeout(resolve, 650))
+    await route.fallback()
+  }, { times: 1 })
+  const cold = await page.evaluate(() => window.sampleTools.runInWorker('return 42', 350))
+  assert.ok(delayed)
+  assert.equal(cold.error, '')
+  assert.deepEqual(cold.logs, ['→ 42'])
   await page.locator('[title="Switch workspace"]').first().click()
   await visible('Choose files')
   await visible('Choose folder')

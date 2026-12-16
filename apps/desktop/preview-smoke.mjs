@@ -58,14 +58,15 @@ export async function verifyWorker(page) {
     const error = await runInWorker("throw new Error('example error')")
     const timeout = await runInWorker('while(true) {}', 350)
     return {
-      logs: isolated.logs, error: error.error, stopped: timeout.error,
+      isolated, error: error.error, stopped: timeout.error,
       valid: syntaxCheck('export const value = 1'), invalid: !!syntaxCheck('const a = ;'),
       frames: document.querySelectorAll('iframe[hidden][src^="/preview.html#"]').length,
     }
   })
-  assert.deepEqual(result.logs, ['undefined undefined undefined', '→ 42'])
+  assert.equal(result.isolated.error, '', JSON.stringify(result.isolated))
+  assert.deepEqual(result.isolated.logs, ['undefined undefined undefined', '→ 42'])
   assert.equal(result.error, 'example error')
-  assert.match(result.stopped, /Stopped after/)
+  assert.match(result.stopped, /^Stopped after 0\.35 s/)
   assert.equal(result.valid, '')
   assert.ok(result.invalid)
   assert.equal(result.frames, 0)
