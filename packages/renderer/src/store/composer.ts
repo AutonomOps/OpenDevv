@@ -4,7 +4,7 @@
  * The composer: slash-command and @file menus, keyboard handling, modes, strategies and the follow-up queue.
  */
 import type { Store } from './Store';
-import { COMMANDS, uid } from './constants';
+import { COMMANDS } from './constants';
 
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
 export const composerMethods = {
@@ -104,13 +104,14 @@ export const composerMethods = {
     this.changed();
   },
   submitComposer(this: Store) {
+    if (this.restoring) return this.notify('Wait for the restore to finish');
     const t = this.composer.trim();
     if (!t) return;
     this.composer = '';
     this.changed();
     if (t.startsWith('/')) return this.command(t);
     if (this.running) {
-      this.queue.push({ id: uid('q_'), text: t });
+      this.enqueue(t);
       this.notify('Queued — runs when the current one finishes');
       this.changed();
       return;
@@ -135,13 +136,16 @@ export const composerMethods = {
     }, 30);
   },
   async expandMentions(this: Store, text?: any) {
+    const ws = this.ws!;
+    const generation = this.requestGeneration;
     const paths = [...new Set([...text.matchAll(/(?:^|\s)@([\w./-]+)/g)].map((m) => m[1]))].filter((p) =>
-      this.ws!.has(p),
+      ws.has(p),
     );
     let ctx = '';
     for (const p of paths.slice(0, 6)) {
+      if (this.ws !== ws || this.requestGeneration !== generation) break;
       try {
-        ctx += `\n\n<file path="${p}">\n${(await this.ws!.read(p)).slice(0, 20000)}\n</file>`;
+        ctx += `\n\n<file path="${p}">\n${(await ws.read(p)).slice(0, 20000)}\n</file>`;
       } catch {}
     }
     return { prompt: text + ctx, mentions: paths };

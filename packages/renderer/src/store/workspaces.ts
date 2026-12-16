@@ -18,6 +18,7 @@ import {
   localFromHandle,
   localIdFor,
   openLocalFolder,
+  openNativeFolder,
   saveChangesToFolder,
 } from '../../../workspaces/src/sources';
 import { dropGraph } from '../../../graph/src';
@@ -26,50 +27,86 @@ import { dropGraph } from '../../../graph/src';
 export const workspacesMethods = {
   /* ------------------------------------------------------------ workspaces */
   async useWorkspace(this: Store, ws?: any, { silent }: any = {}) {
-    if (this.running) {
-      this.notify('Stop the current run before switching workspace');
+    if (this.disposed) return;
+    if (this.running || this.restoring || this.ship?.busy) {
+      this.notify('Wait for the current operation to finish before switching workspace');
       return;
     }
+    this.clearPending();
+    const opening = this.requestGeneration;
+    await this.flushSessions();
+    const sessions = await kv.get('sessions:' + ws.id);
+    // Switch the file source and transcript together. Another selection,
+    // restore or run while storage was busy takes precedence.
+    if (this.disposed || opening !== this.requestGeneration || this.running || this.restoring || this.ship?.busy) return;
+    this.flushSessions();
+    this.clearPending();
+    clearTimeout(this._probeT);
+    this.previewHost?.reset();
     if (this.wsUnsub) this.wsUnsub();
     this.ws = ws;
-    this.wsUnsub = ws.on(() => this.onWsChange());
+    this.wsUnsub = ws.on((change: any) => this.onWsChange(change));
     const rec = { id: ws.id, kind: ws.kind, name: ws.name, meta: { ...ws.meta }, at: Date.now() };
     this.workspaces = [rec, ...this.workspaces.filter((w) => w.id !== ws.id)].slice(0, 12);
     kv.set('workspaces', this.workspaces);
     localStorage.setItem('opendevv-v0.ws', ws.id);
-    this.sessions = (await kv.get('sessions:' + ws.id)) || [];
+    this.sessions = sessions || [];
     if (!this.sessions.length) this.sessions = [this.makeSession()];
     this.activeId = this.sessions[0].id;
     this.ui.openFile = null;
     this.ui.openChange = null;
     this.ui.modal = null;
-    this.preview.logs = [];
-    this.preview.entryPref = null;
+    this.fileRequest = undefined;
+    this.fileCache = { path: null, text: '' };
+    this.preview = { html: null, entry: null, entryPref: null, logs: [], driving: false, probe: null, engineLoadAt: 0, error: '', checks: 0, showUntil: 0 };
     this.refreshPreview();
     if (!silent) this.notify(`Opened ${ws.name}`);
     this.changed();
   },
-  onWsChange(this: Store) {
+  onWsChange(this: Store, change?: { type: string }) {
+    this.fileRequest = undefined;
+    this.redo_ = null;
+    this.ui.confirmRevert = false;
+    // A new baseline or an outside edit also breaks the chain during a run.
+    if (change && ['baseline', 'disk', 'scan'].includes(change.type)) {
+      for (const session of this.sessions) session.checkpointScope = undefined;
+    }
     this.fileCache = { path: null, text: '' };
+    this.schedulePreview(700);
+    this.changed();
+  },
+  schedulePreview(this: Store, delay: number) {
+    const ws = this.ws;
+    this.previewRequest = undefined;
     clearTimeout(this._pvT);
     // live preview follows the files (Bolt-style) unless an agent is driving the page right now
     this._pvT = setTimeout(() => {
-      if (Date.now() - this.preview.engineLoadAt > 4000) this.refreshPreview();
-    }, 700);
-    this.changed();
+      if (this.disposed || ws !== this.ws || this.preview.checks || this.restoring) return;
+      if (!this.running || Date.now() - this.preview.engineLoadAt > 4000) this.refreshPreview();
+    }, delay);
   },
   async refreshPreview(this: Store) {
-    if (!this.ws) return;
+    if (!this.ws || this.disposed) return;
+    clearTimeout(this._pvT);
+    const ws = this.ws;
+    const request = this.previewRequest = Symbol();
+    const stale = () => this.disposed || request !== this.previewRequest || this.ws !== ws;
     try {
-      const built = await buildPreview(this.ws, this.preview.entryPref);
+      const built = await buildPreview(ws, this.preview.entryPref);
+      if (stale()) return;
       this.preview.entry = built.entry;
       this.preview.html = built.html;
       this.preview.error = '';
+      this.preview.logs = [];
+      if (!built.html) this.previewHost?.reset();
       if (built.html && this.frameRef.current) {
-        this.preview.logs = [];
         this.previewHost.load(built.html).catch(() => {});
       }
     } catch (e) {
+      if (stale()) return;
+      this.previewHost?.reset();
+      this.preview.entry = this.preview.html = null;
+      this.preview.logs = [];
       this.preview.error = e.message;
     }
     this.changed();
@@ -105,8 +142,10 @@ export const workspacesMethods = {
       }
       const ws = await openLocalFolder();
       const handle = (ws as any).handle || null;
-      ws.id = handle ? await localIdFor(handle, ws.name, this.workspaces) : 'local:' + ws.name;
-      if (handle) await kv.set('handle:' + ws.id, handle); // one saved handle per folder, for Recent
+      if (handle) {
+        ws.id = await localIdFor(handle, this.workspaces);
+        await kv.set('handle:' + ws.id, handle);
+      }
       ui.localBlocked = null;
       await this.useWorkspace(ws);
       if (ws.meta.capped) this.notify(`${ws.name} has more than 4,000 files: OpenDevv loaded the first 4,000 (node_modules, .git and build folders are skipped)`);
@@ -132,15 +171,18 @@ export const workspacesMethods = {
   },
   /** Writes a read-only import's changes into the folder it came from. */
   async saveToFolder(this: Store) {
-    if (!this.ws) return;
+    if (!this.ws || this.restoring || this.running) return;
+    const ws = this.ws;
+    const revision = ws.revision;
     if (folderAccessBlock() === 'frame') {
       this.notify('Saving to a folder is blocked inside this embedded preview. Open OpenDevv in its own tab, or download the zip or patch.');
       return;
     }
     try {
-      const r = await saveChangesToFolder(this.ws);
+      const r = await saveChangesToFolder(ws);
+      if (ws !== this.ws || this.disposed) return;
       this.notify(`Saved to ${r.folder}: ${r.written} written${r.removed ? `, ${r.removed} deleted` : ''}${r.failed.length ? `, ${r.failed.length} failed (${r.failed.slice(0, 3).join(', ')})` : ''}`);
-      if (!r.failed.length) await this.ws.commitBaseline();
+      if (!r.failed.length && revision === ws.revision) await ws.commitBaseline();
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       this.notify(e.message || String(e));
@@ -149,9 +191,11 @@ export const workspacesMethods = {
   },
   /** Re-reads a live folder from disk (files added or edited outside OpenDevv). */
   async rescanLocal(this: Store) {
-    if (!this.ws || !this.ws.live) return;
+    if (!this.ws || !this.ws.live || this.restoring || this.running) return;
+    const ws = this.ws;
     try {
-      const n = await this.ws.scan();
+      const n = await ws.scan();
+      if (ws !== this.ws || this.disposed) return;
       this.ws.meta.scannedAt = Date.now();
       this.notify(`Rescanned ${this.ws.name}: ${n} files`);
     } catch (e) {
@@ -165,7 +209,7 @@ export const workspacesMethods = {
    */
   async removeWorkspace(this: Store, id?: any) {
     const ui = this.ui as any;
-    if (this.running) {
+    if (this.running || this.restoring || this.ship?.busy) {
       this.notify('Stop the current run before removing a repository');
       return;
     }
@@ -183,6 +227,11 @@ export const workspacesMethods = {
       return;
     }
     ui.confirmRemove = null;
+    if (this.ws?.id === id) {
+      this.clearPending();
+      clearTimeout(this._saveT);
+      this._saveT = 0;
+    }
     this.workspaces = this.workspaces.filter((w) => w.id !== id);
     await kv.set('workspaces', this.workspaces);
     kv.del('sessions:' + id);
@@ -207,7 +256,6 @@ export const workspacesMethods = {
   async onDirInput(this: Store, e?: any) {
     try {
       const ws = await localFromFileList(e.target.files);
-      ws.id = 'import:' + ws.name;
       await this.useWorkspace(ws);
     } catch (err) {
       this.notify(err.message);
@@ -216,11 +264,17 @@ export const workspacesMethods = {
   },
   async reconnectLocal(this: Store, rec?: any) {
     try {
+      if (rec?.meta?.access === 'native') {
+        // A legacy name alone cannot prove which folder owns its sessions.
+        if (!rec.id?.startsWith('native:')) throw new Error('Use Choose folder to reopen this older project with a verified folder identity.');
+        return await this.useWorkspace(await openNativeFolder(rec.id));
+      }
+      if (rec?.meta?.access === 'import') throw new Error('Re-import this folder to start a new session.');
       // the folder's own saved handle; older sessions only kept the last one
       const h = rec?.id ? await kv.get('handle:' + rec.id) : await kv.get('local:last');
       if (!h) throw new Error('OpenDevv has no saved access to this folder. Choose it again with "Choose folder".');
       const ws = rec?.meta?.access === 'files' ? await selectedFiles(h) : await localFromHandle(h);
-      ws.id = rec && rec.id ? rec.id : 'local:' + ws.name;
+      ws.id = rec?.id || await localIdFor(h, this.workspaces);
       await kv.set('handle:' + ws.id, h);
       await this.useWorkspace(ws);
     } catch (e) {

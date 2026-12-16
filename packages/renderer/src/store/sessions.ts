@@ -19,12 +19,15 @@ export const sessionsMethods = {
       blocks: [],
       history: [],
       checkpoints: {},
+      checkpointScope: undefined as { workspace: string; session: string; revision: string; ids: string[] } | undefined,
       usage: { in: 0, out: 0, cost: 0, calls: 0, tools: 0 },
       run: null,
       trace: [],
     };
   },
   newSession(this: Store) {
+    if (this.restoring) return this.notify('Wait for the restore to finish');
+    this.clearPending();
     if (this.running) {
       this.notify('A run is in progress — it keeps going in its own session');
     }
@@ -38,18 +41,23 @@ export const sessionsMethods = {
     setTimeout(() => this.inputRef.current && this.inputRef.current.focus(), 60);
   },
   selectSession(this: Store, id?: any) {
+    if (this.restoring) return this.notify('Wait for the restore to finish');
+    if (!this.sessions.some(s => s.id === id)) return;
+    if (this.activeId !== id) this.clearPending();
     this.activeId = id;
     this.ui.page = 'code';
     this.ui.sidebarOpen = false;
     this.changed();
   },
   deleteSession(this: Store, id?: any) {
+    if (this.restoring) return this.notify('Wait for the restore to finish');
     const s = this.sessions.find((x) => x.id === id);
     if (!s) return;
     if (s.status === 'running') {
       this.notify('Stop the run first');
       return;
     }
+    if (this.activeId === id) this.clearPending();
     this.sessions = this.sessions.filter((x) => x.id !== id);
     if (!this.sessions.length) this.sessions = [this.makeSession()];
     if (this.activeId === id) this.activeId = this.sessions[0].id;

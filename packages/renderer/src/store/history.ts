@@ -7,33 +7,83 @@
 import type { Store } from './Store';
 import { Engine } from '../../../harness/src/Engine';
 
+// The transcript can outlive a folder grant or a shared workspace revision.
+// Keep older checkpoints readable for diffs, but never replay unbound bytes.
+function ownsHead(st: Store, s: any) {
+  const head = s.checkpointScope;
+  return st.ws && head?.workspace === st.ws.id && head.session === s.id &&
+    head.revision === st.ws.revision && Array.isArray(head.ids);
+}
+
+function checkpoint(st: Store, s: any, cpId: string) {
+  const idx = s.blocks.findIndex((b: any) => b.cpId === cpId && b.type === 'user');
+  if (idx < 0 || !s.checkpoints[cpId] || !ownsHead(st, s) || !s.checkpointScope.ids.includes(cpId)) {
+    st.notify('This checkpoint belongs to a different session or file revision. No files changed.');
+    return;
+  }
+  return { idx, snap: new Map(Object.entries<string | null>(s.checkpoints[cpId])) };
+}
+
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
 export const historyMethods = {
   /* ------------------------------------------------------------ checkpoints */
-  async restore(this: Store, cpId?: any, keepRedo?: any) {
-    const s = this.session;
-    const snap = s.checkpoints[cpId];
-    if (!snap || this.running) {
-      this.notify(this.running ? 'Stop the run first' : 'Checkpoint not found');
+  captureCheckpoint(this: Store, s: any, cpId: string) {
+    this.redo_ = null;
+    const ws = this.ws!;
+    if (!ownsHead(this, s)) {
+      s.checkpointScope = { workspace: ws.id, session: s.id, revision: ws.revision, ids: [] };
+    }
+    s.checkpointScope.ids.push(cpId);
+    s.checkpoints[cpId] = Object.fromEntries(ws.snapshot());
+  },
+  // The session, workspace and history stay paired until the final disk
+  // operation has settled. A partial restore must never create a redo entry.
+  async restoreFiles(this: Store, snapshot: Map<string, string | null>, complete: () => void) {
+    const ws = this.ws;
+    const session = this.session;
+    if (!ws || this.disposed) return;
+    if (this.running || this.restoring || this.ship?.busy) {
+      this.notify('Wait for the current operation to finish before restoring files');
       return;
     }
-    const before = this.ws!.snapshot();
-    const r = await this.ws!.restore(new Map(Object.entries(snap)));
-    const skipped = (r && r.skipped) || [];
-    const idx = s.blocks.findIndex((b: any) => b.cpId === cpId && b.type === 'user');
-    (this.redo_ as any) = keepRedo ? { snap: before, from: idx } : null;
-    s.blocks.forEach((b: any, i: any) => {
-      if (i >= idx) b.reverted = true;
+    this.clearPending();
+    const control = this.restoring = new AbortController();
+    try {
+      const { skipped } = await ws.restore(snapshot, control.signal);
+      if (this.disposed || this.ws !== ws || this.session !== session) return;
+      if (control.signal.aborted || skipped.length) {
+        const kept = skipped.map(x => x.path).slice(0, 6).join(', ');
+        const text = control.signal.aborted
+          ? 'Restore stopped. Check Changes for any files already written.'
+          : `Restore incomplete. Kept ${skipped.length} files as on disk: ${kept}`;
+        this.push(session, { type: 'note', text });
+        this.notify(text);
+      } else complete();
+      this.saveSessions();
+      this.refreshPreview();
+    } catch (error) {
+      if (!this.disposed) this.notify('Restore failed: ' + error.message);
+    } finally {
+      this.restoring = undefined;
+      this.changed();
+    }
+  },
+  async restore(this: Store, cpId?: any, keepRedo?: any) {
+    const s = this.session;
+    const target = checkpoint(this, s, cpId);
+    if (!target) return;
+    const workspace = this.ws!;
+    const before = keepRedo && workspace.snapshot();
+    const reverted = s.blocks.map((b: any) => !!b.reverted);
+    await this.restoreFiles(target.snap, () => {
+      s.checkpointScope.revision = workspace.revision;
+      if (before) this.redo_ = { workspace, session: s, revision: workspace.revision, snap: before, reverted };
+      s.blocks.forEach((b: any, i: number) => {
+        if (i >= target.idx) b.reverted = true;
+      });
+      this.push(s, { type: 'note', text: 'Files restored to before this request.' });
+      this.notify('Restored checkpoint');
     });
-    this.push(s, {
-      type: 'note',
-      text: skipped.length
-        ? `Files restored to before this request, except ${skipped.length} that changed outside OpenDevv since (kept as they are on disk): ${skipped.map((x: any) => x.path).slice(0, 6).join(', ')}`
-        : 'Files restored to before this request.',
-    });
-    this.saveSessions();
-    this.notify(skipped.length ? `Restored, ${skipped.length} file${skipped.length > 1 ? 's' : ''} kept as on disk` : 'Restored checkpoint');
-    this.refreshPreview();
   },
   undo(this: Store) {
     const s = this.session;
@@ -46,42 +96,41 @@ export const historyMethods = {
   },
   async redo(this: Store) {
     const s = this.session;
-    if (!this.redo_ || this.running) {
+    const redo = this.redo_;
+    if (!redo || redo.workspace !== this.ws || redo.session !== s ||
+        redo.revision !== this.ws.revision || !ownsHead(this, s)) {
+      this.redo_ = null;
       this.notify('Nothing to redo');
       return;
     }
-    await this.ws!.restore(this.redo_.snap);
-    s.blocks.forEach((b: any, i: any) => {
-      if (i >= this.redo_.from) b.reverted = false;
+    await this.restoreFiles(redo.snap, () => {
+      s.checkpointScope.revision = redo.workspace.revision;
+      redo.reverted.forEach((value, i) => { s.blocks[i].reverted = value; });
+      this.push(s, { type: 'note', text: 'Changes re-applied.' });
     });
-    this.redo_ = null as any;
-    this.push(s, { type: 'note', text: 'Changes re-applied.' });
-    this.saveSessions();
-    this.refreshPreview();
   },
   async fork(this: Store, cpId?: any) {
     const s = this.session;
-    const userBlocks = s.blocks.filter((b: any) => b.type === 'user');
-    const at = cpId
-      ? s.blocks.findIndex((b: any) => b.cpId === cpId && b.type === 'user')
-      : s.blocks.lastIndexOf(userBlocks[userBlocks.length - 1]);
-    if (at < 0) {
+    const last = cpId || [...s.blocks].reverse().find(b => b.type === 'user')?.cpId;
+    if (!last) {
       this.notify('Nothing to fork yet');
       return;
     }
-    const f = this.makeSession('Fork · ' + s.title.slice(0, 40));
-    f.blocks = JSON.parse(JSON.stringify(s.blocks.slice(0, at)));
-    f.history = s.history.slice(0, Math.max(0, s.blocks.slice(0, at).filter((b: any) => b.type === 'user').length * 2));
-    f.checkpoints = { ...s.checkpoints };
-    const target = s.blocks[at];
-    this.sessions.unshift(f);
-    this.activeId = f.id;
-    if (target && target.cpId && s.checkpoints[target.cpId] && !this.running)
-      await this.ws!.restore(new Map(Object.entries(s.checkpoints[target.cpId])));
-    this.composer = target ? target.text : '';
-    this.saveSessions();
-    this.notify('Forked · files restored to that point');
-    this.changed();
+    const target = checkpoint(this, s, last);
+    if (!target) return;
+    await this.restoreFiles(target.snap, () => {
+      const f = this.makeSession('Fork · ' + s.title.slice(0, 40));
+      f.blocks = JSON.parse(JSON.stringify(s.blocks.slice(0, target.idx)));
+      const requests = f.blocks.filter((b: any) => b.type === 'user');
+      f.history = s.history.slice(0, requests.length * 2);
+      const ids = requests.map((b: any) => b.cpId).filter((id: string) => s.checkpointScope.ids.includes(id));
+      f.checkpoints = Object.fromEntries(ids.map((id: string) => [id, s.checkpoints[id]]));
+      f.checkpointScope = { workspace: this.ws!.id, session: f.id, revision: this.ws!.revision, ids };
+      this.sessions.unshift(f);
+      this.activeId = f.id;
+      this.composer = s.blocks[target.idx].text;
+      this.notify('Forked · files restored to that point');
+    });
   },
   async compactSession(this: Store) {
     const s = this.session;

@@ -11,24 +11,58 @@ import { slug, uid } from './constants';
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
 export const runsMethods = {
   /* ------------------------------------------------------------ runs */
-  async submit(this: Store, text?: any, opts: Record<string, any> = {}) {
-    if (!this.ws) return;
-    if (this.running) {
-      this.queue.push({ id: uid('q_'), text });
-      this.changed();
-      return;
+  clearPending(this: Store): void {
+    // A different token also cancels a round trip away from and back to
+    // the same session while a permission prompt or @file read is pending.
+    this.requestGeneration = Symbol();
+    clearTimeout(this._queueT);
+    this.queue = [];
+    this.redo_ = null;
+    if (this.ui) {
+      this.ui.confirmRevert = false;
+      this.ui.hold = null;
     }
+  },
+  enqueue(this: Store, text: string, opts: Record<string, any> = {}): void {
+    this.queue.push({
+      id: uid('q_'), text, session: this.session, workspace: this.ws,
+      opts: { mode: this.mode, strategy: this.strategy, ...opts },
+    });
+    this.changed();
+  },
+  drainQueue(this: Store): void {
+    clearTimeout(this._queueT);
+    if (!this.queue.length || this.disposed) return;
+    this._queueT = setTimeout(() => {
+      // Leave the item removable until dispatch. If a new run has begun,
+      // its completion will re-arm the timer.
+      if (this.running || this.restoring || this.disposed) return;
+      const next = this.queue.shift();
+      if (!next) return;
+      if (next.workspace !== this.ws || next.session !== this.session) return this.clearPending();
+      this.changed();
+      this.submit(next.text, next.opts);
+    }, 400);
+  },
+  async submit(this: Store, text?: any, opts: Record<string, any> = {}): Promise<void> {
+    const workspace = this.ws;
+    if (!workspace || this.disposed) return;
+    if (this.restoring) return this.notify('Wait for the restore to finish');
+    if (this.running) return this.enqueue(text, opts);
+    const generation = this.requestGeneration;
     const s = this.session;
     const mode = opts.mode || this.mode;
     const strategy = opts.strategy || this.strategy;
-    const cpId = uid('cp_');
-    s.checkpoints[cpId] = Object.fromEntries(this.ws.snapshot());
     const { prompt, mentions } = await this.expandMentions(text);
+    if (generation !== this.requestGeneration || this.ws !== workspace || this.session !== s || this.disposed) return;
+    if (this.running) return this.enqueue(text, { ...opts, mode, strategy });
+    const cpId = uid('cp_');
+    this.captureCheckpoint(s, cpId);
     this.push(s, { type: 'user', text, mentions, cpId, mode, strategy, label: opts.label || '' });
     if (s.title === 'New session') s.title = text.replace(/\s+/g, ' ').slice(0, 56);
-    return this.startRun(s, opts.prompt || prompt, { mode, strategy, cpId, review: opts.review });
+    return this.startRun(s, opts.prompt || prompt, { mode, strategy, cpId, review: opts.review, opts });
   },
-  async startRun(this: Store, s?: any, prompt?: any, { mode, strategy, cpId, review }: any = {}) {
+  async startRun(this: Store, s?: any, prompt?: any, { mode, strategy, cpId, review, opts }: any = {}): Promise<void> {
     // OpenDevvStore supplies runSettings() and runContext (provider gating, skills and memory); OpenDevv-v0 runs as-is.
     const hooks = this as Store & { runSettings?: () => Settings; runContext?: string };
     const settings = hooks.runSettings ? hooks.runSettings() : { ...this.settings };
@@ -46,7 +80,9 @@ export const runsMethods = {
       preview: this.previewHost,
       mcp,
       native: this.native,
-      emit: (ev?: any) => this.onEvent(s, ev),
+      emit: (ev?: any) => {
+        if (!this.disposed && this.engine === engine && this.ws === engine.ws) this.onEvent(s, ev);
+      },
       approve: (req?: any) => this.requestApproval(s, req),
     });
     this.engine = engine;
@@ -80,9 +116,12 @@ export const runsMethods = {
     let failure = null;
     try {
       res = await engine.run({ prompt, strategy, mode, history: this.historyFor(s), context: hooks.runContext || '' });
+      engine.checkAbort();
     } catch (e) {
-      failure = e;
+      failure = engine.signal.aborted ? { aborted: true } : e;
     }
+    if (this.disposed || this.engine !== engine || this.ws !== engine.ws) return;
+    if (s.checkpointScope?.ids.includes(cpId)) s.checkpointScope.revision = engine.ws.revision;
     s.run.t1 = Date.now();
     Object.values(s.run.lanes).forEach((l: any) =>
       l.spans.forEach((sp: any) => {
@@ -113,7 +152,13 @@ export const runsMethods = {
         });
         s.status = 'stopped';
       } else {
-        this.push(s, { type: 'error', message: failure.message || String(failure), prompt, mode, strategy });
+        // Retry from the user's request so file mentions and permissions
+        // are resolved again. Never replay the previous expanded prompt.
+        const user = s.blocks.find((b: any) => b.type === 'user' && b.cpId === cpId);
+        this.push(s, {
+          type: 'error', message: failure.message || String(failure), prompt: user?.text, cpId, mode, strategy,
+          retryOpts: { prompt: opts?.prompt, label: opts?.label, review },
+        });
         s.status = 'failed';
       }
       this.trace(s, 'harness', 'end', failure.aborted ? 'stopped' : 'failed: ' + (failure.message || failure));
@@ -129,7 +174,7 @@ export const runsMethods = {
           verdict: (res! as any).verdict || null,
           ms: s.run.t1 - s.run.t0,
           usage: { ...u },
-          files: this.changesSince(cpId),
+          files: this.changesSince(cpId, s),
         });
       s.status = (res! as any).verdict === 'FAIL' ? 'attention' : mode === 'plan' ? 'waiting' : 'done';
       this.trace(s, 'harness', 'end', `done in ${Math.round((s.run.t1 - s.run.t0) / 1000)}s`);
@@ -140,11 +185,8 @@ export const runsMethods = {
     this.preview.checks = 0; // showUntil keeps the last check's result up for a moment
     this.saveSessions();
     this.changed();
-    setTimeout(() => this.refreshPreview(), 300);
-    if (this.queue.length) {
-      const next = this.queue.shift();
-      setTimeout(() => this.submit(next.text), 400);
-    }
+    this.schedulePreview(300);
+    this.drainQueue();
   },
   historyFor(this: Store, s?: any) {
     const h = s.history.slice(-8);
@@ -152,18 +194,30 @@ export const runsMethods = {
     return h;
   },
   stop(this: Store) {
+    this.clearPending();
+    this.restoring?.abort();
+    clearTimeout(this._probeT);
+    clearTimeout(this._pvT);
+    this.previewRequest = undefined;
     if (this.engine) {
       this.engine.stop();
+      if (this.preview.driving) this.previewHost?.reset();
+      this.preview.probe = null;
       Object.values(this.approvals).forEach((fn) => fn('no'));
     }
+    this.changed();
   },
-  retry(this: Store, b?: any) {
+  async retry(this: Store, b?: any): Promise<void> {
     const s = this.session;
-    if (this.running) return;
-    this.startRun(s, b.prompt, { mode: b.mode, strategy: b.strategy, cpId: null });
+    if (this.running || this.restoring || this.disposed || !s.blocks.includes(b) || b.type !== 'error' || b.soft) return;
+    const original = s.blocks.slice(0, s.blocks.indexOf(b)).reverse().find((x: any) =>
+      x.type === 'user' && (!b.cpId || x.cpId === b.cpId));
+    if (!original || original.reverted) return this.notify('This request is no longer active');
+    const mode = b.mode === 'auto' ? this.mode : b.mode;
+    return this.submit(original.text, { ...b.retryOpts, mode, strategy: b.strategy });
   },
-  changesSince(this: Store, cpId?: any) {
-    const s = this.session;
+  changesSince(this: Store, cpId?: any, session?: any) {
+    const s = session || this.session;
     const snap = cpId && s.checkpoints[cpId];
     return this.ws!
       .changes()

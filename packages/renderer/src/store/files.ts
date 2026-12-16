@@ -13,14 +13,19 @@ import { download, exportZip } from '../../../workspaces/src/zip';
 export const filesMethods = {
   /* ------------------------------------------------------------ files, changes, export */
   async openFile(this: Store, path?: any) {
+    const request = this.fileRequest = Symbol();
+    const workspace = this.ws!;
     this.ui.openFile = path;
     this.ui.tab = 'code';
     this.changed();
+    let text: string;
     try {
-      this.fileCache = { path, text: await this.ws!.read(path) };
+      text = await workspace.read(path);
     } catch (e) {
-      this.fileCache = { path, text: '// ' + e.message };
+      text = '// ' + e.message;
     }
+    if (this.disposed || this.ws !== workspace || request !== this.fileRequest || path !== this.ui.openFile) return;
+    this.fileCache = { path, text };
     this.changed();
   },
   toggleDir(this: Store, d?: any) {
@@ -46,28 +51,33 @@ export const filesMethods = {
     download(new Blob([toPatch(c)], { type: 'text/x-diff' }), `${this.ws!.name}-opendevv.patch`);
   },
   async revertAll(this: Store) {
-    if (!this.ui.confirmRevert) {
-      this.ui.confirmRevert = true;
+    if (!this.ws || this.running || this.restoring || this.ship?.busy) return this.notify('Wait for the current operation to finish');
+    const revision = this.ws.revision;
+    if (this.ui.confirmRevert !== revision) {
+      this.ui.confirmRevert = revision;
       this.changed();
       setTimeout(() => {
+        if (this.ui.confirmRevert !== revision) return;
         this.ui.confirmRevert = false;
         this.changed();
       }, 3500);
       return;
     }
     this.ui.confirmRevert = false;
-    await this.ws!.restore(new Map());
-    this.notify('All changes reverted');
-    this.refreshPreview();
+    await this.restoreFiles(new Map(), () => this.notify('All changes reverted'));
   },
   openShip(this: Store) {
+    if (!this.ws || this.running || this.restoring || this.ship?.busy) return this.notify('Wait for the current operation to finish');
     const s = this.session;
-    const ch = this.ws!.changes();
+    const ch = this.ws.changes();
     if (!ch.length) {
       this.notify('No changes to ship');
       return;
     }
     this.ship = {
+      revision: this.ws.revision,
+      base: this.ws.meta.headBranch || this.ws.meta.branch,
+      sessionId: s.id,
       branch: `opendevv/${slug(s.title)}-${Math.random().toString(36).slice(2, 6)}`,
       message: s.title.replace(/^\/\w+\s*—?\s*/, '') || 'Changes from OpenDevv',
       prTitle: s.title,
@@ -84,6 +94,21 @@ export const filesMethods = {
   async doShip(this: Store) {
     const sh = this.ship;
     if (sh.busy) return;
+    if (sh.result) {
+      this.ui.modal = null;
+      this.changed();
+      return;
+    }
+    const ws = this.ws;
+    const session = this.session;
+    const isCurrent = () => !this.disposed && this.ws === ws && this.ship === sh && this.session === session
+      && session?.id === sh.sessionId && ws?.revision === sh.revision && !this.running && !this.restoring;
+    if (!ws || !isCurrent()) {
+      sh.error = 'The workspace changed. Reopen Ship to review the current changes.';
+      this.changed();
+      return;
+    }
+    const { branch, message, prTitle, openPr } = sh;
     sh.busy = true;
     sh.error = '';
     sh.steps = [];
@@ -93,13 +118,15 @@ export const filesMethods = {
       const rs: any = (this as any).runSettings ? (this as any).runSettings() : this.settings;
       const enh = (rs && rs.enh) || {};
       let body = sh.prBody;
-      if (!body && enh.receipt !== false) body = (await Promise.resolve(this.ws!.read('RECEIPT.md')).catch(() => '')) || '';
-      const res = await shipToGitHub(this.ws, {
-        branch: sh.branch.trim(),
-        message: sh.message.trim() || 'Changes from OpenDevv',
-        prTitle: sh.prTitle,
+      if (!body && enh.receipt !== false) body = (await ws.read('RECEIPT.md').catch(() => '')) || '';
+      if (!isCurrent()) throw new Error('Workspace changed. Review your changes before pushing.');
+      const res = await shipToGitHub(ws, {
+        branch: branch.trim(),
+        message: message.trim() || 'Changes from OpenDevv',
+        prTitle,
         prBody: body,
-        openPr: sh.openPr,
+        openPr,
+        isCurrent,
         stacked: enh.stacked !== false,
         onStep: (t?: any) => {
           sh.steps.push(t);
@@ -107,8 +134,11 @@ export const filesMethods = {
         },
       });
       sh.result = res;
-      this.push(this.session, { type: 'shipped', url: res.url, pr: res.pr, branch: sh.branch });
-      this.saveSessions();
+      sh.error = res.prError;
+      if (!this.disposed && this.ws === ws && this.sessions.includes(session)) {
+        this.push(session, { type: 'shipped', url: res.url, pr: res.pr, branch: branch.trim() });
+        this.saveSessions();
+      }
     } catch (e) {
       sh.error = e.message;
     }

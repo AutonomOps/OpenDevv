@@ -38,6 +38,7 @@ export const approvalsMethods = {
     });
   },
   answer(this: Store, id?: any, ans?: any) {
+    if (!this.session?.blocks.some((b: any) => b.type === 'approval' && b.id === id && b.state === 'pending')) return;
     const fn = this.approvals[id];
     if (fn) fn(ans);
   },

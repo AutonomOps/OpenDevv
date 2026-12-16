@@ -84,7 +84,19 @@ export class Store {
   declare wsUnsub: any;
   declare _pvT: number;
   declare _probeT: number;
-  declare redo_: { snap: any; from: any };
+  declare _queueT: number;
+  declare requestGeneration?: symbol;
+  declare previewRequest?: symbol;
+  declare fileRequest?: symbol;
+  declare restoring?: AbortController;
+  disposed = false;
+  declare redo_: {
+    workspace: Workspace;
+    session: Store['session'];
+    revision: string;
+    snap: Map<string, string | null>;
+    reverted: boolean[];
+  } | null;
   declare modelTest: any;
 
   constructor({ React, onChange }: any) {
@@ -168,7 +180,7 @@ export class Store {
   }
 
   changed() {
-    if (this._raf) return;
+    if (this._raf || this.disposed) return;
     // rAF batches renders; the timer keeps state flowing when the tab or frame is hidden (rAF pauses there)
     const flush = () => {
       if (!this._raf) return;
@@ -204,19 +216,26 @@ export class Store {
     return this.credentials.saveServers();
   }
   saveSessions() {
+    if (this.disposed) return;
     clearTimeout(this._saveT);
+    const workspace = this.ws;
     this._saveT = setTimeout(() => {
-      if (this.ws)
-        kv.set(
-          'sessions:' + this.ws.id,
-          this.sessions.map((s) => ({
-            ...s,
-            blocks: s.blocks.map((b: any) =>
-              b.type === 'approval' && b.state === 'pending' ? { ...b, state: 'expired' } : b,
-            ),
-          })),
-        );
+      if (this.ws === workspace) this.flushSessions();
     }, 500);
+  }
+  flushSessions() {
+    if (!this._saveT || !this.ws) return;
+    clearTimeout(this._saveT);
+    this._saveT = 0;
+    return kv.set(
+      'sessions:' + this.ws.id,
+      this.sessions.map((s) => ({
+        ...s,
+        blocks: s.blocks.map((b: any) =>
+          b.type === 'approval' && b.state === 'pending' ? { ...b, state: 'expired' } : b,
+        ),
+      })),
+    );
   }
 
   async init() {
@@ -240,12 +259,19 @@ export class Store {
         if (this.ui.modal) {
           this.ui.modal = null;
           this.changed();
-        } else if (this.running) this.stop();
+        } else if (this.running || this.restoring) this.stop();
       }
     };
     window.addEventListener('keydown', this._onKey);
     await this.credentials.load();
+    if (this.disposed) return;
     this.workspaces = (await kv.get('workspaces')) || [];
+    if (this.disposed) return;
+    // Older Recent entries copied temporary folder grants into IndexedDB.
+    // Drop them before writing the updated list, retaining project history.
+    for (const record of this.workspaces) {
+      if (record.meta?.access === 'native') delete record.meta.root;
+    }
     let ws = null;
     const lastId = localStorage.getItem('opendevv-v0.ws');
     const rec = this.workspaces.find((w) => w.id === lastId);
@@ -259,8 +285,10 @@ export class Store {
       const c = this.workspaces.find((w) => w.kind === 'cloud');
       if (c) ws = await loadCloud(c.id);
     }
+    if (this.disposed) return;
     if (!ws) ws = await createCloud('My sandbox', 'web');
     await this.useWorkspace(ws, { silent: true });
+    if (this.disposed) return;
     this.mcp.filter((m: any) => m.enabled).forEach((m: any) => this.connectMcp(m.id));
     this.ready = true;
     this.changed();
@@ -269,11 +297,17 @@ export class Store {
     }, 1000);
   }
   dispose() {
+    this.disposed = true;
+    this.stop();
+    this.flushSessions();
+    this.wsUnsub?.();
+    clearTimeout(this._toastT);
+    clearTimeout(this._rafT);
+    if (this._raf) cancelAnimationFrame(this._raf);
     clearInterval(this._tick);
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('keydown', this._onKey);
     this.previewHost && this.previewHost.dispose();
-    this.engine && this.engine.stop();
   }
 
   go(page?: any) {

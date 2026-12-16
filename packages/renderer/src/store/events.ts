@@ -98,6 +98,8 @@ export const eventsMethods = {
           });
           lane(ev.agent).ticks.push({ at: ev.at, name: ev.name, state: 'running', id: ev.id });
           if (ev.name === 'check_preview' || ev.name === 'run_in_preview') {
+            clearTimeout(this._pvT);
+            this.previewRequest = undefined;
             this.preview.driving = ev.agent;
             this.preview.engineLoadAt = Date.now();
             // validation in the preview: the floating preview shows while checks run (src/opendevv/app/view.ts)
@@ -228,6 +230,9 @@ export const eventsMethods = {
         });
         break;
       case 'preview':
+        clearTimeout(this._pvT);
+        this.previewRequest = undefined;
+        this.preview.error = '';
         this.preview.html = ev.html;
         this.preview.entry = ev.entry;
         this.preview.driving = ev.agent;

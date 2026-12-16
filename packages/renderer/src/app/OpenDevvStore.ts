@@ -8,6 +8,7 @@
 import { bindExtrasBridge } from './extras';
 import type { Brief, Turn } from '../../../protocol/src/domain';
 import { makeClient } from '../../../providers/src/clients/makeClient';
+import { nativeProject } from '../../../workspaces/src/sources';
 import { Store } from '../store/Store';
 import { uid } from '../store/constants';
 import { EDEF, ESET_KEY, ensureSkills } from './constants';
@@ -56,7 +57,6 @@ export class OpenDevvStore extends Store {
   declare onWinResize: () => void;
   declare rzRaf: number;
   declare _mem: Memory;
-  declare _opts: Record<string, any>;
   declare runContext: string;
   declare preCtl: AbortController;
   declare lastFollowKey: any;
@@ -169,6 +169,7 @@ export class OpenDevvStore extends Store {
 
   async init() {
     await super.init();
+    if (this.disposed) return;
     if (this.session && this.session.blocks.length) this.eui.page = 'code';
     ensureSkills().then(() => this.changed());
     this.loadSecrets();
@@ -180,6 +181,7 @@ export class OpenDevvStore extends Store {
   /** Opening a repo also indexes it with OpenDevv-Graph when the graph is on. */
   async useWorkspace(ws?: any, o: any = {}): Promise<void> {
     await super.useWorkspace(ws, o);
+    if (this.disposed || this.ws !== ws) return;
     if (this.eui.workflowReview?.workspace !== this.ws) this.eui.workflowReview = undefined;
     // Lost folder access during a run (localfs.ts AccessLostError): show the Reconnect banner.
     if (this._accessUnsub) this._accessUnsub();
@@ -209,8 +211,19 @@ export class OpenDevvStore extends Store {
     return this._mem;
   }
 
+  clearPending() {
+    super.clearPending();
+    if (this.eui?.connect?.pending) {
+      if (this.composer === this.eui.connect.pending) this.composer = '';
+      this.closeConnect();
+    }
+  }
+
   async submit(text?: any, opts = {}) {
-    if (!this.ws) return;
+    if (!this.ws || this.disposed) return;
+    if (this.restoring) return this.notify('Wait for the restore to finish');
+    if (this.running) return this.enqueue(text, opts);
+    opts = { mode: this.mode, strategy: this.strategy, ...opts };
     if (!this.connected()) {
       this.eui.connect = { pending: text, opts };
       this.composer = text;
@@ -220,15 +233,19 @@ export class OpenDevvStore extends Store {
     // A local folder: check that the browser still lets OpenDevv write there. This runs inside the click or Enter
     // press, the only moment a permission prompt can appear (Chrome ends "Allow this time" grants once the site's
     // tabs close or sit in the background). Without access the run would fail on its first write.
-    const src: any = this.ws.live && this.ws.source;
-    if (src && src.ensureAccess && !(await src.ensureAccess(true))) {
+    const workspace = this.ws;
+    const session = this.session;
+    const generation = this.requestGeneration;
+    const src: any = workspace.live && workspace.source;
+    const allowed = !src?.ensureAccess || await src.ensureAccess(true);
+    if (workspace !== this.ws || session !== this.session || generation !== this.requestGeneration || this.disposed) return;
+    if (!allowed) {
       this.eui.accessLost = { name: this.ws.name };
       this.notify(`OpenDevv needs write access to ${this.ws.name}. Choose Allow (or "Allow on every visit") when the browser asks.`);
       this.changed();
       return;
     }
     this.eui.accessLost = null;
-    this._opts = opts;
     this.eui.page = 'code';
     this.ui.page = 'code';
     return super.submit(text, opts);
@@ -238,9 +255,12 @@ export class OpenDevvStore extends Store {
    * prompt needs the user's gesture). Choosing "Allow on every visit" keeps access across visits (Chrome 122+).
    */
   async reconnectFolder() {
-    const src: any = this.ws && this.ws.source;
+    const workspace = this.ws;
+    const src: any = workspace && workspace.source;
     if (!src || !src.ensureAccess) return;
-    if (await src.ensureAccess(true)) {
+    const allowed = await src.ensureAccess(true);
+    if (this.ws !== workspace || this.disposed) return;
+    if (allowed) {
       this.eui.accessLost = null;
       if (this.ws) this.ws.meta.accessLost = false;
       this.notify(`Write access to ${this.ws!.name} restored`);
@@ -252,8 +272,7 @@ export class OpenDevvStore extends Store {
     super.stop();
   }
   async startRun(s?: any, prompt?: any, o?: any) {
-    const opts = this._opts || {};
-    this._opts = null as any;
+    const opts = o.opts || {};
     const user = [...s.blocks].reverse().find((b) => b.type === 'user' && b.cpId === o.cpId);
     const text = (user && user.text) || prompt;
     const turn: Turn = {
@@ -310,7 +329,7 @@ export class OpenDevvStore extends Store {
         if (this.es.enhance) {
           const t0 = Date.now();
           step('enhance', { state: 'running', sub: 'writing the build brief' });
-          const client = makeClient(this.runSettings());
+          const client = makeClient(this.runSettings(), nativeProject(workspace));
           const r = await H.enhancePrompt(client, text, {
             wsKind: this.ws!.kind,
             files: [...this.ws!.snapshot().keys()],
@@ -449,15 +468,15 @@ export class OpenDevvStore extends Store {
       const sum = [...s.blocks].reverse().find((b) => b.type === 'summary' && b.cpId === o.cpId);
       turn.verdict = (sum && sum.verdict) || null;
       // local folders are written as the agents go: say where the run's changes landed
-      if (this.ws && this.ws.kind === 'local' && this.ws.live) {
-        const n = this.changesSince(o.cpId).length;
+      if (!this.disposed && this.ws === workspace && this.ws.kind === 'local' && this.ws.live) {
+        const n = this.changesSince(o.cpId, s).length;
         if (n) this.notify(`${n} file${n > 1 ? 's' : ''} saved to ${this.ws.name} on disk`);
       }
-      if (this.es.memory && this.mem && (s.status === 'done' || s.status === 'attention' || s.status === 'waiting')) {
+      if (!this.disposed && this.ws === workspace && this.es.memory && this.mem && (s.status === 'done' || s.status === 'attention' || s.status === 'waiting')) {
         turn.learned = this.mem
           .learn({
             brief: turn.brief,
-            files: this.changesSince(o.cpId).map((c) => c.path),
+            files: this.changesSince(o.cpId, s).map((c) => c.path),
             verdict: turn.verdict,
             prompt: text,
           })
@@ -475,6 +494,7 @@ export class OpenDevvStore extends Store {
     this.eui.discover = {};
     this.eui.doctor = {};
     if (this._unbindExtras) this._unbindExtras();
+    this._accessUnsub?.();
     window.removeEventListener('resize', this.onWinResize);
     if (this._gxKey) window.removeEventListener('keydown', this._gxKey);
     if (this._gxUnsub) this._gxUnsub();
