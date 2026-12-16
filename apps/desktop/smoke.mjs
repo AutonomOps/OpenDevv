@@ -1,6 +1,6 @@
 import { _electron as electron } from 'playwright'
 import { createRequire } from 'node:module'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
@@ -40,6 +40,29 @@ try {
   assert.equal(details.desktop, true)
   assert.equal(details.blocked, true)
   assert.deepEqual(Object.keys(details.runtimes).sort(), ['claude-code', 'codex'])
+
+  // Stub only the OS picker. Exercise preload, IPC, grant checks and real
+  // file operations in a disposable folder for both installed and dev builds.
+  const folder = path.join(profile, 'fixture')
+  const source = path.join(folder, 'hello.txt')
+  await mkdir(folder)
+  await writeFile(source, 'before')
+  await writeFile(path.join(folder, '.env'), 'private')
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+  }, folder)
+  const grant = await page.evaluate(() => window.opendevvNative.pickFolder())
+  assert.ok(grant && !grant.includes(profile))
+  const entries = await page.evaluate(id => window.opendevvNative.scan(id), grant)
+  assert.deepEqual(entries, [{ path: 'hello.txt', size: 6 }])
+  const initial = await page.evaluate(id => window.opendevvNative.readFile(id, 'hello.txt'), grant)
+  assert.equal(initial, 'before')
+  await page.evaluate(id => window.opendevvNative.writeFile(id, 'hello.txt', 'after'), grant)
+  assert.equal(await readFile(source, 'utf8'), 'after')
+  await writeFile(source, 'independent edit')
+  await assert.rejects(page.evaluate(id =>
+    window.opendevvNative.writeFile(id, 'hello.txt', 'stale edit'), grant), /File changed/)
+  assert.equal(await readFile(source, 'utf8'), 'independent edit')
   await verifyPreview(page)
   await verifyWorker(page)
   await page.getByText('Connect a model', { exact: true }).first().click()
@@ -49,6 +72,7 @@ try {
   await page.reload()
   await page.getByText('What should we build', { exact: false }).first().waitFor({ timeout: 15_000 })
   assert.equal(await page.evaluate(() => window.opendevvNative.isElectron), true)
+  await assert.rejects(page.evaluate(id => window.opendevvNative.scan(id), grant), /grant access/)
   assert.deepEqual(errors, [])
   console.info('Desktop smoke passed · ' + (packaged ? 'packaged' : 'development') + ' · home visible in ' + ready + 'ms')
 } finally {
