@@ -149,4 +149,5 @@ export const expectations = {
   'Beat Boredom.dc.html': reveal('All games', 'Play while OpenDevv works'),
   'BeatBoredom.dc.html': launcher,
   'BeatBoredomSettings.dc.html': reveal('Reset progress', 'Click again to reset'),
+  'BeatBoredomSuggest.dc.html': suggestions,
 }
