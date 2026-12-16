@@ -54,6 +54,8 @@ const examples: Example[] = [
   ['mm', 'objc', 'preserves multi-part selectors', '@implementation Cart\n- (void)add:(int)n price:(int)p { total(n, p); }\n@end', f => assert.equal(symbol(f, 'Cart.add').sig, '- add:price:')],
   ['zig', 'zig', 'excludes commented imports from the module graph', '// const old = @import("old.zig");\nconst db = @import("db.zig");', f => assert.deepEqual(f.imports, [{ spec: './db.zig', ns: 'db', line: 2, names: [] }])],
   ['r', 'r', 'recognizes namespaced calls and active library imports', '# library(old)\nlibrary(stats)\nfit <- function(x) stats::lm(x)', f => assert.deepEqual([f.imports.map(i => i.spec), symbol(f, 'fit').calls[0].recv], [['stats'], 'stats'])],
+
+  ['cbl', 'cobol', 'excludes calls inside free-format comments', "PROGRAM-ID. INIT.\nPROCEDURE DIVISION.\nSTART-JOB.\n*> CALL 'OLD'.\nCALL 'SAVE'.", f => assert.deepEqual(symbol(f, 'INIT.START-JOB').calls.map(c => c.name), ['SAVE'])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
