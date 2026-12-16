@@ -439,7 +439,7 @@ export async function planRename(
 /* ───────────── apply and undo ───────────── */
 
 /** Writes a plan: all lines are checked first (nothing is written when one changed), failed writes are rolled back. */
-export async function applyRename(plan: RenamePlan, io: FileIO): Promise<RenameApplied> {
+export async function applyRename(plan: RenamePlan, io: FileIO, signal?: AbortSignal): Promise<RenameApplied> {
   const res: RenameApplied = { status: 'applied', written: [], lines: 0, stale: [], failed: [], unattempted: [], error: '', undo: [] };
   if (!plan.ok) return { ...res, status: 'failed', error: plan.error };
   // phase 1: read and check every file
@@ -447,6 +447,7 @@ export async function applyRename(plan: RenamePlan, io: FileIO): Promise<RenameA
   for (const file of plan.files) {
     let text: string;
     try {
+      signal?.throwIfAborted();
       text = await io.read(file);
     } catch (e) {
       return { ...res, status: 'failed', failed: [file], unattempted: plan.files.filter((f) => f !== file), error: `Could not read ${file}: ${String((e as Error)?.message || e)}` };
@@ -471,6 +472,8 @@ export async function applyRename(plan: RenamePlan, io: FileIO): Promise<RenameA
     const f = next.get(file)!;
     if (!f.lines) continue;
     try {
+      // Abort forward progress, but still allow rollback of completed files.
+      signal?.throwIfAborted();
       await io.write(file, f.after);
       done.push(file);
       res.lines += f.lines;
