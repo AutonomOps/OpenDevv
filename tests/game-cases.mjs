@@ -79,4 +79,13 @@ export const games = [
       await stat('Round', 2)
     },
   },
+  {
+    id: 'water-sort', label: 'Water Sort',
+    async play({ board, stat }) {
+      // The tube and its liquid layer share the same index. Click the outer tube.
+      await board.locator('[data-i="0"]').first().click()
+      await board.locator('[data-i="4"]').first().click()
+      await stat('Moves', 1)
+    },
+  },
 ]
