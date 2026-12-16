@@ -73,6 +73,7 @@ const examples: Example[] = [
   ['yml', 'other', 'workflow commands', 'run: build()'],
   ['toml', 'other', 'tool configuration', '[scripts]\nbuild = "run()"'],
   ['sql', 'other', 'migration statements', 'SELECT count(*) FROM orders;'],
+  ['prisma', 'other', 'schema defaults', 'model User {\n id Int @id @default(autoincrement())\n}'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
