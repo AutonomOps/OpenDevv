@@ -14,7 +14,9 @@ import { hashText, splitIdent, STOP } from './scan';
 import { isTestPath } from '../../extras/src/codeviz/parse';
 
 export function langOf(path: string): Lang {
-  const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+  const dot = path.lastIndexOf('.');
+  if (dot < 0) return 'other';
+  const ext = path.slice(dot + 1).toLowerCase();
   if (/^(m?[jt]sx?|cjs|mts|cts|vue|svelte)$/.test(ext)) return 'js';
   if (ext === 'py') return 'py';
   if (ext === 'go') return 'go';
@@ -34,13 +36,13 @@ export function langOf(path: string): Lang {
 }
 
 /** Text files worth indexing as graph nodes (code, markup, config, docs). Binaries and lockfiles are left out. */
-export const INDEXABLE = /\.(m?[jt]sx?|cjs|mts|cts|vue|svelte|py|go|java|kt|kts|scala|cs|rs|html?|css|scss|sass|less|md|mdx|json|ya?ml|toml|sql|prisma|graphql|gql|sh|rb|rake|php|swift|m|mm|zig|r|R|cbl|cob|cpy|c|cc|cpp|cxx|h|hh|hpp|hxx|ino|dart|ex|exs|lua|r)$/i;
+export const INDEXABLE = /\.(m?[jt]sx?|cjs|cts|vue|svelte|py|go|java|kt|kts|scala|cs|rs|html?|css|scss|sass|less|md|mdx|json|ya?ml|toml|sql|prisma|graphql|gql|sh|rb|rake|php|swift|m|mm|zig|r|cbl|cob|cpy|cobol|c|cc|cpp|cxx|h|hh|hpp|hxx|ino|dart|ex|exs|lua)$/i;
 export const LOCKFILE = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|go\.sum|poetry\.lock|composer\.lock)$/;
 
 /** Vue / Svelte: keep only the <script> blocks, blanking the rest so line numbers stay true. */
 const scriptOnly = (src: string): string => {
   let out = src.replace(/[^\n]/g, ' ');
-  for (const m of src.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
+  for (const m of src.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
     const a = (m.index ?? 0) + m[0].indexOf('>') + 1;
     out = out.slice(0, a) + m[1] + out.slice(a + m[1].length);
   }
@@ -51,7 +53,7 @@ export function parseFile(path: string, text: string): FileFacts {
   const lang = langOf(path);
   let lf: LangFacts = emptyFacts();
   try {
-    if (lang === 'js') lf = parseJs(path, /\.(vue|svelte)$/.test(path) ? scriptOnly(text) : text);
+    if (lang === 'js') lf = parseJs(path, /\.(vue|svelte)$/i.test(path) ? scriptOnly(text) : text);
     else if (lang === 'py') lf = parsePy(path, text);
     else if (lang === 'go') lf = parseGo(path, text);
     else if (lang === 'java' || lang === 'cs') lf = parseJvm(path, text);
