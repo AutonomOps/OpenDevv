@@ -22,4 +22,14 @@ export const games = [
       await stat('Moves', 1)
     },
   },
+  {
+    id: 'merge-2048', label: '2048',
+    async play({ page, board }) {
+      const tiles = board.getByText(/^\d+$/, { exact: true })
+      assert.equal(await tiles.count(), 2)
+      await page.keyboard.press('ArrowRight')
+      await tiles.nth(2).waitFor()
+      assert.equal(await tiles.count(), 3, 'A valid slide should spawn a tile')
+    },
+  },
 ]
