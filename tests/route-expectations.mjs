@@ -151,4 +151,5 @@ export const expectations = {
   'BeatBoredomSettings.dc.html': reveal('Reset progress', 'Click again to reset'),
   'BeatBoredomSuggest.dc.html': suggestions,
   'Charts.dc.html': reveal(/^Correlation/, 'Scatter plot with trend line'),
+  'Chat Visuals Kitchensink.dc.html': search('Search visuals', 'recipe', 'Recipe steps'),
 }
