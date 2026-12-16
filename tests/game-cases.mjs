@@ -71,4 +71,12 @@ export const games = [
       await stat('Flooded', 6)
     },
   },
+  {
+    id: 'echo-sequence', label: 'Echo Sequence',
+    async play({ board, stat }) {
+      await board.getByText(/^your turn$/i).waitFor()
+      await board.locator('[data-i="0"]').click()
+      await stat('Round', 2)
+    },
+  },
 ]
