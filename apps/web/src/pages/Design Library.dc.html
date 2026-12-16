@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>Design library</title>
+  <link rel="stylesheet" href="design-system/styles.css">
+  <script src="design-system/assets/icons/lucide-icons.js"></script>
+  <script src="design-system/assets/icons/lucide-icons-extra.js"></script>
+  <script src="design-system/components/glass-agent.js"></script>
+  <script src="app/aiminds-reveal.js"></script>
+  <style>
+    /* Phones: iOS zooms the page when a focused field has text under 16 px (the tabs mount galleries that have fields). */
+    @media (max-width: 859.98px) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([data-fs-keep]), textarea:not([data-fs-keep]), select { font-size: 16px !important; } }
+    html, body { margin: 0; height: 100%; }
+    body { background: var(--am-pk-bg, #F4F7FB); color: var(--am-ink, #0F1522); -webkit-font-smoothing: antialiased; overflow: hidden; }
+    *, *::before, *::after { box-sizing: border-box; }
+    a { color: #2F6FEB; } a:hover { color: #2459C9; }
+    @keyframes dlShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+    @keyframes dlPulse { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+    @keyframes dlToast { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#10295F"></rect><rect x="30" y="30" width="26" height="26" rx="7" fill="#7DB2FF"></rect><rect x="64" y="30" width="26" height="26" rx="7" fill="#C9B8FF"></rect><rect x="30" y="64" width="26" height="26" rx="7" fill="#FFB3C7"></rect><rect x="64" y="64" width="26" height="26" rx="7" fill="#7FE0F0"></rect></svg></template>
+<div data-screen-label="Design library" style="height:{{ rootH }}; display:flex; flex-direction:column; font-family:var(--ga-font-ui); color:var(--am-ink, #0F1522); background:var(--am-pk-bg, #F4F7FB);">
+  <header style="flex:none; display:{{ headShow }}; align-items:center; gap:12px; padding:14px 18px 6px;">
+    <span style="width:42px; height:42px; border-radius:14px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#C9A8FF,#8E6CF6); color:#FFFFFF; box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 12px 26px -14px rgba(110,91,255,.8);"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="library" size="{{ 20 }}" hint-size="20px,20px"></x-import></span>
+    <span style="display:flex; flex-direction:column; gap:3px;"><span style="font:650 20px/1.15 var(--ga-font-ui); letter-spacing:-0.02em;">Design library</span><span style="font:450 13.5px/1.3 var(--ga-font-ui); color:var(--am-mute, #5D6778);">Every code widget, chart, design system, theme, widget, icon and 3D asset OpenDevv's studios can use.</span></span>
+  </header>
+  <nav role="tablist" aria-label="Library sections" style="flex:none; position:relative; z-index:3; display:flex; gap:6px; padding:10px 14px; overflow-x:auto; scrollbar-width:none; background:var(--am-pk-bg, #F4F7FB); box-shadow:0 1px 0 var(--am-line, rgba(15,21,34,.08));">
+    <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="7">
+      <button role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="flex:none; position:relative; height:42px; padding:0 14px 0 6px; display:flex; align-items:center; gap:9px; border:0; border-radius:14px; cursor:pointer; background:{{ t.bg }}; color:{{ t.fg }}; box-shadow:{{ t.sh }}; font:550 14px/1 var(--ga-font-ui); white-space:nowrap; transition:background .18s ease, box-shadow .2s ease, transform .18s cubic-bezier(.2,.8,.2,1);" style-hover="transform:translateY(-1px); background:{{ t.hoverBg }}" style-active="transform:scale(.97)">
+        <span style="width:30px; height:30px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:{{ t.tile }}; color:#FFFFFF; box-shadow:inset 0 1px 0 rgba(255,255,255,.35);"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="{{ t.icon }}" size="{{ 15 }}" hint-size="15px,15px"></x-import></span>
+        {{ t.label }}<span style="height:20px; padding:0 7px; display:inline-flex; align-items:center; border-radius:999px; background:{{ t.countBg }}; color:{{ t.countFg }}; font:600 11px/1 var(--ga-font-mono);">{{ t.count }}</span>
+        <span aria-hidden="true" style="display:{{ t.busy }}; position:absolute; top:7px; right:7px; width:6px; height:6px; border-radius:50%; background:#3F7EF6; animation:dlPulse 1s ease-in-out infinite;"></span>
+      </button>
+    </sc-for>
+  </nav>
+  <main ref="{{ mainRef }}" style="position:relative; flex:1; min-height:0;">
+    <sc-if value="{{ p.code.on }}" hint-placeholder-val="{{ true }}"><section data-pane="code" style="position:absolute; inset:0; contain:strict; overflow:auto; scrollbar-gutter:stable; overscroll-behavior:contain; display:{{ p.code.disp }};"><dc-import name="Code Widgets" embedded="{{ true }}" on-ready="{{ p.code.ready }}" hint-size="100%,100%"></dc-import></section></sc-if>
+    <sc-if value="{{ p.charts.on }}" hint-placeholder-val="{{ false }}"><section data-pane="charts" style="position:absolute; inset:0; contain:strict; overflow:auto; scrollbar-gutter:stable; overscroll-behavior:contain; display:{{ p.charts.disp }};"><dc-import name="Charts" embedded="{{ true }}" on-ready="{{ p.charts.ready }}" hint-size="100%,100%"></dc-import></section></sc-if>
+    <sc-if value="{{ p.systems.on }}" hint-placeholder-val="{{ false }}"><section data-pane="systems" style="position:absolute; inset:0; contain:strict; overflow:hidden; display:{{ p.systems.disp }};"><dc-import name="Theme Gallery" mode="systems" style="position:absolute; inset:0;" embedded="{{ true }}" lock-tab="{{ true }}" on-ready="{{ p.systems.ready }}" on-use="{{ useTheme }}" hint-size="100%,100%"></dc-import></section></sc-if>
+    <sc-if value="{{ p.themes.on }}" hint-placeholder-val="{{ false }}"><section data-pane="themes" style="position:absolute; inset:0; contain:strict; overflow:hidden; display:{{ p.themes.disp }};"><dc-import name="Theme Gallery" mode="themes" style="position:absolute; inset:0;" embedded="{{ true }}" lock-tab="{{ true }}" on-ready="{{ p.themes.ready }}" on-use="{{ useTheme }}" hint-size="100%,100%"></dc-import></section></sc-if>
+    <sc-if value="{{ p.chat.on }}" hint-placeholder-val="{{ false }}"><section data-pane="chat" style="position:absolute; inset:0; contain:strict; overflow:auto; scrollbar-gutter:stable; overscroll-behavior:contain; display:{{ p.chat.disp }};"><dc-import name="Chat Visuals Kitchensink" embedded="{{ true }}" on-ready="{{ p.chat.ready }}" hint-size="100%,100%"></dc-import></section></sc-if>
+    <sc-if value="{{ p.blocks.on }}" hint-placeholder-val="{{ false }}"><section data-pane="blocks" style="position:absolute; inset:0; contain:strict; overflow:auto; scrollbar-gutter:stable; overscroll-behavior:contain; display:{{ p.blocks.disp }};"><dc-import name="Studio Widgets Kitchensink" embedded="{{ true }}" on-ready="{{ p.blocks.ready }}" hint-size="100%,100%"></dc-import></section></sc-if>
+    <sc-if value="{{ p.icons.on }}" hint-placeholder-val="{{ false }}"><section data-pane="icons" style="position:absolute; inset:0; contain:strict; overflow:hidden; display:{{ p.icons.disp }};"><dc-import name="Icon Picker" style="position:absolute; inset:0;" embedded="{{ true }}" on-ready="{{ p.icons.ready }}" on-use="{{ useIcon }}" hint-size="100%,100%"></dc-import></section></sc-if>
+    <sc-if value="{{ p.assets3d.on }}" hint-placeholder-val="{{ false }}"><section data-pane="assets3d" style="position:absolute; inset:0; contain:strict; overflow:hidden; display:{{ p.assets3d.disp }};"><dc-import name="3D Assets" style="position:absolute; inset:0;" embedded="{{ true }}" on-ready="{{ p.assets3d.ready }}" hint-size="100%,100%"></dc-import></section></sc-if>
+    <div aria-hidden="{{ skel.hidden }}" style="position:absolute; inset:0; z-index:2; display:{{ skel.disp }}; opacity:{{ skel.op }}; transition:opacity .32s ease; pointer-events:none; padding:clamp(14px, 2.2vw, 26px); background:var(--am-pk-bg, #F4F7FB); overflow:hidden;">
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <span style="width:min(320px, 60%); height:34px; border-radius:12px; background:linear-gradient(100deg, var(--am-soft, #EEF2F8) 20%, var(--am-hover, #E4EAF3) 40%, var(--am-soft, #EEF2F8) 60%); background-size:200% 100%; animation:dlShimmer 1.3s linear infinite;"></span>
+        <span style="width:min(620px, 90%); height:14px; border-radius:7px; background:linear-gradient(100deg, var(--am-soft, #EEF2F8) 20%, var(--am-hover, #E4EAF3) 40%, var(--am-soft, #EEF2F8) 60%); background-size:200% 100%; animation:dlShimmer 1.3s linear infinite;"></span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;"><sc-for list="{{ skel.chips }}" as="k" hint-placeholder-count="6"><span style="width:{{ k.w }}; height:36px; border-radius:999px; background:linear-gradient(100deg, var(--am-soft, #EEF2F8) 20%, var(--am-hover, #E4EAF3) 40%, var(--am-soft, #EEF2F8) 60%); background-size:200% 100%; animation:dlShimmer 1.3s linear infinite;"></span></sc-for></div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap:16px; margin-top:6px;"><sc-for list="{{ skel.cards }}" as="k" hint-placeholder-count="9"><span style="height:300px; border-radius:22px; background:linear-gradient(100deg, var(--am-card, #FFFFFF) 20%, var(--am-soft, #EEF2F8) 40%, var(--am-card, #FFFFFF) 60%); background-size:200% 100%; animation:dlShimmer 1.4s linear infinite; animation-delay:{{ k.d }}; box-shadow:0 0 0 1px var(--am-line, rgba(15,21,34,.06));"></span></sc-for></div>
+      </div>
+    </div>
+  </main>
+  <sc-if value="{{ toast.show }}" hint-placeholder-val="{{ false }}"><div role="status" style="position:fixed; left:50%; bottom:22px; z-index:120; transform:translateX(-50%); padding:11px 16px; border-radius:14px; background:var(--am-inverse, #0F1522); color:var(--am-on-inverse, #FFFFFF); box-shadow:0 20px 50px -20px rgba(0,0,0,.6); font:500 14px/1.3 var(--ga-font-ui); animation:dlToast .25s cubic-bezier(.16,1,.3,1) both;">{{ toast.text }}</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+const LQ = new URLSearchParams(location.search);
+/** [id, label, icon, count, tile]. Each section is a component mounted in this page the first time its tab is opened and kept alive. */
+/**
+ * What each section fetches through the component runtime (its component file; the visuals runtime for the widget
+ * sections). warmOthers keeps these in memory (window.__resourceBlobs, which the runtime reads before fetching).
+ */
+const TAB_PAGES = {
+  // OpenDevv: the 100 code widgets (Ask Code), drawn from a live graph of the sample project.
+  code: ["./Code%20Widgets.dc.html", "./dist/present.js", "./visuals/runtime/browser.js"],
+  charts: ["./Charts.dc.html"],
+  chat: ["./Chat%20Visuals%20Kitchensink.dc.html", "./visuals/runtime/browser.js"],
+  blocks: ["./Studio%20Widgets%20Kitchensink.dc.html", "./visuals/runtime/browser.js"],
+  systems: ["./Theme%20Gallery.dc.html"],
+  themes: ["./Theme%20Gallery.dc.html"],
+  icons: ["./Icon%20Picker.dc.html"],
+  // 3D assets: the page and its product layer. The library itself (app/3d/, about 2 MB) loads only when the tab opens.
+  assets3d: ["./3D%20Assets.dc.html", "./app/aiminds-3d.js"],
+};
+const LIB_TABS = [
+  ["code", "Code widgets", "code", "100", "linear-gradient(135deg,#8CB6FF,#1F4FE0)"],
+  ["charts", "Charts", "chart-line", "253", "linear-gradient(135deg,#C9A8FF,#8E6CF6)"],
+  ["systems", "Design systems", "palette", "501", "linear-gradient(135deg,#7DB2FF,#3F7EF6)"],
+  ["themes", "Design themes", "layout-grid", "1,001", "linear-gradient(135deg,#FF9DB8,#F2557F)"],
+  ["chat", "Chat widgets", "messages-square", "1,000", "linear-gradient(135deg,#7FE0F0,#0E9AAE)"],
+  ["blocks", "Web & slide widgets", "presentation", "1,000", "linear-gradient(135deg,#FFD38A,#E8920C)"],
+  ["icons", "Icons", "star", "9,000+", "linear-gradient(135deg,#B8F0C8,#22B573)"],
+  // Three collections in one section: Sheroo models, WinKraft glossy and 3D icons (3D Assets.dc.html).
+  ["assets3d", "3D assets", "box", "6,300", "linear-gradient(135deg,#9FB6FF,#4C5FE8)"],
+];
+class Component extends DCLogic {
+  // Inside AIMinds the library is mounted directly (one page, one runtime) and driven by props: tab, onTab, onUseTheme.
+  // Standalone it reads ?tab= and ?theme= from the URL. Only the active tab is mounted, so memory stays flat.
+  state = { tab: [this.props.tab, LQ.get("tab")].find((t) => LIB_TABS.some((x) => x[0] === t)) || "code", seen: {}, ready: {}, toast: "" };
+  mainRef = React.createRef();
+  scrolls = {};
+  readyFns = {};
+  componentDidMount() {
+    if (!this.props.embedded && LQ.get("theme")) document.documentElement.setAttribute("data-theme", LQ.get("theme"));
+    this._lastTab = this.state.tab;
+    this._propTab = this.props.tab;
+    this.setState((s) => ({ seen: { ...s.seen, [s.tab]: true } }));
+    this.armSkeleton(this.state.tab);
+    this._msg = (e) => { const d = e && e.data; if (!d || typeof d !== "object") return;
+      if (d.type === "aim-lib-tab" && LIB_TABS.some((t) => t[0] === d.tab)) this.go(d.tab);
+      else if (d.type === "aim-lib-theme" && d.theme) document.documentElement.setAttribute("data-theme", d.theme); };
+    window.addEventListener("message", this._msg);
+    this._top = () => { const m = this.mainRef.current; if (m) document.documentElement.style.setProperty("--lib-top", `${Math.round(m.getBoundingClientRect().top)}px`); };
+    this._top();
+    window.addEventListener("resize", this._top);
+  }
+  componentDidUpdate() {
+    // A new tab from the host (sidebar flyout) switches the library.
+    if (this.props.tab !== this._propTab) { this._propTab = this.props.tab; if (this.props.tab && this.props.tab !== this.state.tab && LIB_TABS.some((x) => x[0] === this.props.tab)) this.go(this.props.tab, true); }
+    // DCLogic passes only prevProps here, so the previous tab is tracked by hand.
+    const t = this.state.tab;
+    if (this._lastTab !== undefined && this._lastTab !== t) { const el = this.pane(t); if (el) el.scrollTop = this.scrolls[t] || 0; this._top(); }
+    this._lastTab = t;
+  }
+  componentWillUnmount() { window.removeEventListener("message", this._msg); window.removeEventListener("resize", this._top); clearTimeout(this._skT); clearTimeout(this._toT); clearTimeout(this._fdT); }
+  pane(id) { const m = this.mainRef.current; return m ? m.querySelector(`[data-pane="${id}"]`) : null; }
+  /** Safety net: if a section never reports ready, the skeleton still lifts. */
+  armSkeleton(id) { clearTimeout(this._skT); this._skT = setTimeout(() => this.markReady(id), 5000); }
+  markReady(id) { if (this.state.ready[id] || id !== this.state.tab) return; this.setState((s) => ({ ready: { ...s.ready, [id]: true }, fading: id })); clearTimeout(this._fdT); this._fdT = setTimeout(() => this.setState({ fading: "" }), 380); this.warmOthers(); }
+  /**
+   * Once the first section is on screen, fetch the other sections' component files in idle time and keep them in memory
+   * (nothing runs or renders until a tab is opened). The host revalidates every file on each load at 400–900 ms a request,
+   * so a tab then opens without that wait; only its own scripts still load.
+   */
+  warmOthers() {
+    if (this._warmed) return;
+    this._warmed = true;
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+    idle(() => {
+      const cur = this.state.tab, blobs = window.__resourceBlobs || (window.__resourceBlobs = {});
+      LIB_TABS.forEach(([id]) => {
+        if (id === cur) return;
+        (TAB_PAGES[id] || []).forEach((key) => {
+          if (key in blobs) return;
+          blobs[key] = null;
+          fetch(key).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) blobs[key] = b; else delete blobs[key]; }).catch(() => { delete blobs[key]; });
+        });
+      });
+    }, { timeout: 5000 });
+  }
+  readyFor(id) { if (!this.readyFns[id]) this.readyFns[id] = () => this.markReady(id); return this.readyFns[id]; }
+  go(tab, fromHost) {
+    if (tab === this.state.tab) return;
+    // The previous tab unmounts, so the next one starts fresh: its skeleton shows until it reports ready.
+    this.setState((s) => ({ tab, seen: { ...s.seen, [tab]: true }, ready: { ...s.ready, [tab]: false }, fading: "" }));
+    this.armSkeleton(tab);
+    if (this.props.embedded) { if (!fromHost && this.props.onTab) this.props.onTab(tab); return; }
+    try { const u = new URL(location.href); u.searchParams.set("tab", tab); history.replaceState(null, "", u.toString()); } catch (e) { /* sandboxed */ }
+    if (window.parent !== window) window.parent.postMessage({ type: "aim-lib-tab-changed", tab }, "*");
+  }
+  toast(text) { clearTimeout(this._toT); this.setState({ toast: text }); this._toT = setTimeout(() => this.setState({ toast: "" }), 2200); }
+  renderVals() {
+    const s = this.state, embed = !!this.props.embedded || LQ.get("embed") === "1", activeReady = !!s.ready[s.tab];
+    if (!this._useTheme) this._useTheme = (sel, info) => { if (this.props.onUseTheme) this.props.onUseTheme(sel, info); else if (window.parent !== window) window.parent.postMessage({ type: "aim-lib-use-theme", sel, name: info && info.name }, "*"); else this.toast(`Open Slides, Docs or Websites in AIMinds to use ${(info && info.name) || "this theme"}`); };
+    if (!this._useIcon) this._useIcon = (name) => { try { navigator.clipboard.writeText(name); } catch (e) { /* clipboard off */ } this.toast(`Copied “${name}”`); };
+    const p = {};
+    LIB_TABS.forEach(([id]) => { p[id] = { on: s.tab === id, disp: "block", ready: this.readyFor(id) }; });
+    return {
+      headShow: embed ? "none" : "flex", rootH: this.props.embedded ? "100%" : "100vh", mainRef: this.mainRef, p, useTheme: this._useTheme, useIcon: this._useIcon,
+      tabs: LIB_TABS.map(([id, label, icon, count, tile]) => { const on = s.tab === id; return { label, icon, count, tile, on: String(on), pick: () => this.go(id), busy: s.seen[id] && !s.ready[id] ? "block" : "none", bg: on ? "var(--am-card, #FFFFFF)" : "transparent", hoverBg: on ? "var(--am-card, #FFFFFF)" : "var(--am-hover, rgba(15,21,34,.05))", fg: on ? "var(--am-ink, #0F1522)" : "var(--am-ink2, #2B3443)", sh: on ? "0 1px 2px rgba(20,32,60,.08), 0 14px 30px -20px rgba(30,60,130,.55), inset 0 0 0 1px rgba(63,126,246,.25)" : "none", countBg: on ? "rgba(63,126,246,.12)" : "var(--am-chip, #EEF2F8)", countFg: on ? "#2459C9" : "var(--am-mute, #5D6778)" }; }),
+      skel: { disp: !activeReady || s.fading === s.tab ? "block" : "none", op: activeReady ? "0" : "1", hidden: String(activeReady), chips: [120, 150, 110, 170, 130, 140].map((w) => ({ w: `${w}px` })), cards: Array.from({ length: 9 }, (_, i) => ({ d: `${i * 70}ms` })) },
+      toast: { show: !!s.toast, text: s.toast },
+    };
+  }
+}
+</script>
+</body>
+</html>
