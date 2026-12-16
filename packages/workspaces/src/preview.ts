@@ -11,7 +11,8 @@ import { dirOf, normPath } from './paths';
 /** Bridge injected into every preview: console capture, error capture, and helpers the evaluator drives. */
 const BRIDGE = `(function(){
 try{window.localStorage.getItem('__opendevv')}catch(e){var mk=function(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}};try{Object.defineProperty(window,'localStorage',{value:mk(),configurable:true});Object.defineProperty(window,'sessionStorage',{value:mk(),configurable:true})}catch(_){}}
-var P=function(m){try{m.__opendevv=1;parent.postMessage(m,'*')}catch(e){}};
+var ticket=location.hash.slice(1);
+var P=function(m){try{m.__opendevv=1;m.ticket=ticket;parent.postMessage(m,'*')}catch(e){}};
 var fmt=function(a){try{return typeof a==='string'?a:(a instanceof Error?a.message:JSON.stringify(a))}catch(e){return String(a)}};
 ['log','info','warn','error'].forEach(function(l){var o=console[l];console[l]=function(){P({kind:'console',level:l,text:[].map.call(arguments,fmt).join(' ').slice(0,500)});o.apply(console,arguments)}});
 addEventListener('error',function(e){P({kind:'console',level:'error',text:(e.message||'Error')+(e.lineno?' (line '+e.lineno+')':'')})});
@@ -29,7 +30,7 @@ window.__opendevv={
  snapshot:function(){var q=function(s){return [].slice.call(document.querySelectorAll(s))};var lab=function(n){return (n.innerText||n.value||n.placeholder||n.getAttribute('aria-label')||n.id||n.className||'').toString().trim().slice(0,40)};
   return {title:document.title,headings:q('h1,h2,h3').slice(0,12).map(lab),buttons:q('button,[role=button],input[type=button],input[type=submit]').slice(0,30).map(lab),inputs:q('input:not([type=button]):not([type=submit]),textarea,select').slice(0,20).map(function(n){return (n.type||n.tagName.toLowerCase())+':'+lab(n)}),links:q('a[href]').length,canvas:q('canvas').length,images:q('img,svg').length,elements:q('*').length,text:(document.body&&document.body.innerText||'').trim().slice(0,1500),viewport:innerWidth+'x'+innerHeight,scrollHeight:document.documentElement.scrollHeight}}
 };
-addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||!d.__opendevvEval)return;var AF=Object.getPrototypeOf(async function(){}).constructor;Promise.resolve().then(function(){return new AF(d.script)()}).then(function(r){P({kind:'eval',id:d.id,ok:true,result:fmt(r===undefined?null:r)})},function(err){P({kind:'eval',id:d.id,ok:false,result:String(err&&err.message||err)})})});
+addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||!d.__opendevvEval||d.ticket!==ticket)return;var AF=Object.getPrototypeOf(async function(){}).constructor;Promise.resolve().then(function(){return new AF(d.script)()}).then(function(r){P({kind:'eval',id:d.id,ok:true,result:fmt(r===undefined?null:r)})},function(err){P({kind:'eval',id:d.id,ok:false,result:String(err&&err.message||err)})})});
 addEventListener('load',function(){P({kind:'ready',title:document.title})});
 })();`;
 
@@ -84,6 +85,9 @@ export class PreviewHost {
   declare _onMsg: (e: any) => void;
   declare title: any;
   private transfer?: { ticket: string; html: string };
+  private activeTicket?: string;
+  private ready = false;
+  private disposed = false;
 
   constructor(getFrame?: any, onLog?: any) {
     this.getFrame = getFrame;
@@ -95,7 +99,9 @@ export class PreviewHost {
       const f = this.getFrame();
       const d = e.data;
       if (!d || !d.__opendevv || !f || e.source !== f.contentWindow) return;
-      if (e.origin !== 'null') return;
+      // The WindowProxy survives navigation. Only the current document may
+      // resolve a check, send output or acknowledge the new load.
+      if (e.origin !== 'null' || !this.activeTicket || d.ticket !== this.activeTicket) return;
       if (d.kind === 'preview-host') {
         if (this.transfer && d.ticket === this.transfer.ticket) {
           f.contentWindow.postMessage(this.transfer, '*');
@@ -110,6 +116,7 @@ export class PreviewHost {
         if (this.logs.length > 300) this.logs.shift();
         this.onLog(entry);
       } else if (d.kind === 'ready') {
+        this.ready = true;
         this.title = d.title;
         this.readyWaiters.splice(0).forEach((r) => r(true));
       } else if (d.kind === 'eval' && this.pending.has(d.id)) {
@@ -120,22 +127,35 @@ export class PreviewHost {
     window.addEventListener('message', this._onMsg);
   }
   dispose() {
+    this.disposed = true;
+    this.reset();
     window.removeEventListener('message', this._onMsg);
+  }
+  reset(clearFrame = true) {
+    this.activeTicket = undefined;
+    this.transfer = undefined;
+    this.ready = false;
+    this.logs = [];
+    this.title = '';
+    this.readyWaiters.splice(0).forEach(resolve => resolve(false));
+    for (const finish of this.pending.values()) finish({ ok: false, result: 'Preview was replaced' });
+    this.pending.clear();
+    const frame = this.getFrame();
+    if (clearFrame && frame) frame.src = 'about:blank';
   }
   async load(html?: any, timeout = 5000) {
     const f = this.getFrame();
-    if (!f) throw new Error('Preview is not mounted');
-    this.logs = [];
-    this.readyWaiters.splice(0).forEach(resolve => resolve(false));
-    const ticket = crypto.randomUUID();
-    const ready = new Promise((res) => {
-      this.readyWaiters.push(res);
-      setTimeout(() => {
-        const index = this.readyWaiters.indexOf(res);
-        if (index >= 0) this.readyWaiters.splice(index, 1);
-        if (this.transfer?.ticket === ticket) this.transfer = undefined;
-        res(false);
+    if (this.disposed || !f) throw new Error('Preview is not mounted');
+    this.reset(false);
+    const ticket = this.activeTicket = crypto.randomUUID();
+    const ready = new Promise<boolean>((res) => {
+      const timer = setTimeout(() => {
+        if (this.activeTicket === ticket) this.reset();
       }, timeout);
+      this.readyWaiters.push((value: boolean) => {
+        clearTimeout(timer);
+        res(value);
+      });
     });
     this.transfer = { ticket, html };
     f.setAttribute('sandbox', 'allow-scripts');
@@ -143,12 +163,14 @@ export class PreviewHost {
     // receiver has already gone away. Keep the ticket out of the HTTP request.
     f.src = 'preview.html?load=' + crypto.randomUUID() + '#' + ticket;
     const ok = await ready;
-    await new Promise((r) => setTimeout(r, 450)); // let first-frame scripts run and report errors
+    if (ok) await new Promise((r) => setTimeout(r, 450)); // let first-frame scripts run and report errors
+    if (ticket !== this.activeTicket) return { ok: false, title: '', logs: [] };
     return { ok, title: this.title, logs: this.logs.slice() };
   }
   evaluate(script?: any, timeout = 10000) {
     const f = this.getFrame();
     if (!f) return Promise.reject(new Error('Preview is not mounted'));
+    if (!this.ready || !this.activeTicket) return Promise.reject(new Error('Load the preview before running a script'));
     const id = Math.random().toString(36).slice(2);
     return new Promise((res, rej) => {
       const t = setTimeout(() => {
@@ -159,7 +181,7 @@ export class PreviewHost {
         clearTimeout(t);
         d.ok ? res(d.result) : rej(new Error(d.result));
       });
-      f.contentWindow.postMessage({ __opendevvEval: 1, id, script: String(script) }, '*');
+      f.contentWindow.postMessage({ __opendevvEval: 1, id, ticket: this.activeTicket, script: String(script) }, '*');
     });
   }
 }
