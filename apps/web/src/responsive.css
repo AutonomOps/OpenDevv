@@ -88,6 +88,14 @@
       }
       & > div:last-child > div:last-child > button { flex-shrink: 0; }
     }
+    /* Leave the graph's lower-right toolbar clear of the selection hint. */
+    & section[aria-label="Repository graph"] > div:has(> span:first-child + span:last-child) {
+      max-width: calc(100% - 62px) !important;
+      & > span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
 
     /* The hero and composer scroll together on short screens. The examples
        should never squeeze the heading or the text input out of view. */
@@ -330,7 +338,8 @@
           height: auto !important;
         }
       }
-      & > div:has(canvas) {
+      /* Reserve the illustration slot before the 3D canvas mounts. */
+      & > div:nth-child(2) {
         position: absolute;
         top: 14px;
         right: 10px;

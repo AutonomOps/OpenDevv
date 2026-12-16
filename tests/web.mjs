@@ -78,8 +78,9 @@ try {
   await dialog.waitFor({ state: 'detached' })
   assert.ok(await opener.evaluate(el => document.activeElement === el))
   await mkdir('test-results/web', { recursive: true })
-  for (const width of [1440, 1024, 768, 390, 320]) {
-    await page.setViewportSize({ width, height: width < 400 ? 760 : 900 })
+  const viewports = [[1440, 900], [1024, 900], [924, 540], [909, 540], [909, 525], [768, 900], [390, 760], [320, 760]]
+  for (const [width, height] of viewports) {
+    await page.setViewportSize({ width, height })
     const composer = page.locator('textarea:visible').first()
     await composer.click()
     await composer.fill('Create an accessible counter')
@@ -88,9 +89,37 @@ try {
     const bounds = await composer.boundingBox()
     assert.ok(bounds && bounds.x >= 0 && bounds.width >= 200 && bounds.x + bounds.width <= width)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    const send = page.getByTitle('Send (Enter)')
+    await send.click({ trial: true })
     await composer.clear()
+    await composer.blur()
     await page.evaluate(() => document.querySelector('h2')?.scrollIntoView({ block: 'nearest' }))
-    await page.screenshot({ path: 'test-results/web/home-' + width + '.png', animations: 'disabled' })
+    await page.screenshot({ path: 'test-results/web/home-' + width + 'x' + height + '.png', animations: 'disabled' })
+    if (width <= 390) {
+      await nav('Ask Code')
+      const graph = page.getByRole('region', { name: 'Repository graph' })
+      await graph.scrollIntoViewIfNeeded()
+      assert.ok((await graph.boundingBox()).width >= 260, 'Repository graph collapsed')
+      await nav('Skills')
+      await visible(/skills your agents can pull in/)
+      const task = page.getByPlaceholder(/^Describe a task to see/)
+      await task.click()
+      const space = await task.evaluate(el => {
+        const style = getComputedStyle(el)
+        // The input uses border-box sizing. Measure its outer box once,
+        // independent of the browser's internal text-editing viewport.
+        return el.offsetWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth)
+      })
+      assert.ok(space >= 115, 'Skills search has only ' + space + 'px for input at width ' + width)
+      await nav('MCP')
+      const server = page.getByPlaceholder('https://example.com/mcp')
+      await server.click()
+      const box = await server.boundingBox()
+      assert.ok(box.x >= 0 && box.x + box.width <= width)
+      await nav('Home')
+      await visible(/What should we build/)
+    }
   }
   const docs = await page.goto(base + 'docs?topic=agents')
   assert.ok(docs.ok())
@@ -101,7 +130,7 @@ try {
   await visible('How the harness works')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   assert.deepEqual(errors, [])
-  console.info('Chrome passed navigation, isolated previews and workers, graph indexing, settings and five viewport sizes.')
+  console.info('Chrome passed navigation, isolated previews and workers, graph indexing, settings and', viewports.length, 'viewport sizes.')
 } finally {
   await browser.close()
 }
