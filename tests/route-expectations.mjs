@@ -172,4 +172,5 @@ export const expectations = {
   'Extras - Prompt Lab.dc.html': reveal('Framework Builder', 'CO-STAR'),
   'Extras - Templates.dc.html': search('Search templates', 'SaaS', 'SaaS product'),
   'Extras - TestPilot AI.dc.html': reveal(/^Whole project/, '12 targets in 11 files', 'row'),
+  "Extras - What's on Your Mind.dc.html": compose("What's on Your Mind", "What's on your mind?", 'Plan the release'),
 }
