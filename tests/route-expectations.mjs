@@ -145,4 +145,5 @@ async function folderPicker(page) {
 // gets its own assertion. Keep keys equal to the build manifest's relative paths.
 export const expectations = {
   '3D Assets.dc.html': search('Search 3D assets', 'Laptop', 'Laptop'),
+  'Animation Picker.dc.html': search('Search animations', 'Bounce In', 'Bounce In Down'),
 }
