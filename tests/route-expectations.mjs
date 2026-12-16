@@ -146,4 +146,5 @@ async function folderPicker(page) {
 export const expectations = {
   '3D Assets.dc.html': search('Search 3D assets', 'Laptop', 'Laptop'),
   'Animation Picker.dc.html': search('Search animations', 'Bounce In', 'Bounce In Down'),
+  'Beat Boredom.dc.html': reveal('All games', 'Play while OpenDevv works'),
 }
