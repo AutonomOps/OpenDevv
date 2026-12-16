@@ -88,4 +88,5 @@ export const cases: WidgetCase[] = [
   ['sec.sink-kinds', 'donut', 'counts a single SQL flow', d => assert.deepEqual([d.items[0].label.startsWith('SQL'), d.items[0].value], [true, 1])],
   ['sec.sec-kpi', 'kpi', 'shows the high severity count with the total', d => assert.deepEqual([d.value, d.delta], ['1', '1 high'])],
   ['sec.secrets', 'table', 'shows an empty result for environment variable references', d => assert.deepEqual(d.rows, [['—', '', '']])],
+  ['sec.surface', 'table', 'counts both consumers of the order creation route', d => assert.deepEqual(d.rows.find((r: string[]) => r[0] === 'POST /orders'), ['POST /orders', 'createOrderHandler', '2'])],
 ]
