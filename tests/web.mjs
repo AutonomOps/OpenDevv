@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { mkdir } from 'node:fs/promises'
+import { verifyPreview, verifyWorker } from '../apps/desktop/preview-smoke.mjs'
+
+const base = 'http://127.0.0.1:3001/'
+// Direct navigation must never give the isolated preview a second URL.
+for (const [path, status] of [
+  ['preview.html', 403], ['Preview.html', 403], ['%2Fpreview.html', 400],
+  ['%5cpreview.html', 400], ['%ff', 400], ['.env', 400],
+]) {
+  const result = await fetch(base + path, { method: 'HEAD' })
+  assert.equal(result.status, status, path)
+}
+const browser = await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
+const errors = []
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(9000)
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (/^https?:$/.test(url.protocol) && url.origin !== new URL(base).origin) {
+      errors.push('Unexpected network request to ' + url.origin)
+      return route.abort()
+    }
+    return route.continue()
+  })
+
+  const open = async () => {
+    const response = await page.goto(base)
+    assert.ok(response.ok())
+    assert.doesNotMatch(response.headers()['content-security-policy'], /'unsafe-eval'/)
+    await page.waitForFunction(() => window.__opendevv?.ready)
+    await page.evaluate(() => document.fonts.ready)
+  }
+  const nav = name => page.locator('[aria-label="' + name + '"]').first().click()
+  const visible = label => page.getByText(label, { exact: typeof label === 'string' }).first().waitFor()
+  await open()
+  assert.equal(await page.evaluate(() => typeof window.opendevvNative), 'undefined')
+  await verifyPreview(page)
+  await verifyWorker(page)
+  await page.locator('[title="Switch workspace"]').first().click()
+  await visible('Choose files')
+  await visible('Choose folder')
+  if (await page.evaluate(() => !!window.OpenDevvCompanion)) {
+    await page.getByText('Pair local companion', { exact: true }).click()
+    await page.getByLabel('One-time code from the terminal').waitFor()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).last().click()
+    assert.equal(await page.evaluate(() => window.OpenDevvCompanion.connected), false)
+  }
+  await page.keyboard.press('Escape')
+  await nav('AI Coding')
+  await visible('Execution graph')
+  await nav('Ask Code')
+  await page.getByText('Index this repository', { exact: true }).click()
+  await visible(/3 files · \d+ symbols · \d+ relations/)
+  for (const [name, text] of [
+    ['Skills', /skills your agents can pull in/], ['Memory', /remembers about My sandbox/],
+    ['MCP', 'Give agents more tools'], ['Settings', /New design · OpenDevv/],
+  ]) {
+    await nav(name)
+    await visible(text)
+  }
+  await nav('Home')
+  await nav('Switch to dark theme')
+  await page.reload()
+  await page.locator('[aria-label="Switch to light theme"]').waitFor()
+  await nav('Switch to light theme')
+  const opener = page.getByTitle('Model and provider')
+  await opener.click()
+  await visible(/Bring your API key/)
+  const dialog = page.getByRole('dialog', { name: 'Connect a model' })
+  await dialog.getByLabel('Close', { exact: true }).and(page.locator(':focus')).waitFor()
+  await page.keyboard.press('Tab')
+  assert.equal(await dialog.locator(':focus').count(), 1)
+  await page.keyboard.press('Escape')
+  await dialog.waitFor({ state: 'detached' })
+  assert.ok(await opener.evaluate(el => document.activeElement === el))
+  await mkdir('test-results/web', { recursive: true })
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: width < 400 ? 760 : 900 })
+    const composer = page.locator('textarea:visible').first()
+    await composer.click()
+    await composer.fill('Create an accessible counter')
+    await composer.scrollIntoViewIfNeeded()
+    assert.equal(await composer.inputValue(), 'Create an accessible counter')
+    const bounds = await composer.boundingBox()
+    assert.ok(bounds && bounds.x >= 0 && bounds.width >= 200 && bounds.x + bounds.width <= width)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+    await composer.clear()
+    await page.evaluate(() => document.querySelector('h2')?.scrollIntoView({ block: 'nearest' }))
+    await page.screenshot({ path: 'test-results/web/home-' + width + '.png', animations: 'disabled' })
+  }
+  const docs = await page.goto(base + 'docs?topic=agents')
+  assert.ok(docs.ok())
+  assert.equal(page.url(), base + 'docs/Docs.dc.html?topic=agents')
+  await visible('Solo, Harness and Swarm')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+  await page.getByRole('link', { name: 'OpenDevv docs', exact: true }).click()
+  await visible('How the harness works')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+  assert.deepEqual(errors, [])
+  console.info('Chrome passed navigation, isolated previews and workers, graph indexing, settings and five viewport sizes.')
+} finally {
+  await browser.close()
+}

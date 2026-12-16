@@ -48,7 +48,9 @@ const server = createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return error(405)
     let url: string
     try { url = decodeURIComponent((req.url ?? '/').split('?')[0]) } catch { return error(400) }
-    if (!url.startsWith('/') || /[\\\x00-\x1f]|\/\./.test(url)) return error(400)
+    // The filesystem collapses empty segments and may ignore case. Require
+    // the preview URL and its iframe policy to identify the same resource.
+    if (!url.startsWith('/') || url.includes('//') || /[\\\x00-\x1f]|\/\./.test(url)) return error(400)
     // A canonical document URL keeps sibling scripts and topic links under /docs/.
     if (url === '/docs' || url === '/docs/') {
       const search = new URL(req.url ?? '/', 'http://127.0.0.1:3001').search
@@ -57,14 +59,15 @@ const server = createServer(async (req, res) => {
     }
     if (url === '/favicon.ico') { res.writeHead(204); return res.end() }
     const name = routes.get(url) || url.slice(1)
-    if (name === 'preview.html' && req.headers['sec-fetch-dest'] !== 'iframe') return error(403)
+    const preview = name === 'preview.html'
+    if (name.toLowerCase() === 'preview.html' && (!preview || req.headers['sec-fetch-dest'] !== 'iframe')) return error(403)
     const type = types[extname(name)]
     if (!type) return error(404)
     const file = await realpath(join(root, name))
-    if (!file.startsWith(root + sep)) return error(403)
+    if (!file.startsWith(root + sep) || file !== join(root, name)) return error(403)
     const bytes = await readFile(file)
     res.writeHead(200, {
-      'Content-Security-Policy': name === 'preview.html' ? previewPolicy : policy,
+      'Content-Security-Policy': preview ? previewPolicy : policy,
       'Content-Type': type + (type.startsWith('text/') ? '; charset=utf-8' : ''),
       'Content-Length': bytes.length, 'Cache-Control': 'no-cache',
     })
