@@ -42,6 +42,7 @@ const contracts: Contract[] = [
   { id: 'zai-plan', auth: 'bearer', base: 'https://api.z.ai/api/coding/paas/v4', model: 'glm-5.3', source: 'default' },
   { id: 'ollama', auth: 'optional', base: 'http://localhost:11434/v1', model: 'qwen3:8b', source: 'input' },
   { id: 'llamacpp', auth: 'optional', base: 'http://localhost:8080/v1', model: 'local-model.Q4_K_M.gguf', source: 'input' },
+  { id: 'lmstudio', auth: 'optional', base: 'http://localhost:1234/v1', model: 'openai/gpt-oss-20b', source: 'input' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
