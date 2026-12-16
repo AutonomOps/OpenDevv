@@ -196,4 +196,5 @@ export const expectations = {
   'docs/Agents.dc.html': guide('Solo, Harness and Swarm', 'Planner', 'Modes'),
   'docs/Checkpoints.dc.html': guide('Checkpoints, undo and fork', 'Restore', 'Sandbox'),
   'docs/Commands.dc.html': guide('Slash commands', '/build', 'Extras'),
+  'docs/Context.dc.html': guide('Context assembly', 'Workspace', 'Memory'),
 }
