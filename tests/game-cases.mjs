@@ -187,4 +187,13 @@ export const games = [
       await stat('Room', 2)
     },
   },
+  {
+    id: 'brick-breaker', label: 'Brick Breaker',
+    async play({ board, stat }) {
+      await stat('Bricks', 36)
+      await board.click()
+      await stat('Bricks', 35)
+      await stat('Score', 10)
+    },
+  },
 ]
