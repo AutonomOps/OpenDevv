@@ -45,6 +45,7 @@ const examples: Example[] = [
   ['cxx', 'cpp', 'attributes pointer calls to their receiver', 'void run(Job* job) { job->start(); }', f => assert.deepEqual(symbol(f, 'run').calls, [{ name: 'start', recv: 'job', line: 1 }])],
   ['h', 'cpp', 'recognizes Objective-C protocol adoption in shared headers', '@interface Cart : NSObject <NSCopying>\n@end', f => assert.deepEqual(symbol(f, 'Cart').impl, ['NSCopying'])],
   ['hh', 'cpp', 'distinguishes local headers from system headers', '#include "cart.hh"\n#include <vector>', f => assert.deepEqual(f.imports.map(i => i.spec), ['./cart.hh', 'vector'])],
+  ['hpp', 'cpp', 'owns inline struct methods', 'struct Store {\n  void close() { release(); }\n};', f => assert.equal(symbol(f, 'Store.close').kind, 'Method')],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
