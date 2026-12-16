@@ -37,4 +37,5 @@ export const cases: WidgetCase[] = [
   ['impact.flows-hit', 'table', 'finds charge at step two in the query flow', d => assert.deepEqual(d.rows[0], ['chargeHandler → query', 'route', '2 of 4'])],
   ['impact.depends-on', 'tree', 'includes all four outgoing dependencies', d => assert.deepEqual(d.children.map((x: { label: string }) => x.label).sort(), ['findOrder', 'toCents', 'transaction', 'updateStatus'])],
   ['impact.change-callout', 'callout', 'names both direct callers', d => assert.deepEqual(d.items[0], { k: 'Will break', t: 'chargeHandler, retryFailedCharges' })],
+  ['impact.api-impact', 'flow', 'links the checkout consumer to the orders endpoint', d => assert.deepEqual(d.nodes.slice(1, 3), [{ label: 'CheckoutPage.tsx', note: 'consumer' }, { label: 'POST', note: '/orders' }])],
 ]
