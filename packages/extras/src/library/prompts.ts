@@ -79,7 +79,7 @@ export function upsertPrompt(list: SavedPrompt[], p: Partial<SavedPrompt> & { ti
   const existing = p.id ? list.find((x) => x.id === p.id) : undefined;
   const next: SavedPrompt = existing
     ? { ...existing, ...p, updatedAt: now }
-    : { id: uid(), category: 'Coding', tags: [], favorite: false, uses: 0, source: 'lab', createdAt: now, updatedAt: now, ...p } as SavedPrompt;
+    : { category: 'Coding', tags: [], favorite: false, uses: 0, source: 'lab', createdAt: now, updatedAt: now, ...p, id: p.id || uid() } as SavedPrompt;
   const out = existing ? list.map((x) => (x.id === next.id ? next : x)) : [next, ...list];
   savePrompts(out);
   return out;

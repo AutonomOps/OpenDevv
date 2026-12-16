@@ -178,7 +178,9 @@ export function migratePrompts(list: SavedPrompt[]): { list: SavedPrompt[]; chan
   let changed = 0;
   const out = list.map((p) => {
     const tags = Array.isArray(p.tags) ? p.tags : String((p as unknown as { tags?: string }).tags || '').split(',').map((x) => x.trim()).filter(Boolean);
-    const fixed = { ...p, tags, uses: +p.uses || 0, favorite: !!p.favorite, source: p.source || 'lab', updatedAt: +p.updatedAt || Date.now(), createdAt: +p.createdAt || Date.now() } as SavedPrompt;
+    // Earlier editor saves could write a new draft with an undefined id.
+    // Restore its identity once so subsequent edits update the same entry.
+    const fixed = { ...p, id: p.id || uid(), tags, uses: +p.uses || 0, favorite: !!p.favorite, source: p.source || 'lab', updatedAt: +p.updatedAt || Date.now(), createdAt: +p.createdAt || Date.now() } as SavedPrompt;
     if (JSON.stringify(fixed) !== JSON.stringify(p)) changed++;
     return fixed;
   });

@@ -400,6 +400,9 @@ export function narrow(q: Query) {
   // A query word that matches no dimension at all means no results (rather than silently ignoring it).
   const all = [...ALL_ROLES, ...ALL_STACKS, ...ALL_OUTPUTS, ...ALL_TASKS.map(labelOf.task)].map((x) => x.toLowerCase());
   const unmatched = qw.filter((w) => !all.some((x) => x.includes(w)));
+  // The role band, category chips and task cloud read the dimensions directly.
+  // They must agree with the zero results shown for an unknown word.
+  if (unmatched.length) return { roles: [], tasks: [], stacks: [], outputs: [], parts: [], count: 0, words: qw, corrected, unmatched };
   const parts = BLOCKS.map((b) => {
     const r = roles.filter((i) => b.R.includes(i));
     const t2 = tasks.filter((i) => b.T.includes(i));
@@ -407,13 +410,14 @@ export function narrow(q: Query) {
     const o2 = outputs.filter((i) => b.O.includes(i));
     return { r, t: t2, s: s2, o: o2, count: r.length * t2.length * s2.length * o2.length };
   });
-  const count = unmatched.length ? 0 : parts.reduce((n, p) => n + p.count, 0);
+  const count = parts.reduce((n, p) => n + p.count, 0);
   return { roles, tasks, stacks, outputs, parts, count, words: qw, corrected, unmatched };
 }
 
 /** Results [from, from + size) of a narrowed query: block by block, task-first inside a block so a page shows variety. */
 export function page(q: Query, from: number, size: number, nq = narrow(q)): MillionPrompt[] {
   const out: MillionPrompt[] = [];
+  if (!Number.isSafeInteger(from) || from < 0 || !Number.isSafeInteger(size) || size <= 0) return out;
   let i = from;
   const end = Math.min(nq.count, from + size);
   let base = 0;
