@@ -98,4 +98,5 @@ export const cases: WidgetCase[] = [
   ['docs.todos', 'board', 'groups partial refunds under FIXME', d => assert.deepEqual(d.columns.find((c: { title: string }) => c.title === 'FIXME').cards, [{ title: 'partial refunds are not supported yet', tag: 'payments.ts:24' }])],
   ['docs.doc-coverage', 'progress', 'measures documentation against exported symbols', d => assert.deepEqual([d.value, d.target], [57, 67])],
   ['docs.definition', 'definition', 'identifies the method and both callers', d => assert.deepEqual([d.term, d.related], ['PaymentService.charge', ['chargeHandler', 'retryFailedCharges']])],
+  ['docs.code', 'code', 'pairs the payment method source with its location', d => assert.deepEqual([d.lang, d.file, d.code.includes('async charge(')], ['ts', 'src/services/payments.ts:13', true])],
 ]
