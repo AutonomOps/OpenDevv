@@ -1,9 +1,10 @@
 import { build } from 'esbuild'
-import { cp, readFile, writeFile, readdir, mkdir, rm, rename, copyFile } from 'node:fs/promises'
+import { readFile, writeFile, readdir, mkdir, rm, rename, copyFile } from 'node:fs/promises'
 import { join, dirname, relative } from 'node:path'
 import { compileTemplates } from '@opendevv/template-compiler'
 import { stageVendors } from '../packages/template-compiler/vendor.mjs'
 import { stageFonts } from './fonts.mjs'
+import { stageLayout } from './stage-layout.mjs'
 
 process.chdir(join(import.meta.dirname, '..'))
 const root = 'apps/web/build'
@@ -32,7 +33,7 @@ const layouts = [
 ]
 await rm(root, { recursive: true, force: true })
 for (const [from, to] of layouts) {
-  await cp(from, join(root, to), { recursive: true, force: false, errorOnExist: true })
+  await stageLayout(from, join(root, to))
 }
 // Older galleries and standalone pages use different URLs for identical
 // resources. Keep one editable copy and materialize aliases in the build.
