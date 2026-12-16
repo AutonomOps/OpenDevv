@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>OpenDevv · Model integrations</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+  <script src="assets/3d/explainer-gl.js"></script>
+  <script src="assets/3d/opendevv-gl-motion.js"></script>
+  <script src="assets/3d/opendevv-gl-robots.js"></script>
+  <script src="assets/3d/opendevv-gl-utility.js"></script>
+  <script src="dist/mascot.js"></script>
+  <style>
+    html,body{margin:0;background:#030407;color:#F2F4F8;font-family:'Geist',ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} a{color:#8FB0FF;text-decoration:none} a:hover{color:#B8CCFF;text-decoration:underline}
+    code{font-family:'Geist Mono',ui-monospace,monospace}
+      .guide{overflow-wrap:anywhere}
+    .guide-nav{flex-wrap:wrap}
+    .guide img{aspect-ratio:5/3}
+    .providers>div{min-width:780px}
+    @media(max-width:960px){
+      .guide-grid{grid-template-columns:minmax(0,1fr)!important;justify-items:stretch}
+      .guide-grid>x-import,.guide-grid>div:has(>x-import){justify-self:center}
+      .guide [role=tablist]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    }
+    @media(max-width:660px){
+      .guide{padding:0 14px!important;gap:16px!important}
+      .guide section{padding:22px 16px!important;min-width:0}
+      .guide [role=tab]{padding:10px!important;min-height:44px}
+      .guide .route-index,.guide .route-extra{display:none}
+    }
+  </style>
+</helmet>
+<div data-screen-label="Model integrations" style="min-height:100vh;background:#030407;padding:28px 0 90px">
+  <div class="guide" style="max-width:1240px;margin:0 auto;padding:0 32px;display:flex;flex-direction:column;gap:26px">
+    <div class="guide-nav" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><a href="OpenDevv Landing.dc.html" style="display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none"><span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(160deg,#5B8CFF,#1F4FE0);display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><path d="M17 5H7v14h10M7 12h8"></path></svg></span><span style="font-size:16px;font-weight:600;letter-spacing:-.02em">OpenDevv<span style="color:#6E7891">.dev</span></span></a><span style="flex:1"></span><a href="Features.dc.html" style="font-size:13.5px;color:#A4ABB8">Features</a><a href="docs/Docs.dc.html" style="font-size:13.5px;color:#A4ABB8">Docs</a><a href="OpenDevv.dc.html" style="display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:10px;background:linear-gradient(180deg,#5B8CFF,#2F6BFF);color:#fff;font-size:13px;font-weight:600;text-decoration:none">Open the app</a></div>
+
+    <section style="position:relative;border-radius:26px;background:linear-gradient(180deg,#0A1024,#05070C);border:1px solid rgba(91,140,255,.25);padding:42px 44px 36px;overflow:hidden">
+      <div style="position:absolute;inset:0;background:radial-gradient(700px 300px at 85% 0%,rgba(47,107,255,.25),transparent 70%)"></div>
+      <div class="guide-grid" style="position:relative;display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:24px;align-items:center">
+        <div>
+          <div style="font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.14em;color:#5B8CFF">OPENDEVV · MODEL INTEGRATIONS</div>
+          <h1 style="margin:12px 0 0;font-size:clamp(38px,5vw,60px);line-height:1.03;letter-spacing:-.04em;font-weight:600;text-wrap:balance">Four routes to a model</h1>
+          <p style="margin:16px 0 0;max-width:760px;font-size:17px;line-height:1.6;color:#9AA1AE;text-wrap:pretty">Choose an operator-funded trial, an API key, an eligible subscription or a server you run. Open Connect a model to compare the routes, review where requests go and check your setup.</p>
+        </div>
+        <div style="width:200px;height:200px"><x-import component-from-global-scope="OpenDevvMascot" obj="u-model-dial" play="{{ true }}" hint-size="200px,200px" style="width:200px;height:200px;display:block"></x-import></div>
+      </div>
+      <div class="guide-grid" style="position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px">
+        <div style="padding:16px;border-radius:16px;border:1px solid rgba(91,140,255,.35);background:rgba(10,16,36,.8)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#5B8CFF">01</div><div style="font-size:19px;font-weight:600;margin-top:6px">Trial</div><div style="font-size:13px;line-height:1.5;color:#9AA1AE;margin-top:6px">Available when enabled by your operator.</div></div>
+        <div style="padding:16px;border-radius:16px;border:1px solid rgba(91,140,255,.35);background:rgba(10,16,36,.8)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#5B8CFF">02</div><div style="font-size:19px;font-weight:600;margin-top:6px">Your API key</div><div style="font-size:13px;line-height:1.5;color:#9AA1AE;margin-top:6px">18 providers, including cloud deployments and inference gateways.</div></div>
+        <div style="padding:16px;border-radius:16px;border:1px solid rgba(91,140,255,.35);background:rgba(10,16,36,.8)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#5B8CFF">03</div><div style="font-size:19px;font-weight:600;margin-top:6px">Subscription</div><div style="font-size:13px;line-height:1.5;color:#9AA1AE;margin-top:6px">Claude and ChatGPT plans, the GLM Coding Plan.</div></div>
+        <div style="padding:16px;border-radius:16px;border:1px solid rgba(91,140,255,.35);background:rgba(10,16,36,.8)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#5B8CFF">04</div><div style="font-size:19px;font-weight:600;margin-top:6px">Hosted</div><div style="font-size:13px;line-height:1.5;color:#9AA1AE;margin-top:6px">Six engine presets or your own Chat Completions endpoint.</div></div>
+      </div>
+    </section>
+
+    <div role="tablist" aria-label="Routes" style="position:sticky;top:10px;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px;border-radius:18px;background:rgba(11,14,20,.92);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(14px)">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+        <button role="tab" id="{{ t.domId }}" aria-controls="route-panel" tabindex="{{ t.tabIndex }}" onKeyDown="{{ t.onKeyDown }}" aria-selected="{{ t.on }}" onClick="{{ t.onClick }}" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid {{ t.border }};background:{{ t.bg }};color:{{ t.fg }};cursor:pointer;text-align:left;transition:background .2s,border-color .2s">
+          <span class="route-index" style="font-family:'Geist Mono',monospace;font-size:12px;font-weight:600;color:{{ t.numFg }}">{{ t.n }}</span>
+          <span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:15px;font-weight:600">{{ t.title }}</span><span class="route-extra" style="font-size:12px;color:{{ t.subFg }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.sub }}</span></span>
+        </button>
+      </sc-for>
+    </div>
+
+    <section class="guide-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start">
+      <div style="padding:22px 24px;border-radius:20px;background:#0B0E14;border:1px solid rgba(255,255,255,.07)">
+        <div style="font-family:'Geist Mono',monospace;font-size:11.5px;letter-spacing:.1em;color:#5B8CFF">TWO VIEWS, SAME CARDS</div>
+        <p style="margin:10px 0 0;font-size:14.5px;line-height:1.65;color:#C9CED8;text-wrap:pretty"><b style="color:#fff">Route map</b> shows the four routes on the left. Choose a route, then select a provider to bring its settings into view. <b style="color:#fff">Classic</b> puts all the cards in a single scrollable list. Switch views next to the close button.</p>
+      </div>
+      <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><div style="border-radius:16px;padding:8px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08)"><img src="assets/shots/connect-classic.png" alt="Classic view of the Connect window" style="display:block;width:100%;border-radius:10px"></div><figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">Classic view shows the trial and provider cards together.</figcaption></figure>
+    </section>
+
+    <sc-if value="{{ isTest }}" hint-placeholder-val="{{ true }}">
+      <section id="route-panel" role="tabpanel" aria-labelledby="{{ currentTab }}" data-screen-label="01 Trial" style="border-radius:26px;background:linear-gradient(180deg,#0B0E14,#06080C);border:1px solid rgba(255,255,255,.07);padding:36px 40px;display:flex;flex-direction:column;gap:26px">
+        <div class="guide-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:34px;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.12em;color:#5B8CFF">01 · TRIAL</div>
+            <h2 style="margin:0;font-size:32px;line-height:1.1;letter-spacing:-.03em;font-weight:600">Check trial availability</h2>
+            <p style="margin:0;font-size:15px;line-height:1.65;color:#9AA1AE;text-wrap:pretty">A trial is optional. The operator of your OpenDevv installation chooses the model, the sign-in method and the usage limits. If the trial is unavailable, choose another route.</p>
+            <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.55;color:#C9CED8">
+              <li>Open <b>Connect a model</b> from the model chip in the header, or Settings → Model → Change provider.</li>
+              <li>Pick <b>01 Trial</b> and check the status. If prompted, sign in with GitHub, redeem an invitation or complete both steps.</li>
+              <li>Review the <b>trial terms</b> before you connect. Check the model, destination and remaining allowance.</li>
+            </ol>
+          </div>
+          <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><div style="border-radius:16px;padding:8px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 80px -40px rgba(47,107,255,.45)"><img src="assets/shots/connect-test.png" alt="Trial status when the operator has disabled access" style="display:block;width:100%;border-radius:10px"></div><figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">The trial card on a web installation without trial access.</figcaption></figure>
+        </div>
+        <div class="guide-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+          <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)"><div style="font-size:15px;font-weight:600">What gets shared</div><p style="margin:8px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">The trial service forwards messages, selected code, tool descriptions and tool results to the configured model endpoint. Check what you are allowed to share first.</p></div>
+          <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)"><div style="font-size:15px;font-weight:600">When access ends</div><p style="margin:8px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">Trial access can expire or run out of credit. An interrupted request may still use the credit reserved for it.</p></div>
+          <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)"><div style="font-size:15px;font-weight:600">Other routes</div><p style="margin:8px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">Use your own API key, an eligible plan or a compatible inference server. A trial is optional for these routes.</p></div>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ isKey }}" hint-placeholder-val="{{ false }}">
+      <section id="route-panel" role="tabpanel" aria-labelledby="{{ currentTab }}" data-screen-label="02 Bring your API key" style="border-radius:26px;background:linear-gradient(180deg,#0B0E14,#06080C);border:1px solid rgba(255,255,255,.07);padding:36px 40px;display:flex;flex-direction:column;gap:26px">
+        <div class="guide-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:34px;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.12em;color:#5B8CFF">02 · BRING YOUR API KEY</div>
+            <h2 style="margin:0;font-size:32px;line-height:1.1;letter-spacing:-.03em;font-weight:600">Eighteen providers, one card each</h2>
+            <p style="margin:0;font-size:15px;line-height:1.65;color:#9AA1AE;text-wrap:pretty">Choose the provider that issued your credential. Some accounts also require a deployment name, region or account-specific endpoint. Verify the destination before entering your key.</p>
+            <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.55;color:#C9CED8">
+              <li>Pick <b>02 Bring your API key</b>, then a provider chip on the map. Its card scrolls into view.</li>
+              <li>Enter the key. Where available, <b>Get a key</b> opens the provider console and <b>Load models</b> lists model IDs for the account.</li>
+              <li>Press <b>Test</b> to send a small request. The provider may charge for it. Check the result before selecting <b>Connect</b>.</li>
+            </ol>
+          </div>
+          <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><div style="border-radius:16px;padding:8px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 80px -40px rgba(47,107,255,.45)"><img src="assets/shots/connect-key-map.png" alt="API key route map with 18 providers" style="display:block;width:100%;border-radius:10px"></div><figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">The API key map groups all 18 providers by route.</figcaption></figure>
+        </div>
+        <div class="providers" role="region" aria-label="API key providers" tabindex="0" style="border-radius:16px;border:1px solid rgba(255,255,255,.08);overflow-x:auto">
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;background:#111622;font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:.06em;color:#7E8594"><div style="padding:10px 14px">PROVIDER</div><div style="padding:10px 14px">BASE URL OR TEMPLATE</div><div style="padding:10px 14px">MODEL SELECTION</div><div style="padding:10px 14px">MODEL LIST</div></div>
+          <div style="padding:8px 14px;background:#0D1018;font-family:'Geist Mono',monospace;font-size:11px;color:#5B8CFF;letter-spacing:.08em;border-top:1px solid rgba(255,255,255,.06)">FRONTIER LABS</div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Anthropic</div><div style="padding:10px 14px"><code style="font-size:12px">api.anthropic.com/v1</code></div><div style="padding:10px 14px">Choose a model available to your Anthropic key</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">OpenAI</div><div style="padding:10px 14px"><code style="font-size:12px">api.openai.com/v1</code></div><div style="padding:10px 14px">Chat Completions model ID</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Google Gemini</div><div style="padding:10px 14px"><code style="font-size:12px">generativelanguage.googleapis.com/v1beta/openai</code></div><div style="padding:10px 14px">Gemini model available to your AI Studio account</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">xAI Grok</div><div style="padding:10px 14px"><code style="font-size:12px">api.x.ai/v1</code></div><div style="padding:10px 14px">Grok model ID</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Azure OpenAI</div><div style="padding:10px 14px"><code style="font-size:12px">RESOURCE.openai.azure.com/openai/v1</code></div><div style="padding:10px 14px">Deployment name from your Azure resource</div><div style="padding:10px 14px">Manual</div></div>
+          <div style="padding:8px 14px;background:#0D1018;font-family:'Geist Mono',monospace;font-size:11px;color:#5B8CFF;letter-spacing:.08em;border-top:1px solid rgba(255,255,255,.06)">OPEN-WEIGHT LABS</div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">DeepSeek</div><div style="padding:10px 14px"><code style="font-size:12px">api.deepseek.com/v1</code></div><div style="padding:10px 14px">Select an available DeepSeek model</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Kimi (Moonshot AI)</div><div style="padding:10px 14px"><code style="font-size:12px">api.moonshot.ai/v1</code></div><div style="padding:10px 14px">Select a model from Moonshot AI</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">GLM (Z.ai)</div><div style="padding:10px 14px"><code style="font-size:12px">api.z.ai/api/paas/v4</code></div><div style="padding:10px 14px">Choose a model on the standard API endpoint</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">MiniMax</div><div style="padding:10px 14px"><code style="font-size:12px">api.minimax.io/v1</code></div><div style="padding:10px 14px">Select an available MiniMax model</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Qwen (Model Studio)</div><div style="padding:10px 14px"><code style="font-size:12px">dashscope-intl.aliyuncs.com/compatible-mode/v1</code></div><div style="padding:10px 14px">International Model Studio model ID</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Mistral</div><div style="padding:10px 14px"><code style="font-size:12px">api.mistral.ai/v1</code></div><div style="padding:10px 14px">Model ID from your Mistral account</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="padding:8px 14px;background:#0D1018;font-family:'Geist Mono',monospace;font-size:11px;color:#5B8CFF;letter-spacing:.08em;border-top:1px solid rgba(255,255,255,.06)">ROUTERS AND OPEN-MODEL HOSTS</div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Amazon Bedrock</div><div style="padding:10px 14px"><code style="font-size:12px">bedrock-runtime.REGION.amazonaws.com/openai/v1</code></div><div style="padding:10px 14px">Model or inference profile ID in the selected region</div><div style="padding:10px 14px">Manual</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Cloudflare Workers AI</div><div style="padding:10px 14px"><code style="font-size:12px">api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1</code></div><div style="padding:10px 14px">Text generation model ID for your account</div><div style="padding:10px 14px">Manual</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Cerebras</div><div style="padding:10px 14px"><code style="font-size:12px">api.cerebras.ai/v1</code></div><div style="padding:10px 14px">Cerebras Inference model ID</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">OpenRouter</div><div style="padding:10px 14px"><code style="font-size:12px">openrouter.ai/api/v1</code></div><div style="padding:10px 14px">Provider and model slug</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Together AI</div><div style="padding:10px 14px"><code style="font-size:12px">api.together.xyz/v1</code></div><div style="padding:10px 14px">Model ID from Together</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Fireworks AI</div><div style="padding:10px 14px"><code style="font-size:12px">api.fireworks.ai/inference/v1</code></div><div style="padding:10px 14px">Full model path from Fireworks</div><div style="padding:10px 14px">Load models</div></div>
+          <div style="display:grid;grid-template-columns:1.1fr 1.6fr 2.3fr 1fr;font-size:13px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Groq</div><div style="padding:10px 14px"><code style="font-size:12px">api.groq.com/openai/v1</code></div><div style="padding:10px 14px">Model ID from GroqCloud</div><div style="padding:10px 14px">Load models</div></div>
+        </div>
+        <div class="guide-grid" style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;align-items:start">
+          <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><div style="border-radius:16px;padding:8px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08)"><img src="assets/shots/connect-key-cards.png" alt="API key cards" style="display:block;width:100%;border-radius:10px"></div><figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">Amazon Bedrock, Cloudflare Workers AI and Cerebras cards with Workers AI selected.</figcaption></figure>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(91,140,255,.3)"><div style="font-size:15px;font-weight:600">Cloud endpoints</div><p style="margin:8px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">Replace RESOURCE, REGION or ACCOUNT_ID with the value from your console. Bedrock also accepts a regional Mantle URL such as https://bedrock-mantle.REGION.api.aws/v1.</p></div>
+            <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)"><div style="font-size:15px;font-weight:600">Browser access</div><p style="margin:8px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">A provider can block browser requests. Check the endpoint, account permissions and origin policy before trying a different route.</p></div>
+            <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)"><div style="font-size:15px;font-weight:600">Model pricing</div><p style="margin:8px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">Prices shown in the app are estimates. Check current rates and limits with your provider before starting a run.</p></div>
+          </div>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ isSub }}" hint-placeholder-val="{{ false }}">
+      <section id="route-panel" role="tabpanel" aria-labelledby="{{ currentTab }}" data-screen-label="03 Subscription" style="border-radius:26px;background:linear-gradient(180deg,#0B0E14,#06080C);border:1px solid rgba(255,255,255,.07);padding:36px 40px;display:flex;flex-direction:column;gap:26px">
+        <div class="guide-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:34px;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.12em;color:#5B8CFF">03 · SUBSCRIPTION</div>
+            <h2 style="margin:0;font-size:32px;line-height:1.1;letter-spacing:-.03em;font-weight:600">Connect an existing plan</h2>
+            <p style="margin:0;font-size:15px;line-height:1.65;color:#9AA1AE;text-wrap:pretty">The local runtime can hand a task to an installed command-line tool after you approve it. A browser without a local runtime cannot launch these tools. The GLM Coding Plan uses a separate API key.</p>
+          </div>
+          <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><div style="border-radius:16px;padding:8px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 80px -40px rgba(47,107,255,.45)"><img src="assets/shots/connect-sub-map.png" alt="Route map for subscriptions" style="display:block;width:100%;border-radius:10px"></div><figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">The subscription map separates local command-line tools from plans with a key.</figcaption></figure>
+        </div>
+        <div class="guide-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+          <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)"><div style="font-size:15px;font-weight:600">Claude subscription</div><div style="font-size:12.5px;color:#7E8594;margin-top:3px">Claude Code · local runtime</div><p style="margin:10px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">Install Claude Code and sign in from your terminal. Open a local folder and review the executable, folder and task before approving the handoff.</p></div>
+          <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)"><div style="font-size:15px;font-weight:600">ChatGPT subscription</div><div style="font-size:12.5px;color:#7E8594;margin-top:3px">Codex CLI · local runtime</div><p style="margin:10px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">Install the Codex CLI and sign in with an eligible account. Check the selected folder and your CLI permissions before approving the task.</p></div>
+          <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(91,140,255,.3)"><div style="font-size:15px;font-weight:600">GLM Coding Plan</div><div style="font-size:12.5px;color:#7E8594;margin-top:3px">Z.ai · coding endpoint</div><p style="margin:10px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">Use the key associated with your coding plan. This route sends requests to <code style="font-size:12px;color:#C9CED8">api.z.ai/api/coding/paas/v4</code>. Check your plan for usage limits.</p></div>
+        </div>
+        <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><div style="border-radius:16px;padding:8px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08)"><img src="assets/shots/connect-sub-cards.png" alt="Subscription cards" style="display:block;width:100%;border-radius:10px"></div><figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">In this browser, the CLI cards show Desktop app only. The GLM plan accepts a key.</figcaption></figure>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ isHosted }}" hint-placeholder-val="{{ false }}">
+      <section id="route-panel" role="tabpanel" aria-labelledby="{{ currentTab }}" data-screen-label="04 Hosted" style="border-radius:26px;background:linear-gradient(180deg,#0B0E14,#06080C);border:1px solid rgba(255,255,255,.07);padding:36px 40px;display:flex;flex-direction:column;gap:26px">
+        <div class="guide-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:34px;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.12em;color:#5B8CFF">04 · HOSTED</div>
+            <h2 style="margin:0;font-size:32px;line-height:1.1;letter-spacing:-.03em;font-weight:600">Your machine, your cluster, your model</h2>
+            <p style="margin:0;font-size:15px;line-height:1.65;color:#9AA1AE;text-wrap:pretty">Connect a server that supports Chat Completions. Select a preset or enter a custom base URL, then specify the model and any required credentials.</p>
+            <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.55;color:#C9CED8">
+              <li>Pick <b>04 Hosted</b> and the engine you run. Its card opens across the row.</li>
+              <li>Check the setup instructions against your installed version. Set the URL to the base endpoint and supply a key only if the server requires one.</li>
+              <li>Press <b>Test</b> to check the connection. Verify the model name and any warnings before selecting <b>Connect</b>.</li>
+            </ol>
+          </div>
+          <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><div style="border-radius:16px;padding:8px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 80px -40px rgba(47,107,255,.45)"><img src="assets/shots/connect-hosted-map.png" alt="Route map for hosted engines" style="display:block;width:100%;border-radius:10px"></div><figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">Hosted includes three personal presets, three server presets and a custom endpoint.</figcaption></figure>
+        </div>
+        <div class="guide-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+          <div style="padding:20px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)">
+            <div style="font-family:'Geist Mono',monospace;font-size:11.5px;letter-spacing:.1em;color:#5B8CFF">PERSONAL AND DESKTOP</div>
+            <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+              <div style="display:flex;gap:12px"><span style="font-family:'Geist Mono',monospace;font-size:13px;font-weight:600;color:#fff;width:26px">01</span><div><div style="font-size:15px;font-weight:600">Ollama</div><div style="font-size:13.5px;line-height:1.55;color:#9AA1AE">Use the local server URL and select a model that is installed on the machine.</div></div></div>
+              <div style="display:flex;gap:12px"><span style="font-family:'Geist Mono',monospace;font-size:13px;font-weight:600;color:#fff;width:26px">02</span><div><div style="font-size:15px;font-weight:600">llama.cpp</div><div style="font-size:13.5px;line-height:1.55;color:#9AA1AE">Point the card at llama-server and use the model name reported by the server.</div></div></div>
+              <div style="display:flex;gap:12px"><span style="font-family:'Geist Mono',monospace;font-size:13px;font-weight:600;color:#fff;width:26px">03</span><div><div style="font-size:15px;font-weight:600">LM Studio</div><div style="font-size:13.5px;line-height:1.55;color:#9AA1AE">Load a model, start the local API server and check its port.</div></div></div>
+            </div>
+          </div>
+          <div style="padding:20px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)">
+            <div style="font-family:'Geist Mono',monospace;font-size:11.5px;letter-spacing:.1em;color:#5B8CFF">SERVER DEPLOYMENTS</div>
+            <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+              <div style="display:flex;gap:12px"><span style="font-family:'Geist Mono',monospace;font-size:13px;font-weight:600;color:#fff;width:26px">01</span><div><div style="font-size:15px;font-weight:600">vLLM</div><div style="font-size:13.5px;line-height:1.55;color:#9AA1AE">Choose the served name that your vLLM deployment exposes.</div></div></div>
+              <div style="display:flex;gap:12px"><span style="font-family:'Geist Mono',monospace;font-size:13px;font-weight:600;color:#fff;width:26px">02</span><div><div style="font-size:15px;font-weight:600">SGLang</div><div style="font-size:13.5px;line-height:1.55;color:#9AA1AE">Check the model ID, port and tool parser configured for this deployment.</div></div></div>
+              <div style="display:flex;gap:12px"><span style="font-family:'Geist Mono',monospace;font-size:13px;font-weight:600;color:#fff;width:26px">03</span><div><div style="font-size:15px;font-weight:600">TensorRT-LLM</div><div style="font-size:13.5px;line-height:1.55;color:#9AA1AE">Use the endpoint and model ID configured for the running server.</div></div></div>
+            </div>
+          </div>
+        </div>
+        <div role="region" aria-label="Hosted engine presets" tabindex="0" style="border-radius:16px;border:1px solid rgba(255,255,255,.08);overflow:auto">
+          <div style="min-width:980px">
+            <div style="display:grid;grid-template-columns:1fr 1.25fr 2.6fr 1.7fr 1.6fr;background:#111622;font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:.06em;color:#7E8594"><div style="padding:10px 14px">ENGINE</div><div style="padding:10px 14px">PRESET BASE URL</div><div style="padding:10px 14px">SERVER</div><div style="padding:10px 14px">BROWSER ACCESS</div><div style="padding:10px 14px">WHAT TO VERIFY</div></div>
+            <div style="display:grid;grid-template-columns:1fr 1.25fr 2.6fr 1.7fr 1.6fr;font-size:12.5px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Ollama</div><div style="padding:10px 14px"><code>localhost:11434/v1</code></div><div style="padding:10px 14px"><code>ollama serve</code></div><div style="padding:10px 14px">Check allowed origins</div><div style="padding:10px 14px">Model and loaded context window</div></div>
+            <div style="display:grid;grid-template-columns:1fr 1.25fr 2.6fr 1.7fr 1.6fr;font-size:12.5px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">llama.cpp</div><div style="padding:10px 14px"><code>localhost:8080/v1</code></div><div style="padding:10px 14px"><code>llama-server</code></div><div style="padding:10px 14px">Check origin policy</div><div style="padding:10px 14px">Served model name and template</div></div>
+            <div style="display:grid;grid-template-columns:1fr 1.25fr 2.6fr 1.7fr 1.6fr;font-size:12.5px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">LM Studio</div><div style="padding:10px 14px"><code>localhost:1234/v1</code></div><div style="padding:10px 14px"><code>LM Studio local server</code></div><div style="padding:10px 14px">Check CORS settings</div><div style="padding:10px 14px">Loaded model and context length</div></div>
+            <div style="display:grid;grid-template-columns:1fr 1.25fr 2.6fr 1.7fr 1.6fr;font-size:12.5px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">vLLM</div><div style="padding:10px 14px"><code>localhost:8000/v1</code></div><div style="padding:10px 14px"><code>vllm serve</code></div><div style="padding:10px 14px">Check allowed origins</div><div style="padding:10px 14px">Model name and tool parser</div></div>
+            <div style="display:grid;grid-template-columns:1fr 1.25fr 2.6fr 1.7fr 1.6fr;font-size:12.5px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">SGLang</div><div style="padding:10px 14px"><code>localhost:30000/v1</code></div><div style="padding:10px 14px"><code>sglang.launch_server</code></div><div style="padding:10px 14px">Check origin policy</div><div style="padding:10px 14px">Context limit and tool parser</div></div>
+            <div style="display:grid;grid-template-columns:1fr 1.25fr 2.6fr 1.7fr 1.6fr;font-size:12.5px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">TensorRT-LLM</div><div style="padding:10px 14px"><code>localhost:8000/v1</code></div><div style="padding:10px 14px"><code>trtllm-serve</code></div><div style="padding:10px 14px">Check gateway policy</div><div style="padding:10px 14px">Endpoint and model template</div></div>
+            <div style="display:grid;grid-template-columns:1fr 1.25fr 2.6fr 1.7fr 1.6fr;font-size:12.5px;line-height:1.5;color:#C9CED8;border-top:1px solid rgba(255,255,255,.06)"><div style="padding:10px 14px;font-weight:600;color:#fff">Any server</div><div style="padding:10px 14px"><code>…/v1</code></div><div style="padding:10px 14px">Chat Completions endpoint</div><div style="padding:10px 14px">Check allowed origins</div><div style="padding:10px 14px">Model ID and tool support</div></div>
+          </div>
+        </div>
+        <div class="guide-grid" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start">
+          <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><div style="border-radius:16px;padding:8px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08)"><img src="assets/shots/connect-hosted-setup.png" alt="Setup card for a custom Chat Completions server" style="display:block;width:100%;border-radius:10px"></div><figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">Custom server setup with the base URL, optional key and model ID.</figcaption></figure>
+          <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><div style="border-radius:16px;padding:8px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08)"><img src="assets/shots/connect-hosted-doctor.png" alt="Connection test with an unavailable local endpoint" style="display:block;width:100%;border-radius:10px"></div><figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">Example diagnostic when a local server is unreachable. No inference service was running for this capture.</figcaption></figure>
+        </div>
+        <div class="guide-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+          <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)"><div style="font-size:15px;font-weight:600">The connection test</div><p style="margin:8px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">OpenDevv can request <code style="font-size:12px">/models</code>, send a short prompt and check tool calling. The checks depend on the selected route. Use the first failing step to narrow down the problem.</p></div>
+          <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)"><div style="font-size:15px;font-weight:600">JSON tool mode</div><p style="margin:8px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">Some models can return tool requests as structured text when native calls are unavailable. Check the result on a small task before depending on this mode.</p></div>
+          <div style="padding:18px;border-radius:16px;background:#0F131B;border:1px solid rgba(255,255,255,.07)"><div style="font-size:15px;font-weight:600">Browser access</div><p style="margin:8px 0 0;font-size:13.5px;line-height:1.6;color:#9AA1AE">A local server may require permission for the origin of this page. Check the address and the browser prompt before granting access to a local service.</p></div>
+        </div>
+        <div style="padding:22px 24px;border-radius:18px;background:#0F131B;border:1px solid rgba(91,140,255,.3)">
+          <div style="font-family:'Geist Mono',monospace;font-size:11.5px;letter-spacing:.1em;color:#5B8CFF">BEFORE YOUR FIRST TASK</div>
+          <div class="guide-grid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px">
+            <div style="padding:12px;border-radius:12px;background:#0A0D13;border:1px solid rgba(255,255,255,.07)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">01</div><div style="font-size:14px;font-weight:600;margin-top:4px">Model</div><div style="font-size:12px;color:#9AA1AE;margin-top:2px">Check the exact served name.</div></div>
+            <div style="padding:12px;border-radius:12px;background:#0A0D13;border:1px solid rgba(255,255,255,.07)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">02</div><div style="font-size:14px;font-weight:600;margin-top:4px">Memory</div><div style="font-size:12px;color:#9AA1AE;margin-top:2px">Leave room for context and the operating system.</div></div>
+            <div style="padding:12px;border-radius:12px;background:#0A0D13;border:1px solid rgba(91,140,255,.4)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">03</div><div style="font-size:14px;font-weight:600;margin-top:4px">Context</div><div style="font-size:12px;color:#9AA1AE;margin-top:2px">Compare the input size with your server limit.</div></div>
+            <div style="padding:12px;border-radius:12px;background:#0A0D13;border:1px solid rgba(255,255,255,.07)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">04</div><div style="font-size:14px;font-weight:600;margin-top:4px">Tools</div><div style="font-size:12px;color:#9AA1AE;margin-top:2px">Verify tool calls on a small task.</div></div>
+            <div style="padding:12px;border-radius:12px;background:#0A0D13;border:1px solid rgba(255,255,255,.07)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">05</div><div style="font-size:14px;font-weight:600;margin-top:4px">Access</div><div style="font-size:12px;color:#9AA1AE;margin-top:2px">Confirm the selected project and permissions.</div></div>
+          </div>
+        </div>
+        <figure style="margin:0;display:flex;flex-direction:column;gap:8px"><div style="border-radius:16px;padding:8px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08)"><img src="assets/shots/connect-dark.png" alt="Hosted server presets in dark mode" style="display:block;width:100%;border-radius:10px"></div><figcaption style="font-family:'Geist Mono',monospace;font-size:12px;color:#7E8594">The hosted route in dark mode.</figcaption></figure>
+      </section>
+    </sc-if>
+
+    <section style="padding:24px 28px;border-radius:20px;background:#0B0E14;border:1px solid rgba(255,255,255,.07)">
+      <div style="font-family:'Geist Mono',monospace;font-size:11.5px;letter-spacing:.1em;color:#5B8CFF">SERVER AND BROWSER DOCUMENTATION</div>
+      <div class="guide-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px;margin-top:12px;font-size:13px;line-height:1.55;color:#9AA1AE">
+        <a href="https://docs.ollama.com/api/openai-compatibility" target="_blank" rel="noopener">Ollama · OpenAI compatibility</a>
+        <a href="https://github.com/ggml-org/llama.cpp/tree/master/tools/server" target="_blank" rel="noopener">llama.cpp · server README</a>
+        <a href="https://lmstudio.ai/docs/developer" target="_blank" rel="noopener">LM Studio · developer docs</a>
+        <a href="https://docs.vllm.ai/en/latest/serving/openai_compatible_server/" target="_blank" rel="noopener">vLLM · OpenAI-compatible server</a>
+        <a href="https://docs.sglang.io/" target="_blank" rel="noopener">SGLang · deployment guides</a>
+        <a href="https://nvidia.github.io/TensorRT-LLM/" target="_blank" rel="noopener">TensorRT-LLM · documentation</a>
+        <a href="https://developer.chrome.com/blog/local-network-access" target="_blank" rel="noopener">Chrome · Local Network Access permission</a>
+      </div>
+      <p style="margin:12px 0 0;font-size:12.5px;line-height:1.55;color:#7E8594">For exact flags, supported models and limits, check the documentation for your installed server version.</p>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  // Model integrations: one tab per route of the Connect window. The tab is kept in the URL hash
+  // (#test, #key, #sub, #hosted) so the Connect window can link straight to the route it shows.
+  state = { tab: 'test' };
+  componentDidMount() {
+    this.fromHash = () => {
+      const h = (location.hash || '').replace('#', '');
+      if (['test', 'key', 'sub', 'hosted'].includes(h) && h !== this.state.tab) this.setState({ tab: h });
+    };
+    this.fromHash();
+    window.addEventListener('hashchange', this.fromHash);
+  }
+  componentWillUnmount() {
+    window.removeEventListener('hashchange', this.fromHash);
+  }
+  renderVals() {
+    const T = [
+      ['test', '01', 'Trial', 'When enabled by your operator'],
+      ['key', '02', 'Bring your API key', '18 providers'],
+      ['sub', '03', 'Subscription', 'Claude, ChatGPT, GLM plan'],
+      ['hosted', '04', 'Hosted', 'Ollama, llama.cpp, LM Studio, vLLM, SGLang, TensorRT-LLM'],
+    ];
+    const tab = this.state.tab;
+    return {
+      currentTab: 'route-' + tab,
+      tabs: T.map(([id, n, title, sub], index) => {
+        const on = id === tab;
+        return {
+          key: id, n, title, sub, on, tabIndex: on ? 0 : -1, domId: 'route-' + id,
+          onKeyDown: event => {
+            const next = { ArrowLeft: (index + T.length - 1) % T.length, ArrowRight: (index + 1) % T.length, Home: 0, End: T.length - 1 }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            const target = document.getElementById('route-' + T[next][0]);
+            target.focus();
+            target.click();
+          },
+          bg: on ? 'linear-gradient(180deg,#5B8CFF,#2F6BFF)' : 'transparent',
+          fg: on ? '#fff' : '#C9CED8',
+          border: on ? 'rgba(143,176,255,.6)' : 'rgba(255,255,255,.06)',
+          numFg: on ? 'rgba(255,255,255,.85)' : '#5B8CFF',
+          subFg: on ? 'rgba(255,255,255,.8)' : '#7E8594',
+          onClick: () => {
+            this.setState({ tab: id });
+            try { history.replaceState(null, '', '#' + id); } catch (e) {}
+          },
+        };
+      }),
+      isTest: tab === 'test',
+      isKey: tab === 'key',
+      isSub: tab === 'sub',
+      isHosted: tab === 'hosted',
+    };
+  }
+}
+</script>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0B1220"/><circle cx="30" cy="50" r="7" fill="#5B8CFF"/><circle cx="70" cy="34" r="7" fill="#8FB0FF"/><circle cx="70" cy="66" r="7" fill="#22AA5A"/><path d="M37 50c14 0 14-16 26-16M37 50c14 0 14 16 26 16" stroke="#C9D6FF" stroke-width="3" fill="none" stroke-linecap="round"/></svg></template>
+</body>
+</html>
