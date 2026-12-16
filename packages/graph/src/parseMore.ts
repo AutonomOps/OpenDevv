@@ -141,9 +141,10 @@ export function parsePhp(path: string, src: string): LangFacts {
     f.imports.push({ spec: m[1].replace(/\\/g, '/'), names: [{ name: last, alias: m[2] || last }], ns: '', line: x.L(m.index ?? 0) });
   }
   for (const m of src.matchAll(/\b(?:require|include)(?:_once)?\s*\(?\s*(?:__DIR__\s*\.\s*)?['"]([^'"]+\.php)['"]/g))
-    f.imports.push({ spec: /^\.\.?\//.test(m[1]) ? m[1] : './' + m[1].replace(/^\//, ''), names: [], ns: '', line: x.L(m.index ?? 0) });
+    if (c[m.index] === m[0][0]) f.imports.push({ spec: /^\.\.?\//.test(m[1]) ? m[1] : './' + m[1].replace(/^\//, ''), names: [], ns: '', line: x.L(m.index) });
   // Laravel: Route::get('/users', [UserController::class, 'index']) or 'UserController@index'
   for (const m of src.matchAll(/Route::(get|post|put|patch|delete|any|match)\s*\(\s*['"]([^'"]*)['"]\s*,\s*(?:\[\s*([\w\\]+)::class\s*,\s*['"](\w+)['"]\s*\]|['"]([\w\\]+)@(\w+)['"])?/g)) {
+    if (c[m.index] !== 'R') continue;
     const handler = m[3] ? `${m[3].split('\\').pop()}.${m[4]}` : m[5] ? `${m[5].split('\\').pop()}.${m[6]}` : '';
     f.routes.push({ method: m[1] === 'any' || m[1] === 'match' ? 'ALL' : m[1].toUpperCase(), path: m[2].startsWith('/') ? m[2] : '/' + m[2], line: x.L(m.index ?? 0), handler });
   }
@@ -268,7 +269,10 @@ export function parseDart(path: string, src: string): LangFacts {
     const qual = parts.length > 1 ? parts[0] : ''; // named constructors: Foo.named(
     addFunction(x, d.at + d.full.length - d.name.length, d.name, qual, c.indexOf('(', d.at + d.full.length), !d.name.startsWith('_'));
   }
-  for (const m of src.matchAll(/^\s*(?:import|export|part)\s+'([^']+)'/gm))
-    f.imports.push({ spec: /^(package|dart):/.test(m[1]) || /^\.\.?\//.test(m[1]) ? m[1] : './' + m[1], names: [], ns: '', line: x.L(m.index ?? 0) });
+  for (const m of src.matchAll(/^[ \t]*(?:import|export|part)\s+(['"])([^'"]+)\1/gm)) {
+    const at = m.index + m[0].search(/\S/);
+    if (c[at] !== src[at]) continue;
+    f.imports.push({ spec: /^(package|dart):/.test(m[2]) || /^\.\.?\//.test(m[2]) ? m[2] : './' + m[2], names: [], ns: '', line: x.L(at) });
+  }
   return finish(x, f);
 }
