@@ -102,4 +102,5 @@ export const cases: WidgetCase[] = [
   ['docs.doc-mentions', 'table', 'links the checkout section in the README', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'Checkout' && r[1] === 'README.md:8'))],
   ['docs.decisions', 'timeline', 'associates the outbox decision with the worker', d => assert.ok(d.items.some((x: { title: string, text: string }) => x.title.includes('ADR-0005') && x.text === 'src/jobs/worker.ts:9'))],
   ['docs.glossary', 'flashcards', 'uses order lookup documentation as the answer', d => assert.equal(d.cards.find((x: { front: string }) => x.front === 'findOrder').back, 'One order by id.')],
+  ['docs.wiki-map', 'mindmap', 'links the catalog branch to its repository', d => assert.deepEqual([d.center, d.branches[0].label, d.branches[0].items[0]], ['helios-commerce', 'src/api', 'catalog.ts'])],
 ]
