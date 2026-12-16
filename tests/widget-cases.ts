@@ -45,4 +45,5 @@ export const cases: WidgetCase[] = [
   ['quality.unresolved', 'kpi', 'separates unresolved calls from ambiguous ones', d => assert.deepEqual([d.value, d.delta], ['145', '0 ambiguous'])],
   ['quality.provenance', 'donut', 'counts all relation sources', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [255, 15, 0])],
   ['quality.size-vs-callers', 'scatter', 'highlights the service with five importers', d => assert.deepEqual(d.points[0], { x: 38, y: 5, label: 'orders.ts', highlight: true })],
+  ['quality.largest-files', 'ranking', 'disambiguates the payment service from its API namesake', d => assert.deepEqual(d.items[0], { label: 'payments.ts', note: 'src/services/payments.ts', score: 41 })],
 ]
