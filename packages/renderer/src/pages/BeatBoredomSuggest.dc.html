@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <script src="dist/beat-boredom.js"></script>
+  <style>
+    @keyframes bbs-in { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+    @keyframes bbs-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  </style>
+</helmet>
+<sc-if value="{{ show }}" hint-placeholder-val="{{ false }}">
+  <div ref="{{ sizeRef }}" data-screen-label="Games suggestion" style="margin:14px 0 6px;border-radius:20px;overflow:hidden;border:1px solid var(--e-line, #E3E7EE);background:var(--e-card, #FFFFFF);box-shadow:var(--shadow-card, 0 6px 16px -8px rgba(16,24,40,.12));animation:bbs-in .45s cubic-bezier(.2,.8,.2,1) both;font-family:inherit">
+    <sc-if value="{{ open }}" hint-placeholder-val="{{ true }}">
+      <div style="position:relative;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;color:#FFFFFF;background:radial-gradient(520px 200px at 100% 0%, rgba(34,211,238,.28), transparent 60%), linear-gradient(135deg, #1D46BE 0%, #10236A 70%, #0B1A4E 100%)">
+        <div style="width:62px;height:62px;flex:none;border-radius:18px;overflow:hidden;background:linear-gradient(135deg, {{ pick.a }}, {{ pick.b }});box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 12px 24px -12px rgba(0,0,0,.6);animation:bbs-float 2.6s ease-in-out infinite">
+          <sc-if value="{{ iconsReady }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ pick.icon }}" play="{{ true }}" hint-size="62px,62px" style="width:62px;height:62px;display:block"></x-import></sc-if>
+        </div>
+        <div style="flex:1;min-width:200px">
+          <div style="font-family:var(--font-mono, monospace);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#7FE3FF">While OpenDevv works</div>
+          <div style="margin-top:4px;font-size:16px;font-weight:600;letter-spacing:-.015em">Want a quick game while you wait?</div>
+          <div style="margin-top:2px;font-size:12.5px;color:rgba(226,234,255,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Try {{ pick.name }} · {{ reason }}</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <button onClick="{{ onPlay }}" style="height:38px;padding:0 16px 0 12px;border-radius:999px;border:0;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#0B1220;background:linear-gradient(180deg,#FFFFFF,#DCE7FF);box-shadow:0 10px 22px -10px rgba(0,0,0,.6);transition:transform .2s" style-hover="transform:translateY(-1px)" style-active="transform:scale(.97)"><svg width="13" height="13" viewBox="0 0 24 24" fill="#2F6BFF"><path d="M7 4.5v15l12-7.5z"></path></svg>Play {{ pick.name }}</button>
+          <button onClick="{{ onShuffle }}" title="Suggest another game" aria-label="Suggest another game" style="width:38px;height:38px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#FFFFFF;cursor:pointer;display:grid;place-items:center" style-hover="background:rgba(255,255,255,.16)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg></button>
+          <button onClick="{{ onFold }}" style="height:38px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#FFFFFF;cursor:pointer;font-size:12.5px;font-weight:600" style-hover="background:rgba(255,255,255,.16)">Not now</button>
+        </div>
+      </div>
+      <div style="padding:12px 12px 4px;display:grid;grid-template-columns:{{ cols }};gap:8px">
+        <sc-for list="{{ cards }}" as="c" hint-placeholder-count="12">
+          <button onClick="{{ c.onClick }}" onMouseEnter="{{ c.onEnter }}" onMouseLeave="{{ c.onLeave }}" aria-label="{{ c.label }}" title="{{ c.short }}" style="all:unset;box-sizing:border-box;cursor:pointer;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 6px 10px;border-radius:14px;border:1px solid var(--e-line, #E3E7EE);background:var(--e-card-2, #F8FAFC);transition:transform .22s cubic-bezier(.2,.8,.2,1), box-shadow .22s, border-color .22s" style-hover="transform:translateY(-3px);border-color:var(--e-line-2, #CBD2DD);box-shadow:var(--e-node-hover, 0 14px 28px -16px rgba(16,24,40,.4))" style-focus="outline:2px solid var(--e-accent, #2F6BFF);outline-offset:2px">
+            <span style="position:relative;width:52px;height:52px;border-radius:15px;overflow:hidden;display:block;background:radial-gradient(120% 100% at 30% 0%, rgba(255,255,255,.4), transparent 55%), linear-gradient(135deg, {{ c.a }}, {{ c.b }});box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 8px 16px -10px rgba(16,24,40,.5)">
+              <sc-if value="{{ iconsReady }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ c.icon }}" play="{{ c.play }}" hint-size="52px,52px" style="width:52px;height:52px;display:block"></x-import></sc-if>
+            </span>
+            <span style="max-width:100%;font-size:12px;font-weight:600;letter-spacing:-.01em;color:var(--e-text, #0B1220);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.name }}</span>
+            <span style="font-size:10.5px;color:var(--e-text-3, #7A8394)">{{ c.level }}</span>
+          </button>
+        </sc-for>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 14px 12px;font-size:11.5px;color:var(--e-text-3, #7A8394)">
+        <button onClick="{{ onAll }}" style="all:unset;cursor:pointer;font-weight:600;color:var(--e-accent, #2F6BFF)" style-hover="text-decoration:underline">Open all games</button>
+        <span style="flex:1"></span>
+        <span>Progress saves on this device</span>
+        <button onClick="{{ onNever }}" style="all:unset;cursor:pointer;color:var(--e-text-3, #7A8394)" style-hover="color:var(--e-text, #0B1220);text-decoration:underline">Don't suggest games</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{ folded }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 8px">
+        <span style="width:30px;height:30px;flex:none;border-radius:10px;overflow:hidden;background:linear-gradient(135deg, {{ pick.a }}, {{ pick.b }})"><sc-if value="{{ iconsReady }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ pick.icon }}" hint-size="30px,30px" style="width:30px;height:30px;display:block"></x-import></sc-if></span>
+        <span style="flex:1;min-width:0;font-size:12.5px;color:var(--e-text-2, #4A5465);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Games are here whenever you want a break.</span>
+        <button onClick="{{ onPlay }}" style="height:30px;padding:0 12px;border-radius:999px;border:0;cursor:pointer;font-size:12px;font-weight:600;color:#FFFFFF;background:var(--accent-grad, linear-gradient(180deg,#4C84FF,#2F6BFF))">Play {{ pick.name }}</button>
+        <button onClick="{{ onUnfold }}" style="height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line, #E3E7EE);background:var(--e-card, #FFFFFF);cursor:pointer;font-size:12px;font-weight:600;color:var(--e-text, #0B1220)">Show games</button>
+      </div>
+    </sc-if>
+  </div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;: {&quot;width&quot;: 760, &quot;height&quot;: 520}, &quot;running&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;}}">
+class Component extends DCLogic {
+  // AI Coding: while OpenDevv works on a task, offer a game and every game below it in rows of five or six.
+  // Prop running: OpenDevv's isThinking. Logic: window.OpenDevvGames.Suggest (src/beat-boredom/suggest.ts); clicking a
+  // game opens the play dialog of the page's BeatBoredom launcher (one hub per page).
+  state = { v: 0 };
+  componentDidMount() {
+    const t0 = Date.now();
+    const boot = () => {
+      const G = window.OpenDevvGames;
+      if (!G) { if (Date.now() - t0 < 30000) this._t = setTimeout(boot, 40); return; }
+      this.s = new G.Suggest(() => this.setState((s) => ({ v: s.v + 1 })));
+      this.s.setRunning(!!this.props.running);
+      this.forceUpdate();
+    };
+    boot();
+  }
+  componentDidUpdate() { if (this.s) this.s.setRunning(!!this.props.running); }
+  componentWillUnmount() { clearTimeout(this._t); if (this.s) this.s.dispose(); }
+  renderVals() {
+    if (!this.s) return { show: false, open: false, folded: false };
+    return this.s.view();
+  }
+}
+</script>
+</body>
+</html>
