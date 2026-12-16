@@ -1,0 +1,29 @@
+/* ==========================================================================
+   Vigil Lantern · space, radius, size, layering
+   Radii are generous and nested: panel 30 → card 22 → tile 18 → control 12 → pill 999.
+   ========================================================================== */
+:root {
+  --sp-0-5: 2px; --sp-1: 4px; --sp-1-5: 6px; --sp-2: 8px; --sp-2-5: 10px; --sp-3: 12px; --sp-3-5: 14px;
+  --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-7: 28px; --sp-8: 32px; --sp-10: 40px; --sp-12: 48px; --sp-16: 64px;
+
+  --r-xs: 6px;    /* kbd, tiny chips */
+  --r-sm: 10px;   /* inputs in dense UI */
+  --r-md: 14px;   /* code blocks, menus items */
+  --r-lg: 18px;   /* status tiles */
+  --r-xl: 22px;   /* ink cards (tasks) */
+  --r-2xl: 30px;  /* glass panels */
+  --r-3xl: 40px;  /* device frames, hero */
+  --r-full: 999px;
+
+  --h-xs: 26px;   /* badges, tags */
+  --h-sm: 32px;   /* compact controls */
+  --h-md: 38px;   /* buttons, tabs */
+  --h-lg: 44px;   /* top-bar pills, icon buttons */
+  --h-xl: 64px;   /* floating ask bar */
+
+  --rail-w: 88px;
+  --page-gutter: 24px;
+  --panel-pad: 24px;
+
+  --z-base: 1; --z-sticky: 20; --z-askbar: 40; --z-pop: 60; --z-scrim: 80; --z-drawer: 81; --z-toast: 90;
+}
