@@ -17,6 +17,19 @@ export const MEMORY_KINDS = {
   note: 'Note',
 };
 
+// A previous version or interrupted import may have left valid JSON with
+// unusable rows. Keep the first occurrence of each note, preferring local
+// edits to older copies returned by another window.
+function readNotes(value: unknown, seen = new Set<string>()) {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item) => {
+    if (typeof item?.id !== 'string' || !item.id || seen.has(item.id)) return false;
+    if (typeof item.text !== 'string' || !item.text.trim()) return false;
+    seen.add(item.id);
+    return true;
+  });
+}
+
 export class Memory {
   declare project: string;
   declare key: string;
@@ -30,7 +43,7 @@ export class Memory {
     this.key = 'opendevv.memory.' + project;
     /** @type {MemoryItem[]} */ this.items = [];
     try {
-      this.items = JSON.parse(localStorage.getItem(this.key) || '[]');
+      this.items = readNotes(JSON.parse(localStorage.getItem(this.key) || '[]'));
     } catch {
       this.items = [];
     }
@@ -43,10 +56,8 @@ export class Memory {
     try {
       const disk = await this.native.load(this.project, 'memory');
       if (Array.isArray(disk)) {
-        const have = new Set(this.items.map((m: any) => m.id));
-        disk.forEach((m) => {
-          if (!have.has(m.id)) this.items.push(m);
-        });
+        const have = new Set<string>(this.items.map((m: any) => m.id));
+        for (const item of readNotes(disk, have)) this.items.push(item);
         this.save(false);
       }
       // The host hashes workspace IDs. Resolve the display path only after merging the data.

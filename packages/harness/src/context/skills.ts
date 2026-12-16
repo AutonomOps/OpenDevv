@@ -72,6 +72,7 @@ function index() {
  * @returns {{ skill: object, score: number, category: string, why: string[] }[]}
  */
 export function matchSkills(text?: any, k = 4, { prefer = [], soft = '' }: any = {}) {
+  if (!(k > 0)) return [];
   const ix = index();
   if (!ix) return [];
   const q = [...new Set(tokens(text))];

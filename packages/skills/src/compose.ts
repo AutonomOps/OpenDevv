@@ -24,7 +24,7 @@ export const PLAYBOOKS: Record<string, Playbook> = Object.fromEntries(
   [...ENGINEERING_PLAYBOOKS, ...PRODUCT_PLAYBOOKS].map((p) => [p.id, p]),
 );
 
-const docCache = new Map<string, SkillDoc>();
+const docCache = new Map<string, { signature: string; doc: SkillDoc }>();
 
 /** "react-best-practices" → "React best practices". */
 export function titleOf(name: string): string {
@@ -39,9 +39,12 @@ const sentence = (s: string) => {
 
 /** Composes the full skill document for a catalog entry (cached per skill id). */
 export function composeSkill(skill: Skill, sourceRepo = ''): SkillDoc {
-  const key = skill.id + '|' + skill.category;
-  const hit = docCache.get(key);
-  if (hit) return hit;
+  // Catalog updates may reuse an ID. Keep only the latest composition for
+  // that ID and compare the fields that supply the visible instructions.
+  const source = sourceRepo || skill.source || '';
+  const signature = JSON.stringify([skill.category, skill.name, skill.desc, source]);
+  const hit = docCache.get(skill.id);
+  if (hit?.signature === signature) return hit.doc;
   const pb = PLAYBOOKS[skill.category] || PLAYBOOKS.general;
   const text = `${skill.name} ${skill.desc || ''}`;
   const facets = facetsFor(text);
@@ -81,14 +84,14 @@ export function composeSkill(skill: Skill, sourceRepo = ''): SkillDoc {
     description: `${desc} Use when the task involves ${title.toLowerCase()}${facets.length ? ' (' + facets.map((f) => f.label).join(', ') + ')' : ''}.`,
     category: pb.id,
     categoryLabel: pb.label,
-    source: sourceRepo || skill.source || '',
+    source,
     tags: [pb.id, ...facets.map((f) => f.id), ...(curated ? ['curated'] : [])],
     facets: facets.map((f) => f.label),
     curated: !!curated,
     summary: [curated && curated.intro ? curated.intro : '', desc, pb.mission].filter(Boolean).join(' '),
     sections,
   };
-  docCache.set(key, doc);
+  docCache.set(skill.id, { signature, doc });
   return doc;
 }
 
