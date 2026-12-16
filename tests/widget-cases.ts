@@ -20,4 +20,5 @@ export const cases: WidgetCase[] = [
   ['trace.proof-path', 'flow', 'follows the shared transaction edge back to order creation', d => assert.deepEqual(d.nodes.slice(1), [{ label: 'transaction', note: 'calls · extracted' }, { label: 'createOrder', note: '← calls · extracted' }])],
   ['trace.call-chain', 'flow', 'traces a payment handler down to the database', d => assert.deepEqual(d.nodes.map((x: { note: string }) => x.note), ['payments.ts', 'payments.ts', 'orders.repo.ts', 'client.ts'])],
   ['trace.request-path', 'flow', 'resolves the POST orders handler and its service', d => assert.deepEqual(d.nodes, [{ label: 'POST', note: '/orders' }, { label: 'createOrderHandler', note: 'handler' }, { label: 'createOrder', note: 'orders.ts' }])],
+  ['trace.trace-steps', 'steps', 'links the second hop to the charge method', d => assert.deepEqual(d.items[1], { title: 'PaymentService.charge', text: 'src/services/payments.ts:13' })],
 ]
