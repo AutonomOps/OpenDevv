@@ -132,9 +132,16 @@ export async function checkGames(page) {
         } catch (error) {
           row[phase] = { ok: false, expected, observed: phase + ' ' + id + ' ' + error.message }
         } finally {
-          if (await dialog.isVisible()) await page.keyboard.press('Escape')
-          await board.waitFor({ state: 'detached' })
-          await shelf.waitFor()
+          try {
+            if (await dialog.isVisible()) await page.keyboard.press('Escape')
+            await board.waitFor({ state: 'detached' })
+            await shelf.waitFor()
+          } catch (error) {
+            // A cleanup timeout used to hide both the title and the error
+            // from the action that preceded it, leaving only a generic wait.
+            throw new Error(phase + ' ' + id + ' did not return to the shelf after ' +
+              row[phase].observed + ': ' + error.message, { cause: error })
+          }
         }
         const writes = 'Only the active game, its history and explicit preferences may change'
         try {

@@ -150,7 +150,8 @@ export async function checkWorkbench(page) {
       const deadline = performance.now() + 26_000
       while (!app.previewHost.ready || app.previewHost.loadedRevision !== app.ws.revision) {
         if (app.preview.error || performance.now() > deadline) throw new Error(app.preview.error || 'Preview did not follow the workspace')
-        await new Promise(resolve => requestAnimationFrame(resolve))
+        // Hidden Electron windows may stop painting during a project switch.
+        await new Promise(resolve => setTimeout(resolve, 40))
       }
     }
     await settled()

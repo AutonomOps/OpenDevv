@@ -24,6 +24,19 @@ function recordFailure(error) {
   failures.push(error)
   errors.push(error instanceof Error ? error.message : String(error))
 }
+
+// page.evaluate has no Playwright timeout. A suspended renderer can also
+// stop its own timers, so enforce the outer deadline in the test process.
+async function bounded(file, run) {
+  let timer
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Recovery deadline exceeded in ' + file)),
+      process.env.CI ? 600_000 : 300_000)
+  })
+  try { return await Promise.race([run(), limit]) }
+  finally { clearTimeout(timer) }
+}
+
 let driver
 try {
   const remote = host === 'web'
@@ -49,7 +62,8 @@ try {
       entryPoints: [test], platform: 'browser', format: 'iife', globalName: 'cases',
       bundle: true, write: false,
     })
-    const results = await page.evaluate('(() => {\n' + outputFiles[0].text + '\nreturn cases.run()\n})()')
+    const results = await bounded(test, () =>
+      page.evaluate('(() => {\n' + outputFiles[0].text + '\nreturn cases.run()\n})()'))
     assert.ok(results.length > 0, test)
     for (const row of results) {
       assert.ok(!rows.some(other => other.name === row.name), row.name)
@@ -60,7 +74,7 @@ try {
   page.setDefaultTimeout(process.env.CI ? 30_000 : 8000)
   // The standalone layout checks resize the host. Keep them last.
   for (const [file, check] of [['games.mjs', checkGames], ['workbench.mjs', checkWorkbench], ['pages.mjs', checkPages]]) {
-    for (const row of await check(page)) {
+    for (const row of await bounded(file, () => check(page))) {
       assert.ok(!rows.some(other => other.name === row.name), row.name)
       rows.push({ ...row, test: 'tests/recovery/' + file, host, environment })
       if (row.result !== 'pass') errors.push(row)
