@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="design-system/styles.css">
+  <script src="design-system/components/glass-agent.js"></script>
+  <script src="design-system/assets/icons/lucide-icons.js"></script>
+  <script src="design-system/assets/icons/lucide-icons-extra.js"></script>
+  <script src="app/aiminds-design.js"></script>
+  <style>
+    /* Phones: iOS zooms the page when a focused field has text under 16 px. Fields that are already larger carry data-fs-keep. */
+    @media (max-width: 859.98px) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([data-fs-keep]), textarea:not([data-fs-keep]), select { font-size: 16px !important; } }
+    @keyframes apIn { from { opacity: 0; transform: translateY(6px) scale(.985); } to { opacity: 1; transform: none; } }
+    a { color: #2F6FEB; } a:hover { color: #2459C9; }
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="#10295F"></rect><rect x="36" y="44" width="48" height="34" rx="9" fill="#FFFFFF" opacity=".9"></rect><circle cx="88" cy="36" r="9" fill="#FF9DB8"></circle></svg></template>
+<div role="dialog" aria-label="Animation" onKeyDown="{{ onKey }}" style="width:100%; height:100%; min-height:420px; display:grid; grid-template-columns:{{ cols }}; border-radius:22px; overflow:hidden; background:var(--am-card, #FFFFFF); color:var(--am-ink, #0F1522); box-shadow:0 40px 90px -40px rgba(10,24,64,.55), 0 0 0 1px var(--am-line2, rgba(15,21,34,.1)); font-family:var(--ga-font-ui); animation:apIn .28s cubic-bezier(.2,.8,.2,1) both;">
+  <nav aria-label="Animation groups" style="display:{{ railShow }}; flex-direction:column; gap:3px; padding:12px 8px; overflow-y:auto; scrollbar-width:none; background:linear-gradient(180deg, #0A1840 0%, #10295F 55%, #17408F 100%);">
+    <span style="padding:6px 10px 10px; font:600 11px/1 var(--ga-font-mono); letter-spacing:.12em; text-transform:uppercase; color:rgba(207,224,255,.6);">Motion</span>
+    <sc-for list="{{ groups }}" as="g" hint-placeholder-count="10"><button onClick="{{ g.pick }}" aria-pressed="{{ g.on }}" style="flex:none; min-height:36px; padding:0 10px; display:flex; align-items:center; gap:9px; border:0; border-radius:11px; cursor:pointer; text-align:start; background:{{ g.bg }}; box-shadow:{{ g.sh }}; color:{{ g.fg }}; font:500 13px/1.2 var(--ga-font-ui); transition:background .18s ease, transform .18s cubic-bezier(.2,.8,.2,1);" style-hover="background:rgba(255,255,255,.12); transform:translateX(2px)"><span aria-hidden="true" style="flex:none; width:22px; height:22px; border-radius:7px; display:flex; align-items:center; justify-content:center; background:{{ g.tile }}; color:#FFFFFF; font:700 11px/1 var(--ga-font-mono);">{{ g.glyph }}</span><span style="flex:1; min-width:0;">{{ g.label }}</span><span style="font:500 11px/1 var(--ga-font-mono); color:rgba(207,224,255,.6);">{{ g.count }}</span></button></sc-for>
+  </nav>
+  <section style="min-width:0; min-height:0; display:flex; flex-direction:column;">
+    <header style="flex:none; display:flex; flex-wrap:{{ headWrap }}; align-items:center; gap:10px; padding:14px 14px 10px;">
+      <span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:3px;"><span style="font:650 16px/1.15 var(--ga-font-ui); letter-spacing:-0.01em;">{{ title }}</span><span style="font:450 12.5px/1.3 var(--ga-font-ui); color:var(--am-mute, #5D6778);">{{ sub }}</span></span>
+      <label style="flex:{{ searchFlex }}; order:{{ searchOrder }}; height:38px; display:flex; align-items:center; gap:8px; padding:0 12px; border-radius:12px; background:var(--am-soft, #F4F7FB); box-shadow:inset 0 0 0 1px var(--am-line2, rgba(15,21,34,.1));"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="search" size="{{ 15 }}" hint-size="15px,15px"></x-import><input value="{{ q }}" onChange="{{ onQ }}" placeholder="Search 79 animations" aria-label="Search animations" style="flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; color:var(--am-ink, #0F1522); font:400 14px/1 var(--ga-font-ui);"></label>
+      <button onClick="{{ close }}" aria-label="Close" style="display:{{ closeShow }}; flex:none; width:36px; height:36px; border:0; border-radius:11px; cursor:pointer; align-items:center; justify-content:center; background:var(--am-chip, #EEF2F8); color:var(--am-ink, #0F1522);" style-hover="background:var(--am-hover, #E4EAF3)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="x" size="{{ 16 }}" hint-size="16px,16px"></x-import></button>
+    </header>
+    <div style="flex:1; min-height:0; overflow-x:hidden; overflow-y:auto; padding:4px 14px 14px; scrollbar-width:thin;">
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(118px, 1fr)); gap:10px;">
+        <sc-for list="{{ tiles }}" as="t" hint-placeholder-count="12">
+          <button onClick="{{ t.pick }}" onMouseEnter="{{ t.enter }}" onFocus="{{ t.enter }}" aria-pressed="{{ t.on }}" title="{{ t.tip }}" style="position:relative; min-width:0; padding:0; border:0; background:transparent; cursor:pointer; display:flex; flex-direction:column; gap:7px; text-align:start; color:var(--am-ink, #0F1522);">
+            <span style="position:relative; width:100%; aspect-ratio:16 / 10; border-radius:14px; overflow:hidden; display:flex; align-items:center; justify-content:center; background:{{ t.stage }}; box-shadow:{{ t.ring }}; transition:box-shadow .2s ease, transform .2s cubic-bezier(.2,.8,.2,1);" style-hover="transform:translateY(-2px)">
+              <span class="{{ t.cls }}" style="width:52%; height:58%; border-radius:9px; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:0 9px; background:rgba(255,255,255,.86); box-shadow:inset 0 0 0 1px rgba(255,255,255,.9), 0 10px 20px -10px rgba(20,40,90,.45); --animate-duration:.9s; opacity:{{ t.op }};"><i style="display:block; width:46%; height:5px; border-radius:3px; background:{{ t.accent }};"></i><i style="display:block; width:82%; height:4px; border-radius:3px; background:rgba(15,21,34,.16);"></i><i style="display:block; width:64%; height:4px; border-radius:3px; background:rgba(15,21,34,.1);"></i></span>
+              <span aria-hidden="true" style="display:{{ t.checkShow }}; position:absolute; top:7px; right:7px; width:20px; height:20px; border-radius:50%; align-items:center; justify-content:center; background:#2F6FEB; color:#FFFFFF; box-shadow:0 4px 10px rgba(47,111,235,.45);"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="check" size="{{ 12 }}" hint-size="12px,12px"></x-import></span>
+              <span style="display:{{ t.badgeShow }}; position:absolute; left:7px; top:7px; height:18px; padding:0 7px; align-items:center; border-radius:999px; background:rgba(15,21,34,.72); color:#FFFFFF; font:600 9.5px/1 var(--ga-font-mono); letter-spacing:.08em; text-transform:uppercase;">{{ t.badge }}</span>
+            </span>
+            <span style="display:flex; flex-direction:column; gap:2px; padding:0 2px;"><span style="font:550 13px/1.2 var(--ga-font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ t.label }}</span><span style="font:450 11px/1.2 var(--ga-font-mono); color:var(--am-faint, #98A2B3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ t.meta }}</span></span>
+          </button>
+        </sc-for>
+      </div>
+      <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><div style="padding:40px 10px; text-align:center; font:450 14px/1.5 var(--ga-font-ui); color:var(--am-mute, #5D6778);">No animation matches “{{ q }}”.</div></sc-if>
+    </div>
+    <footer style="flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 14px 12px; box-shadow:inset 0 1px 0 var(--am-line, rgba(15,21,34,.08));">
+      <span style="flex:1 1 200px; font:450 12.5px/1.35 var(--ga-font-ui); color:var(--am-mute, #5D6778);">{{ foot }}</span>
+      <span style="height:28px; padding:0 11px; display:inline-flex; align-items:center; gap:7px; border-radius:999px; background:var(--am-soft, #F4F7FB); box-shadow:inset 0 0 0 1px var(--am-line, rgba(15,21,34,.08)); font:550 12.5px/1 var(--ga-font-ui);"><i style="width:7px; height:7px; border-radius:50%; background:#2F6FEB;"></i>{{ current }}</span>
+    </footer>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;: {&quot;width&quot;: 700, &quot;height&quot;: 480}, &quot;value&quot;: {&quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;&quot;, &quot;tsType&quot;: &quot;string&quot;}, &quot;themeAnim&quot;: {&quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;fadeInUp&quot;, &quot;tsType&quot;: &quot;string&quot;}, &quot;title&quot;: {&quot;editor&quot;: &quot;text&quot;, &quot;default&quot;: &quot;Animation&quot;, &quot;tsType&quot;: &quot;string&quot;}, &quot;subtitle&quot;: {&quot;editor&quot;: null, &quot;tsType&quot;: &quot;string&quot;}, &quot;width&quot;: {&quot;editor&quot;: null, &quot;tsType&quot;: &quot;number&quot;}, &quot;onPick&quot;: {&quot;editor&quot;: null, &quot;tsType&quot;: &quot;(name: string) =&gt; void&quot;}, &quot;onClose&quot;: {&quot;editor&quot;: null, &quot;tsType&quot;: &quot;() =&gt; void&quot;}}">
+const AP_GLYPH = { suggested: ["★", "linear-gradient(135deg,#7DB2FF,#3F7EF6)"], fading: ["F", "linear-gradient(135deg,#9BB8FF,#5A7CF6)"], back: ["B", "linear-gradient(135deg,#C9A8FF,#8E6CF6)"], bouncing: ["b", "linear-gradient(135deg,#FF9DB8,#F2557F)"], zooming: ["Z", "linear-gradient(135deg,#7FE0F0,#0E9AAE)"], sliding: ["S", "linear-gradient(135deg,#A8D2FF,#3D8DF0)"], flippers: ["⟲", "linear-gradient(135deg,#FAC2F0,#EE4FD6)"], lightspeed: ["L", "linear-gradient(135deg,#FFD38A,#E8920C)"], rotating: ["R", "linear-gradient(135deg,#B8F0C8,#22B573)"], specials: ["✦", "linear-gradient(135deg,#FFB3C7,#C93360)"], attention: ["!", "linear-gradient(135deg,#FFE08A,#F2A93B)"] };
+const AP_SUGGEST = ["fadeInUp", "fadeIn", "zoomIn", "backInUp", "bounceIn", "slideInUp", "flipInX", "lightSpeedInRight", "rotateIn", "jackInTheBox", "rollIn", "pulse"];
+const AP_ACCENT = ["#3F7EF6", "#8E6CF6", "#F2557F", "#1EA7E8", "#22B573", "#E8920C", "#EE4FD6", "#0E9AAE"];
+class Component extends DCLogic {
+  state = { group: "suggested", q: "", hover: "", w: 680 };
+  componentDidMount() { const D = window.AIM_DESIGN; if (D) D.ensureAnimate(); else this._t = setInterval(() => { if (window.AIM_DESIGN) { clearInterval(this._t); window.AIM_DESIGN.ensureAnimate(); this.forceUpdate(); } }, 120); }
+  componentWillUnmount() { clearInterval(this._t); }
+  groupKey(name) { const n = String(name).toLowerCase(); return n.includes("attention") ? "attention" : (n.split(" ")[0] || "").replace(/s$/, "s"); }
+  renderVals() {
+    const D = window.AIM_DESIGN, s = this.state, all = D ? D.ANIMATIONS.filter((a) => a.kind !== "out") : [];
+    const value = this.props.value || "", themeAnim = this.props.themeAnim || "fadeInUp", label = (n) => ((all.find((a) => a.name === n) || {}).label || n);
+    const byGroup = {};
+    all.forEach((a) => { const k = this.groupKey(a.group); (byGroup[k] = byGroup[k] || []).push(a); });
+    const keys = ["suggested", ...Object.keys(byGroup).filter((k) => k !== "attention"), "attention"].filter((k) => k === "suggested" || byGroup[k]);
+    const pretty = (k) => ({ suggested: "Suggested", attention: "Attention" }[k] || k.replace(/^./, (c) => c.toUpperCase()));
+    const q = s.q.trim().toLowerCase();
+    let list = q ? all.filter((a) => `${a.name} ${a.label} ${a.group}`.toLowerCase().includes(q)) : s.group === "suggested" ? AP_SUGGEST.map((n) => all.find((a) => a.name === n)).filter(Boolean) : byGroup[s.group] || [];
+    const pick = (name) => { if (this.props.onPick) this.props.onPick(name); };
+    const tile = (name, lab, meta, i, badge) => {
+      const on = (name === "" && !value) || (name !== "" && name === value), play = name === "" ? themeAnim : name;
+      const hov = s.hover === `${name}:${i}`;
+      return { label: lab, meta, tip: `${lab} · hover to preview, click to use`, on: String(on), pick: () => pick(name), enter: () => this.setState({ hover: `${name}:${i}` }),
+        cls: hov && play !== "none" ? `animate__animated animate__${play}` : "", op: name === "none" && hov ? 0.4 : 1,
+        stage: `radial-gradient(80% 90% at 0% 0%, ${AP_ACCENT[(i + 1) % 8]}38, transparent 60%), radial-gradient(70% 80% at 100% 100%, ${AP_ACCENT[i % 8]}40, transparent 62%), var(--am-soft, #F4F7FB)`,
+        ring: on ? "0 0 0 2.5px #2F6FEB, 0 12px 26px -16px rgba(47,111,235,.7)" : "inset 0 0 0 1px var(--am-line2, rgba(15,21,34,.1))",
+        accent: AP_ACCENT[i % 8], checkShow: on ? "flex" : "none", badge: badge || "", badgeShow: badge ? "inline-flex" : "none" };
+    };
+    const tiles = [];
+    if (!q && s.group === "suggested") { tiles.push(tile("", "Theme default", label(themeAnim), 0, "Theme")); tiles.push(tile("none", "No animation", "Static slides", 1, "Off")); }
+    list.forEach((a, i) => tiles.push(tile(a.name, a.label, a.name, i + 2)));
+    const cur = value === "none" ? "No animation" : value ? label(value) : `Theme default · ${label(themeAnim)}`;
+    // Inside the app the host passes its width. Opened on its own, the window decides, so a phone gets the single-column layout too.
+    const narrow = (this.props.width || Math.min(680, window.innerWidth || 680)) < 560;
+    return { title: this.props.title || "Animation", sub: this.props.subtitle || "Entrance for every slide, section and visual. Your pick overrides the theme.",
+      cols: narrow ? "minmax(0,1fr)" : "168px minmax(0,1fr)", railShow: narrow ? "none" : "flex", headWrap: narrow ? "wrap" : "nowrap", searchFlex: narrow ? "1 1 100%" : "0 1 230px", searchOrder: narrow ? 3 : 0,
+      groups: keys.map((k) => { const on = !q && s.group === k, gl = AP_GLYPH[k] || ["•", "linear-gradient(135deg,#A8D2FF,#3D8DF0)"]; return { label: pretty(k), count: String(k === "suggested" ? AP_SUGGEST.length + 2 : (byGroup[k] || []).length), glyph: gl[0], tile: gl[1], on: String(on), bg: on ? "rgba(255,255,255,.16)" : "transparent", sh: on ? "inset 0 0 0 1px rgba(255,255,255,.22)" : "none", fg: on ? "#FFFFFF" : "rgba(214,228,255,.82)", pick: () => this.setState({ group: k, q: "" }) }; }),
+      q: s.q, onQ: (ev) => this.setState({ q: ev.target.value }), tiles, empty: !tiles.length,
+      close: () => this.props.onClose && this.props.onClose(), closeShow: this.props.onClose ? "flex" : "none",
+      onKey: (ev) => { if (ev.key === "Escape" && this.props.onClose) this.props.onClose(); },
+      foot: "Hover a tile to preview it. Click to use it. In a deck, “Animate an element” gives any single element its own.", current: cur };
+  }
+}
+</script>
+</body>
+</html>
