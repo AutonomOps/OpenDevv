@@ -1,0 +1,48 @@
+/* Colour. A cool blue-grey ground, white glass, near-black navy ink, and six candy voices used as radial light. */
+:root {
+  /* ink */
+  --ga-ink: #0F1522;
+  --ga-ink-2: #2B3443;
+  --ga-mute: #5D6778;
+  --ga-faint: #98A2B3;
+  --ga-line: rgba(15, 21, 34, 0.08);
+  --ga-line-strong: rgba(15, 21, 34, 0.14);
+  /* ground */
+  --ga-sky-50: #F4F7FB;
+  --ga-sky-100: #EBF1F8;
+  --ga-sky-200: #DFE8F2;
+  --ga-sky-300: #C9D6E5;
+  --ga-slate-400: #9FB0C3;
+  --ga-slate-600: #5D7189;
+  --ga-navy-900: #0B1220;
+  /* primary action: glossy blue */
+  --ga-blue-300: #7DB2FF;
+  --ga-blue-400: #5A97FA;
+  --ga-blue-500: #3F7EF6;
+  --ga-blue-600: #2F6FEB;
+  --ga-blue-700: #2459C9;
+  /* candy voices (core colour of each radial tile) */
+  --ga-violet: #8E6CF6;
+  --ga-violet-soft: #C9B8FF;
+  --ga-rose: #F2557F;
+  --ga-rose-soft: #FFB3C7;
+  --ga-azure: #4C74F5;
+  --ga-azure-soft: #A9BEFF;
+  --ga-sky: #3D8DF0;
+  --ga-sky-soft: #A8D2FF;
+  --ga-lime: #3BDF67;
+  --ga-lime-soft: #C4F7CF;
+  --ga-magenta: #EE4FD6;
+  --ga-magenta-soft: #FAC2F0;
+  --ga-ocean: #1677B8;
+  --ga-teal: #0E9AAE;
+  /* status */
+  --ga-ok: #22B573;
+  --ga-warn: #F2A93B;
+  --ga-bad: #EF5B6B;
+  /* semantic */
+  --ga-text: var(--ga-ink);
+  --ga-text-2: var(--ga-mute);
+  --ga-on-candy: #FFFFFF;
+  --ga-accent: var(--ga-blue-600);
+}
