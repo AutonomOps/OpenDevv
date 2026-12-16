@@ -1,28 +1,46 @@
-# OpenDevv
+# OpenDevv — Your personal AI software engineer
 
-**An AI coding harness for Chrome and Electron.** Give the agent a task, review the diff before it writes, and check the result in a live preview. Trace the change through your codebase and review the pull request in the same workspace.
+Find the code behind a bug, approve a patch and check the result in **Chrome or Electron**. OpenDevv brings the coding agent, repository graph, live preview and pull request review into one workspace. You choose the model and decide which edits reach your files.
 
-[Quick start](#quick-start) · [Connect a model](#connect-a-model) · [CLI & MCP](#cli--mcp) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
+[Quick start](#quick-start) · [Connect a model](#connect-a-model) · [CLI & MCP](#cli--mcp) · [Contributing](#contributing) · [License](#license)
 
-[![Watch the 40-second OpenDevv walkthrough. A checkout fix passes its first test, then review catches a negative cart total.](docs/tour/watch.gif)](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)
+[![Play the 40-second OpenDevv tour. Approve a sign-in fix and watch the request count drop to one.](docs/tour/watch.gif)](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)
 
-**[Download the 1080p MP4](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)** · [Interactive tour on your local server](http://127.0.0.1:3001/tour/) · [Offline player source](docs/tour/index.html)
+**[Watch the full 4K film](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)** · [Interactive player on your local server](http://127.0.0.1:3001/tour/) · [Reproduce the demo](tools/tour/README.md)
 
 `00:00` Coding harness & model setup　 `00:20` Graph & Ask Code　 `00:30` CodeHawk AI
 
-The tour uses real OpenDevv screens with sample projects and simulated model and pull request responses. After cloning, open `docs/tour/index.html` in Chrome to jump between chapters or pause on individual steps.
+For offline playback, open `docs/tour/index.html` in Chrome. Pause on any of 15 steps or select a line of the English transcript to jump there.
 
-## One bug, four views
+## One sign-in. Two profile requests.
 
-A **$5 coupon** works on a **$10 notebook**. **What happens on a $3 order?** The first check passes. Following the code reveals a case worth testing before merge.
+The header shows your name. The dashboard welcomes you back. Each calls `GET /api/me` for the same profile. **Can we load it once per sign-in and still recover if the first request fails?**
 
-| **01 · Approve the edit** | **02 · Check the result** |
+| **01 · Approve the edit** | **02 · Verify the result** |
 | --- | --- |
-| [![The harness waits for approval of a change to the cart calculation](docs/tour/frames/diff.png)](docs/tour/frames/diff.png) | [![The running cart shows a ten dollar notebook and five dollar discount](docs/tour/frames/verified.png)](docs/tour/frames/verified.png) |
-| Inspect the proposed change to `cartTotal`. Approve it or send the agent back with a correction. | Verify the rendered total and see which acceptance checks passed. |
-| **03 · Ask Code about the callers** | **04 · Review the edge case** |
-| [![A code graph connects cartTotal to applyDiscount alongside a cited answer](docs/tour/frames/ask.png)](docs/tour/frames/ask.png) | [![CodeHawk AI flags a negative total and suggests a lower bound of zero](docs/tour/frames/findings.png)](docs/tour/frames/findings.png) |
-| Follow the answer to the file that calls `applyDiscount`. See which relationships the index found. | CodeHawk AI flags the negative total. Inspect the suggested fix and add a test for a coupon larger than the order. |
+| [![An approval prompt shows the proposed edit to login.js](docs/tour/frames/diff.png)](docs/tour/frames/diff.png) | [![Preview reports one successful profile request and the same name in both views](docs/tour/frames/verified.png)](docs/tour/frames/verified.png) |
+| Read the diff. The sign-in handler now loads the profile once and passes it to both views. | Sign in again. The counter drops from **two requests to one**. Check that the header and dashboard still agree. |
+| **03 · Trace the callers** | **04 · Catch a missing test** |
+| [![Ask Code links signIn to loadProfile, renderHeader and renderDashboard in the repository graph](docs/tour/frames/ask.png)](docs/tour/frames/ask.png) | [![CodeHawk AI asks for a retry test after a 503 response from the profile endpoint](docs/tour/frames/findings.png)](docs/tour/frames/findings.png) |
+| Ask Code who uses the result. Follow the citation to `login.js` and inspect the connections. | CodeHawk AI flags a gap. Make the first request fail, sign in again and verify that a fresh request succeeds. |
+
+The [sample project](tools/tour/sign-in) runs in Preview and counts calls to an in-memory API. The edit, checks and repository graph run in OpenDevv. Model and GitHub responses are simulated so you can reproduce the example without credentials.
+
+## What happens before your model starts coding?
+
+**Give a smaller model better context. Give a larger model less preparation work.** Choose which steps run, then open a step in the execution graph to inspect the result.
+
+| **05 · Enhance the prompt** | **06 · Attach skills** |
+| --- | --- |
+| [![A short task becomes an objective and two acceptance checks](docs/tour/frames/enhance.png)](docs/tour/frames/enhance.png) | [![The skills inspector shows selected local playbooks and matching terms](docs/tour/frames/skills.png)](docs/tour/frames/skills.png) |
+| Turn “fix slow sign-in” into two checks. Count the requests and confirm both views show the right account. | See why OpenDevv picked debugging guidance. Automatic selection uses bundled instructions and skips remote downloads. |
+| **07 · Look up graph context** | **08 · Match a workflow** |
+| [![Graph lookup locates signIn, loadProfile and the two render functions](docs/tour/frames/graph.png)](docs/tour/frames/graph.png) | [![The workflow inspector shows a performance guide and why it matched](docs/tour/frames/workflow.png)](docs/tour/frames/workflow.png) |
+| Give the agent relevant files and symbols. Inspect the exact text included and see where the context budget shortened it. | Enable **Automatic workflow lookup** in Settings to include one relevant guide. A match supplies instructions only. It cannot run actions or grant permissions. |
+
+Workflow lookup starts off. Built-in guides are eligible when enabled. To add a saved workflow, review its instructions and choose **Trust in this workspace**. Trust lasts while that workspace stays open. Changed definitions need a new review.
+
+Compare models using the same task and acceptance checks. Enhancement can make an additional model request, and extra context consumes input tokens. Use reported usage and estimated prices to evaluate a run. An unpriced run has no reliable cost comparison.
 
 ## Quick start
 
@@ -51,7 +69,9 @@ Read the proposed patch and approve it. Compare the preview with the request, th
 
 ## Connect a model
 
-Choose **Connect a model** in the workspace to [see the available routes](docs/tour/frames/model.png).
+Choose **Connect a model** in the workspace. Pick a connection method, select your provider and enter a model ID.
+
+[![Connect a model shows the provider map, API key, subscription and hosted routes](docs/tour/frames/model.png)](docs/tour/frames/model.png)
 
 | Route | What to bring |
 | --- | --- |
@@ -61,6 +81,12 @@ Choose **Connect a model** in the workspace to [see the available routes](docs/t
 | Trial | An operator must [configure and fund the service](apps/trial/README.md) first |
 
 Model capabilities vary. Choose a model with tool calling for edits. Prompts, code and tool output can reach the selected provider. Check access and pricing before running a task.
+
+## Work on your own repository
+
+- **AI Coding** — Choose Plan to investigate, Ask to review proposed edits or Auto for work you are comfortable delegating. Solo handles direct tasks. Harness separates planning, generation and evaluation.
+- **Graph & Ask Code** — Index the project and ask “What calls this function?” Open a citation and verify the relationship in source. The graph distinguishes extracted and inferred connections.
+- **CodeHawk AI** — Paste a diff or load a pull request. Inspect changed files, test reach and model findings. Confirm the proposed fix with a real test before merging.
 
 ### Local access and approvals
 
@@ -100,6 +126,16 @@ node /path/to/OpenDevv/tools/opendevv-graph-mcp.mjs --repo /path/to/project
 | `pnpm verify:release` | Inventory installed packages and hash the renderer under `test-results/` |
 
 With the server running, explore the [guides](http://127.0.0.1:3001/docs), [feature catalog](http://127.0.0.1:3001/features), [graph guide](http://127.0.0.1:3001/graph) and [classic workspace](http://127.0.0.1:3001/classic). To update the walkthrough, see [rendering the tour](tools/tour/README.md).
+
+### Where the code lives
+
+| Area | Start here |
+| --- | --- |
+| Browser, desktop and local access | [Web server](apps/web) · [Electron](apps/desktop) · [Companion](apps/companion) |
+| Execution and approvals | [Harness](packages/harness) · [Workspaces](packages/workspaces) · [Native host](packages/runtime/host) |
+| Models and guidance | [Providers](packages/providers) · [Skills](packages/skills) · [Workflows](packages/extras/src/workspace) |
+| Repository intelligence | [Graph](packages/graph) · [Ask Code](packages/ask-code) · [Review](packages/extras/src/review) |
+| Interface | [Renderer](packages/renderer) · [Design system](packages/design-system) |
 
 ## Community and commercial offerings
 
