@@ -26,6 +26,11 @@ export class Workspace {
   declare base: Map<any, any>;
   declare cur: Map<any, any>;
   declare listeners: Set<any>;
+  // Opening a folder or repository afresh never revives an old overlay.
+  // Only a sandbox persists its exact bytes and revision together.
+  revision: string = crypto.randomUUID();
+  private restoring = false;
+  private writes = 0;
   /** GitHub client attached by openGitHub() for GitHub workspaces. */
   declare gh?: any;
 
@@ -45,6 +50,7 @@ export class Workspace {
     return () => this.listeners.delete(fn);
   }
   emit(change?: any) {
+    if (change?.type !== 'access-lost') this.revision = crypto.randomUUID();
     this.listeners.forEach((fn) => {
       try {
         fn(change);
@@ -62,8 +68,11 @@ export class Workspace {
   }
 
   async scan() {
-    this.paths = new Map();
+    if (this.restoring) throw new Error('A restore is in progress');
+    const revision = this.revision;
     const entries = await this.source.scan();
+    if (this.restoring || this.revision !== revision) throw new Error('Files changed while scanning. Scan again.');
+    this.paths = new Map();
     for (const e of entries) if (!skipPath(e.path)) this.paths.set(e.path, e.size || 0);
     this.emit({ type: 'scan' });
     return this.paths.size;
@@ -124,6 +133,15 @@ export class Workspace {
     }
   }
   async write(p?: any, text?: any) {
+    if (this.restoring) throw new Error('A restore is in progress');
+    this.writes++;
+    try {
+      await this.writeFile(p, text);
+    } finally {
+      this.writes--;
+    }
+  }
+  private async writeFile(p: string, text: string) {
     p = normPath(p);
     if (!p) throw new Error('Empty path');
     if (this.paths.has(p) && !this.base.has(p)) await this.original(p);
@@ -136,6 +154,15 @@ export class Workspace {
     await this.persist();
   }
   async remove(p?: any) {
+    if (this.restoring) throw new Error('A restore is in progress');
+    this.writes++;
+    try {
+      await this.removeFile(p);
+    } finally {
+      this.writes--;
+    }
+  }
+  private async removeFile(p: string) {
     p = normPath(p);
     if (!this.has(p)) throw new Error(`File not found: ${p}`);
     if (this.paths.has(p) && !this.base.has(p)) await this.original(p);
@@ -194,7 +221,17 @@ export class Workspace {
    * Roll back to a checkpoint; for live folders the disk is rewritten too. Files that changed outside OpenDevv since
    * are not overwritten: they keep the disk version and are returned in `skipped` (with the reason).
    */
-  async restore(snap?: any): Promise<{ skipped: { path: string; reason: string }[] }> {
+  async restore(snap: Map<string, string | null>, signal?: AbortSignal) {
+    if (this.restoring || this.writes) throw new Error('Wait for pending file changes before restoring');
+    signal?.throwIfAborted();
+    this.restoring = true;
+    try {
+      return await this.restoreFiles(new Map(snap), signal);
+    } finally {
+      this.restoring = false;
+    }
+  }
+  private async restoreFiles(snap: Map<string, string | null>, signal?: AbortSignal) {
     const touched = new Set([...this.cur.keys(), ...snap.keys()]);
     const skipped: { path: string; reason: string }[] = [];
     const conflicts = new Map<string, string | null>();
@@ -204,8 +241,12 @@ export class Workspace {
       if (want === now) continue;
       if (!this.live) continue;
       try {
+        // An in-flight filesystem write cannot be withdrawn. Reflect that
+        // write, but keep untouched paths as they were when Stop was pressed.
+        signal?.throwIfAborted();
         if (want === null || want === undefined) {
-          if (this.source.remove) await this.source.remove(p);
+          if (!this.source.remove) throw new Error('This workspace cannot remove files');
+          await this.source.remove(p);
         } else await this.source.save(p, want);
       } catch (e: any) {
         skipped.push({ path: p, reason: (e && e.message) || String(e) });
@@ -224,9 +265,14 @@ export class Workspace {
     await this.persist();
     return { skipped };
   }
-  /** Mark everything current as the new baseline (after a GitHub commit or a disk export). */
-  commitBaseline() {
-    for (const [p, v] of this.cur) {
+  /** Advance only the published snapshot. A writer can edit or revert a file while a remote push is pending. */
+  commitBaseline(published: ReadonlyMap<string, string | null> = this.cur) {
+    if (this.restoring) throw new Error('A restore is in progress');
+    const pending = new Map(this.cur);
+    for (const [p, v] of published) {
+      const local = this.cur.has(p) ? this.cur.get(p) : this.base.get(p) ?? null;
+      if (local === v) pending.delete(p);
+      else pending.set(p, local);
       if (v === null) {
         this.paths.delete(p);
         this.base.delete(p);
@@ -235,7 +281,7 @@ export class Workspace {
         this.base.set(p, v);
       }
     }
-    this.cur = new Map();
+    this.cur = pending;
     this.emit({ type: 'baseline' });
     return this.persist();
   }
@@ -243,6 +289,7 @@ export class Workspace {
     if (this.kind !== 'cloud') return;
     await kv.set('ws:' + this.id, {
       id: this.id,
+      revision: this.revision,
       kind: this.kind,
       name: this.name,
       meta: this.meta,
