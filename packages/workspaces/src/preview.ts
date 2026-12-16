@@ -86,6 +86,7 @@ export class PreviewHost {
   declare title: any;
   private transfer?: () => void;
   private activeTicket?: string;
+  private loadedRevision?: string;
   private ready = false;
   private disposed = false;
 
@@ -133,6 +134,7 @@ export class PreviewHost {
   }
   reset(clearFrame = true) {
     this.activeTicket = undefined;
+    this.loadedRevision = undefined;
     this.transfer = undefined;
     this.ready = false;
     this.logs = [];
@@ -143,11 +145,12 @@ export class PreviewHost {
     const frame = this.getFrame();
     if (clearFrame && frame) frame.src = 'about:blank';
   }
-  async load(html?: any, timeout?: number) {
+  async load(html?: any, timeout?: number, revision?: string) {
     const f = this.getFrame();
     if (this.disposed || !f) throw new Error('Preview is not mounted');
     this.reset(false);
     const ticket = this.activeTicket = crypto.randomUUID();
+    this.loadedRevision = revision;
     let timeoutError: string | undefined;
     const ready = new Promise<boolean>((res) => {
       const expire = () => {
@@ -183,10 +186,13 @@ export class PreviewHost {
     if (ticket !== this.activeTicket) return { ok: false, title: '', logs: [] };
     return { ok, title: this.title, logs: this.logs.slice() };
   }
-  evaluate(script?: any, timeout = 10000) {
+  evaluate(script?: any, timeout = 10000, revision?: string) {
     const f = this.getFrame();
     if (!f) return Promise.reject(new Error('Preview is not mounted'));
     if (!this.ready || !this.activeTicket) return Promise.reject(new Error('Load the preview before running a script'));
+    // A workspace edit can precede the script while its live reload is still queued.
+    if (revision !== undefined && revision !== this.loadedRevision)
+      return Promise.reject(new Error('Workspace changed since the preview loaded. Run check_preview again.'));
     const id = Math.random().toString(36).slice(2);
     return new Promise((res, rej) => {
       const t = setTimeout(() => {

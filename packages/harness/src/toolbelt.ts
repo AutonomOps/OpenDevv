@@ -227,13 +227,13 @@ export const toolbeltMethods = {
           if (revision !== ws.revision) throw new Error('Workspace changed while loading the preview. Check it again.');
           if (!built.html) return 'No HTML entry point in this workspace. Review the code by reading files instead.';
           self.emit({ type: 'preview', agent, entry: built.entry, html: built.html, driving: true });
-          const res = await self.preview.load(built.html);
+          const res = await self.preview.load(built.html, undefined, revision);
           self.checkAbort();
           if (revision !== ws.revision) throw new Error('Workspace changed while loading the preview. Check it again.');
           if (!res.ok) throw new Error((res.error || 'Preview was replaced.') + ' Check it again.');
           // The iframe can also be replaced or the files edited while the
           // snapshot is pending. Only verify a completed, current observation.
-          const snap = JSON.parse(String(await self.preview.evaluate('return window.__opendevv.snapshot()', 5000)));
+          const snap = JSON.parse(String(await self.preview.evaluate('return window.__opendevv.snapshot()', 5000, revision)));
           self.checkAbort();
           if (revision !== ws.revision) throw new Error('Workspace changed while inspecting the preview. Check it again.');
           const errors = res.logs.filter((l) => l.level === 'error').map((l) => l.text);
@@ -260,7 +260,7 @@ export const toolbeltMethods = {
           const revision = ws.revision;
           const n = self.preview.logs.length;
           self.emit({ type: 'probe', agent, script });
-          const result = await self.preview.evaluate(script, 15000);
+          const result = await self.preview.evaluate(script, 15000, revision);
           self.checkAbort();
           if (revision !== ws.revision) throw new Error('Workspace changed while running the preview script. Check it again.');
           const logs = self.preview.logs

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
+import { Engine } from '../packages/harness/src/Engine'
 import { PreviewHost } from '../packages/workspaces/src/preview'
+import { Workspace } from '../packages/workspaces/src/Workspace'
 
 function sandbox(t: TestContext) {
   t.mock.timers.enable({ apis: ['setTimeout'] })
@@ -83,4 +85,43 @@ test('an explicit load deadline covers navigation and page startup together', as
   t.mock.timers.tick(10)
   assert.match((await loading).error!, /loading the page/)
   assert.equal(frame.src, 'about:blank')
+})
+
+test('agent probes reject edits before dispatch and during evaluation, then recover on reload', async t => {
+  const { host, sent, message, complete, frame, ticket } = sandbox(t)
+  const ws = new Workspace({ kind: 'local', name: 'Page', source: {} })
+  await ws.write('index.html', '<h1>Before</h1>')
+  const engine = new Engine({ ws, preview: host, settings: { provider: 'builtin', model: 'test' }, emit() {} })
+  const tool = engine.tools('read').find(t => t.name === 'run_in_preview')
+  assert.ok(tool)
+  const probe = () => engine.runTool('evaluator', tool, { script: 'return document.body.innerText' })
+  const reload = async () => {
+    const loading = host.load(await ws.read('index.html'), undefined, ws.revision)
+    message('preview-host')
+    await complete()
+    assert.ok((await loading).ok)
+  }
+  const answer = (result: string) => {
+    const { id } = sent.at(-1) as { id: string }
+    host._onMsg({ origin: 'null', source: frame.contentWindow,
+      data: { __opendevv: 1, ticket: ticket(), kind: 'eval', id, ok: true, result } })
+  }
+
+  await reload()
+  await ws.write('index.html', '<h1>Changed</h1>')
+  const stale = probe()
+  t.mock.timers.tick(15_000)
+  await assert.rejects(stale, /check_preview/)
+  assert.equal(sent.length, 1, 'Only the original HTML should have reached the stale frame')
+
+  await reload()
+  const pending = probe()
+  await ws.write('index.html', '<h1>After</h1>')
+  answer('Changed')
+  await assert.rejects(pending, /Workspace changed while running/)
+
+  await reload()
+  const current = probe()
+  answer('After')
+  assert.deepEqual(JSON.parse(await current), { result: 'After', console: [] })
 })

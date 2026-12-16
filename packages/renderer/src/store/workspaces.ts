@@ -91,6 +91,7 @@ export const workspacesMethods = {
     if (!this.ws || this.disposed) return;
     clearTimeout(this._pvT);
     const ws = this.ws;
+    const revision = ws.revision;
     const request = this.previewRequest = Symbol();
     const stale = () => this.disposed || request !== this.previewRequest || this.ws !== ws;
     try {
@@ -103,7 +104,7 @@ export const workspacesMethods = {
       if (!built.html) this.previewHost?.reset();
       if (built.html && this.frameRef.current) {
         this.changed();
-        const result = await this.previewHost.load(built.html);
+        const result = await this.previewHost.load(built.html, undefined, revision);
         // A newer preview owns its own UI. A timeout on this one should
         // surface the failed stage instead of leaving a blank frame.
         if (stale() || !result.error) return;
