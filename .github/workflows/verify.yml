@@ -1,0 +1,82 @@
+name: Verify
+
+"on":
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: ${{ matrix.suite }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: Chrome and release checks
+            runner: ubuntu-24.04
+            node: 22
+          - suite: Electron smoke and packaging
+            runner: macos-15
+            node: 24
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      # Read the exact pnpm version from the root packageManager field.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check types, build and run tests with PostgreSQL
+        if: runner.os == 'Linux'
+        run: |
+          # Require the tools up front so database tests cannot silently skip.
+          test "$(id -u)" -ne 0
+          pg_bin=$(pg_config --bindir)
+          for tool in initdb postgres pg_ctl; do
+            test -x "$pg_bin/$tool"
+          done
+          OPENDEVV_TEST_PG_BIN="$pg_bin" pnpm check
+      - name: Verify the release inventory and renderer
+        if: runner.os == 'Linux'
+        run: pnpm verify:release
+      - name: Exercise the workspace and tour in Chrome
+        if: runner.os == 'Linux'
+        run: |
+          google-chrome --version
+          # Own the server PID directly and keep pairing codes out of the log.
+          OPENDEVV_BROWSER_ONLY=1 node --import tsx apps/web/server.ts &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --head --retry 20 --retry-connrefused \
+            --retry-delay 1 --max-time 5 http://127.0.0.1:3001/
+          kill -0 "$server"
+          pnpm test:web
+
+      - name: Build the unpacked macOS app
+        if: runner.os == 'macOS'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: pnpm package:desktop
+      - name: Launch Electron from source
+        if: runner.os == 'macOS'
+        run: pnpm test:desktop
+      - name: Launch the packaged Apple silicon app
+        if: runner.os == 'macOS'
+        run: node apps/desktop/smoke.mjs apps/desktop/dist/mac-arm64/OpenDevv.app/Contents/MacOS/OpenDevv

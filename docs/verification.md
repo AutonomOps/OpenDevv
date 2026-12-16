@@ -1,0 +1,39 @@
+# Verify a change
+
+The [Verify workflow](../.github/workflows/verify.yml) runs on pull requests, pushes to `main` and manual dispatch. Each job starts with a fresh checkout and `pnpm install --frozen-lockfile`. Use the pnpm version in [package.json](../package.json) to reproduce a run.
+
+| Job | Environment | What it verifies |
+| --- | --- | --- |
+| Chrome and release checks | Ubuntu 24.04, Node 22 | Type checks, build, unit and integration tests, CLI tools, release inventory and browser workflows |
+| Electron smoke and packaging | macOS 15, Apple silicon, Node 24 | The source app and unpacked desktop bundle both launch and pass the same workspace checks |
+
+## Browser and release checks
+
+Use an unprivileged account with the PostgreSQL server tools installed. The trial tests start a disposable cluster on a private Unix socket. CI checks for `initdb`, `postgres` and `pg_ctl` before running the suite so a missing installation fails the job.
+
+```sh
+pnpm install --frozen-lockfile
+OPENDEVV_TEST_PG_BIN="$(pg_config --bindir)" pnpm check
+pnpm verify:release
+```
+
+Inspect `test-results/renderer.json` for the renderer files, hashes and routes. The installed dependency inventory is in `test-results/sbom.cdx.json`. The release check compares the bundled license and third-party notices with their repository copies.
+
+Use Google Chrome for the tour's [H.264 playback checks](https://playwright.dev/docs/browsers#media-codecs). With the built app running at `http://127.0.0.1:3001`, run `pnpm test:web` from another terminal. Reuse an existing server. On a fresh checkout, start one with `OPENDEVV_BROWSER_ONLY=1 pnpm start` after `pnpm check` to match CI. This disables the local companion on the web server. The suite covers the workspace, online and offline tour, agent flow, diagnostics, routes, gallery and games.
+
+## Desktop checks
+
+On Apple silicon, run these commands from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+CSC_IDENTITY_AUTO_DISCOVERY=false pnpm package:desktop
+pnpm test:desktop
+node apps/desktop/smoke.mjs apps/desktop/dist/mac-arm64/OpenDevv.app/Contents/MacOS/OpenDevv
+```
+
+Both launches use disposable profiles. The smoke test checks renderer isolation, folder access, conflicting file changes, grant invalidation on reload, preview and worker behavior. It logs the time to display the home screen.
+
+## What still requires a release check
+
+The workflow requests read-only repository contents, keeps checkout credentials out of Git configuration and [pins actions to full commit hashes](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions). It uses no provider keys or signing certificates. Reports and bundles stay on the runner. Test live provider connections, Windows and Linux desktop builds, signed installers and macOS notarization separately before distributing a release.
