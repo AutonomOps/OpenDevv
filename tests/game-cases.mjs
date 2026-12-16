@@ -141,4 +141,21 @@ export const games = [
       await stat('Score', 3)
     },
   },
+  {
+    id: 'fruit-fusion', label: 'Fruit Fusion',
+    async play({ page }) {
+      // A single fruit has no score. Watch the bottom of the glass jar become opaque
+      // beneath the drop guide as the fruit falls, independently of the effects canvas.
+      const floor = occupied => page.waitForFunction(hit => {
+        const canvas = [...document.querySelectorAll('[data-bb-host] canvas')]
+          .find(el => getComputedStyle(el).pointerEvents !== 'none')
+        const ctx = canvas.getContext('2d')
+        const pixel = ctx.getImageData(canvas.width * 0.51, canvas.height * 0.9, 1, 1).data
+        return hit ? pixel[3] === 255 : pixel[3] > 0 && pixel[3] < 100
+      }, occupied)
+      await floor(false)
+      await page.keyboard.press('ArrowDown')
+      await floor(true)
+    },
+  },
 ]
