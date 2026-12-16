@@ -23,11 +23,20 @@
     "build": "node tools/build.mjs",
     "electron": "pnpm build && pnpm desktop",
     "desktop": "pnpm --filter @opendevv/desktop start",
+    "package:desktop": "pnpm build && pnpm --filter @opendevv/desktop dist:dir",
+    "graph": "node tools/opendevv-graph-mcp.mjs",
+    "review": "node tools/codehawk-ci.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json && pnpm --filter @opendevv/trial typecheck && pnpm --filter @opendevv/desktop typecheck",
     "test": "node --import tsx --test tests/*.test.* && pnpm -r --if-present test",
-    "test:web": "node tests/web.mjs",
-    "test:desktop": "node apps/desktop/smoke.mjs",
-    "check": "pnpm typecheck && pnpm build && pnpm test"
+    "test:web": "node tests/web.mjs && pnpm test:agent && pnpm test:diagnostics && pnpm test:routes && pnpm test:gallery && pnpm test:games",
+    "test:agent": "node tests/agent-flow.mjs",
+    "test:diagnostics": "node tests/browser-diagnostics.mjs",
+    "test:routes": "node tests/routes.mjs",
+    "test:gallery": "node tests/gallery.mjs",
+    "test:games": "node tests/games.mjs",
+    "test:desktop": "pnpm --filter @opendevv/desktop exec install-electron && node apps/desktop/smoke.mjs",
+    "test:tools": "node --test tests/tools.mjs",
+    "check": "pnpm typecheck && pnpm build && pnpm test && pnpm test:tools"
   },
   "dependencies": {
     "@fontsource-variable/doto": "^5.1.0",
