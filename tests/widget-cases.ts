@@ -111,4 +111,5 @@ export const cases: WidgetCase[] = [
   ['agent.lessons', 'callout', 'explains how to earn a preference on first use', d => assert.match(d.items[0].t, /two useful answers/)],
   ['agent.memory', 'stats', 'starts with no questions or feedback', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['0', '0', '0', '0'])],
   ['agent.questions', 'checklist', 'suggests a question about a real handler and service', d => assert.ok(d.items.some((x: { text: string }) => x.text.includes('createOrderHandler call createOrder')))],
+  ['agent.routes', 'table', 'links payment submission to the storefront form', d => assert.deepEqual(d.rows.find((r: string[]) => r[0] === 'POST /payments/charge'), ['POST /payments/charge', 'chargeHandler', 'PaymentForm.tsx'])],
 ]
