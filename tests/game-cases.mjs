@@ -158,4 +158,21 @@ export const games = [
       await floor(true)
     },
   },
+  {
+    id: 'fruit-slash', label: 'Fruit Slash',
+    async play({ page, board, stat }) {
+      const { x, y, width, height } = await board.boundingBox()
+      const line = y + height * 0.65
+      await page.mouse.move(x + 5, line)
+      await page.mouse.down()
+      try {
+        for (let i = 0; i < 10; i++) {
+          await page.mouse.move(x + (i % 2 ? 5 : width - 5), line, { steps: 6 })
+        }
+      } finally {
+        await page.mouse.up()
+      }
+      await stat('Score', 1, 'atLeast')
+    },
+  },
 ]
