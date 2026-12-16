@@ -136,8 +136,13 @@ try {
   await page.locator('[data-gnode$=":build"]').last().evaluate(centerNode)
   await shot('diff', approve)
   await approve.click()
-  await page.getByText(/^(Create|Change) RECEIPT\.md$/).waitFor()
-  await button('Reject').click()
+  // Receipt approval follows a preview check and evaluation. Keep it
+  // separate from the filmed edit, even when the transcript is scrolling.
+  await page.getByText(/^(Create|Change) RECEIPT\.md$/).waitFor({ timeout: 45_000 })
+  await verifyEdit(page, true)
+  const reject = button('Reject')
+  await reject.waitFor()
+  await reject.press('Enter')
   await page.waitForFunction(() => !window.__opendevv.running)
   await verifyEdit(page, true)
   await pause(1000)

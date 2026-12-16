@@ -179,7 +179,9 @@ async function exercise(browser, strategy) {
     await page.getByPlaceholder('Describe a task').fill(prompt)
     await page.getByTitle('Send (Enter)').click()
 
-    await button('Approve').waitFor()
+    // Planning, contract negotiation and generation involve several turns.
+    // Give the whole sequence its own deadline, separate from a single click.
+    await button('Approve').waitFor({ timeout: 45_000 })
     if (strategy === 'Harness') {
       await page.locator('[data-preparation="workflow"]').click()
       const inspector = page.locator('[data-preparation-inspector="workflow"]')
@@ -196,7 +198,8 @@ async function exercise(browser, strategy) {
 
     if (strategy === 'Harness') {
       // The generated receipt needs separate permission even after the edit was approved.
-      await page.getByText(/^(Create|Change) RECEIPT\.md$/).waitFor()
+      // Preview, the DOM check and evaluation all precede this second prompt.
+      await page.getByText(/^(Create|Change) RECEIPT\.md$/).waitFor({ timeout: 45_000 })
       assert.deepEqual(await snapshot(), edited, 'Receipt was written without approval')
       await button('Reject').click()
     }
