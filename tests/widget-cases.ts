@@ -26,4 +26,5 @@ export const cases: WidgetCase[] = [
   ['trace.callees-tree', 'tree', 'expands findOrder into query', d => assert.deepEqual(d.children[0], { label: 'findOrder', children: ['query'] })],
   ['trace.path-confidence', 'gauge', 'reports full confidence for the two extracted edges', d => assert.deepEqual([d.value, d.display, d.label], [100, '100%', '2 hops · weakest hop'])],
   ['trace.neighbour-tags', 'donut', 'separates extracted links from inferred links', d => assert.deepEqual(d.items, [{ label: 'EXTRACTED', value: 6 }, { label: 'INFERRED', value: 2 }])],
+  ['trace.entry-points', 'table', 'recognizes the six step order creation flow', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'createOrderHandler' && r[2] === '6 steps'))],
 ]
