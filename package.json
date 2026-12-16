@@ -23,7 +23,7 @@
     "build": "node tools/build.mjs",
     "electron": "pnpm build && pnpm desktop",
     "desktop": "pnpm --filter @opendevv/desktop start",
-    "typecheck": "tsc -p tsconfig.json && pnpm --filter @opendevv/trial typecheck && pnpm --filter @opendevv/desktop typecheck",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json && pnpm --filter @opendevv/trial typecheck && pnpm --filter @opendevv/desktop typecheck",
     "test": "node --import tsx --test tests/*.test.* && pnpm -r --if-present test",
     "test:web": "node tests/web.mjs",
     "test:desktop": "node apps/desktop/smoke.mjs",
