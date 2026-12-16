@@ -15,6 +15,7 @@ function symbol(facts: FileFacts, name: string) {
 // Markup, documentation and configuration are searchable files without language-specific symbols.
 const examples: Example[] = [
   ['js', 'js', 'assigns the first call in a concise arrow to its function', 'const read = () => load()', f => assert.deepEqual(symbol(f, 'read').calls, [{ name: 'load', recv: '', line: 1 }])],
+  ['jsx', 'js', 'keeps siblings after a closing element while masking comments', 'export function App() { return <div><span></span>{/* <Fake /> */}<Card /></div> }', f => assert.deepEqual(symbol(f, 'App').renders, ['Card'])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
