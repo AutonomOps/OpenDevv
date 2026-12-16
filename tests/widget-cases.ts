@@ -47,4 +47,5 @@ export const cases: WidgetCase[] = [
   ['quality.size-vs-callers', 'scatter', 'highlights the service with five importers', d => assert.deepEqual(d.points[0], { x: 38, y: 5, label: 'orders.ts', highlight: true })],
   ['quality.largest-files', 'ranking', 'disambiguates the payment service from its API namesake', d => assert.deepEqual(d.items[0], { label: 'payments.ts', note: 'src/services/payments.ts', score: 41 })],
   ['quality.fan-matrix', 'matrix', 'places query on the high fan-in axis', d => assert.deepEqual(d.items[0], { label: 'query', x: 0, y: 0.95 })],
+  ['quality.unused-exports', 'table', 'locates the webhook registration in its API file', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'POST /webhooks/stripe' && r[1] === 'src/api/payments.ts:26'))],
 ]
