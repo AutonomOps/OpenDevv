@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>Flow IQ · OpenDevv Extras</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+
+  <link rel="stylesheet" href="tokens/colors.css">
+  <link rel="stylesheet" href="tokens/typography.css">
+  <link rel="stylesheet" href="tokens/spacing.css">
+  <link rel="stylesheet" href="tokens/elevation.css">
+  <link rel="stylesheet" href="tokens/motion.css">
+  <link rel="stylesheet" href="tokens/opendevv-theme.css">
+  <script>(function(){try{var d=document.documentElement;d.setAttribute('data-design','opendevv');var s=JSON.parse(localStorage.getItem('opendevv-v0.settings')||'{}');var p=s.themePref||'light';d.setAttribute('data-theme',p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <script src="assets/3d/explainer-gl.js"></script>
+  <script src="assets/3d/opendevv-gl-motion.js"></script>
+  <script src="assets/3d/opendevv-gl-robots.js"></script>
+  <script src="assets/3d/opendevv-gl-utility.js"></script>
+  <script src="dist/mascot.js"></script>
+  <script src="dist/extras.js"></script>
+  <style>
+    html,body{margin:0;min-height:100%;background:var(--e-page);color:var(--e-text);font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} button,input,textarea,select{font:inherit;color:inherit}
+    a{color:var(--e-accent)} a:hover{color:var(--e-blue-ink)}
+    ::selection{background:var(--selection)}
+    textarea:focus,input:focus,select:focus{outline:none}
+    button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(120,160,255,.5)}
+    .x-ribbon::-webkit-scrollbar,.x-strip::-webkit-scrollbar{display:none}
+    @keyframes x-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes x-blink{0%,100%{opacity:1}50%{opacity:.2}}
+    @keyframes x-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+    @keyframes x-sheen{0%{transform:translateX(-120%)}100%{transform:translateX(260%)}}
+    @media (prefers-reduced-motion: reduce){*{animation-duration:0s!important;transition-duration:0s!important}}
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A2A9E"></stop><stop offset="1" stop-color="#2E6BFF"></stop></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#g)"></rect><text x="50" y="61" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="30" font-weight="700" fill="#FFFFFF">FI</text></svg></template>
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}"><div style="min-height:60vh;display:grid;place-items:center;color:var(--e-text-3);font-size:13px">Loading Flow IQ…</div></sc-if>
+<sc-if value="{{ loadError }}"><div style="min-height:60vh;display:grid;place-items:center;color:var(--e-red-ink);font-size:13px">{{ loadError }}</div></sc-if>
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="Flow IQ" style="max-width:1440px;margin:0 auto;padding:14px 16px 48px;display:flex;flex-direction:column;gap:14px">
+
+  <header style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 4px">
+    <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px">
+      <sc-if value="{{ standalone }}"><div style="display:flex;gap:8px;font-size:12px;color:var(--e-text-3)"><a href="OpenDevv.dc.html" style="color:var(--e-text-2);text-decoration:none;font-weight:600">OpenDevv</a><span>/</span><span>Extras</span></div></sc-if>
+      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1 style="margin:0;font-size:26px;font-weight:650;letter-spacing:-.03em">{{ title }}</h1><span style="font-size:13.5px;color:var(--e-text-3)">{{ blurb }}</span></div>
+    </div>
+    <sc-if value="{{ hasFlash }}"><span style="font-size:12.5px;font-weight:600;color:var(--e-green-ink);animation:x-rise .2s both">{{ flash }}</span></sc-if>
+    <span style="display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;background:var(--e-card);border:1px solid var(--e-line);font-size:12px;color:var(--e-text-2)"><span style="width:7px;height:7px;border-radius:50%;background:{{ connDot }}"></span>{{ connLabel }}</span>
+  </header>
+
+  <div style="display:flex;align-items:stretch">
+    <div style="position:relative;width:132px;flex:none;display:grid;place-items:center">
+      <div style="position:absolute;inset:22px 16px;border-radius:50%;background:radial-gradient(closest-side, rgba(59,120,255,.32), transparent);filter:blur(8px)"></div>
+      <div style="position:relative;width:120px;height:120px;animation:x-float 5s ease-in-out infinite"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ robot }}" play="{{ true }}" fps="{{ 60 }}" hint-size="120px,120px" style="width:120px;height:120px;display:block"></x-import></div>
+    </div>
+    <section aria-label="Design surfaces" style="position:relative;flex:1;min-width:0;border-radius:26px;overflow:hidden;background:linear-gradient(118deg,#0A2A9E 0%,#1745E0 50%,#2E6BFF 100%);box-shadow:0 26px 60px -28px rgba(23,69,224,.75), inset 0 1px 0 rgba(255,255,255,.22);display:flex;flex-wrap:wrap;align-items:stretch;min-height:160px">
+      <div style="position:absolute;inset:0;background-image:radial-gradient(circle, rgba(255,255,255,.12) 1px, transparent 1.3px);background-size:16px 16px;opacity:.45;pointer-events:none"></div>
+      <div style="position:absolute;top:0;bottom:0;left:0;width:36%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);animation:x-sheen 8s ease-in-out infinite;pointer-events:none"></div>
+      <div style="position:relative;flex:0 0 250px;padding:18px 18px 18px 22px;display:flex;flex-direction:column;justify-content:center;gap:5px;border-right:1px solid rgba(255,255,255,.18);color:#fff">
+        <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#BFD3FF">Design surface</span>
+        <span style="font-size:20px;font-weight:650;letter-spacing:-.02em;line-height:1.15">{{ typeLabel }}</span>
+        <span style="font-size:12.5px;line-height:1.45;color:#D6E2FF;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">{{ typeBlurb }}</span>
+        <span style="font-size:11px;color:#A9C2FF;margin-top:2px">{{ typeCount }} · scroll the band</span>
+      </div>
+      <div style="position:relative;flex:1 1 320px;min-width:0;display:flex;align-items:center">
+        <button onClick="{{ onPrev }}" aria-label="Scroll left" style="position:absolute;left:8px;z-index:3;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(8,24,90,.55);backdrop-filter:blur(6px);color:#fff;cursor:pointer;display:grid;place-items:center;transition:transform .15s" style-hover="transform:scale(1.08)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button>
+        <div ref="{{ ribbonRef }}" class="x-ribbon" style="flex:1;min-width:0;display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:52px;scroll-behavior:smooth;padding:16px 52px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 40px,#000 calc(100% - 40px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 40px,#000 calc(100% - 40px),transparent 100%)">
+          <sc-for list="{{ types }}" as="it" hint-placeholder-count="6">
+            <button onClick="{{ it.onClick }}" data-key="{{ it.key }}" aria-pressed="{{ it.on }}" style="scroll-snap-align:start;flex:none;width:196px;height:126px;border-radius:18px;border:1px solid {{ it.cardBorder }};background:{{ it.cardBg }};color:{{ it.cardFg }};box-shadow:{{ it.cardShadow }};cursor:pointer;text-align:left;padding:11px 13px;display:flex;flex-direction:column;gap:6px;transition:transform .2s var(--ease-glide),background .2s,box-shadow .2s" style-hover="transform:translateY(-4px) scale(1.02)">
+              <span style="display:flex;align-items:center;gap:8px"><span style="width:32px;height:32px;border-radius:10px;background:{{ it.iconBg }};color:{{ it.iconFg }};display:grid;place-items:center;flex:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ it.icon }}"></path></svg></span><sc-if value="{{ it.hasDoc }}"><span title="Has a saved result" style="width:6px;height:6px;border-radius:50%;background:#5FD38D"></span></sc-if><span style="margin-left:auto;font-family:var(--font-mono);font-size:11px;opacity:.7">{{ it.num }}</span></span>
+              <span style="font-size:13.5px;font-weight:650;line-height:1.2">{{ it.label }}</span>
+              <span style="font-size:11px;line-height:1.35;color:{{ it.hintFg }};display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ it.hint }}</span>
+            </button>
+          </sc-for>
+        </div>
+        <button onClick="{{ onNext }}" aria-label="Scroll right" style="position:absolute;right:8px;z-index:3;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(8,24,90,.55);backdrop-filter:blur(6px);color:#fff;cursor:pointer;display:grid;place-items:center;transition:transform .15s" style-hover="transform:scale(1.08)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg></button>
+      </div>
+    </section>
+  </div>
+
+  <sc-if value="{{ notConnected }}"><section style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-radius:18px;border:1px solid var(--e-amber);background:var(--e-card);padding:14px 16px;animation:x-rise .3s both"><span style="flex:1;min-width:220px;font-size:13.5px;color:var(--e-text-2)">Connect a model to draw. Extras use the same connection as AI Coding. Templates, .sql import, the table editor and every generated file work without one.</span><button onClick="{{ onTestMode }}" style="height:36px;padding:0 14px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Check trial access</button><a href="OpenDevv.dc.html" target="_top" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);color:var(--e-text);text-decoration:none;font-size:12.5px;font-weight:600;display:flex;align-items:center">Add an API key</a></section></sc-if>
+  <sc-if value="{{ hasError }}"><div role="alert" style="border-radius:14px;background:var(--e-red-soft);color:var(--e-red-ink);padding:10px 14px;font-size:13px;line-height:1.5;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px">{{ error }}</span><sc-if value="{{ canFix }}"><button onClick="{{ onFix }}" style="height:32px;padding:0 13px;border-radius:999px;border:0;background:var(--e-red);color:#fff;cursor:pointer;font-size:12.5px;font-weight:650">Fix with AI</button></sc-if></div></sc-if>
+
+  <section style="position:relative;border-radius:24px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);overflow:hidden">
+    <div style="position:relative;height:clamp(480px, 64vh, 760px);background:var(--e-card-2);background-image:radial-gradient(circle, var(--e-line-2) 1px, transparent 1.3px);background-size:18px 18px">
+      <sc-if value="{{ hasCanvas }}"><x-import component-from-global-scope="OpenDevvMermaid" code="{{ canvasCode }}" live="{{ canvasLive }}" on-rendered="{{ onRendered }}" pad-bottom="{{ 150 }}" min-height="{{ 480 }}" hint-size="100%,100%" style="position:absolute;inset:0"></x-import></sc-if>
+      <div style="position:absolute;top:12px;left:12px;z-index:3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 210px)">
+        <div style="display:flex;align-items:center;gap:9px;height:34px;padding:0 13px;border-radius:12px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);min-width:0">
+          <sc-if value="{{ busy }}"><span style="width:7px;height:7px;border-radius:50%;background:var(--e-accent);animation:x-blink 1s infinite;flex:none"></span></sc-if>
+          <span style="font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px">{{ canvasTitle }}</span>
+          <span style="font-size:11.5px;color:var(--e-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px">{{ canvasMeta }}</span>
+        </div>
+        <sc-if value="{{ canExport }}"><div style="position:relative">
+          <button onClick="{{ onToggleExport }}" aria-expanded="{{ exportOpen }}" style="height:34px;padding:0 12px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);box-shadow:var(--shadow-card);cursor:pointer;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Export</button>
+          <sc-if value="{{ exportOpen }}"><div style="position:absolute;top:40px;left:0;z-index:30;width:220px;border-radius:14px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);padding:6px;display:flex;flex-direction:column;animation:x-rise .15s both">
+            <button onClick="{{ onExportSvg }}" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">SVG image</button>
+            <button onClick="{{ onExportPng }}" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">PNG image (2×)</button>
+            <button onClick="{{ onExportMd }}" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">Markdown with source</button>
+            <button onClick="{{ onCopySource }}" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">Copy Mermaid source</button>
+            <sc-if value="{{ canCompareDDL }}"><button onClick="{{ onCompareDDL }}" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">Compare DDL with the previous version</button></sc-if>
+          </div></sc-if>
+        </div></sc-if>
+      </div>
+      <sc-if value="{{ canvasEmpty }}"><div style="position:absolute;inset:0;display:grid;place-items:center;padding:24px 24px 150px;pointer-events:none"><div style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;max-width:420px"><div style="width:112px;height:112px"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ robot }}" state="idle" hint-size="112px,112px" style="width:112px;height:112px;display:block"></x-import></div><div style="font-size:17px;font-weight:650;letter-spacing:-.01em">Your {{ typeLabel }} appears here</div><div style="font-size:13px;line-height:1.55;color:var(--e-text-3)">Describe it below, pick an example, or attach code. It draws while the answer streams, and every result is saved as a version.</div></div></div></sc-if>
+      <sc-if value="{{ canvasWaiting }}"><div style="position:absolute;inset:0;display:grid;place-items:center;padding-bottom:140px;pointer-events:none"><div style="display:flex;flex-direction:column;align-items:center;gap:10px"><div style="width:110px;height:110px"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ robot }}" play="{{ true }}" hint-size="110px,110px" style="width:110px;height:110px;display:block"></x-import></div><span style="font-size:13px;color:var(--e-text-3)">{{ status }}</span></div></div></sc-if>
+
+      <div style="position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(900px, calc(100% - 28px));z-index:5;display:flex;flex-direction:column;gap:8px">
+        <sc-if value="{{ hasExamples }}"><div class="x-strip" style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center;padding:0 4px"><span style="font-size:11px;color:var(--e-text-3);flex:none;font-weight:600">Try</span><sc-for list="{{ examples }}" as="ex"><button onClick="{{ ex.onClick }}" style="flex:none;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);box-shadow:var(--shadow-card);color:var(--e-text-2);cursor:pointer;font-size:12px" style-hover="border-color:var(--e-accent);color:var(--e-text)">{{ ex.label }}</button></sc-for></div></sc-if>
+        <div style="position:relative;border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:0 24px 50px -24px rgba(16,24,40,.45);padding:10px 10px 10px 14px;display:flex;flex-direction:column;gap:8px">
+          <textarea value="{{ prompt }}" onInput="{{ onPrompt }}" onKeyDown="{{ onPromptKey }}" placeholder="{{ placeholder }}" rows="2" aria-label="Describe the diagram" style="width:100%;resize:none;border:0;background:transparent;color:var(--e-text);font-size:14px;line-height:1.5;padding:2px 0;min-height:44px"></textarea>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <sc-if value="{{ showModes }}"><div role="group" aria-label="Mode" style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--e-chip)"><button onClick="{{ onModeNew }}" style="height:28px;padding:0 11px;border-radius:999px;border:0;background:{{ modeNewBg }};color:{{ modeNewFg }};cursor:pointer;font-size:12px;font-weight:600">New</button><button onClick="{{ onModeRefine }}" style="height:28px;padding:0 11px;border-radius:999px;border:0;background:{{ modeRefineBg }};color:{{ modeRefineFg }};cursor:pointer;font-size:12px;font-weight:600">Refine current</button></div></sc-if>
+            <button onClick="{{ onToggleCode }}" aria-pressed="{{ useCode }}" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:{{ codeBg }};color:{{ codeFg }};cursor:pointer;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4"></path></svg>{{ filesLabel }}</button>
+            <sc-if value="{{ useCode }}"><button onClick="{{ onToggleFiles }}" style="height:34px;padding:0 12px;border-radius:999px;border:1px dashed var(--e-line-2);background:transparent;color:var(--e-text-2);cursor:pointer;font-size:12px">Choose files</button></sc-if>
+            <sc-if value="{{ busy }}"><span style="font-size:12px;color:var(--e-accent);display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:50%;background:var(--e-accent);animation:x-blink 1s infinite"></span>{{ status }}</span></sc-if>
+            <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+              <span style="font-size:11px;color:var(--e-text-4)">⌘/Ctrl + Enter</span>
+              <sc-if value="{{ busy }}"><button onClick="{{ onStop }}" style="height:40px;padding:0 16px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:13px;font-weight:650;display:flex;align-items:center;gap:8px"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg>Stop</button></sc-if>
+              <sc-if value="{{ idle }}"><button onClick="{{ onRun }}" style="height:40px;padding:0 18px;border-radius:999px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#fff;cursor:pointer;font-size:13.5px;font-weight:650;display:flex;align-items:center;gap:8px;box-shadow:0 12px 24px -12px rgba(23,69,224,.9);transition:transform .15s" style-hover="transform:translateY(-1px)" style-active="transform:scale(.97)">{{ runLabel }}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></sc-if>
+            </div>
+          </div>
+          <sc-if value="{{ filesOpen }}"><div style="position:absolute;left:10px;bottom:calc(100% + 8px);width:min(460px,calc(100% - 20px));z-index:20;border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);padding:14px;animation:x-rise .2s both"><dc-import name="ExtrasFilePicker" p="{{ picker }}" max-height="300px" hint-size="100%,340px"></dc-import><div style="display:flex;justify-content:flex-end;margin-top:10px"><button onClick="{{ onToggleFiles }}" style="height:32px;padding:0 14px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Done</button></div></div></sc-if>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <sc-if value="{{ isSchema }}">
+    <section style="border-radius:24px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:16px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px">
+          <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-size:17px;font-weight:650;letter-spacing:-.01em">{{ schemaName }}</span><span style="font-size:12px;color:var(--e-text-3)">{{ schemaStats }}</span></div>
+          <span style="font-size:12px;color:var(--e-text-3)">Source: {{ schemaSourceLabel }}</span>
+        </div>
+        <div style="position:relative"><button onClick="{{ onToggleTemplates }}" aria-expanded="{{ templatesOpen }}" style="height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Templates</button>
+          <sc-if value="{{ templatesOpen }}"><div style="position:absolute;right:0;top:42px;z-index:30;width:min(560px, 86vw);border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;animation:x-rise .15s both"><sc-for list="{{ templates }}" as="tp"><button onClick="{{ tp.onClick }}" style="text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;display:flex;flex-direction:column;gap:3px" style-hover="border-color:var(--e-accent);background:var(--e-blue-soft)"><span style="font-size:13px;font-weight:650">{{ tp.label }}</span><span style="font-size:11.5px;line-height:1.4;color:var(--e-text-3)">{{ tp.blurb }}</span></button></sc-for></div></sc-if>
+        </div>
+        <button onClick="{{ onPickSql }}" style="height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Import .sql</button><input ref="{{ sqlInputRef }}" type="file" accept=".sql,.txt,.ddl" onChange="{{ onSqlFile }}" style="display:none">
+        <button onClick="{{ onImportProject }}" style="height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">From project code</button>
+        <button onClick="{{ onAddTable }}" style="height:36px;padding:0 13px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">+ Table</button>
+        <button onClick="{{ onShowLint }}" title="Design review" style="height:36px;padding:0 13px 0 6px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;display:flex;align-items:center;gap:8px"><span style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--e-card-2);color:{{ lintColor }};font-size:11.5px;font-weight:700;font-family:var(--font-mono)">{{ lintGrade }}</span><span style="font-size:12.5px;font-weight:600;color:{{ lintColor }}">{{ lintScore }}/100</span><span style="font-size:12px;color:var(--e-text-3)">{{ lintCount }}</span></button>
+      </div>
+      <sc-if value="{{ hasSchemaNotes }}"><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ schemaNotes }}" as="n"><span style="font-size:12px;line-height:1.45;padding:6px 10px;border-radius:10px;background:var(--e-blue-soft);color:var(--e-blue-ink)">{{ n.text }}</span></sc-for></div></sc-if>
+      <sc-if value="{{ hasImportNotes }}"><div style="display:flex;flex-direction:column;gap:3px;padding:8px 12px;border-radius:12px;background:var(--e-amber-soft);color:var(--e-amber-ink);font-size:12px"><sc-for list="{{ importNotes }}" as="n"><span>{{ n.text }}</span></sc-for></div></sc-if>
+
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <sc-for list="{{ tableChips }}" as="tc" hint-placeholder-count="6"><button onClick="{{ tc.onClick }}" aria-pressed="{{ tc.on }}" style="height:32px;padding:0 11px;border-radius:999px;border:1px solid {{ tc.border }};background:{{ tc.bg }};color:{{ tc.fg }};cursor:pointer;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;transition:background .15s"><span style="width:6px;height:6px;border-radius:50%;background:{{ tc.dot }}"></span><span style="font-family:var(--font-mono)">{{ tc.name }}</span><span style="font-size:11px;opacity:.6">{{ tc.cols }}</span></button></sc-for>
+      </div>
+
+      <sc-if value="{{ hasTable }}">
+        <div style="border-radius:18px;border:1px solid var(--e-line);overflow:hidden">
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--e-card-2);border-bottom:1px solid var(--e-line);flex-wrap:wrap">
+            <span style="font-size:11px;color:var(--e-text-3);font-family:var(--font-mono);letter-spacing:.06em;text-transform:uppercase">Table</span>
+            <input value="{{ tName }}" onInput="{{ onTName }}" aria-label="Table name" spellcheck="false" style="height:32px;min-width:180px;padding:0 10px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card);font-family:var(--font-mono);font-size:13px;font-weight:600">
+            <div style="margin-left:auto;display:flex;gap:6px"><button onClick="{{ onAddColumn }}" style="height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">+ Column</button><button onClick="{{ onDeleteTable }}" style="height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--e-red-soft);background:var(--e-card);color:var(--e-red-ink);cursor:pointer;font-size:12px;font-weight:600">Delete table</button></div>
+          </div>
+          <div style="overflow-x:auto">
+            <div style="min-width:1000px">
+              <div style="display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(150px,1.1fr) 150px minmax(100px,.8fr) minmax(170px,1.3fr) 118px 96px;gap:8px;padding:8px 12px;font-size:10.5px;font-family:var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--e-text-3);border-bottom:1px solid var(--e-line)"><span>Column</span><span>Type</span><span>Keys</span><span>Default</span><span>References</span><span>On delete</span><span></span></div>
+              <datalist id="fiq-types"><sc-for list="{{ typeOptions }}" as="o"><option value="{{ o.key }}"></option></sc-for></datalist>
+              <sc-for list="{{ colRows }}" as="r" hint-placeholder-count="4">
+                <div style="display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(150px,1.1fr) 150px minmax(100px,.8fr) minmax(170px,1.3fr) 118px 96px;gap:8px;padding:6px 12px;align-items:center;border-bottom:1px solid var(--e-line)" style-hover="background:var(--e-card-2)">
+                  <input value="{{ r.name }}" onInput="{{ r.onName }}" aria-label="Column name" spellcheck="false" style="height:30px;padding:0 9px;border-radius:8px;border:1px solid transparent;background:transparent;font-family:var(--font-mono);font-size:12.5px" style-focus="border-color:var(--e-accent);background:var(--e-card)">
+                  <input value="{{ r.type }}" onInput="{{ r.onType }}" list="fiq-types" aria-label="Type" spellcheck="false" style="height:30px;padding:0 9px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-card);font-family:var(--font-mono);font-size:12px;color:var(--e-violet-ink)">
+                  <div style="display:flex;gap:4px"><button onClick="{{ r.onTogglePk }}" title="Primary key" style="height:26px;padding:0 8px;border-radius:7px;border:1px solid {{ r.pkBorder }};background:{{ r.pkBg }};color:{{ r.pkFg }};cursor:pointer;font-size:10.5px;font-weight:700;font-family:var(--font-mono)">PK</button><button onClick="{{ r.onToggleNull }}" title="Nullable" style="height:26px;padding:0 8px;border-radius:7px;border:1px solid {{ r.nulBorder }};background:{{ r.nulBg }};color:{{ r.nulFg }};cursor:pointer;font-size:10.5px;font-weight:700;font-family:var(--font-mono)">NULL</button><button onClick="{{ r.onToggleUnique }}" title="Unique" style="height:26px;padding:0 8px;border-radius:7px;border:1px solid {{ r.uqBorder }};background:{{ r.uqBg }};color:{{ r.uqFg }};cursor:pointer;font-size:10.5px;font-weight:700;font-family:var(--font-mono)">UQ</button></div>
+                  <input value="{{ r.def }}" onInput="{{ r.onDefault }}" placeholder="—" aria-label="Default" spellcheck="false" style="height:30px;padding:0 9px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-card);font-family:var(--font-mono);font-size:12px">
+                  <select value="{{ r.ref }}" onChange="{{ r.onRef }}" aria-label="References" style="height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-card);font-family:var(--font-mono);font-size:11.5px;cursor:pointer"><sc-for list="{{ refOptions }}" as="o"><option value="{{ o.key }}">{{ o.label }}</option></sc-for></select>
+                  <select value="{{ r.onDel }}" onChange="{{ r.onOnDelete }}" aria-label="On delete" style="height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-card);font-size:11.5px;cursor:pointer"><sc-for list="{{ deleteOptions }}" as="o"><option value="{{ o.key }}">{{ o.label }}</option></sc-for></select>
+                  <div style="display:flex;gap:2px;justify-content:flex-end"><button onClick="{{ r.onUp }}" aria-label="Move up" style="width:28px;height:28px;border-radius:7px;border:0;background:transparent;cursor:pointer;color:var(--e-text-3)" style-hover="background:var(--e-chip)">↑</button><button onClick="{{ r.onDown }}" aria-label="Move down" style="width:28px;height:28px;border-radius:7px;border:0;background:transparent;cursor:pointer;color:var(--e-text-3)" style-hover="background:var(--e-chip)">↓</button><button onClick="{{ r.onRemove }}" aria-label="Delete column" style="width:28px;height:28px;border-radius:7px;border:0;background:transparent;cursor:pointer;color:var(--e-red-ink)" style-hover="background:var(--e-red-soft)">✕</button></div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <div style="border-radius:20px;background:#0A1222;color:#E6ECF7;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)">
+        <div class="x-strip" style="display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:3px;border-radius:999px;background:rgba(255,255,255,.06);align-self:flex-start;max-width:100%"><sc-for list="{{ deckTabs }}" as="d"><button onClick="{{ d.onClick }}" style="flex:none;height:30px;padding:0 13px;border-radius:999px;border:0;background:{{ d.bg }};color:{{ d.fg }};cursor:pointer;font-size:12px;font-weight:650;white-space:nowrap">{{ d.label }}</button></sc-for></div>
+        <sc-if value="{{ showDialects }}"><div class="x-strip" style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none"><sc-for list="{{ dialects }}" as="d"><button onClick="{{ d.onClick }}" style="flex:none;height:30px;padding:0 12px;border-radius:9px;border:1px solid {{ d.border }};background:{{ d.bg }};color:{{ d.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ d.label }}</button></sc-for></div></sc-if>
+        <sc-if value="{{ needsTable }}"><div style="padding:22px;text-align:center;font-size:13px;color:#93A0B8">Pick a table above to generate its statements.</div></sc-if>
+        <sc-if value="{{ deckIsCode }}"><sc-if value="{{ hasDeckCode }}"><x-import component-from-global-scope="OpenDevvCode" code="{{ deckCode }}" lang="{{ deckLang }}" file-name="{{ deckFile }}" max-height="560px" hint-size="100%,320px"></x-import></sc-if></sc-if>
+        <sc-if value="{{ isQuery }}">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;gap:8px;align-items:center;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)"><input value="{{ queryText }}" onInput="{{ onQueryText }}" onKeyDown="{{ onQueryKey }}" placeholder="Ask for a query, e.g. top customers by revenue this quarter" aria-label="Question for the query builder" style="flex:1;min-width:0;height:34px;border:0;background:transparent;color:#E6ECF7;font-size:13.5px"><sc-if value="{{ queryIdle }}"><button onClick="{{ onRunQuery }}" style="height:34px;padding:0 15px;border-radius:999px;border:0;background:#2F6BFF;color:#fff;cursor:pointer;font-size:12.5px;font-weight:650">Write the query</button></sc-if><sc-if value="{{ queryBusy }}"><span style="font-size:12px;color:#8CB4FF;padding:0 12px;animation:x-blink 1.2s infinite">Writing…</span></sc-if></div>
+            <div class="x-strip" style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none"><sc-for list="{{ querySuggestions }}" as="q"><button onClick="{{ q.onClick }}" style="flex:none;height:28px;padding:0 11px;border-radius:999px;border:1px dashed rgba(255,255,255,.22);background:transparent;color:#C6D2E8;cursor:pointer;font-size:12px">{{ q.label }}</button></sc-for></div>
+            <sc-if value="{{ hasQueryOut }}"><div style="border-radius:16px;background:var(--e-card);color:var(--e-text);padding:14px 16px"><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ queryOut }}" hint-size="100%,140px"></x-import></div></sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{ isLint }}">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <sc-if value="{{ lintClean }}"><div style="padding:22px;text-align:center;font-size:13px;color:#7EE2A8">No findings. Keys, references, types and naming all check out.</div></sc-if>
+            <sc-for list="{{ findings }}" as="fd"><div style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)"><span style="font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:{{ fd.sevBg }};color:{{ fd.sevFg }};white-space:nowrap">{{ fd.sev }}</span><div style="display:flex;flex-direction:column;gap:3px;min-width:0"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span style="font-size:13px;font-weight:650">{{ fd.title }}</span><button onClick="{{ fd.onOpen }}" style="border:0;background:transparent;padding:0;cursor:pointer;font-family:var(--font-mono);font-size:11.5px;color:#8CB4FF">{{ fd.where }}</button></div><span style="font-size:12.5px;line-height:1.5;color:#B8C2D6">{{ fd.detail }}</span><span style="font-size:12.5px;line-height:1.5;color:#E6ECF7">Fix: {{ fd.fix }}</span></div><sc-if value="{{ fd.canFix }}"><button onClick="{{ fd.onFix }}" style="height:30px;padding:0 12px;border-radius:999px;border:0;background:#2F6BFF;color:#fff;cursor:pointer;font-size:12px;font-weight:650;white-space:nowrap">Fix it</button></sc-if></div></sc-for>
+          </div>
+        </sc-if>
+      </div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{ isDiagram }}"><sc-if value="{{ hasDoc }}">
+    <section style="border-radius:22px;background:#0A1222;color:#E6ECF7;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow-card)">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div class="x-strip" style="display:flex;gap:4px;padding:3px;border-radius:999px;background:rgba(255,255,255,.06);overflow-x:auto;scrollbar-width:none;max-width:100%"><sc-for list="{{ dDeckTabs }}" as="d"><button onClick="{{ d.onClick }}" style="flex:none;height:30px;padding:0 13px;border-radius:999px;border:0;background:{{ d.bg }};color:{{ d.fg }};cursor:pointer;font-size:12px;font-weight:650;white-space:nowrap">{{ d.label }}</button></sc-for></div>
+        <sc-if value="{{ draftDirty }}"><div style="margin-left:auto;display:flex;gap:6px"><button onClick="{{ onResetDraft }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#E6ECF7;cursor:pointer;font-size:12px">Reset</button><button onClick="{{ onApplyDraft }}" style="height:30px;padding:0 13px;border-radius:999px;border:0;background:#2F6BFF;color:#fff;cursor:pointer;font-size:12px;font-weight:650">Apply to canvas</button></div></sc-if>
+      </div>
+      <sc-if value="{{ isSource }}"><textarea value="{{ draft }}" onInput="{{ onDraft }}" rows="14" spellcheck="false" aria-label="Mermaid source" style="width:100%;resize:vertical;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:#E6ECF7;font-family:var(--font-mono);font-size:12.5px;line-height:1.6"></textarea></sc-if>
+      <sc-if value="{{ isArtefact }}"><sc-if value="{{ hasArtefact }}"><x-import component-from-global-scope="OpenDevvCode" code="{{ deckCode }}" lang="{{ deckLang }}" title="{{ artefactLabel }}" file-name="{{ deckFile }}" max-height="560px" hint-size="100%,320px"></x-import></sc-if></sc-if>
+      <sc-if value="{{ isNotes }}"><div style="display:flex;flex-direction:column;gap:6px;padding:4px 6px"><sc-for list="{{ notes }}" as="n"><div style="display:flex;gap:10px;font-size:13px;line-height:1.55;color:#C6D2E8"><span style="color:#8CB4FF">•</span><span>{{ n.text }}</span></div></sc-for></div></sc-if>
+    </section>
+  </sc-if></sc-if>
+
+  <sc-if value="{{ hasVersions }}"><section class="x-strip" style="display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;align-items:center;padding:2px 4px"><span style="flex:none;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--e-text-3)">Versions</span><sc-for list="{{ versions }}" as="v"><button onClick="{{ v.onClick }}" style="flex:none;max-width:300px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;display:flex;align-items:center;gap:8px" style-hover="border-color:var(--e-accent)"><span style="font-family:var(--font-mono);font-size:11px;color:var(--e-accent);font-weight:600">{{ v.n }}</span><span style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ v.title }}</span><span style="font-size:11px;color:var(--e-text-4);flex:none">{{ v.when }}</span></button></sc-for></section></sc-if>
+  <section aria-label="More Flow IQ tools" style="border-radius:22px;border:1px solid var(--e-line);background:var(--e-card);padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+    <sc-if value="{{ fqAlt }}"><p style="margin:0;font-size:12px;color:var(--e-text-3)">Text alternative: {{ fqAlt }}</p></sc-if>
+    <sc-if value="{{ fqHasSchema }}"><details open=""><summary style="cursor:pointer;font-size:13px;font-weight:650">Schema tools</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select value="{{ fqMigFrom }}" onChange="{{ onFqMigFrom }}" aria-label="Earlier version" style="height:30px;border-radius:999px;border:1px solid var(--e-line);font-size:12px;max-width:280px"><option value="">Migrate from an earlier version…</option><sc-for list="{{ fqVersions }}" as="v"><option value="{{ v.key }}">{{ v.label }}</option></sc-for></select><button onClick="{{ onFqMigration }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Migration SQL</button><button onClick="{{ onFqSeed }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Seed data</button><button onClick="{{ onFqRls }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Row-level security</button><button onClick="{{ onFqExpress }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Express CRUD</button><button onClick="{{ onFqFastapi }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">FastAPI CRUD</button><button onClick="{{ onFqCrudTests }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Tests in TestPilot</button><button onClick="{{ onFqDbml }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">DBML</button><button onClick="{{ onFqPlantUml }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">PlantUML</button><button onClick="{{ onFqDbt }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">dbt models .zip</button></div>
+      <textarea value="{{ fqQueries }}" onInput="{{ onFqQueries }}" rows="3" placeholder="Paste your SQL queries for index advice or column lineage" aria-label="SQL queries" style="width:100%;resize:vertical;padding:8px 10px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);font-size:12px;font-family:var(--font-mono)"></textarea>
+      <div style="display:flex;gap:6px"><button onClick="{{ onFqIndexes }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Index advice</button><button onClick="{{ onFqLineage }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Column lineage</button></div>
+      <sc-for list="{{ fqExtraLint }}" as="f"><div style="font-size:12px;color:{{ f.fg }}">{{ f.text }}</div></sc-for>
+      <sc-for list="{{ fqPartitions }}" as="p"><div style="font-size:12px;color:var(--e-text-2)">{{ p.text }}</div></sc-for>
+      <details><summary style="font-size:12px;cursor:pointer">Data quality checks</summary><sc-for list="{{ fqQuality }}" as="q"><div style="font-size:12px">· {{ q.text }}</div></sc-for></details>
+    </div></details></sc-if>
+    <details><summary style="cursor:pointer;font-size:13px;font-weight:650">Import and API</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ fqImportKinds }}" as="k"><button onClick="{{ k.onClick }}" aria-pressed="{{ k.on }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">{{ k.label }}</button></sc-for></div><textarea value="{{ fqImportText }}" onInput="{{ onFqImportText }}" rows="5" placeholder="Paste a Prisma schema, Drizzle tables, MongoDB JSON samples, DBML, PlantUML or an OpenAPI file" aria-label="Text to import" style="width:100%;resize:vertical;padding:8px 10px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);font-size:12px;font-family:var(--font-mono)"></textarea><button onClick="{{ onFqImport }}" style="align-self:flex-start;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Import</button>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px"><textarea value="{{ fqApiA }}" onInput="{{ onFqApiA }}" rows="4" placeholder="OpenAPI v1 (JSON or YAML)" aria-label="OpenAPI version 1" style="width:100%;resize:vertical;padding:8px 10px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);font-size:12px;font-family:var(--font-mono)"></textarea><textarea value="{{ fqApiB }}" onInput="{{ onFqApiB }}" rows="4" placeholder="OpenAPI v2" aria-label="OpenAPI version 2" style="width:100%;resize:vertical;padding:8px 10px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);font-size:12px;font-family:var(--font-mono)"></textarea></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button onClick="{{ onFqBreaking }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Breaking changes</button><button onClick="{{ onFqMsw }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">MSW mock server</button><button onClick="{{ onFqClient }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Client SDK</button></div></div></details>
+    <details><summary style="cursor:pointer;font-size:13px;font-weight:650">Diagram tools</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px">ER layout</span><sc-for list="{{ fqDirs }}" as="d"><button onClick="{{ d.onClick }}" aria-pressed="{{ d.on }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">{{ d.label }}</button></sc-for><button onClick="{{ onFqUmlFromCode }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">UML from attached code</button><sc-for list="{{ fqUmlLangs }}" as="l"><button onClick="{{ l.onClick }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">UML → {{ l.label }}</button></sc-for><button onClick="{{ onFqSwimlanes }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Swimlanes</button><button onClick="{{ onFqSequence }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Sequence from a route</button><button onClick="{{ onFqUseCases }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Use case table</button><button onClick="{{ onFqStories }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Stories → Blueprint</button></div>
+      <div style="display:flex;gap:6px"><input value="{{ fqFnName }}" onInput="{{ onFqFnName }}" placeholder="Function name" aria-label="Function name" style="height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card-2);font-size:12px"><button onClick="{{ onFqFlowFn }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Flow of a function</button></div>
+      <sc-if value="{{ fqIsMachine }}"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px"><b>State: {{ fqMachineState }}</b><sc-for list="{{ fqMachineEvents }}" as="e"><button onClick="{{ e.onClick }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">{{ e.label }}</button></sc-for><span>Unreachable: {{ fqUnreachable }}</span><button onClick="{{ onFqXState }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">XState</button></div></sc-if>
+    </div></details>
+    <details><summary style="cursor:pointer;font-size:13px;font-weight:650">Notes, sharing and templates</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <div style="display:flex;gap:5px;flex-wrap:wrap"><sc-for list="{{ fqNodes }}" as="n"><button onClick="{{ n.onClick }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">{{ n.label }}</button></sc-for></div>
+      <sc-if value="{{ fqNoteNode }}"><div style="display:flex;gap:6px"><input value="{{ fqNoteText }}" onInput="{{ onFqNoteText }}" placeholder="Note on {{ fqNoteNode }}" aria-label="Note" style="flex:1;height:30px;padding:0 10px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);font-size:12px"><button onClick="{{ onFqNoteSave }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Save note</button></div></sc-if>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button onClick="{{ onFqNotesExport }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Export notes</button><button onClick="{{ onFqShare }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Share link</button><button onClick="{{ onFqPresent }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Present</button><button onClick="{{ onFqPrint }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Print</button><label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" checked="{{ fqAutoGen }}" onChange="{{ onFqAutoGen }}">Generate from attached code on open</label></div>
+      <input value="{{ fqTplQuery }}" onInput="{{ onFqTplQuery }}" placeholder="Search templates" aria-label="Search templates" style="height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card-2);font-size:12px;max-width:280px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px"><sc-for list="{{ fqTpls }}" as="t"><button onClick="{{ t.onClick }}" style="text-align:left;padding:8px 10px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card-2);cursor:pointer;display:flex;flex-direction:column;gap:2px"><span style="font-size:12.5px;font-weight:650">{{ t.label }}</span><span style="font-size:11px;color:var(--e-text-3)">{{ t.preview }}</span></button></sc-for></div>
+      <p style="margin:0;font-size:11.5px;color:var(--e-text-3)">{{ fqHelp }}</p>
+    </div></details>
+    <sc-if value="{{ fqHasOut }}"><div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:6px;align-items:center"><span style="font-size:13px;font-weight:650">{{ fqOutTitle }}</span><button onClick="{{ onFqCopyOut }}" style="margin-left:auto;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Copy</button><button onClick="{{ onFqOutClose }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Close</button></div><pre style="margin:0;max-height:360px;overflow:auto;padding:12px 14px;border-radius:14px;background:#0B1324;color:#E6ECF7;font-family:var(--font-mono);font-size:12px;line-height:1.55;white-space:pre-wrap">{{ fqOut }}</pre></div></sc-if>
+  </section>
+</div>
+</sc-if>
+<x-import component-from-global-scope="OpenDevvToast" hint-size="0px,0px"></x-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  // Flow IQ: the DB Schema Designer (a live schema model) and seven AI diagram types that draw while they stream.
+  // Behaviour lives in src/extras/flowiq/controller.ts, template values in src/extras/flowiq/view.ts (dist/extras.js).
+  // This class boots the controller, keeps the selected card of the blue band in view and closes popovers on Escape.
+  state = { v: 0 };
+  ribbonRef = React.createRef();
+  componentDidMount() {
+    const started = Date.now();
+    const boot = () => {
+      const X = window.OpenDevv && window.OpenDevv.extras;
+      if (!X || !X.FlowIQController) {
+        if (Date.now() - started > 20000) { this.err = 'dist/extras.js did not load'; this.forceUpdate(); return; }
+        this._t = setTimeout(boot, 25);
+        return;
+      }
+      try {
+        const q = new URLSearchParams(location.search);
+        this.X = X;
+        this.embedded = q.get('embed') === '1' || X.isEmbedded();
+        this.untheme = X.syncTheme(() => this.forceUpdate());
+        this.ctl = new X.FlowIQController(() => this.setState((s) => ({ v: s.v + 1 })), React, q.get('tab') || undefined);
+      { const note = X.takeFlowIqHandoff(this.ctl); if (note && this.ctl.flash) this.ctl.flash(note); else if (note) this.ctl.status = note; }
+        window.__extras = this.ctl; // console access for support and automated checks
+      } catch (e) { this.err = String((e && e.message) || e); }
+      this.forceUpdate();
+    };
+    boot();
+    this._onKey = (e) => {
+      if (!this.ctl) return;
+      // Alt+1…8 picks a design surface (⌘/Ctrl+digit belongs to the browser's own tab switching).
+      if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-8]$/.test(e.code || '')) {
+        const f = this.X.FEATURES.find((x) => x.id === 'flowiq');
+        const t = f && f.tabs && f.tabs[+e.code.slice(5) - 1];
+        const el = document.activeElement;
+        if (t && !(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) { e.preventDefault(); this.ctl.setTab(t.id); }
+        return;
+      }
+      if (e.key !== 'Escape') return;
+      const c = this.ctl;
+      if (c.exportOpen || c.templatesOpen || c.filesOpen) { c.exportOpen = false; c.templatesOpen = false; c.filesOpen = false; c.changedNow(); }
+    };
+    window.addEventListener('keydown', this._onKey);
+  }
+  componentDidUpdate() { this.revealActive(); }
+  componentWillUnmount() { clearTimeout(this._t); if (this.untheme) this.untheme(); window.removeEventListener('keydown', this._onKey); if (this.ctl) this.ctl.stop(); }
+  /** Keeps the selected card in view (jump on first render, glide afterwards). */
+  revealActive() {
+    const r = this.ribbonRef.current;
+    const key = this._key;
+    if (!r || !key || this._shown === key) return;
+    const card = r.querySelector('[data-key="' + key + '"]');
+    if (!card) return;
+    const left = Math.max(0, card.offsetLeft - 52);
+    const visible = card.offsetLeft >= r.scrollLeft + 51 && card.offsetLeft + card.offsetWidth <= r.scrollLeft + r.clientWidth - 51;
+    if (!visible) {
+      if (this._shown) r.scrollTo({ left, behavior: 'smooth' });
+      else { r.style.scrollBehavior = 'auto'; r.scrollLeft = left; r.style.scrollBehavior = 'smooth'; }
+    }
+    this._shown = key;
+  }
+  scrollRibbon(dir) { const r = this.ribbonRef.current; if (r) r.scrollBy({ left: dir * Math.max(380, r.clientWidth * 0.8), behavior: 'smooth' }); }
+  renderVals() {
+    if (!this.ctl) return { ready: false, loading: !this.err, loadError: this.err || '' };
+    const v = { ...this.X.flowView(this.ctl), ...this.X.flowIqPlus(this.ctl) };
+    this._key = v.activeKey;
+    return {
+      ...v,
+      ready: true, loading: false, loadError: '',
+      standalone: !this.embedded,
+      ribbonRef: this.ribbonRef,
+      onPrev: () => this.scrollRibbon(-1),
+      onNext: () => this.scrollRibbon(1),
+    };
+  }
+}
+</script>
+</body>
+</html>
