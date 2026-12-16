@@ -1,0 +1,31 @@
+/* Surfaces. White glass slabs on a lit ground, candy tiles made of radial light, soft long shadows. */
+:root {
+  --ga-ground: radial-gradient(1100px 720px at 6% -12%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 62%),
+    radial-gradient(900px 620px at 100% 0%, rgba(196, 214, 255, 0.62), rgba(196, 214, 255, 0) 60%),
+    radial-gradient(1000px 720px at 50% 112%, rgba(204, 236, 246, 0.72), rgba(204, 236, 246, 0) 62%),
+    linear-gradient(180deg, #EEF3F8 0%, #E5ECF4 100%);
+  --ga-ground-hero: radial-gradient(60% 70% at 46% 30%, rgba(14, 22, 38, 0.92), rgba(14, 22, 38, 0) 70%),
+    linear-gradient(180deg, #8FA3B8 0%, #A9B8C8 46%, #DCE6F0 82%, #EAF1F8 100%);
+  --ga-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.6) 100%);
+  --ga-glass-solid: linear-gradient(180deg, #FFFFFF 0%, #F7FAFE 100%);
+  --ga-glass-dark: linear-gradient(180deg, rgba(30, 40, 60, 0.42) 0%, rgba(20, 28, 44, 0.3) 100%);
+  --ga-blur: blur(22px) saturate(1.4);
+  --ga-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  --ga-shadow-1: 0 1px 2px rgba(20, 40, 80, 0.06), 0 10px 24px -18px rgba(30, 60, 110, 0.35);
+  --ga-shadow-2: 0 2px 6px rgba(20, 40, 80, 0.06), 0 24px 48px -30px rgba(30, 60, 110, 0.42);
+  --ga-shadow-3: 0 40px 80px -40px rgba(20, 40, 80, 0.5);
+  --ga-glass-shadow: var(--ga-rim), var(--ga-shadow-2);
+  --ga-btn: linear-gradient(180deg, #7DB2FF 0%, #3F7EF6 48%, #2B66E6 100%);
+  --ga-btn-hover: linear-gradient(180deg, #8DBCFF 0%, #4C88F8 48%, #2F6FEB 100%);
+  --ga-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(0, 30, 120, 0.25), 0 10px 22px -10px rgba(47, 111, 235, 0.7);
+  /* candy tiles: one saturated core of light, pastel edges, a white rim */
+  --ga-tile-violet: radial-gradient(70% 60% at 55% 48%, #9D7BFF 0%, rgba(157, 123, 255, 0.72) 32%, rgba(201, 184, 255, 0.45) 64%, rgba(232, 224, 255, 0.4) 100%), linear-gradient(160deg, #B9A3FF 0%, #A58BFA 100%);
+  --ga-tile-rose: radial-gradient(64% 58% at 52% 54%, #F23E6E 0%, rgba(242, 62, 110, 0.75) 30%, rgba(255, 159, 184, 0.55) 66%, rgba(255, 214, 224, 0.5) 100%), linear-gradient(160deg, #FF9DB6 0%, #F7809F 100%);
+  --ga-tile-azure: radial-gradient(64% 58% at 50% 50%, #4D6EFF 0%, rgba(77, 110, 255, 0.72) 32%, rgba(157, 181, 255, 0.5) 68%, rgba(214, 224, 255, 0.5) 100%), linear-gradient(160deg, #A2B6FF 0%, #7D97FB 100%);
+  --ga-tile-sky: radial-gradient(70% 62% at 50% 56%, #3D8DF0 0%, rgba(61, 141, 240, 0.7) 34%, rgba(168, 210, 255, 0.5) 70%, rgba(220, 238, 255, 0.5) 100%), linear-gradient(160deg, #9ACBFF 0%, #64A9F6 100%);
+  --ga-tile-lime: radial-gradient(62% 58% at 50% 56%, #2FE35F 0%, rgba(47, 227, 95, 0.72) 34%, rgba(178, 245, 192, 0.6) 70%, rgba(226, 252, 232, 0.55) 100%), linear-gradient(160deg, #B9F5C6 0%, #7EEB95 100%);
+  --ga-tile-magenta: radial-gradient(60% 56% at 52% 58%, #F04FD8 0%, rgba(240, 79, 216, 0.72) 32%, rgba(249, 182, 238, 0.55) 68%, rgba(252, 226, 248, 0.55) 100%), linear-gradient(160deg, #F7B9EE 0%, #EF8CE0 100%);
+  --ga-tile-ocean: radial-gradient(80% 60% at 40% 20%, rgba(120, 200, 255, 0.55), rgba(120, 200, 255, 0) 60%), linear-gradient(165deg, #2B8FD8 0%, #1A6CB4 42%, #0E8CA2 100%);
+  --ga-tile-purple: radial-gradient(80% 60% at 50% 10%, rgba(214, 190, 255, 0.55), rgba(214, 190, 255, 0) 60%), linear-gradient(180deg, #B48CF0 0%, #9B6FE6 50%, #8A5FDC 100%);
+  --ga-tile-rim: inset 0 0 0 1px rgba(255, 255, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
