@@ -1,0 +1,123 @@
+/* AIMinds product layer over Glassmorphic-Agent.
+   Adds what the product needs that the base language did not have: the amber voice, a studio-to-voice map,
+   provider monogram colours, a night (dark) surface set for the app, focus rings, layers and chat metrics.
+   Every value is a token; components never hard-code these. */
+:root {
+  /* amber: the eighth candy voice (research, warnings that are not errors) */
+  --ga-amber: #F5A524;
+  --ga-amber-soft: #FFD9A0;
+  --ga-tile-amber: radial-gradient(64% 58% at 50% 54%, #F7A21B 0%, rgba(247, 162, 27, 0.74) 32%, rgba(255, 205, 140, 0.55) 68%, rgba(255, 232, 205, 0.5) 100%), linear-gradient(160deg, #FFD08A 0%, #F9B65A 100%);
+
+  /* studio voices: each studio owns one candy colour everywhere (nav key, tiles, progress) */
+  --am-voice-chat: var(--ga-azure);
+  --am-voice-compare: var(--ga-violet);
+  --am-voice-image: var(--ga-rose);
+  --am-voice-video: var(--ga-magenta);
+  --am-voice-slides: var(--ga-sky);
+  --am-voice-docs: var(--ga-teal);
+  --am-voice-sites: var(--ga-ocean);
+  --am-voice-research: var(--ga-amber);
+
+  /* provider monograms: a flat dot of colour beside the provider's initials (no third-party logos) */
+  --am-p-anthropic: #C96A4A;
+  --am-p-openai: #10A37F;
+  --am-p-google: #4C8DF6;
+  --am-p-xai: #1F2937;
+  --am-p-meta: #0866FF;
+  --am-p-deepseek: #4D6BFE;
+  --am-p-mistral: #F2661C;
+  --am-p-qwen: #615CED;
+  --am-p-moonshot: #334155;
+  --am-p-cohere: #39594D;
+  --am-p-amazon: #E08A00;
+  --am-p-perplexity: #20808D;
+  --am-p-minimax: #E2167E;
+  --am-p-bytedance: #2F7BF6;
+  --am-p-kling: #00A88F;
+  --am-p-runway: #111827;
+  --am-p-bfl: #374151;
+  --am-p-wan: #7C3AED;
+
+  /* focus, layers */
+  --am-focus: 0 0 0 3px rgba(63, 126, 246, 0.32);
+  --am-focus-inset: inset 0 0 0 1.5px #3F7EF6;
+  --am-z-sticky: 20;
+  --am-z-drawer: 50;
+  --am-z-overlay: 60;
+  --am-z-modal: 80;
+  --am-z-toast: 90;
+
+  /* chat metrics */
+  --am-chat-max: 820px;
+  --am-bubble-r: 20px;
+  --am-composer-r: 24px;
+  --am-composer-shadow: 0 0 0 1px rgba(15, 21, 34, 0.07), 0 1px 2px rgba(20, 32, 60, 0.05), 0 28px 56px -34px rgba(30, 60, 130, 0.45);
+  --am-pane-min: 300px;
+  --am-sidebar-w: 268px;
+
+  /* night: the app's dark surfaces (same voices, deeper ground) */
+  --am-night-ground: radial-gradient(900px 600px at 8% -10%, rgba(90, 110, 255, 0.22), rgba(90, 110, 255, 0) 60%),
+    radial-gradient(800px 560px at 100% 0%, rgba(142, 108, 246, 0.18), rgba(142, 108, 246, 0) 60%),
+    linear-gradient(180deg, #0D1424 0%, #0A101C 100%);
+  --am-night-card: linear-gradient(180deg, rgba(30, 40, 62, 0.92) 0%, rgba(22, 30, 48, 0.92) 100%);
+  --am-night-line: rgba(255, 255, 255, 0.08);
+  --am-night-ink: #EEF2F9;
+  --am-night-mute: #9AA6BA;
+}
+
+/* ── AIMinds app theme (v3). Light is the default; [data-theme="dark"] on <html> switches every surface.
+   The app's inline styles read these variables, so the circular theme reveal recolours the whole UI at once. ── */
+:root {
+  --am-ground: var(--ga-ground);
+  --am-ink: #0F1522; --am-ink2: #2B3443; --am-body: #1E2633; --am-mute: #5D6778; --am-faint: #98A2B3;
+  --am-card: #FFFFFF; --am-chip: #F1F4F9; --am-chip2: #EEF1F5; --am-soft: #F4F7FB; --am-hover: #EEF2F8;
+  --am-line: rgba(15,21,34,.06); --am-line2: rgba(15,21,34,.09);
+  --am-glass: rgba(255,255,255,.78); --am-bar: rgba(238,243,248,.62);
+  --am-inverse: #0F1522; --am-on-inverse: #FFFFFF; --am-scrim: rgba(12,18,32,.4);
+  /* Sidebar: solid (no backdrop blur, which bled past the edge in Safari), with a hairline edge drawn inside the box. */
+  --am-side: #FBFCFE; --am-side-line: rgba(15,21,34,.07); --am-fade: linear-gradient(180deg, #FBFCFE 72%, rgba(251,252,254,0));
+  --am-nav-fg: #3B4454; --am-nav-ic: #8A93A5; --am-nav-hover: rgba(15,21,34,.045);
+  --am-nav-on: #FFFFFF; --am-nav-on-sh: 0 1px 2px rgba(16,24,40,.06), inset 0 0 0 1px rgba(16,24,40,.07);
+  /* Section headers: Create (azure), Workspace (violet), Conversations (teal). -ink is the label colour (≥ 4.5:1). */
+  --am-sec1: #3F7EF6; --am-sec1-ink: #2A5FD6; --am-sec1-halo: rgba(63,126,246,.16); --am-sec1-line: rgba(63,126,246,.3);
+  --am-sec2: #8E6CF6; --am-sec2-ink: #6A47D9; --am-sec2-halo: rgba(142,108,246,.16); --am-sec2-line: rgba(142,108,246,.3);
+  --am-sec3: #14B8A6; --am-sec3-ink: #0B7F71; --am-sec3-halo: rgba(20,184,166,.16); --am-sec3-line: rgba(20,184,166,.3);
+  /* On-state for composer tools: a quiet filled chip (no glow), and the ink send button. */
+  --am-lum-bg: #E9ECF1; --am-lum-fg: #0F1522; --am-lum-sh: none;
+  --am-send-bg: #0F1522; --am-send-fg: #FFFFFF; --am-send-sh: 0 6px 14px -8px rgba(15,21,34,.55);
+  /* Composer chips above the card, model picker surfaces, logos, cost marks, capability colours, warnings. */
+  --am-chip-sh: 0 1px 2px rgba(16,24,40,.07), 0 4px 12px -6px rgba(16,24,40,.12);
+  --am-pk-bg: #F7F8FA; --am-pk-rail: #EEF0F3; --am-pk-row: #FFFFFF; --am-pk-row-sh: 0 1px 2px rgba(16,24,40,.06), 0 6px 16px -10px rgba(16,24,40,.22);
+  --am-pk-sh: 0 2px 6px rgba(16,24,40,.06), 0 32px 72px -28px rgba(16,24,40,.42); --am-pk-banner: linear-gradient(100deg, #EAF1FE 0%, #F7F8FA 72%); --am-pk-accent: #2F6FEB;
+  --am-logo-tile: transparent; --am-cost-ok: #0B8F6C; --am-cost-hi: #D23A63; --am-new-bg: #FFF0D9; --am-new-fg: #9A5300;
+  --am-warn-bg: #FFF5E3; --am-warn-fg: #7A4100; --am-warn-ic: #D97706;
+  --am-ground-solid: #EEF3F8; --am-focus-c: #3F7EF6; --am-wall: rgba(241,245,250,.97);
+  --am-cap-v: #0D9488; --am-cap-r: #7C3AED; --am-cap-f: #4F46E5; --am-cap-a: #DB2777; --am-cap-m: #EA580C; --am-cap-w: #2563EB; --am-cap-t: #B45309; --am-cap-l: #0891B2; --am-cap-i: #DB2777; --am-cap-d: #C026D3;
+}
+/* Dark: neutral charcoal. Ground is exactly #161618; surfaces step up in lightness, never in hue. */
+:root[data-theme="dark"] {
+  /* Ground: deep graphite with a faint aurora (azure top-left, violet top-right, teal low) so surfaces read in layers, not as one flat slab. */
+  --am-ground: radial-gradient(1100px 680px at 6% -12%, rgba(96,128,255,.13), rgba(96,128,255,0) 62%), radial-gradient(900px 620px at 104% -6%, rgba(168,118,255,.09), rgba(168,118,255,0) 58%), radial-gradient(1200px 760px at 62% 128%, rgba(36,190,205,.06), rgba(36,190,205,0) 60%), #121214;
+  --am-ground-solid: #121214;
+  --am-ink: #F5F5F7; --am-ink2: #D9D9DF; --am-body: #E7E7EC; --am-mute: #A7A7B1; --am-faint: #7C7C86;
+  --am-card: #1C1C20; --am-chip: #26262C; --am-chip2: #2A2A30; --am-soft: #18181C; --am-hover: #2C2C33;
+  --am-line: rgba(255,255,255,.07); --am-line2: rgba(255,255,255,.11);
+  --am-glass: rgba(30,30,35,.84); --am-bar: rgba(18,18,20,.72);
+  --am-inverse: #F5F5F7; --am-on-inverse: #121214; --am-scrim: rgba(0,0,0,.62);
+  --am-composer-shadow: 0 0 0 1px rgba(255,255,255,.075), inset 0 1px 0 rgba(255,255,255,.05), 0 30px 70px -32px rgba(0,0,0,.95), 0 0 90px -48px rgba(120,150,255,.38);
+  --am-side: #0F0F11; --am-side-line: rgba(255,255,255,.06); --am-fade: linear-gradient(180deg, #0F0F11 72%, rgba(15,15,17,0));
+  --am-nav-fg: #CFCFD6; --am-nav-ic: #8C8C96; --am-nav-hover: rgba(255,255,255,.055);
+  --am-nav-on: #24242A; --am-nav-on-sh: 0 1px 2px rgba(0,0,0,.4);
+  --am-sec1-ink: #93B6FF; --am-sec1-halo: rgba(147,182,255,.2); --am-sec1-line: rgba(147,182,255,.32);
+  --am-sec2-ink: #C0ABFF; --am-sec2-halo: rgba(192,171,255,.2); --am-sec2-line: rgba(192,171,255,.32);
+  --am-sec3-ink: #62DDC8; --am-sec3-halo: rgba(98,221,200,.2); --am-sec3-line: rgba(98,221,200,.32);
+  --am-lum-bg: #32323A; --am-lum-fg: #F5F5F7; --am-lum-sh: inset 0 0 0 1px rgba(255,255,255,.08);
+  --am-send-bg: #F5F5F7; --am-send-fg: #121214; --am-send-sh: 0 0 0 1px rgba(255,255,255,.2), 0 8px 22px -10px rgba(150,175,255,.55);
+  --am-chip-sh: inset 0 0 0 1px rgba(255,255,255,.07), 0 6px 16px -10px rgba(0,0,0,.8);
+  --am-pk-bg: #1C1C20; --am-pk-rail: #17171B; --am-pk-row: #26262C; --am-pk-row-sh: inset 0 0 0 1px rgba(255,255,255,.06), 0 6px 16px -10px rgba(0,0,0,.7);
+  --am-pk-sh: 0 0 0 1px rgba(255,255,255,.07), 0 36px 80px -28px rgba(0,0,0,.92); --am-pk-banner: linear-gradient(100deg, #262A38 0%, #1C1C20 72%); --am-pk-accent: #93B6FF;
+  --am-logo-tile: #EDEDEF; --am-cost-ok: #5FD4AE; --am-cost-hi: #FF8FAB; --am-new-bg: rgba(251,191,36,.14); --am-new-fg: #FCD38A;
+  --am-warn-bg: rgba(251,191,36,.1); --am-warn-fg: #FCD9A0; --am-warn-ic: #FBBF24;
+  --am-cap-v: #5EEAD4; --am-cap-r: #C4B5FD; --am-cap-f: #A5B4FC; --am-cap-a: #F9A8D4; --am-cap-m: #FDBA74; --am-cap-w: #93C5FD; --am-cap-t: #FCD34D; --am-cap-l: #67E8F9; --am-cap-i: #F9A8D4; --am-cap-d: #F0ABFC;
+  --am-focus-c: #93B6FF; --am-wall: rgba(17,17,20,.95);
+}
