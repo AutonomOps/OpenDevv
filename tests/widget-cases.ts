@@ -41,4 +41,5 @@ export const cases: WidgetCase[] = [
 
   ['quality.hotspots', 'hbar', 'ranks query by its eight callers', d => assert.deepEqual(d.items[0], { label: 'query', value: 8 })],
   ['quality.cycles', 'checklist', 'marks the acyclic import graph complete', d => assert.deepEqual(d.items, [{ text: 'No import cycles', done: true }])],
+  ['quality.orphans', 'table', 'lists only the detached tool module', d => assert.deepEqual(d.rows, [['src/mcp/tools.ts', '14']])],
 ]
