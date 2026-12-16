@@ -1,0 +1,152 @@
+/**
+ * OpenDevv-v0/store/composer.ts
+ *
+ * The composer: slash-command and @file menus, keyboard handling, modes, strategies and the follow-up queue.
+ */
+import type { Store } from './Store';
+import { COMMANDS, uid } from './constants';
+
+/** Store methods in this group; mixed into Store.prototype by Store.ts. */
+export const composerMethods = {
+  /* ------------------------------------------------------------ composer */
+  setComposer(this: Store, v?: any) {
+    this.composer = v;
+    this.ui.menuOff = false;
+    this.ui.menuIdx = 0;
+    this.changed();
+  },
+  menu(this: Store) {
+    if (this.ui.menuOff) return null;
+    const t = this.composer;
+    if (/^\/\S*$/.test(t)) {
+      const q = t.slice(1).toLowerCase();
+      const items = [
+        ...COMMANDS.filter((c) => c.cmd.startsWith(q)),
+        ...COMMANDS.filter((c) => q && !c.cmd.startsWith(q) && c.desc.toLowerCase().includes(q)),
+      ];
+      return items.length ? { kind: 'slash', items } : null;
+    }
+    const m = t.match(/(?:^|\s)@([\w./-]*)$/);
+    if (m && this.ws) {
+      const q = m[1].toLowerCase();
+      const items = this.ws
+        .list()
+        .filter((f) => f.path.toLowerCase().includes(q))
+        .slice(0, 8)
+        .map((f) => ({ path: f.path }));
+      return items.length ? { kind: 'mention', items, q: m[1] } : null;
+    }
+    return null;
+  },
+  pickMenu(this: Store, i?: any) {
+    const m = this.menu();
+    if (!m) return;
+    const it: { cmd?: string; path?: string } = m.items[Math.max(0, Math.min(i, m.items.length - 1))];
+    if (m.kind === 'slash') {
+      this.composer = '';
+      this.changed();
+      this.command('/' + it.cmd);
+    } else {
+      this.composer = this.composer.replace(/@([\w./-]*)$/, '@' + it.path + ' ');
+      this.ui.menuOff = true;
+      this.changed();
+    }
+    setTimeout(() => this.inputRef.current && this.inputRef.current.focus(), 0);
+  },
+  onKeyDown(this: Store, e?: any) {
+    const m = this.menu();
+    if (m) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        this.ui.menuIdx = (this.ui.menuIdx + 1) % m.items.length;
+        this.changed();
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        this.ui.menuIdx = (this.ui.menuIdx - 1 + m.items.length) % m.items.length;
+        this.changed();
+        return;
+      }
+      if (
+        e.key === 'Tab' ||
+        (e.key === 'Enter' && !e.shiftKey && (m.kind === 'mention' || this.composer.length > 1 || true))
+      ) {
+        e.preventDefault();
+        this.pickMenu(this.ui.menuIdx);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.ui.menuOff = true;
+        this.changed();
+        return;
+      }
+    }
+    if (e.key === 'Tab' && e.shiftKey) {
+      e.preventDefault();
+      const order = ['plan', 'ask', 'auto'];
+      this.setMode(order[(order.indexOf(this.mode) + 1) % 3]);
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      this.submitComposer();
+    }
+  },
+  setMode(this: Store, m?: any) {
+    this.mode = m;
+    this.changed();
+  },
+  setStrategy(this: Store, s?: any) {
+    this.strategy = s;
+    this.changed();
+  },
+  submitComposer(this: Store) {
+    const t = this.composer.trim();
+    if (!t) return;
+    this.composer = '';
+    this.changed();
+    if (t.startsWith('/')) return this.command(t);
+    if (this.running) {
+      this.queue.push({ id: uid('q_'), text: t });
+      this.notify('Queued — runs when the current one finishes');
+      this.changed();
+      return;
+    }
+    this.submit(t);
+  },
+  removeQueued(this: Store, id?: any) {
+    this.queue = this.queue.filter((q) => q.id !== id);
+    this.changed();
+  },
+  useExample(this: Store, ex?: any) {
+    this.composer = `${ex.title}: ${ex.desc}`;
+    this.strategy = ex.strategy;
+    if (this.mode === 'plan') this.mode = 'ask';
+    this.changed();
+    setTimeout(() => {
+      const el = this.inputRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    }, 30);
+  },
+  async expandMentions(this: Store, text?: any) {
+    const paths = [...new Set([...text.matchAll(/(?:^|\s)@([\w./-]+)/g)].map((m) => m[1]))].filter((p) =>
+      this.ws!.has(p),
+    );
+    let ctx = '';
+    for (const p of paths.slice(0, 6)) {
+      try {
+        ctx += `\n\n<file path="${p}">\n${(await this.ws!.read(p)).slice(0, 20000)}\n</file>`;
+      } catch {}
+    }
+    return { prompt: text + ctx, mentions: paths };
+  },
+};
+
+/** Signatures of these methods, merged into the Store instance type. */
+export type ComposerMethods = typeof composerMethods;
