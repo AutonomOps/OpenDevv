@@ -102,6 +102,7 @@ for (const file of pages) {
 }
 await copyFile('apps/web/src/responsive.css', join(root, 'vendor/responsive.css'))
 await copyFile('LICENSE', join(root, 'LICENSE.txt'))
+await copyFile('THIRD_PARTY_NOTICES.md', join(root, 'THIRD_PARTY_NOTICES.md'))
 await copyFile('apps/web/src/preview.html', join(root, 'preview.html'))
 await copyFile(join(root, 'OpenDevv.dc.html'), join(root, 'index.html'))
 await write('routes.json', JSON.stringify(pages, null, 2))
