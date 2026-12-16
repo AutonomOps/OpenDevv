@@ -51,4 +51,5 @@ export const cases: WidgetCase[] = [
   ['quality.health', 'scorecard', 'scores test reach separately from cohesion', d => assert.deepEqual(d.items[2], { label: 'Test reach', score: 4 })],
 
   ['tests.test-reach', 'progress', 'distinguishes static reach from executed tests', d => assert.deepEqual([d.value, d.target, d.label.includes('static estimate')], [29, 70, true])],
+  ['tests.untested-hotspots', 'ranking', 'prioritizes untested queries with eight callers', d => assert.deepEqual(d.items[0], { label: 'query', note: 'src/db/client.ts:6', score: 8 })],
 ]
