@@ -108,4 +108,5 @@ export const cases: WidgetCase[] = [
   ['agent.graph-stats', 'stats', 'reports files, symbols, relations and flows', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['38', '70', '270', '21'])],
   ['agent.token-kpi', 'kpi', 'compares graph answer tokens with repository tokens', d => assert.deepEqual([d.value, d.delta], ['3.6×', '6k tokens in the repo'])],
   ['agent.token-bars', 'bar', 'labels the five question estimates in thousands', d => assert.deepEqual([d.labels.length, d.values, d.unit], [5, [2.1, 2.3, 1.9, 2, 2.1], 'k'])],
+  ['agent.lessons', 'callout', 'explains how to earn a preference on first use', d => assert.match(d.items[0].t, /two useful answers/)],
 ]
