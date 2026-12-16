@@ -1,0 +1,278 @@
+/**
+ * OpenDevv-v0/store/events.ts
+ *
+ * The engine-event reducer: folds every EngineEvent into stream blocks, graph node states, lanes, usage and the trace.
+ */
+import type { Store } from './Store';
+import { summarizeInput } from './constants';
+
+/** How long the floating preview stays up after the agent's last preview check. */
+const PREVIEW_LINGER_MS = 4000;
+
+/** Store methods in this group; mixed into Store.prototype by Store.ts. */
+export const eventsMethods = {
+  /**
+   * Keeps the floating preview up for `ms` (validation in progress: the agent loaded or is driving the app), then
+   * re-renders so the card folds back into the Preview pill (src/opendevv/app/view.ts).
+   */
+  showChecking(this: Store, ms: number) {
+    this.preview.showUntil = Math.max(this.preview.showUntil || 0, Date.now() + ms);
+    setTimeout(() => this.changed(), ms + 60);
+  },
+
+  /** Engine events → session blocks, graph state, Gantt lanes and trace. */
+  onEvent(this: Store, s?: any, ev?: any) {
+    const r = s.run;
+    if (!r) return;
+    const lane = (agent?: any) => (r.lanes[agent] = r.lanes[agent] || { agent, spans: [], ticks: [] });
+    const nodeFor = (agent?: any) =>
+      (({
+        builder: 'agent',
+        planner: r.strategy === 'plan' ? 'explore' : 'plan',
+        generator: 'build',
+        evaluator: 'qa',
+        lead: 'lead',
+        integrator: 'integrate',
+      }) as any)[agent] || (String(agent).startsWith('worker:') ? 'workers' : null);
+    switch (ev.type) {
+      case 'graph':
+        r.graph = {
+          strategy: ev.strategy,
+          nodes: ev.nodes.map(([id, label]: any) => ({ id, label, state: 'idle', sub: '' })),
+        };
+        break;
+      case 'node': {
+        const n = r.graph.nodes.find((x: any) => x.id === ev.id);
+        if (n) {
+          n.state = ev.state;
+          if (ev.sub != null) n.sub = ev.sub;
+        }
+        this.trace(s, 'harness', 'node', `${ev.id} → ${ev.state}${ev.sub ? ' · ' + ev.sub : ''}`);
+        break;
+      }
+      case 'node-wait': {
+        const n = r.graph.nodes.find((x: any) => x.id === nodeFor(ev.agent));
+        if (n) n.state = ev.on ? 'waiting' : 'running';
+        break;
+      }
+      case 'phase':
+        this.push(s, { type: 'phase', agent: ev.agent, title: ev.title, detail: ev.detail });
+        this.trace(s, ev.agent, 'phase', ev.title);
+        break;
+      case 'thinking': {
+        const l = lane(ev.agent);
+        if (ev.on) l.spans.push({ start: ev.at, end: null, kind: 'call' });
+        else {
+          const sp = [...l.spans].reverse().find((x) => !x.end && x.kind === 'call');
+          if (sp) sp.end = ev.at;
+        }
+        r.thinking = ev.on ? ev.agent : null;
+        break;
+      }
+      case 'text': {
+        const last = [...s.blocks].reverse().find((b) => b.type === 'text');
+        if (last && last.agent === ev.agent && last.text === ev.text) break;
+        if (!(ev.interim && last && last.agent === ev.agent && last.interim && Date.now() - last.at < 400))
+          this.push(s, { type: 'text', agent: ev.agent, text: ev.text, interim: !!ev.interim });
+        this.trace(s, ev.agent, 'text', ev.text);
+        break;
+      }
+      case 'tool': {
+        let b = s.blocks.find((x: any) => x.type === 'tool' && x.toolId === ev.id);
+        if (!b) {
+          b = this.push(s, {
+            type: 'tool',
+            toolId: ev.id,
+            agent: ev.agent,
+            name: ev.name,
+            input: ev.input,
+            state: ev.state,
+          });
+          lane(ev.agent).ticks.push({ at: ev.at, name: ev.name, state: 'running', id: ev.id });
+          if (ev.name === 'check_preview' || ev.name === 'run_in_preview') {
+            this.preview.driving = ev.agent;
+            this.preview.engineLoadAt = Date.now();
+            // validation in the preview: the floating preview shows while checks run (src/opendevv/app/view.ts)
+            this.preview.checks = (this.preview.checks || 0) + 1;
+            this.autoPreview();
+          }
+        } else {
+          Object.assign(b, {
+            state: ev.state,
+            output: ev.output,
+            diff: ev.diff ? { path: ev.diff.path, before: ev.diff.before, after: ev.diff.after } : b.diff,
+            ms: ev.ms,
+          });
+          const t = lane(ev.agent).ticks.find((x: any) => x.id === ev.id);
+          if (t) t.state = ev.state;
+          if (ev.name === 'check_preview' || ev.name === 'run_in_preview') {
+            this.preview.engineLoadAt = Date.now();
+            this.preview.checks = Math.max(0, (this.preview.checks || 0) - 1);
+            // keep the result on screen a moment, then let the card fold back into the Preview pill
+            this.showChecking(PREVIEW_LINGER_MS);
+          }
+        }
+        r.usage.tools = (r.usage.tools || 0) + (b.state === 'running' ? 0 : 0);
+        if (ev.state !== 'running')
+          this.trace(
+            s,
+            ev.agent,
+            ev.state === 'done' ? 'tool' : 'tool-' + ev.state,
+            `${ev.name} ${summarizeInput(ev.name, ev.input)}${ev.state !== 'done' ? ' — ' + String(ev.output || '').slice(0, 120) : ''}`,
+          );
+        this.changed();
+        break;
+      }
+      case 'todos': {
+        const b = [...s.blocks].reverse().find((x) => x.type === 'todos' && x.agent === ev.agent && x.runId === r.id);
+        if (b) {
+          b.todos = ev.todos;
+          this.changed();
+        } else this.push(s, { type: 'todos', agent: ev.agent, todos: ev.todos, runId: r.id });
+        r.todos = ev.todos;
+        break;
+      }
+      case 'spec':
+        this.push(s, { type: 'spec', spec: ev.spec });
+        this.trace(s, 'planner', 'spec', ev.spec.title);
+        break;
+      case 'contract': {
+        const b = [...s.blocks].reverse().find((x) => x.type === 'contract' && x.runId === r.id);
+        if (b) Object.assign(b, { state: ev.state, criteria: ev.criteria, notes: ev.notes });
+        else this.push(s, { type: 'contract', runId: r.id, state: ev.state, criteria: ev.criteria, notes: ev.notes });
+        r.contract = { criteria: ev.criteria, state: ev.state };
+        this.trace(
+          s,
+          ev.state === 'agreed' ? 'evaluator' : 'generator',
+          'contract',
+          `${ev.state} · ${(ev.criteria || []).length} criteria`,
+        );
+        this.changed();
+        break;
+      }
+      case 'score': {
+        this.push(s, {
+          type: 'score',
+          round: ev.round,
+          scores: ev.scores,
+          findings: ev.findings,
+          verdict: ev.verdict,
+          summary: ev.summary,
+          threshold: ev.threshold,
+        });
+        r.scores.push({ round: ev.round, scores: ev.scores, verdict: ev.verdict, findings: ev.findings });
+        this.trace(
+          s,
+          'evaluator',
+          'score',
+          `round ${ev.round} · ${ev.verdict} · ${Object.entries(ev.scores || {})
+            .map(([k, v]: any) => k + ' ' + v)
+            .join(', ')}`,
+        );
+        break;
+      }
+      case 'loopback':
+        r.round = ev.round;
+        break;
+      case 'packages':
+        this.push(s, {
+          type: 'packages',
+          runId: r.id,
+          title: ev.title,
+          interfaces: ev.interfaces,
+          packages: ev.packages.map((p: any) => ({ ...p, state: 'idle' })),
+        });
+        r.packages = ev.packages.map((p: any) => p.id);
+        break;
+      case 'worker': {
+        const b = [...s.blocks].reverse().find((x) => x.type === 'packages' && x.runId === r.id);
+        if (b) {
+          const p = b.packages.find((x: any) => x.id === ev.id);
+          if (p) {
+            p.state = ev.state;
+            p.error = ev.error;
+          }
+        }
+        this.trace(s, 'worker:' + ev.id, 'worker', ev.state);
+        this.changed();
+        break;
+      }
+      case 'handoff':
+        this.push(s, { type: 'handoff', agent: ev.agent, n: ev.n, note: ev.note });
+        this.trace(s, ev.agent, 'handoff', `context reset #${ev.n}`);
+        break;
+      case 'wait':
+        this.push(s, {
+          type: 'wait',
+          agent: ev.agent,
+          reason: ev.reason,
+          until: Date.now() + ev.seconds * 1000,
+          seconds: ev.seconds,
+        });
+        lane(ev.agent).spans.push({ start: ev.at, end: ev.at + ev.seconds * 1000, kind: 'wait' });
+        this.trace(s, ev.agent, 'wait', `${ev.seconds}s · ${ev.reason}`);
+        break;
+      case 'budget':
+        this.push(s, {
+          type: 'error',
+          message: `Step budget reached (${ev.limit} tool calls). The agent was told to wrap up. Raise it in Settings for longer runs.`,
+          soft: true,
+        });
+        break;
+      case 'preview':
+        this.preview.html = ev.html;
+        this.preview.entry = ev.entry;
+        this.preview.driving = ev.agent;
+        this.preview.engineLoadAt = Date.now();
+        this.preview.logs = [];
+        this.showChecking(2 * PREVIEW_LINGER_MS); // the agent loaded the app to check it (also outside the preview tools)
+        this.autoPreview();
+        break;
+      case 'probe':
+        this.preview.probe = { agent: ev.agent, script: ev.script, at: Date.now() };
+        this.showChecking(PREVIEW_LINGER_MS); // the evaluator is driving the app
+        clearTimeout(this._probeT);
+        this._probeT = setTimeout(() => {
+          this.preview.probe = null;
+          this.changed();
+        }, 2600);
+        break;
+      case 'verify': {
+        const n = r.graph.nodes.find((x: any) => x.id === 'verify');
+        if (n) {
+          n.state = ev.errors ? 'failed' : 'done';
+          n.sub = ev.errors ? `${ev.errors} error${ev.errors > 1 ? 's' : ''}` : 'no errors';
+        }
+        break;
+      }
+      case 'usage':
+        r.usage = { in: ev.in, out: ev.out, cost: ev.cost, calls: ev.calls, tools: ev.tools, estimated: ev.estimated };
+        break;
+      case 'context':
+        r.context = { parts: ev.parts, actual: ev.actual || null };
+        break;
+      case 'plan-ready':
+        this.push(s, { type: 'plan', todos: ev.todos, review: r.review, runId: r.id });
+        break;
+      case 'error':
+        this.push(s, { type: 'error', message: ev.message, soft: true });
+        break;
+      case 'status':
+        r.status = ev.text;
+        break;
+      case 'enh': {
+        // Harness enhancements (engine/enhance.ts): the latest result per kind stays on the run for the header and the
+        // receipt, and a one-line note goes into the activity stream.
+        (r as any).enh = { ...((r as any).enh || {}), [ev.kind]: ev.data };
+        if (ev.text) this.trace(s, ev.kind === 'gates' || ev.kind === 'checks' ? 'evaluator' : 'harness', 'enh', ev.text);
+        break;
+      }
+      default:
+        break;
+    }
+    this.changed();
+  },
+};
+
+/** Signatures of these methods, merged into the Store instance type. */
+export type EventsMethods = typeof eventsMethods;
