@@ -18,6 +18,7 @@ const examples: Example[] = [
   ['jsx', 'js', 'keeps siblings after a closing element while masking comments', 'export function App() { return <div><span></span>{/* <Fake /> */}<Card /></div> }', f => assert.deepEqual(symbol(f, 'App').renders, ['Card'])],
   ['ts', 'js', 'tracks interface inheritance', 'export interface Account extends Entity { id: string }', f => assert.deepEqual(symbol(f, 'Account').ext, ['Entity'])],
   ['tsx', 'js', 'balances JSX tags around a nested callback', 'export function History() { return <ul>{rows.map(row => <li>{row.id}</li>)}</ul> }', f => assert.equal(symbol(f, 'History').kind, 'Component')],
+  ['mjs', 'js', 'captures the default function export', 'export default function parse() { return read() }', f => assert.equal(f.defaultName, 'parse')],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
