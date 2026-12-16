@@ -84,4 +84,5 @@ export const cases: WidgetCase[] = [
   ['prs.pr-risk-split', 'versus', 'recommends three areas for a high risk change', d => assert.deepEqual([d.a.points[0], d.b.name, d.verdict.startsWith('Split')], ['Risk HIGH', '3 areas', true])],
 
   ['sec.taint-flow', 'flow', 'ends the illustrated input flow at a SQL sink', d => assert.deepEqual([d.nodes[0].label, d.nodes.at(-1).label], ['Input', 'SQL built from strings'])],
+  ['sec.taint-table', 'table', 'labels the reported flow high severity', d => assert.deepEqual([d.rows.length, d.rows[0][0]], [1, 'high'])],
 ]
