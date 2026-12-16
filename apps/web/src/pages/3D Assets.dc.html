@@ -66,7 +66,7 @@
           <sc-if value="{{ dHasPerf }}" hint-placeholder-val="{{ false }}"><div style="display:flex; flex-direction:column; gap:8px;"><span style="font:600 12.5px/1 var(--ga-font-ui); color:var(--am-ink2);">Performance</span><div role="radiogroup" aria-label="Performance" style="display:flex; flex-wrap:wrap; gap:6px;"><sc-for list="{{ perfs }}" as="p" hint-placeholder-count="5"><button role="radio" aria-checked="{{ p.on }}" onClick="{{ p.pick }}" style="height:32px; padding:0 12px; border:0; border-radius:10px; cursor:pointer; background:{{ p.bg }}; color:{{ p.fg }}; font:500 13px/1 var(--ga-font-ui); transition:background .15s ease;">{{ p.label }}</button></sc-for></div></div></sc-if>
           <div style="padding:11px 13px; border-radius:12px; background:var(--am-soft); box-shadow:inset 0 0 0 1px var(--am-line); font:500 12.5px/1.45 var(--ga-font-mono); color:var(--am-ink2); word-break:break-all;">{{ dId }}</div>
           <span style="font:400 13px/1.5 var(--ga-font-ui); color:var(--am-mute);">{{ dHelp }}</span>
-          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:auto;"><button onClick="{{ replay }}" style="height:38px; padding:0 15px; display:flex; align-items:center; gap:7px; border:0; border-radius:12px; cursor:pointer; background:var(--am-inverse); color:var(--am-on-inverse); font:550 13.5px/1 var(--ga-font-ui);" style-active="transform:scale(.97)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="play" size="{{ 14 }}" hint-size="14px,14px"></x-import>Play again</button><button onClick="{{ copyId }}" style="height:38px; padding:0 15px; display:flex; align-items:center; gap:7px; border:0; border-radius:12px; cursor:pointer; background:var(--am-chip); color:var(--am-ink); font:500 13.5px/1 var(--ga-font-ui);" style-hover="background:var(--am-hover)" style-active="transform:scale(.97)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="copy" size="{{ 14 }}" hint-size="14px,14px"></x-import>{{ copyLabel }}</button><sc-if value="{{ dCanExport }}" hint-placeholder-val="{{ false }}"><a href="{{ viewerHref }}" target="_blank" rel="noopener" style="height:38px; padding:0 15px; display:inline-flex; align-items:center; gap:7px; border-radius:12px; background:var(--am-chip); color:var(--am-ink); font:500 13.5px/1 var(--ga-font-ui); text-decoration:none;" style-hover="background:var(--am-hover)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="download" size="{{ 14 }}" hint-size="14px,14px"></x-import>Inspect and download (GLB, OBJ)</a></sc-if></div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:auto;"><button onClick="{{ replay }}" style="height:38px; padding:0 15px; display:flex; align-items:center; gap:7px; border:0; border-radius:12px; cursor:pointer; background:var(--am-inverse); color:var(--am-on-inverse); font:550 13.5px/1 var(--ga-font-ui);" style-active="transform:scale(.97)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="play" size="{{ 14 }}" hint-size="14px,14px"></x-import>Play again</button><button onClick="{{ copyId }}" style="height:38px; padding:0 15px; display:flex; align-items:center; gap:7px; border:0; border-radius:12px; cursor:pointer; background:var(--am-chip); color:var(--am-ink); font:500 13.5px/1 var(--ga-font-ui);" style-hover="background:var(--am-hover)" style-active="transform:scale(.97)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="copy" size="{{ 14 }}" hint-size="14px,14px"></x-import>{{ copyLabel }}</button><sc-if value="{{ dCanExport }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ inspect }}" style="cursor:pointer;border:0;height:38px; padding:0 15px; display:inline-flex; align-items:center; gap:7px; border-radius:12px; background:var(--am-chip); color:var(--am-ink); font:500 13.5px/1 var(--ga-font-ui); text-decoration:none;" style-hover="background:var(--am-hover)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="download" size="{{ 14 }}" hint-size="14px,14px"></x-import>Inspect and download (GLB, OBJ)</button></sc-if></div>
         </div>
       </div>
     </div>
@@ -75,7 +75,7 @@
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;embedded&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Host&quot;},&quot;tab&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;default&quot;:&quot;sheroo&quot;,&quot;options&quot;:[&quot;sheroo&quot;,&quot;glossy&quot;,&quot;kit&quot;],&quot;tsType&quot;:&quot;'sheroo' | 'glossy' | 'kit'&quot;,&quot;section&quot;:&quot;Host&quot;},&quot;onReady&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;() =&gt; void&quot;}}">
 /**
- * 3D assets: the browsable library behind "Display relevant 3D icons" (Settings) and the Design library's 3D assets tab.
+ * Browse the model collections directly or from the Design library’s 3D assets tab.
  * Three collections share one grid:
  *   Sheroo models   3,000 hand-built and generated models, any finish, five performances each
  *   WinKraft glossy 300 glossy objects with a fixed finish
@@ -90,8 +90,8 @@ const TEAM_KEYS = ["product", "marketing", "data", "training", "comms", "success
 /** [kind in the catalog, tab label]. The icon kit is shown as "3D icons". */
 const TABS = [["sheroo", "Sheroo models"], ["glossy", "WinKraft glossy"], ["kit", "3D icons"]];
 const PAGE = 72;
-/** Screens on device models (laptop, phone…) show AIMinds colours. */
-const SCREEN = { title: "AIMinds", color: "#3F7EF6" };
+/** Use the OpenDevv name on device screens in the detail preview. */
+const SCREEN = { title: "OpenDevv", color: "#3F7EF6" };
 const inTeam = (e, t) => e.team === t || (!!e.teams && e.teams.indexOf(t) >= 0);
 
 class Component extends DCLogic {
@@ -106,7 +106,7 @@ class Component extends DCLogic {
     window.addEventListener("sheroo3d:catalog", this._cat);
     this._fit = () => this.setState({ w: window.innerWidth });
     window.addEventListener("resize", this._fit);
-    this._key = (e) => { if (e.key === "Escape" && this.state.sel) this.setState({ sel: null }); };
+    this._key = (e) => { if (e.key === "Escape" && this.state.sel && !this._viewer) this.setState({ sel: null }); };
     window.addEventListener("keydown", this._key);
     // The page shows its own skeleton while the library loads, so the host (Design library) can lift its overlay now.
     if (this.props.onReady) requestAnimationFrame(() => this.props.onReady());
@@ -129,6 +129,7 @@ class Component extends DCLogic {
   }
   componentWillUnmount() {
     this._gone = true;
+    this._viewer?.close();
     clearTimeout(this._wait); clearTimeout(this._cw); clearTimeout(this._cp);
     window.removeEventListener("sheroo3d:catalog", this._cat); window.removeEventListener("resize", this._fit); window.removeEventListener("keydown", this._key);
     if (this._dp) this._dp.stop();
@@ -160,6 +161,48 @@ class Component extends DCLogic {
     this._dKey = `${id}|${this.state.finish}`;
     el.dataset.oid = id;
     this._dp = D3.play(id, el, { loop: true, finish: this.state.finish, screen: SCREEN });
+  }
+  /** Open the local model inspector without navigating away from the selected finish. */
+  async inspect() {
+    const id = this.detailId(), finish = this.state.finish;
+    if (!id || this._viewer) return;
+    const dialog = document.createElement("dialog");
+    this._viewer = dialog;
+    dialog.setAttribute("aria-label", "Inspect " + this.state.sel.name);
+    dialog.style.cssText = "width:min(960px,92vw);height:min(720px,88vh);padding:0;border:0;border-radius:20px;overflow:hidden;background:var(--am-soft);color:var(--am-ink)";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Close";
+    close.style.cssText = "position:absolute;right:16px;top:16px;z-index:1;padding:9px 14px;cursor:pointer;border:0;border-radius:10px;background:var(--am-card);color:inherit";
+    close.onclick = () => dialog.close();
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.style.cssText = "position:absolute;top:45%;width:100%;text-align:center";
+    status.textContent = "Loading model…";
+    dialog.append(close, status);
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      this._viewer = null;
+      if (!this._gone) this.playDetail();
+    }, { once: true });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    this._dp?.stop();
+    try {
+      await import("/app/3d/three-d-stage.js");
+      if (!dialog.open) return;
+      const stage = document.createElement("three-d-stage");
+      stage.setAttribute("name", id);
+      stage.style.height = "100%";
+      dialog.appendChild(stage);
+      const [, model] = await Promise.all([stage.ready, window.Sheroo3D.group(id, { finish })]);
+      if (!dialog.open) return;
+      stage.setObject(model);
+      status.remove();
+    } catch {
+      dialog.querySelector("three-d-stage")?.remove();
+      status.textContent = "Could not open this model. Check WebGL support and try again.";
+    }
   }
   /** Every catalog entry, cached until the catalog changes (search("") copies all 6,300 rows). */
   all() {
@@ -197,7 +240,7 @@ class Component extends DCLogic {
     return {
       ...base,
       cols: wide && teamTab ? "176px minmax(0,1fr)" : "minmax(0,1fr)", railShow: wide && teamTab ? "flex" : "none",
-      headSub: `${num(by.sheroo.length + by.glossy.length + by.kit.length)} glossy objects for answers, slides, documents, websites and research. Each one is drawn live and plays when you hover it.`,
+      headSub: `${num(by.sheroo.length + by.glossy.length + by.kit.length)} objects across three collections. Hover over a model to play it or select one to inspect it.`,
       teams: teamTab ? [["all", "All teams"]].concat(TEAM_KEYS.map((k) => [k, D3.teams[k]])).map(([k, label]) => { const on = S.team === k; return { label, count: num(k === "all" ? pool.length : pool.filter((e) => inTeam(e, k)).length), on: String(on), bg: on ? "rgba(255,255,255,.18)" : "transparent", fg: on ? "#FFFFFF" : "rgba(207,224,255,.82)", pick: () => this.setState({ team: k, n: PAGE }) }; }) : [],
       tabs: TABS.map(([id, label]) => { const on = S.tab === id; return { label, count: num(by[id].length), on: String(on), pick: () => this.setState({ tab: id, n: PAGE, team: "all" }), bg: on ? "var(--am-card)" : "transparent", fg: on ? "var(--am-ink)" : "var(--am-mute)", sh: on ? "0 1px 2px rgba(20,32,60,.12), 0 6px 14px -8px rgba(20,40,80,.35)" : "none", countBg: on ? "rgba(63,126,246,.12)" : "var(--am-chip2)", countFg: on ? "#2459C9" : "var(--am-mute)" }; }),
       // WinKraft objects keep their own colours, so the finish picker is hidden on that tab.
@@ -214,8 +257,8 @@ class Component extends DCLogic {
       detailOpen: !!sel, detailRef: this._detailRef, dName: sel ? sel.name : "",
       dSub: sel ? `${sel.teamName} · ${sel.kind === "glossy" ? `WinKraft glossy object · ${sel.sub}` : sel.kind === "sheroo" ? `Sheroo model · ${sel.sub}` : `3D icons · ${sel.familyName} · ${sel.sub}`}` : "",
       dId: this.detailId(), dHasPerf: !!(sel && sel.kind === "sheroo"), dCanExport: !!(sel && sel.kind !== "glossy"),
-      dHelp: "AIMinds places objects like this one for you when “Display relevant 3D icons” is on in Settings. In Slides, add a 3D icon block and it picks the closest match for the slide.",
-      viewerHref: `3D Object Viewer.html?id=${encodeURIComponent(this.detailId())}&finish=${encodeURIComponent(S.finish)}`,
+      dHelp: sel && sel.kind === "sheroo" ? "Choose a performance to preview the animation. Copy the ID to keep the model, finish and performance together." : "Play the animation again or copy the ID to identify this object in the library.",
+      inspect: () => this.inspect(),
       perfs: (D3.perfs || []).map((p) => { const on = S.perf === p.id; return { label: p.id === "hero" && sel ? sel.sub : p.name, on: String(on), bg: on ? "var(--am-inverse)" : "var(--am-chip)", fg: on ? "var(--am-on-inverse)" : "var(--am-ink)", pick: () => this.setState({ perf: p.id }) }; }),
       replay: () => this.playDetail(),
       copyId: () => { try { navigator.clipboard.writeText(this.detailId()); } catch (e) { /* clipboard blocked */ } this.setState({ copied: true }); clearTimeout(this._cp); this._cp = setTimeout(() => { if (!this._gone) this.setState({ copied: false }); }, 1600); },
