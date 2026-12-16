@@ -171,4 +171,5 @@ export const expectations = {
   'Extras - PR Dashboard.dc.html': compose('Pull request dashboard', 'Repository', 'example/project'),
   'Extras - Prompt Lab.dc.html': reveal('Framework Builder', 'CO-STAR'),
   'Extras - Templates.dc.html': search('Search templates', 'SaaS', 'SaaS product'),
+  'Extras - TestPilot AI.dc.html': reveal(/^Whole project/, '12 targets in 11 files', 'row'),
 }
