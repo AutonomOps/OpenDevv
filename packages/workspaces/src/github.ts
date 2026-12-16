@@ -35,7 +35,7 @@ export class GitHub {
       init = { ...init, body: JSON.stringify(init.body) };
       headers['Content-Type'] = 'application/json';
     }
-    const r = await xfetch('https://api.github.com' + path, { ...init, headers });
+    const r = await xfetch('https://api.github.com' + path, { ...init, redirect: this.token || init.body ? 'error' : 'follow', headers });
     if (!r.ok) {
       let msg = '';
       try {
