@@ -190,4 +190,5 @@ export const expectations = {
   'OpenDevv.dc.html': reveal('AI Coding', 'Execution graph'),
   'PresentPanel.dc.html': reveal('PDF summary', 'Quick PDF summary', 'tab'),
   'Studio Widgets Kitchensink.dc.html': reveal(/^Websites/, 'Navigation & banners', 'tab'),
+  'Theme Gallery.dc.html': reveal(/^Systems/, 'Glass & light', 'tab'),
 }
