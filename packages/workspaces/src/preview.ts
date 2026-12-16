@@ -1,0 +1,163 @@
+/**
+ * OpenDevv-v0/workspace/preview.ts
+ *
+ * Live preview. buildPreview() inlines a workspace's HTML, CSS and JS into one document and injects BRIDGE, which
+ * forwards console output and errors to the host and gives agents click/type/read/snapshot helpers. PreviewHost owns
+ * the sandboxed iframe and the message protocol.
+ */
+import { dirOf, normPath } from './paths';
+
+/* ================================================================ preview */
+/** Bridge injected into every preview: console capture, error capture, and helpers the evaluator drives. */
+const BRIDGE = `(function(){
+try{window.localStorage.getItem('__opendevv')}catch(e){var mk=function(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}};try{Object.defineProperty(window,'localStorage',{value:mk(),configurable:true});Object.defineProperty(window,'sessionStorage',{value:mk(),configurable:true})}catch(_){}}
+var P=function(m){try{m.__opendevv=1;parent.postMessage(m,'*')}catch(e){}};
+var fmt=function(a){try{return typeof a==='string'?a:(a instanceof Error?a.message:JSON.stringify(a))}catch(e){return String(a)}};
+['log','info','warn','error'].forEach(function(l){var o=console[l];console[l]=function(){P({kind:'console',level:l,text:[].map.call(arguments,fmt).join(' ').slice(0,500)});o.apply(console,arguments)}});
+addEventListener('error',function(e){P({kind:'console',level:'error',text:(e.message||'Error')+(e.lineno?' (line '+e.lineno+')':'')})});
+addEventListener('unhandledrejection',function(e){P({kind:'console',level:'error',text:'Unhandled rejection: '+fmt(e.reason&&e.reason.message||e.reason)})});
+var el=function(s){var n=typeof s==='string'?document.querySelector(s):s;if(!n)throw new Error('No element matches '+s);return n};
+window.__opendevv={
+ flash:function(n){try{var r=n.getBoundingClientRect(),d=document.createElement('div');d.style.cssText='position:fixed;left:'+(r.left-4)+'px;top:'+(r.top-4)+'px;width:'+(r.width+8)+'px;height:'+(r.height+8)+'px;border:2px solid #0FA6A8;border-radius:10px;box-shadow:0 0 0 6px rgba(15,166,168,.18);pointer-events:none;z-index:2147483647;transition:opacity .5s';document.documentElement.appendChild(d);setTimeout(function(){d.style.opacity='0';setTimeout(function(){d.remove()},500)},650)}catch(e){}},
+ click:function(s){var n=el(s);this.flash(n);n.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));n.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));n.click();return true},
+ type:function(s,t){var n=el(s);this.flash(n);n.focus();var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value');if(d&&d.set)d.set.call(n,t);else n.value=t;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));return true},
+ key:function(k,s){var n=s?el(s):document.activeElement||document.body;['keydown','keypress','keyup'].forEach(function(t){n.dispatchEvent(new KeyboardEvent(t,{key:k,code:k,bubbles:true}))});return true},
+ text:function(s){var n=s?el(s):document.body;return (n.innerText||n.value||'').trim().slice(0,3000)},
+ all:function(s){return [].map.call(document.querySelectorAll(s),function(n){return (n.innerText||n.value||n.getAttribute('aria-label')||'').trim().slice(0,80)})},
+ exists:function(s){return !!document.querySelector(s)},
+ wait:function(ms){return new Promise(function(r){setTimeout(r,ms||300)})},
+ snapshot:function(){var q=function(s){return [].slice.call(document.querySelectorAll(s))};var lab=function(n){return (n.innerText||n.value||n.placeholder||n.getAttribute('aria-label')||n.id||n.className||'').toString().trim().slice(0,40)};
+  return {title:document.title,headings:q('h1,h2,h3').slice(0,12).map(lab),buttons:q('button,[role=button],input[type=button],input[type=submit]').slice(0,30).map(lab),inputs:q('input:not([type=button]):not([type=submit]),textarea,select').slice(0,20).map(function(n){return (n.type||n.tagName.toLowerCase())+':'+lab(n)}),links:q('a[href]').length,canvas:q('canvas').length,images:q('img,svg').length,elements:q('*').length,text:(document.body&&document.body.innerText||'').trim().slice(0,1500),viewport:innerWidth+'x'+innerHeight,scrollHeight:document.documentElement.scrollHeight}}
+};
+addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||!d.__opendevvEval)return;var AF=Object.getPrototypeOf(async function(){}).constructor;Promise.resolve().then(function(){return new AF(d.script)()}).then(function(r){P({kind:'eval',id:d.id,ok:true,result:fmt(r===undefined?null:r)})},function(err){P({kind:'eval',id:d.id,ok:false,result:String(err&&err.message||err)})})});
+addEventListener('load',function(){P({kind:'ready',title:document.title})});
+})();`;
+
+/** Build a self-contained srcdoc from the workspace: relative CSS/JS/SVG are inlined, the bridge is injected first. */
+export async function buildPreview(ws?: any, entry?: any) {
+  const files = ws.list().map((f: any) => f.path);
+  entry = entry || (files.includes('index.html') ? 'index.html' : files.find((p: any) => /\.html?$/i.test(p)));
+  if (!entry) return { entry: null, html: null };
+  const html = await ws.read(entry);
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const base = dirOf(entry);
+  const rel = (u?: any) => u && !/^([a-z]+:|\/\/|#|data:)/i.test(u);
+  const resolve = (u?: any) => normPath((base ? base + '/' : '') + u.split(/[?#]/)[0]);
+  for (const link of [...doc.querySelectorAll('link[rel~="stylesheet"][href]')]) {
+    const href = link.getAttribute('href');
+    if (!rel(href) || !ws.has(resolve(href))) continue;
+    const st = doc.createElement('style');
+    st.setAttribute('data-src', resolve(href));
+    st.textContent = await ws.read(resolve(href));
+    link.replaceWith(st);
+  }
+  for (const s of [...doc.querySelectorAll('script[src]')]) {
+    const src = s.getAttribute('src');
+    if (!rel(src) || !ws.has(resolve(src))) continue;
+    const ns = doc.createElement('script');
+    for (const a of s.attributes) if (a.name !== 'src') ns.setAttribute(a.name, a.value);
+    ns.setAttribute('data-src', resolve(src));
+    ns.textContent = (await ws.read(resolve(src))).replace(/<\/script/gi, '<\\/script');
+    s.replaceWith(ns);
+  }
+  for (const img of [...doc.querySelectorAll('img[src$=".svg"]')]) {
+    const src = img.getAttribute('src');
+    if (rel(src) && ws.has(resolve(src)))
+      img.setAttribute('src', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(await ws.read(resolve(src))));
+  }
+  const bridge = doc.createElement('script');
+  bridge.textContent = BRIDGE;
+  (doc.head || doc.documentElement).prepend(bridge);
+  return { entry, html: '<!doctype html>\n' + doc.documentElement.outerHTML };
+}
+
+/**
+ * Talks to the sandboxed preview iframe (sandbox without allow-same-origin, so generated code can't reach the app).
+ * load(html) resolves when the page fires load; evaluate(script) runs an async function body inside it.
+ */
+export class PreviewHost {
+  declare getFrame: any;
+  declare onLog: any;
+  declare pending: Map<any, any>;
+  declare logs: any[];
+  declare readyWaiters: any[];
+  declare _onMsg: (e: any) => void;
+  declare title: any;
+  private transfer?: { ticket: string; html: string };
+
+  constructor(getFrame?: any, onLog?: any) {
+    this.getFrame = getFrame;
+    this.onLog = onLog || (() => {});
+    this.pending = new Map();
+    this.logs = [];
+    this.readyWaiters = [];
+    this._onMsg = (e?) => {
+      const f = this.getFrame();
+      const d = e.data;
+      if (!d || !d.__opendevv || !f || e.source !== f.contentWindow) return;
+      if (e.origin !== 'null') return;
+      if (d.kind === 'preview-host') {
+        if (this.transfer && d.ticket === this.transfer.ticket) {
+          f.contentWindow.postMessage(this.transfer, '*');
+          this.transfer = undefined;
+        }
+        return;
+      }
+      if (this.transfer) return;
+      if (d.kind === 'console') {
+        const entry = { level: d.level, text: d.text, at: Date.now() };
+        this.logs.push(entry);
+        if (this.logs.length > 300) this.logs.shift();
+        this.onLog(entry);
+      } else if (d.kind === 'ready') {
+        this.title = d.title;
+        this.readyWaiters.splice(0).forEach((r) => r(true));
+      } else if (d.kind === 'eval' && this.pending.has(d.id)) {
+        this.pending.get(d.id)(d);
+        this.pending.delete(d.id);
+      }
+    };
+    window.addEventListener('message', this._onMsg);
+  }
+  dispose() {
+    window.removeEventListener('message', this._onMsg);
+  }
+  async load(html?: any, timeout = 5000) {
+    const f = this.getFrame();
+    if (!f) throw new Error('Preview is not mounted');
+    this.logs = [];
+    this.readyWaiters.splice(0).forEach(resolve => resolve(false));
+    const ticket = crypto.randomUUID();
+    const ready = new Promise((res) => {
+      this.readyWaiters.push(res);
+      setTimeout(() => {
+        const index = this.readyWaiters.indexOf(res);
+        if (index >= 0) this.readyWaiters.splice(index, 1);
+        if (this.transfer?.ticket === ticket) this.transfer = undefined;
+        res(false);
+      }, timeout);
+    });
+    this.transfer = { ticket, html };
+    f.setAttribute('sandbox', 'allow-scripts');
+    f.src = 'preview.html#' + ticket;
+    const ok = await ready;
+    await new Promise((r) => setTimeout(r, 450)); // let first-frame scripts run and report errors
+    return { ok, title: this.title, logs: this.logs.slice() };
+  }
+  evaluate(script?: any, timeout = 10000) {
+    const f = this.getFrame();
+    if (!f) return Promise.reject(new Error('Preview is not mounted'));
+    const id = Math.random().toString(36).slice(2);
+    return new Promise((res, rej) => {
+      const t = setTimeout(() => {
+        this.pending.delete(id);
+        rej(new Error('Preview script timed out after ' + timeout / 1000 + 's'));
+      }, timeout);
+      this.pending.set(id, (d: any) => {
+        clearTimeout(t);
+        d.ok ? res(d.result) : rej(new Error(d.result));
+      });
+      f.contentWindow.postMessage({ __opendevvEval: 1, id, script: String(script) }, '*');
+    });
+  }
+}
