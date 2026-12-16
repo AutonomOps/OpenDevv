@@ -1,0 +1,56 @@
+/* opendevv/theme.css: OpenDevv's new design.
+ * Light theme follows a clean fleet-dashboard look: cool grey page, white cards, hairline borders, one blue.
+ * Dark theme keeps Keel's dark tokens exactly (tokens/colors.css) and only maps OpenDevv's --e-* names onto them.
+ * The Keel tokens are re-pointed in light mode so the reused activity stream and dock panels follow the new palette. */
+
+html[data-design="opendevv"][data-theme="light"] {
+  --atmo-base: #EEF1F6; --atmo-1: #EEF1F6; --atmo-2: #F5F7FA;
+  --surface-glass: #FFFFFF; --surface-glass-flat: #FFFFFF; --surface-ink-panel: #FFFFFF;
+  --surface-card: #FFFFFF; --surface-card-2: #F8FAFC; --surface-pill: #FFFFFF; --surface-pill-hover: #F5F7FB;
+  --surface-control: rgba(15, 23, 42, 0.045); --surface-control-hover: rgba(15, 23, 42, 0.08); --surface-sunken: #F5F7FA; --surface-raised: #FFFFFF;
+  --surface-inverse: #0B1220; --on-inverse: #FFFFFF; --nav-pill: #FFFFFF; --nav-pill-on: #EEF3FF; --more-btn: rgba(15, 23, 42, 0.05);
+  --line-1: #EEF1F5; --line-2: #E3E7EE; --line-3: #CBD2DD; --edge-light: #FFFFFF;
+  --text-1: #0B1220; --text-2: #4A5465; --text-3: #7A8394; --text-4: #A8AFBB;
+  --accent: #2F6BFF; --accent-strong: #1F5AF0; --accent-ink: #1F55E0; --accent-soft: rgba(47, 107, 255, 0.09); --accent-glow: rgba(47, 107, 255, 0.3);
+  --accent-grad: linear-gradient(180deg, #4C84FF 0%, #2F6BFF 100%); --text-on-accent: #FFFFFF;
+  --ok: #16A34A; --ok-ink: #15803D; --ok-soft: #E8F7EE; --warn: #F59E0B; --warn-ink: #B45309; --warn-soft: #FFF4DB;
+  --crit: #EF4444; --crit-ink: #DC2626; --crit-soft: #FDECEC; --hot: #F97316; --hot-ink: #C2410C; --hot-soft: #FFF0E5;
+  --info: #2F6BFF; --info-ink: #1F55E0; --info-soft: #EAF1FF;
+  --bubble-user: #0B1220; --bubble-user-text: #F5F7FA; --composer: #FFFFFF;
+  --code-bg: #F7F9FC; --code-fg: #1E293B; --code-dim: #94A0B2; --code-key: #1F55E0; --code-str: #B45309;
+  --code-add-bg: #EAF8EF; --code-add-fg: #15803D; --code-del-bg: #FDEEEE; --code-del-fg: #B91C1C;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 16px -8px rgba(16, 24, 40, 0.09); --shadow-pop: 0 28px 64px -20px rgba(16, 24, 40, 0.28), 0 2px 6px rgba(16, 24, 40, 0.06);
+  --shadow-lift: 0 18px 40px -20px rgba(16, 24, 40, 0.28); --shadow-panel: 0 30px 70px -34px rgba(16, 24, 40, 0.3);
+  --scrim: rgba(15, 23, 42, 0.32); --selection: rgba(47, 107, 255, 0.18); --scroll-thumb: #CBD2DD; --scroll-thumb-hover: #A8AFBB;
+  --pill-filter: none; --glass-filter: none;
+
+  /* page: a soft blue-to-mint light field with fine grain, so white cards float instead of sitting on flat grey */
+  --e-page: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.14 0 0 0 0 0.25 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(1100px 620px at 8% -12%, #D9E5FF 0%, rgba(217, 229, 255, 0) 62%), radial-gradient(900px 560px at 104% -6%, #DDF5EC 0%, rgba(221, 245, 236, 0) 58%), radial-gradient(900px 700px at 70% 120%, #E7E3FF 0%, rgba(231, 227, 255, 0) 60%), #EDF0F6;
+  --e-app: transparent; --e-sheet: #F4F6FB; --e-rail: rgba(255, 255, 255, 0.82); --e-rail-on: #EAF1FF; --e-rail-on-shadow: inset 0 0 0 1px #D3E0FF, 0 6px 14px -8px rgba(47, 107, 255, 0.45);
+  --e-card: #FFFFFF; --e-card-2: #F7F9FC; --e-line: #E3E8F0; --e-line-2: #D2D9E4; --e-chip: #EFF2F8;
+  --e-text: #0A1224; --e-text-2: #455064; --e-text-3: #737D90; --e-text-4: #AEB5C2;
+  --e-accent: #2F6BFF; --e-blue-soft: #EAF1FF; --e-blue-ink: #1D52DB;
+  --e-green: #16A34A; --e-green-soft: #E8F7EE; --e-green-ink: #15803D;
+  --e-amber: #F59E0B; --e-amber-soft: #FFF4DB; --e-amber-ink: #B45309;
+  --e-red: #EF4444; --e-red-soft: #FDECEC; --e-red-ink: #DC2626;
+  --e-violet: #7C5CFF; --e-violet-soft: #F1EDFF; --e-violet-ink: #5B3FD9;
+  --e-hot: #FF3D6E; --e-grid: radial-gradient(circle, #CDD5E2 1px, transparent 1.3px);
+  --e-node-line: #E1E6EE; --e-node-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 12px -4px rgba(16, 24, 40, 0.08);
+  --e-node-hover: 0 2px 4px rgba(16, 24, 40, 0.06), 0 16px 34px -14px rgba(47, 107, 255, 0.38);
+  --e-edge: #BFC8D6; --e-edge-soft: #D2D9E3; --e-float-shadow: 0 24px 60px -16px rgba(16, 24, 40, 0.32), 0 2px 6px rgba(16, 24, 40, 0.08);
+  --e-canvas: #F9FAFD; --e-input: #FFFFFF;
+}
+
+html[data-design="opendevv"][data-theme="dark"], html[data-design="opendevv"]:not([data-theme]) {
+  --e-page: var(--atmo-base); --e-app: transparent; --e-sheet: var(--atmo-base); --e-rail: rgba(8, 14, 18, 0.72); --e-rail-on: var(--surface-control-hover); --e-rail-on-shadow: inset 0 0 0 1px var(--line-2);
+  --e-card: var(--surface-card); --e-card-2: var(--surface-card-2); --e-line: var(--line-2); --e-line-2: var(--line-3); --e-chip: var(--surface-control);
+  --e-text: var(--text-1); --e-text-2: var(--text-2); --e-text-3: var(--text-3); --e-text-4: var(--text-4);
+  --e-accent: var(--accent); --e-blue-soft: var(--accent-soft); --e-blue-ink: var(--accent-ink);
+  --e-green: var(--ok); --e-green-soft: var(--ok-soft); --e-green-ink: var(--ok-ink);
+  --e-amber: var(--warn); --e-amber-soft: var(--warn-soft); --e-amber-ink: var(--warn-ink);
+  --e-red: var(--crit); --e-red-soft: var(--crit-soft); --e-red-ink: var(--crit-ink);
+  --e-violet: var(--lilac-400); --e-violet-soft: rgba(183, 164, 244, 0.14); --e-violet-ink: var(--lilac-400);
+  --e-hot: #FF4D7A; --e-grid: radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1.2px);
+  --e-node-line: var(--line-2); --e-node-shadow: var(--shadow-card); --e-node-hover: 0 16px 34px -14px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--line-3); --e-edge: rgba(255, 255, 255, 0.2); --e-edge-soft: rgba(255, 255, 255, 0.12);
+  --e-float-shadow: var(--shadow-pop); --e-canvas: rgba(0, 0, 0, 0.28); --e-input: var(--surface-sunken);
+}
