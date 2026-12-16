@@ -104,4 +104,6 @@ export const cases: WidgetCase[] = [
   ['docs.glossary', 'flashcards', 'uses order lookup documentation as the answer', d => assert.equal(d.cards.find((x: { front: string }) => x.front === 'findOrder').back, 'One order by id.')],
   ['docs.wiki-map', 'mindmap', 'links the catalog branch to its repository', d => assert.deepEqual([d.center, d.branches[0].label, d.branches[0].items[0]], ['helios-commerce', 'src/api', 'catalog.ts'])],
   ['docs.packages', 'hbar', 'counts files importing Express', d => assert.deepEqual(d.items[0], { label: 'express', value: 5 })],
+
+  ['agent.graph-stats', 'stats', 'reports files, symbols, relations and flows', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['38', '70', '270', '21'])],
 ]
