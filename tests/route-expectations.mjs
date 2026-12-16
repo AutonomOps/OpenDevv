@@ -204,4 +204,5 @@ export const expectations = {
   'docs/GitHub.dc.html': guide('GitHub repositories', 'Commit & PR', 'Local'),
   'docs/Local.dc.html': guide('Local folders', 'Choose folder', 'Providers'),
   'docs/MCP.dc.html': guide('MCP servers', 'Handshake', 'Tools'),
+  'docs/Memory.dc.html': guide('Project memory', 'Recall', 'Skills'),
 }
