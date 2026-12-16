@@ -88,4 +88,15 @@ export const games = [
       await stat('Moves', 1)
     },
   },
+  {
+    id: 'slide-8', label: 'Slide 8',
+    async play({ page, board, stat }) {
+      const tile = board.locator('[data-v="1"]')
+      const before = await tile.boundingBox()
+      await page.keyboard.press('ArrowUp')
+      await stat('Moves', 1)
+      await page.waitForFunction(y => document.querySelector('[data-bb-host] [data-v="1"]')
+        .getBoundingClientRect().y < y, before.y - before.height / 2)
+    },
+  },
 ]
