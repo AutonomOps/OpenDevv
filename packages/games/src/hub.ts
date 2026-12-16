@@ -269,7 +269,8 @@ export class Hub {
     const r = store.rec(g.id), played = r.plays > 0;
     return {
       id: g.id, name: g.name, short: g.short, how: g.how, icon: g.icon, a: g.hue[0], b: g.hue[1], minutes: g.minutes,
-      level: 'Level ' + r.level, levelN: r.level, label: g.name + ', Level ' + r.level, // label: the card's accessible name stars: r.stars, starsText: '★ ' + r.stars, isNew: !played, played,
+      level: 'Level ' + r.level, levelN: r.level, label: g.name + ', Level ' + r.level,
+      stars: r.stars, starsText: '★ ' + r.stars, isNew: !played, played,
       play: this.hover === g.id, is3d: g.cat === '3d',
       onClick: (e: { currentTarget?: Element }) => this.openGame(g.id, rectOf(e && e.currentTarget)),
       onEnter: () => this.setHover(g.id), onLeave: () => this.setHover(''),
