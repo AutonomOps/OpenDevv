@@ -117,7 +117,10 @@ export async function openGitHub({ token, owner, repo, branch }: any) {
           const r = await fetch('https://raw.githubusercontent.com/' + owner + '/' + repo + '/' + revision.head + '/' + key);
           if (r.ok) {
             const bytes = await r.arrayBuffer();
-            if (bytes.byteLength === entry.size) text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+            if (bytes.byteLength === entry.size) {
+              const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+              if (await gitBlobId(raw) === entry.sha) text = raw;
+            }
           }
         } catch {
           /* A network or CORS failure can still be recovered from the exact Git blob. */
@@ -129,7 +132,9 @@ export async function openGitHub({ token, owner, repo, branch }: any) {
           throw new Error('GitHub returned an unexpected blob for ' + path);
         }
         text = unb64(blob.content);
-        if (new TextEncoder().encode(text).length !== entry.size) throw new Error('Incomplete GitHub file: ' + path);
+        if (new TextEncoder().encode(text).length !== entry.size || await gitBlobId(text) !== entry.sha) {
+          throw new Error('GitHub file does not match the opened revision: ' + path);
+        }
       }
       if (revision.entries.get(path)?.sha !== entry.sha) throw new Error('File changed while loading. Read it again.');
       return text;

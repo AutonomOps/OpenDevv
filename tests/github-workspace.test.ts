@@ -255,3 +255,21 @@ test('a receipt read cannot redirect a pending ship to another workspace', async
   assert.deepEqual(store.records, [])
   assert.ok(calls.every(c => c.method === 'GET'))
 })
+
+test('a same-length stale raw response is replaced by the pinned Git blob', async t => {
+  const calls = repository(t, ({ path, url }) => {
+    if (!path) return { default_branch: 'main', private: false }
+    if (url.hostname === 'raw.githubusercontent.com') return new Response('bad')
+  })
+  const ws = await openGitHub(project)
+  assert.equal(await ws.read(script.path), 'old')
+  assert.equal(calls.at(-1)?.path, '/git/blobs/' + script.sha)
+})
+
+test('a same-size blob with incorrect bytes cannot be accepted as the edit baseline', async t => {
+  const calls = repository(t, ({ path }) => path === '/git/blobs/' + script.sha
+    ? { sha: script.sha, encoding: 'base64', content: btoa('bad') } : undefined)
+  const ws = await edit()
+  await assert.rejects(shipToGitHub(ws, options), /Cannot safely publish/)
+  assert.ok(calls.every(c => c.method === 'GET'))
+})
