@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>TestPilot AI · OpenDevv Extras</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+
+  <link rel="stylesheet" href="tokens/colors.css">
+  <link rel="stylesheet" href="tokens/typography.css">
+  <link rel="stylesheet" href="tokens/spacing.css">
+  <link rel="stylesheet" href="tokens/elevation.css">
+  <link rel="stylesheet" href="tokens/motion.css">
+  <link rel="stylesheet" href="tokens/opendevv-theme.css">
+  <script>(function(){try{var d=document.documentElement;d.setAttribute('data-design','opendevv');var s=JSON.parse(localStorage.getItem('opendevv-v0.settings')||'{}');var p=s.themePref||'light';d.setAttribute('data-theme',p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <script src="assets/3d/explainer-gl.js"></script>
+  <script src="assets/3d/opendevv-gl-motion.js"></script>
+  <script src="assets/3d/opendevv-gl-robots.js"></script>
+  <script src="assets/3d/opendevv-gl-utility.js"></script>
+  <script src="dist/mascot.js"></script>
+  <script src="dist/extras.js"></script>
+  <style>
+    html,body{margin:0;min-height:100%;background:var(--e-page);color:var(--e-text);font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} button,input,textarea,select{font:inherit;color:inherit}
+    a{color:var(--e-accent)} a:hover{color:var(--e-blue-ink)}
+    ::selection{background:var(--selection)}
+    textarea:focus,input:focus,select:focus{outline:none}
+    button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(120,160,255,.5)}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .x-strip::-webkit-scrollbar{display:none}
+    @keyframes x-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes x-blink{0%,100%{opacity:1}50%{opacity:.2}}
+    @keyframes x-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+    @media (prefers-reduced-motion: reduce){*{animation-duration:0s!important;transition-duration:0s!important}}
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A2A9E"/><stop offset="1" stop-color="#2E6BFF"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#g)"/><text x="50" y="61" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="30" font-weight="700" fill="#FFFFFF">TP</text></svg></template>
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}"><div style="min-height:60vh;display:grid;place-items:center;color:var(--e-text-3);font-size:13px">Loading…</div></sc-if>
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="TestPilot AI" style="max-width:1440px;margin:0 auto;padding:14px 16px 40px;display:flex;flex-direction:column;gap:18px">
+  <header style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 4px">
+    <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px">
+      <sc-if value="{{ standalone }}"><div style="display:flex;gap:8px;font-size:12px;color:var(--e-text-3)"><a href="OpenDevv.dc.html" style="color:var(--e-text-2);text-decoration:none;font-weight:600">OpenDevv</a><span>/</span><span>Extras</span></div></sc-if>
+      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1 style="margin:0;font-size:26px;font-weight:650;letter-spacing:-.03em">{{ title }}</h1><span style="font-size:13.5px;color:var(--e-text-3)">{{ blurb }}</span></div>
+    </div>
+    <sc-if value="{{ hasFlash }}"><span role="status" style="font-size:12.5px;font-weight:600;color:var(--e-green-ink);animation:x-rise .2s both">{{ flash }}</span></sc-if>
+    <span style="display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;background:var(--e-card);border:1px solid var(--e-line);font-size:12px;color:var(--e-text-2)"><span style="width:7px;height:7px;border-radius:50%;background:{{ connDot }}"></span>{{ connLabel }}</span>
+  </header>
+
+  <div style="display:flex;align-items:stretch">
+    <div style="position:relative;width:124px;flex:none;display:grid;place-items:center">
+      <div style="position:absolute;inset:22px 16px;border-radius:50%;background:radial-gradient(closest-side, rgba(59,120,255,.32), transparent);filter:blur(8px)"></div>
+      <div style="position:relative;width:112px;height:112px;animation:x-float 5s ease-in-out infinite"><x-import component-from-global-scope="OpenDevvMascot" state="{{ tpHero }}" obj="{{ robot }}" play="{{ true }}" fps="{{ 60 }}" hint-size="112px,112px" style="width:112px;height:112px;display:block"></x-import></div>
+    </div>
+    <section style="position:relative;flex:1;min-width:0;border-radius:26px;overflow:hidden;background:linear-gradient(118deg,#0A2A9E 0%,#1745E0 50%,#2E6BFF 100%);box-shadow:0 26px 60px -28px rgba(23,69,224,.75), inset 0 1px 0 rgba(255,255,255,.22);color:#fff;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+      <div style="position:absolute;inset:0;background-image:radial-gradient(circle, rgba(255,255,255,.12) 1px, transparent 1.3px);background-size:16px 16px;opacity:.4;pointer-events:none"></div>
+      <div style="position:relative;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:rgba(255,255,255,.14);flex-wrap:wrap"><sc-for list="{{ sources }}" as="s" hint-placeholder-count="4"><button onClick="{{ s.onClick }}" style="height:30px;padding:0 13px;border-radius:999px;border:0;background:{{ s.bg }};color:{{ s.fg }};cursor:pointer;font-size:12.5px;font-weight:650">{{ s.label }}</button></sc-for></div>
+        <input ref="{{ fileInputRef }}" type="file" webkitdirectory="" multiple="" onChange="{{ onFilesInput }}" style="display:none">
+        <div style="min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ projectName }}</span><span style="font-size:11.5px;color:#D6E2FF">{{ projectMeta }}</span></div>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <sc-if value="{{ hasTimeline }}"><span style="display:flex;align-items:center;gap:4px;font-size:11px;color:#D6E2FF">Coverage over time<sc-for list="{{ timeline }}" as="t"><span title="{{ t.title }}" style="font-family:var(--font-mono);padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff">{{ t.label }}</span></sc-for></span></sc-if>
+          <sc-if value="{{ noCoverage }}"><button onClick="{{ onImportCoverage }}" title="lcov.info, coverage-final.json, coverage-summary.json, Cobertura or JaCoCo XML, Go cover profile" style="height:30px;padding:0 13px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;cursor:pointer;font-size:12.5px;font-weight:650">Import coverage report</button></sc-if>
+          <sc-if value="{{ hasCoverage }}"><span style="display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 12px;border-radius:999px;background:#FFFFFF;color:#0A2A9E;font-size:12px;font-weight:650">{{ coverageLabel }}<button onClick="{{ onClearCoverage }}" aria-label="Stop using this coverage report" style="width:20px;height:20px;border-radius:50%;border:0;background:#E3E9F8;color:#0A2A9E;cursor:pointer;font-size:11px;padding:0">✕</button></span></sc-if>
+          <input ref="{{ coverageRef }}" type="file" accept=".info,.json,.xml,.out,.txt,.lcov" onChange="{{ onCoverageInput }}" style="display:none">
+        </div>
+      </div>
+      <sc-if value="{{ pickBusy }}"><span style="position:relative;font-size:12.5px;color:#D6E2FF">{{ pickBusyText }}</span></sc-if>
+      <sc-if value="{{ hasPickError }}"><span role="alert" style="position:relative;font-size:12.5px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.95);color:#B42318;align-self:flex-start">{{ pickError }}</span></sc-if>
+      <div style="position:relative;display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ stackChips }}" as="k" hint-placeholder-count="4"><span title="{{ k.title }}" style="height:24px;display:inline-flex;align-items:center;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.18);font-size:11.5px;font-weight:600">{{ k.label }}</span></sc-for></div>
+      <div style="position:relative;display:flex;gap:10px;align-items:stretch">
+        <div style="flex:none;width:210px;border-radius:18px;background:#FFFFFF;color:#0B1A4A;padding:12px 14px;display:flex;flex-direction:column;gap:4px;box-shadow:0 12px 30px -18px rgba(0,0,0,.5)">
+          <span style="font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#51608A">Module</span>
+          <span style="font-size:15px;font-weight:700;font-family:var(--font-mono);word-break:break-all;line-height:1.25">{{ moduleTitle }}</span>
+          <span style="font-size:11.5px;color:#51608A;line-height:1.4">{{ moduleMeta }}</span>
+          <span style="margin-top:auto;display:flex;align-items:baseline;gap:6px"><span style="font-family:var(--font-mono);font-size:22px;font-weight:600;color:#0A2A9E">{{ modulePct }}</span><span style="font-size:11px;color:#51608A">tested</span></span>
+          <span style="font-size:11px;font-weight:650;color:{{ moduleHighFg }}">{{ moduleHigh }}</span>
+        </div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div role="tablist" aria-label="Show modules as" style="display:flex;gap:2px;padding:3px;border-radius:999px;background:rgba(255,255,255,.14)"><sc-for list="{{ moduleViews }}" as="v" hint-placeholder-count="2"><button role="tab" aria-selected="{{ v.on }}" onClick="{{ v.onClick }}" style="height:26px;padding:0 12px;border-radius:999px;border:0;background:{{ v.bg }};color:{{ v.fg }};cursor:pointer;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ v.icon }}"></path></svg>{{ v.label }}</button></sc-for></div>
+            <sc-if value="{{ showModuleFilter }}"><input value="{{ moduleFilter }}" onInput="{{ onModuleFilter }}" placeholder="Filter folders" aria-label="Filter folders" style="width:220px;height:28px;padding:0 12px;border-radius:999px;border:0;background:rgba(255,255,255,.95);color:#0B1220;font-size:12.5px"></sc-if>
+          </div>
+          <sc-if value="{{ moduleTable }}">
+            <div role="table" aria-label="Modules" style="display:flex;flex-direction:column;gap:3px;max-height:236px;overflow-y:auto;padding:2px 4px 4px 0;scrollbar-width:thin">
+              <div role="row" style="display:grid;grid-template-columns:minmax(0,1.6fr) 52px 52px minmax(110px,1fr) 64px;gap:10px;padding:0 10px 2px;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.78)"><span role="columnheader">Folder</span><span role="columnheader" style="text-align:right">Files</span><span role="columnheader" style="text-align:right">Units</span><span role="columnheader">Tested</span><span role="columnheader" style="text-align:right">Priority</span></div>
+              <sc-for list="{{ modules }}" as="m" hint-placeholder-count="5"><button role="row" onClick="{{ m.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1.6fr) 52px 52px minmax(110px,1fr) 64px;gap:10px;align-items:center;padding:7px 10px;border-radius:10px;background:{{ m.rowBg }};color:{{ m.fg }}" style-hover="box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)">
+                <span role="cell" style="min-width:0;display:flex;flex-direction:column"><span style="font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.label }}</span><span style="font-size:10.5px;font-family:var(--font-mono);color:{{ m.sub }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.parent }}</span></span>
+                <span role="cell" style="font-family:var(--font-mono);font-size:12px;text-align:right">{{ m.filesN }}</span>
+                <span role="cell" style="font-family:var(--font-mono);font-size:12px;text-align:right">{{ m.unitsN }}</span>
+                <span role="cell" style="display:flex;align-items:center;gap:6px"><span style="flex:1;height:5px;border-radius:99px;background:{{ m.track }};overflow:hidden"><span style="display:block;height:100%;width:{{ m.barW }};background:{{ m.barC }};border-radius:99px"></span></span><span style="font-family:var(--font-mono);font-size:11px;font-weight:600;min-width:34px;text-align:right">{{ m.pct }}</span></span>
+                <span role="cell" style="font-size:11px;font-weight:700;text-align:right">{{ m.high }}</span>
+              </button></sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{ moduleCards }}">
+          <div class="x-strip" style="display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 28px 4px 2px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 36px),transparent)">
+            <sc-for list="{{ modules }}" as="m" hint-placeholder-count="5"><button onClick="{{ m.onClick }}" style="flex:none;width:172px;scroll-snap-align:start;text-align:left;padding:10px 12px;border-radius:16px;border:1px solid {{ m.border }};background:{{ m.bg }};color:{{ m.fg }};cursor:pointer;display:flex;flex-direction:column;gap:4px">
+              <span style="font-size:10.5px;color:{{ m.sub }};font-family:var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:13px">{{ m.parent }}</span>
+              <span style="font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.label }}</span>
+              <span style="font-size:11px;color:{{ m.sub }}">{{ m.meta }}</span>
+              <span style="display:flex;align-items:center;gap:6px;margin-top:2px"><span style="flex:1;height:5px;border-radius:99px;background:{{ m.track }};overflow:hidden"><span style="display:block;height:100%;width:{{ m.barW }};background:{{ m.barC }};border-radius:99px"></span></span><span style="font-family:var(--font-mono);font-size:11px;font-weight:600">{{ m.pct }}</span></span>
+              <sc-if value="{{ m.hasHigh }}"><span style="font-size:10.5px;font-weight:700;color:{{ m.fg }};opacity:.9">{{ m.high }}</span></sc-if>
+            </button></sc-for>
+          </div>
+          </sc-if>
+        </div>
+      </div>
+      <div style="position:relative;display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ stats }}" as="st" hint-placeholder-count="6"><div style="min-width:96px;padding:7px 11px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);display:flex;flex-direction:column;gap:2px"><span style="font-family:var(--font-mono);font-size:18px;font-weight:600;line-height:1">{{ st.n }}</span><span style="font-size:11px;color:#D6E2FF">{{ st.label }}</span></div></sc-for></div>
+    </section>
+  </div>
+
+  <section id="tp-targets" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:0 4px">
+      <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">Targets</span><span style="font-size:13px;color:var(--e-text-2)">Pick what the tests must cover. Untested units with the highest priority are selected; hover a row to see why it ranks where it does.</span></div>
+      <span style="font-size:12.5px;font-weight:650;color:var(--e-blue-ink)">{{ selLabel }}</span>
+      <div style="display:flex;gap:6px">
+        <button onClick="{{ onSelectUntested }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">All untested</button>
+        <button onClick="{{ onSelectNone }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">None</button>
+        <button onClick="{{ onToggleTested }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">{{ showTestedLabel }}</button>
+      </div>
+    </div>
+    <sc-if value="{{ hasStrip }}"><div style="display:flex;gap:2px;height:12px;border-radius:99px;overflow:hidden;background:var(--e-chip)" aria-label="Coverage of each file in the module, sized by lines"><sc-for list="{{ strip }}" as="h"><button title="{{ h.title }}" onClick="{{ h.onClick }}" style="flex-grow:{{ h.grow }};flex-basis:0;min-width:6px;border:0;padding:0;background:{{ h.bg }};cursor:pointer"></button></sc-for></div></sc-if>
+    <sc-if value="{{ noFiles }}"><div style="border-radius:18px;border:1px dashed var(--e-line-2);padding:18px;font-size:13px;color:var(--e-text-3)">No source files in this module. Pick another folder in the blue band.</div></sc-if>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px;align-items:start">
+      <sc-for list="{{ fileCards }}" as="g" hint-placeholder-count="4"><article style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:12px 12px 10px;display:flex;flex-direction:column;gap:8px;animation:x-rise .22s both">
+        <div style="display:flex;align-items:flex-start;gap:9px">
+          <button onClick="{{ g.onToggleFile }}" aria-label="Select every unit in this file" style="margin-top:2px;width:18px;height:18px;border-radius:6px;border:1.5px solid {{ g.fileCheckBorder }};background:{{ g.fileCheckBg }};color:{{ g.fileMarkFg }};font-size:11px;font-weight:700;line-height:1;display:grid;place-items:center;cursor:pointer;flex:none;padding:0">{{ g.fileMark }}</button>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-family:var(--font-mono);font-size:11px;color:var(--e-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.dir }}</span><span style="font-family:var(--font-mono);font-size:13.5px;font-weight:600;word-break:break-all">{{ g.name }}</span></div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none"><span style="font-size:11.5px;font-weight:650">{{ g.pct }}</span><span style="width:72px;height:5px;border-radius:99px;background:var(--e-chip);overflow:hidden"><span style="display:block;height:100%;width:{{ g.barW }};background:{{ g.barC }};border-radius:99px"></span></span></div>
+        </div>
+        <span style="font-size:11.5px;color:{{ g.relFg }};font-family:var(--font-mono);word-break:break-all">{{ g.related }}</span>
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <sc-for list="{{ g.units }}" as="u"><div title="{{ u.why }}" style="display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:10px;background:{{ u.rowBg }}">
+            <button onClick="{{ u.onToggle }}" role="checkbox" aria-checked="{{ u.on }}" aria-label="{{ u.name }}" style="width:18px;height:18px;border-radius:6px;border:1.5px solid {{ u.checkBorder }};background:{{ u.checkBg }};color:var(--e-on-accent);font-size:11px;font-weight:700;line-height:1;display:grid;place-items:center;cursor:pointer;flex:none;padding:0">{{ u.mark }}</button>
+            <span style="flex:1;min-width:0;display:flex;align-items:baseline;gap:6px"><span style="font-family:var(--font-mono);font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ u.name }}</span><span style="font-size:10.5px;color:var(--e-text-4);white-space:nowrap">{{ u.kind }}{{ u.line }}</span></span>
+            <span style="font-size:10.5px;color:var(--e-text-4);white-space:nowrap">{{ u.effort }}</span>
+            <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:{{ u.levelBg }};color:{{ u.levelFg }}">{{ u.level }}</span>
+            <span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:{{ u.statusBg }};color:{{ u.statusFg }}">{{ u.status }}</span>
+          </div></sc-for>
+          <sc-if value="{{ g.hasHidden }}"><span style="font-size:11.5px;color:var(--e-text-3);padding:2px 6px">+ {{ g.hiddenTested }} tested, hidden</span></sc-if>
+          <sc-if value="{{ g.noUnits }}"><span style="font-size:12px;color:var(--e-text-3);padding:2px 6px">No public functions, components or routes found.</span></sc-if>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;border-top:1px solid var(--e-line);padding-top:8px">
+          <span style="flex:1;min-width:0;font-size:11px;color:var(--e-text-3);font-family:var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.footer }}</span>
+          <button onClick="{{ g.onFocus }}" style="height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:11.5px;font-weight:600;white-space:nowrap">Only this file</button>
+        </div>
+      </article></sc-for>
+    </div>
+  </section>
+
+  <section id="tp-plan" style="border-radius:24px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:16px 16px 18px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">Flight plan</span><sc-if value="{{ hasSuggestion }}"><button onClick="{{ onSuggestion }}" style="height:26px;padding:0 11px;border-radius:999px;border:1px dashed var(--e-accent);background:transparent;color:var(--e-blue-ink);cursor:pointer;font-size:11.5px;font-weight:650">{{ suggestionLabel }}</button></sc-if></div>
+    <div class="x-strip" style="display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none">
+      <sc-for list="{{ types }}" as="t" hint-placeholder-count="6"><button onClick="{{ t.onClick }}" style="flex:none;width:164px;text-align:left;padding:10px 12px;border-radius:16px;border:1px solid {{ t.border }};background:{{ t.bg }};color:{{ t.fg }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column;gap:3px;cursor:pointer"><span style="font-family:var(--font-mono);font-size:11px;color:{{ t.sub }}">{{ t.code }}</span><span style="font-size:14px;font-weight:650">{{ t.label }}</span><span style="font-size:11.5px;color:{{ t.sub }};line-height:1.35">{{ t.hint }}</span></button></sc-for>
+    </div>
+    <p style="margin:0;font-size:13px;line-height:1.6;color:var(--e-text-2);max-width:980px;text-wrap:pretty">{{ typeGuide }}</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13.5px;font-weight:650">Specialists</span><span style="font-size:12px;color:var(--e-text-3)">{{ agentsLabel }}. Each writes the files that fit its expertise; its robot works while it writes.</span></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">
+        <sc-for list="{{ agentTiles }}" as="ag" hint-placeholder-count="5"><button onClick="{{ ag.onClick }}" onMouseEnter="{{ ag.onEnter }}" onMouseLeave="{{ ag.onLeave }}" aria-pressed="{{ ag.on }}" style="position:relative;padding:8px 10px 10px;border-radius:16px;border:1.5px solid {{ ag.border }};background:{{ ag.bg }};color:{{ ag.fg }};cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;opacity:{{ ag.opacity }}">
+          <sc-if value="{{ ag.recommended }}"><span style="position:absolute;top:7px;right:9px;font-size:9.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--e-accent)">Suggested</span></sc-if>
+          <div style="width:64px;height:64px"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ ag.robot }}" state="{{ ag.state }}" play="{{ ag.play }}" fps="{{ 30 }}" hint-size="64px,64px" style="width:64px;height:64px;display:block"></x-import></div>
+          <span style="font-size:12.5px;font-weight:650;line-height:1.25">{{ ag.label }}</span><span style="font-size:11px;color:var(--e-text-3);line-height:1.3">{{ ag.blurb }}</span>
+        </button></sc-for>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ options }}" as="o" hint-placeholder-count="6"><button onClick="{{ o.onClick }}" title="{{ o.hint }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid {{ o.border }};background:{{ o.bg }};color:{{ o.fg }};cursor:pointer;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px"><span style="font-size:11px">{{ o.mark }}</span>{{ o.label }}</button></sc-for></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;align-items:end">
+      <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:650;color:var(--e-text-2)">Framework<select value="{{ framework }}" onChange="{{ onFramework }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card-2);padding:0 10px;font-size:13px;font-weight:500"><sc-for list="{{ fwOptions }}" as="fo"><option value="{{ fo.key }}">{{ fo.label }}</option></sc-for></select></label>
+      <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:650;color:var(--e-text-2)">Where the files go<select value="{{ location }}" onChange="{{ onLocation }}" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card-2);padding:0 10px;font-size:13px;font-weight:500"><sc-for list="{{ locations }}" as="lo"><option value="{{ lo.key }}">{{ lo.label }}</option></sc-for></select></label>
+      <sc-if value="{{ isCustom }}"><label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:650;color:var(--e-text-2)">Folder<input value="{{ customDir }}" onInput="{{ onCustomDir }}" spellcheck="false" style="height:36px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card-2);padding:0 10px;font-family:var(--font-mono);font-size:12.5px"></label></sc-if>
+      <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:650;color:var(--e-text-2)">Coverage goal<div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--e-chip);align-self:flex-start"><sc-for list="{{ targetsGoal }}" as="tg"><button onClick="{{ tg.onClick }}" style="height:28px;padding:0 12px;border-radius:999px;border:0;background:{{ tg.bg }};color:{{ tg.fg }};box-shadow:{{ tg.shadow }};cursor:pointer;font-size:12px;font-weight:650">{{ tg.label }}</button></sc-for></div></div>
+    </div>
+    <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:650;color:var(--e-text-2)">Focus (optional)<input value="{{ focus }}" onInput="{{ onFocus }}" placeholder="For example: pin down the 401 path, empty carts and prices of zero" style="height:40px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card-2);padding:0 12px;font-size:13.5px;font-weight:400"></label>
+    <sc-if value="{{ hasPlanned }}"><div style="display:flex;flex-direction:column;gap:6px">
+      <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-size:13.5px;font-weight:650">Files this run will write</span><span style="font-size:12px;color:var(--e-text-3)">{{ tokensLabel }}</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ planned }}" as="pl"><span style="display:inline-flex;flex-direction:column;gap:1px;padding:6px 10px;border-radius:12px;background:var(--e-card-2);border:1px solid var(--e-line)"><span style="font-family:var(--font-mono);font-size:12px;font-weight:600">{{ pl.path }}</span><span style="font-size:11px;color:var(--e-text-3)">{{ pl.covers }}</span></span></sc-for></div>
+      <sc-if value="{{ hasTrimmed }}"><span style="font-size:12px;color:var(--e-amber-ink)">{{ trimmed }}</span></sc-if>
+    </div></sc-if>
+  </section>
+
+  <div style="position:sticky;bottom:12px;z-index:6;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 8px 8px 18px;border-radius:999px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop)">
+    <sc-if value="{{ running }}"><span style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--e-accent)"><span style="width:8px;height:8px;border-radius:50%;background:var(--e-accent);animation:x-blink 1s infinite"></span>{{ status }}</span></sc-if>
+    <span style="flex:1;min-width:200px;font-size:13px;color:var(--e-text-2)">{{ runSummary }}</span>
+    <sc-if value="{{ running }}"><button onClick="{{ onStop }}" style="height:40px;padding:0 18px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:13.5px;font-weight:650">Stop</button></sc-if>
+    <sc-if value="{{ idle }}"><button onClick="{{ onGenerate }}" disabled="{{ cannotGenerate }}" style="height:40px;padding:0 20px;border-radius:999px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#FFFFFF;cursor:pointer;font-size:13.5px;font-weight:650;white-space:nowrap;box-shadow:0 12px 24px -12px rgba(23,69,224,.9)">{{ generateLabel }}</button></sc-if>
+  </div>
+
+  <sc-if value="{{ notConnected }}"><section style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-radius:18px;border:1px solid var(--e-amber);background:var(--e-card);padding:14px 16px"><span style="flex:1;min-width:220px;font-size:13.5px;color:var(--e-text-2)">Writing tests needs a model. The gap analysis above already ran without one.</span><button onClick="{{ onTestMode }}" style="height:36px;padding:0 14px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Check trial access</button></section></sc-if>
+  <sc-if value="{{ hasError }}"><div role="alert" style="border-radius:14px;background:var(--e-red-soft);color:var(--e-red-ink);padding:10px 14px;font-size:13px">{{ error }}</div></sc-if>
+
+  <section id="tp-output" style="display:flex;flex-direction:column;gap:12px">
+    <sc-if value="{{ noRun }}"><div style="border-radius:22px;border:1px dashed var(--e-line-2);padding:18px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+      <div style="width:72px;height:72px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="bot-coverage-bot" fps="{{ 30 }}" hint-size="72px,72px" style="width:72px;height:72px;display:block"></x-import></div>
+      <span style="flex:1;min-width:240px;font-size:13.5px;line-height:1.6;color:var(--e-text-2);text-wrap:pretty">The tests appear here file by file while they are written, with the specialist writing each one. Afterwards they are checked for assertions, error paths, edge cases and common smells, and you can refine them, save them into your project or hand them to AI Coding to run.</span>
+    </div></sc-if>
+    <sc-if value="{{ hasRun }}">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 4px">
+        <span style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">Generated tests</span>
+        <span style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--e-text-2)"><span style="width:120px;height:6px;border-radius:99px;background:var(--e-chip);overflow:hidden"><span style="display:block;height:100%;width:{{ progressW }};background:var(--e-accent);border-radius:99px;transition:width .3s"></span></span>{{ progress }}</span>
+        <span style="margin-left:auto;font-size:12px;color:var(--e-text-3)">{{ runMeta }}</span>
+      </div>
+      <sc-if value="{{ waiting }}"><div style="border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);padding:16px;font-size:13px;color:var(--e-text-3);display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:var(--e-accent);animation:x-blink 1s infinite"></span>Planning the test cases…</div></sc-if>
+      <div class="x-strip" style="display:flex;gap:4px;overflow-x:auto;padding:3px;border-radius:999px;background:var(--e-chip);align-self:flex-start;max-width:100%;scrollbar-width:none"><sc-for list="{{ tabs }}" as="t"><button onClick="{{ t.onClick }}" title="{{ t.title }}" style="flex:none;height:32px;padding:0 13px;border-radius:999px;border:0;background:{{ t.bg }};color:{{ t.fg }};box-shadow:{{ t.shadow }};cursor:pointer;font-size:12.5px;font-weight:650;display:inline-flex;align-items:center;gap:7px;white-space:nowrap"><span style="width:7px;height:7px;border-radius:50%;background:{{ t.dot }};animation:{{ t.blink }}"></span><span style="font-family:var(--font-mono)">{{ t.label }}</span><sc-if value="{{ t.hasAgent }}"><span style="font-size:11px;font-weight:500;color:var(--e-text-3)">{{ t.agent }}</span></sc-if></button></sc-for></div>
+      <sc-if value="{{ hasActive }}"><div style="position:relative;display:flex;flex-direction:column;gap:6px">
+        <sc-if value="{{ hasActiveNote }}"><span style="align-self:flex-start;font-size:11.5px;font-weight:650;padding:3px 9px;border-radius:999px;background:var(--e-amber-soft);color:var(--e-amber-ink)">{{ activeNote }}</span></sc-if>
+        <sc-if value="{{ activeExisting }}"><button onClick="{{ onCompareExisting }}" style="align-self:flex-start;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Compare with the existing test →</button></sc-if>
+        <x-import component-from-global-scope="OpenDevvCode" code="{{ activeCode }}" lang="{{ activeLang }}" title="{{ activePath }}" file-name="{{ activeName }}" max-height="560px" hint-size="100%,320px"></x-import>
+      </div></sc-if>
+      <sc-if value="{{ unformatted }}"><section style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-amber);padding:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:13px;font-weight:650;color:var(--e-amber-ink)">The answer did not use the file format, so it is shown as written. Generate again, or ask for the files with Refine.</span><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ rawText }}" hint-size="100%,160px"></x-import></section></sc-if>
+      <sc-if value="{{ emptyAnswer }}"><div role="alert" style="border-radius:14px;background:var(--e-amber-soft);color:var(--e-amber-ink);padding:10px 14px;font-size:13px">The model returned an empty answer. Generate again; with many targets, try fewer files per run.</div></sc-if>
+      <sc-if value="{{ hasRunCommand }}"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--e-text-3)">Run them with<code style="font-family:var(--font-mono);font-size:12px;padding:4px 9px;border-radius:8px;background:var(--e-card-2);border:1px solid var(--e-line);color:var(--e-text)">{{ runCommand }}</code></div></sc-if>
+      <sc-if value="{{ canSave }}"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <button onClick="{{ onZip }}" disabled="{{ saving }}" style="height:36px;padding:0 15px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Download .zip</button>
+        <sc-if value="{{ canFolder }}"><button onClick="{{ onFolder }}" disabled="{{ saving }}" title="Choose the project folder; the files are written at their paths" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Write to folder…</button></sc-if>
+        <button onClick="{{ onSandbox }}" disabled="{{ saving }}" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Add to sandbox</button>
+        <button onClick="{{ onSession }}" title="Recounts the coverage gaps with these tests; nothing is written to disk" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Add to this session</button>
+        <button onClick="{{ onSendToCoding }}" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--e-accent);background:var(--e-blue-soft);color:var(--e-blue-ink);cursor:pointer;font-size:12.5px;font-weight:650">Run in AI Coding</button>
+        <button onClick="{{ onCopyAll }}" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Copy all</button>
+        <sc-if value="{{ canFolder }}"><button onClick="{{ onOverwrite }}" style="height:30px;padding:0 11px;border-radius:999px;border:0;background:transparent;cursor:pointer;font-size:12px;color:var(--e-text-3)">{{ overwriteLabel }}</button></sc-if>
+      </div></sc-if>
+      <sc-if value="{{ hasSaveReport }}"><div style="display:flex;flex-direction:column;gap:3px;border-radius:14px;background:var(--e-card);border:1px solid var(--e-line);padding:10px 12px"><sc-for list="{{ saveReport }}" as="sr"><div style="display:flex;gap:10px;font-size:12px"><span style="font-family:var(--font-mono);flex:1;min-width:0;word-break:break-all">{{ sr.path }}</span><span style="font-weight:650;color:{{ sr.fg }}">{{ sr.status }}</span><span style="color:var(--e-text-3)">{{ sr.detail }}</span></div></sc-for></div></sc-if>
+
+      <sc-if value="{{ hasQuality }}"><section style="border-radius:22px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:16px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:stretch">
+          <div style="flex:none;width:170px;display:flex;flex-direction:column;gap:4px"><span style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">Test quality</span><span style="font-family:var(--font-mono);font-size:46px;font-weight:600;line-height:1;color:{{ scoreColor }}">{{ score }}</span><span style="font-size:12px;color:var(--e-text-3)">out of 100 · checked locally</span><span style="font-size:12px;color:var(--e-text-2)">{{ qualityStats }}</span></div>
+          <div style="flex:1;min-width:260px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 16px"><sc-for list="{{ parts }}" as="pt"><div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;align-items:baseline;gap:6px"><span style="font-size:12.5px;font-weight:650;flex:1">{{ pt.label }}</span><span style="font-family:var(--font-mono);font-size:12px;font-weight:600">{{ pt.value }}</span><span style="font-size:10.5px;color:var(--e-text-4)">{{ pt.weight }}</span></div><span style="height:6px;border-radius:99px;background:var(--e-chip);overflow:hidden"><span style="display:block;height:100%;width:{{ pt.w }};background:{{ pt.c }};border-radius:99px"></span></span><span style="font-size:11px;color:var(--e-text-3)">{{ pt.note }}</span></div></sc-for></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:13px;font-weight:650">{{ coveredLabel }}</span><sc-if value="{{ hasMissed }}"><button onClick="{{ onCoverMissed }}" style="height:28px;padding:0 12px;border-radius:999px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#FFFFFF;cursor:pointer;font-size:12px;font-weight:650">Cover the missed ones</button></sc-if><sc-if value="{{ hasMissing }}"><button onClick="{{ onWriteMissing }}" style="height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--e-accent);background:var(--e-blue-soft);color:var(--e-blue-ink);cursor:pointer;font-size:12px;font-weight:650">{{ missingLabel }}</button></sc-if></div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap"><sc-for list="{{ covered }}" as="cv"><span style="font-family:var(--font-mono);font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--e-green-soft);color:var(--e-green-ink)">{{ cv.label }}</span></sc-for><sc-for list="{{ missed }}" as="ms"><span style="font-family:var(--font-mono);font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--e-red-soft);color:var(--e-red-ink)">{{ ms.label }}</span></sc-for></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px">
+          <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:650">Findings</span>
+            <sc-if value="{{ noIssues }}"><span style="font-size:12.5px;color:var(--e-green-ink)">No smells found: no focused or skipped tests, real waits or live calls.</span></sc-if>
+            <sc-for list="{{ issues }}" as="is"><button onClick="{{ is.onClick }}" style="text-align:left;border:1px solid var(--e-line);background:var(--e-card-2);border-radius:12px;padding:8px 10px;cursor:pointer;display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:7px"><span style="font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:{{ is.bg }};color:{{ is.fg }}">{{ is.level }}</span><span style="font-family:var(--font-mono);font-size:11px;color:var(--e-accent)">{{ is.where }}</span></span><span style="font-size:12.5px;font-weight:600">{{ is.text }}</span><span style="font-size:12px;color:var(--e-text-3)">{{ is.fix }}</span></button></sc-for>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:650">Next steps</span><sc-for list="{{ recommendations }}" as="rc"><span style="font-size:12.5px;line-height:1.5;color:var(--e-text-2);padding-left:12px;border-left:2px solid var(--e-line-2)">{{ rc.text }}</span></sc-for></div>
+        </div>
+      </section></sc-if>
+
+      <sc-if value="{{ canRefine }}"><div style="display:flex;gap:8px;align-items:center;padding:6px 6px 6px 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card)"><input value="{{ refineText }}" onInput="{{ onRefineText }}" onKeyDown="{{ onRefineKey }}" placeholder="Ask for changes, for example: use msw instead of mocking fetch, add a test for an expired token" aria-label="Ask for changes" style="flex:1;min-width:0;height:34px;border:0;background:transparent;font-size:13.5px"><button onClick="{{ onRefine }}" disabled="{{ running }}" style="height:34px;padding:0 16px;border-radius:999px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:12.5px;font-weight:650">Refine</button></div></sc-if>
+
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <sc-if value="{{ hasPlan }}"><section style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0"><div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:13.5px;font-weight:650">Test plan</span><span style="font-size:12px;color:var(--e-text-3)">{{ planCount }}</span></div><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ plan }}" hint-size="100%,160px"></x-import></section></sc-if>
+        <sc-if value="{{ hasNotes }}"><section style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0"><span style="font-size:13.5px;font-weight:650">Notes</span><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ notes }}" hint-size="100%,100px"></x-import></section></sc-if>
+      </div>
+    </sc-if>
+  </section>
+
+  <sc-if value="{{ hasHistory }}"><section style="display:flex;flex-direction:column;gap:8px;padding:0 4px">
+    <span style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">Recent runs</span>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px"><sc-for list="{{ history }}" as="h"><button onClick="{{ h.onClick }}" style="text-align:left;padding:10px 12px;border-radius:14px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;display:flex;flex-direction:column;gap:3px"><span style="font-size:13px;font-weight:650">{{ h.title }}</span><span style="font-size:11.5px;color:var(--e-text-3)">{{ h.meta }}</span></button></sc-for></div>
+  </section></sc-if>
+  <section aria-label="More TestPilot tools" style="border-radius:22px;border:1px solid var(--e-line);background:var(--e-card);padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+    <div style="font-size:12.5px;color:var(--e-text-2)">{{ tpEstimate }}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12.5px;font-weight:650">Add to the focus</span><sc-for list="{{ tpChips }}" as="k"><button onClick="{{ k.onClick }}" aria-pressed="{{ k.on }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">{{ k.label }}</button></sc-for><sc-if value="{{ tpHasConvention }}"><button onClick="{{ onTpConvention }}" title="{{ tpConvention }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Language conventions</button></sc-if><sc-if value="{{ tpHasStyle }}"><button onClick="{{ onTpStyle }}" title="{{ tpStyle }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Match our test style</button></sc-if></div>
+    <sc-if value="{{ tpHasMono }}"><div style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px"><span style="font-weight:650">Packages</span><sc-for list="{{ tpMono }}" as="m"><span style="padding:2px 8px;border-radius:999px;background:var(--e-chip)">{{ m.label }}</span></sc-for></div></sc-if>
+    <details><summary style="cursor:pointer;font-size:13px;font-weight:650">Why these specialists</summary><sc-for list="{{ tpWhy }}" as="w"><div style="font-size:12px;margin-top:4px">{{ w.text }}</div></sc-for></details>
+    <details><summary style="cursor:pointer;font-size:13px;font-weight:650">Modules by priority and the coverage map</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px"><div role="group" aria-label="Sort modules" style="display:flex;gap:6px"><sc-for list="{{ tpSorts }}" as="s"><button onClick="{{ s.onClick }}" aria-pressed="{{ s.on }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">{{ s.label }}</button></sc-for><button onClick="{{ onTpGraph }}" disabled="{{ tpGraphBusy }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Count callers (OpenDevv-Graph)</button></div>
+      <div role="table" aria-label="Modules: units, tested share, high-priority units and risk" style="display:flex;flex-direction:column;font-size:12px"><div role="row" style="display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));font-weight:650"><span role="columnheader" style="padding:4px 6px">Module</span><span role="columnheader" style="padding:4px 6px;text-align:right">Units</span><span role="columnheader" style="padding:4px 6px;text-align:right">Tested</span><span role="columnheader" style="padding:4px 6px;text-align:right">High</span><span role="columnheader" style="padding:4px 6px;text-align:right">Risk</span></div><sc-for list="{{ tpModules }}" as="md"><div role="row" style="display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));background:{{ md.bg }}"><span role="rowheader" style="padding:4px 6px"><button onClick="{{ md.onClick }}" style="border:0;background:transparent;cursor:pointer;padding:0;font:inherit;font-weight:600;text-align:left">{{ md.label }}</button></span><span role="cell" style="padding:4px 6px;text-align:right">{{ md.units }}</span><span role="cell" style="padding:4px 6px;text-align:right">{{ md.pct }}</span><span role="cell" style="padding:4px 6px;text-align:right">{{ md.high }}</span><span role="cell" style="padding:4px 6px;text-align:right">{{ md.risk }}</span></div></sc-for></div>
+      <div aria-label="Coverage map: one square per file, green is tested" style="display:flex;flex-wrap:wrap;gap:3px"><sc-for list="{{ tpHeat }}" as="h"><button onClick="{{ h.onClick }}" title="{{ h.title }}" aria-label="{{ h.title }}" style="width:14px;height:14px;border:0;border-radius:3px;background:{{ h.bg }};cursor:pointer;padding:0"></button></sc-for></div>
+      <sc-for list="{{ tpMostCalled }}" as="u"><button onClick="{{ u.onClick }}" style="text-align:left;border:0;background:transparent;cursor:pointer;font-size:12px;padding:0">Most called untested: <b>{{ u.label }}</b> <span style="color:var(--e-red-ink)">{{ u.risk }}</span></button></sc-for>
+      <sc-for list="{{ tpGaps }}" as="g"><div style="font-size:12px;color:var(--e-text-2)">{{ g.text }}</div></sc-for></div></details>
+    <sc-if value="{{ tpHasChecks }}"><div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;font-weight:650">Checks on the generated files</span><sc-for list="{{ tpChecks }}" as="k"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px"><span style="font-family:var(--font-mono);font-weight:600">{{ k.path }}</span><span style="flex:1;min-width:200px;color:var(--e-text-3)">{{ k.line }}</span><sc-if value="{{ k.canRun }}"><button onClick="{{ k.onRun }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Run here</button></sc-if><sc-if value="{{ k.exists }}"><button onClick="{{ k.onMerge }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Merge into existing</button></sc-if><button onClick="{{ k.onDrop }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Drop</button></div></sc-for>
+      <sc-if value="{{ tpHasDups }}"><div style="font-size:12px;color:var(--e-amber-ink)">{{ tpDups }}</div></sc-if><div style="font-size:12px;color:var(--e-text-3)">{{ tpMutation }}</div>
+      <sc-if value="{{ tpHasRun }}"><div style="border-radius:12px;border:1px solid var(--e-line);padding:8px 10px;display:flex;flex-direction:column;gap:3px"><span style="font-size:12.5px;font-weight:650">{{ tpRun }}</span><sc-for list="{{ tpRunRows }}" as="r"><div style="font-size:12px"><span style="color:{{ r.fg }}">{{ r.mark }}</span> {{ r.name }} <span style="color:var(--e-red-ink)">{{ r.error }}</span></div></sc-for><sc-if value="{{ tpCanFix }}"><button onClick="{{ onTpFix }}" style="align-self:flex-start;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Fix the failing tests</button></sc-if></div></sc-if>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button onClick="{{ onTpPlan }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Test plan .md</button><input value="{{ tpRepo }}" onInput="{{ onTpRepo }}" placeholder="owner/repo for GitHub" aria-label="GitHub repository" style="height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card-2);font-size:12px"></div>
+      <sc-for list="{{ tpPrLinks }}" as="l"><a href="{{ l.href }}" target="_blank" rel="noopener" style="font-size:12px">Create {{ l.label }} on GitHub</a></sc-for></div></sc-if>
+    <details><summary style="cursor:pointer;font-size:13px;font-weight:650">Runs, reports and CI</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select value="{{ tpPickA }}" onChange="{{ onTpPickA }}" aria-label="First run" style="height:30px;border-radius:999px;border:1px solid var(--e-line);font-size:12px"><option value="">First run</option><sc-for list="{{ tpRuns }}" as="r"><option value="{{ r.key }}">{{ r.label }}</option></sc-for></select><select value="{{ tpPickB }}" onChange="{{ onTpPickB }}" aria-label="Second run" style="height:30px;border-radius:999px;border:1px solid var(--e-line);font-size:12px"><option value="">Second run</option><sc-for list="{{ tpRuns }}" as="r"><option value="{{ r.key }}">{{ r.label }}</option></sc-for></select><button onClick="{{ onTpCompare }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Compare runs</button><button onClick="{{ onTpResume }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Resume the last run</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600;display:inline-flex;align-items:center">Import JUnit XML<input type="file" accept=".xml" onChange="{{ onTpJUnit }}" style="display:none"></label><sc-if value="{{ tpHasJUnit }}"><span style="font-size:12px">{{ tpJUnit }}</span></sc-if></div>
+      <sc-for list="{{ tpSlow }}" as="s"><div style="font-size:12px"><b>{{ s.ms }}</b> {{ s.label }} <span style="color:var(--e-red-ink)">{{ s.message }}</span></div></sc-for>
+      <sc-if value="{{ tpHasDelta }}"><div style="font-size:12.5px;font-weight:650">{{ tpDelta }}</div></sc-if><div style="font-size:12px;color:var(--e-text-2)">{{ tpGate }}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px">CI gate</span><sc-for list="{{ tpThresholds }}" as="t"><button onClick="{{ t.onClick }}" aria-pressed="{{ t.on }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">{{ t.label }}</button></sc-for><button onClick="{{ onTpCi }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">GitHub Actions file</button><button onClick="{{ onTpBadge }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Tested badge (SVG)</button><button onClick="{{ onTpCodeHawk }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Review the module in CodeHawk</button><button onClick="{{ onTpAskCode }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Ask Code about a gap</button></div>
+    </div></details>
+  </section>
+</div>
+</sc-if>
+<x-import component-from-global-scope="OpenDevvToast" hint-size="0px,0px"></x-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  // TestPilot AI: pick a module, see what is untested (local gap analysis, optional coverage report), plan the run
+  // (test type, specialists, options) and stream the tests in, then check, refine and save them.
+  // Behaviour: src/extras/testpilot/controller.ts; template values: src/extras/testpilot/view.ts.
+  state = { v: 0 };
+  componentDidMount() {
+    const started = Date.now();
+    const boot = () => {
+      const X = window.OpenDevv && window.OpenDevv.extras;
+      if (!X || !X.TestPilotController) { if (Date.now() - started > 20000) return; this._t = setTimeout(boot, 25); return; }
+      const q = new URLSearchParams(location.search);
+      this.X = X;
+      this.embedded = q.get('embed') === '1' || X.isEmbedded();
+      this.untheme = X.syncTheme(() => this.forceUpdate());
+      this.ctl = new X.TestPilotController(() => this.setState((s) => ({ v: s.v + 1 })), React);
+      { const note = X.takeTestPilotHandoff(this.ctl); if (note && this.ctl.flash) this.ctl.flash(note); }
+      window.__extras = this.ctl; // console access for support and automated checks
+      const section = { gaps: 'tp-targets', plan: 'tp-plan', tests: 'tp-output' }[q.get('tab') || ''];
+      if (section) this._s = setTimeout(() => this.ctl.scrollTo(section), 700);
+      this.forceUpdate();
+    };
+    boot();
+  }
+  componentWillUnmount() { clearTimeout(this._t); clearTimeout(this._s); if (this.untheme) this.untheme(); if (this.ctl) this.ctl.dispose(); }
+  renderVals() {
+    if (!this.ctl) return { ready: false, loading: true };
+    return { ...this.X.testPilotView(this.ctl), ...this.X.testPilotPlus(this.ctl), ready: true, loading: false, standalone: !this.embedded };
+  }
+}
+</script>
+</body>
+</html>
