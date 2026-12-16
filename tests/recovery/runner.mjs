@@ -8,6 +8,7 @@ import { tmpdir, platform, arch } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { checkPages } from './pages.mjs'
+import { checkGames } from './games.mjs'
 
 const host = process.argv[2]
 assert.ok(['web', 'desktop'].includes(host), 'Choose web or desktop')
@@ -56,9 +57,13 @@ try {
     }
   }
   page.setDefaultTimeout(process.env.CI ? 30_000 : 8000)
-  for (const row of await checkPages(page)) {
-    rows.push({ ...row, test: 'tests/recovery/pages.mjs', host, environment })
-    if (row.result !== 'pass') errors.push(row)
+  // The standalone layout checks resize the host. Keep them last.
+  for (const [file, check] of [['games.mjs', checkGames], ['pages.mjs', checkPages]]) {
+    for (const row of await check(page)) {
+      assert.ok(!rows.some(other => other.name === row.name), row.name)
+      rows.push({ ...row, test: 'tests/recovery/' + file, host, environment })
+      if (row.result !== 'pass') errors.push(row)
+    }
   }
 } catch (error) {
   // A failed navigation or bundle can interrupt the suite before a row exists.
