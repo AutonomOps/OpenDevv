@@ -14,7 +14,7 @@ From the repository root, run the following commands with the server active.
 FFmpeg needs libx264 and FFprobe.
 
 ```sh
-node tools/tour/capture.mjs --draft
+pnpm test:scenario
 node tools/tour/capture.mjs
 node tools/tour/gallery.mjs
 ```
@@ -42,6 +42,7 @@ Run these commands from the repository root.
 (cd tools/tour && pnpm install --ignore-workspace --frozen-lockfile)
 node tools/tour/render.mjs --proof
 node tools/tour/render.mjs
+pnpm verify:tour
 pnpm test:tour
 ```
 

@@ -30,6 +30,8 @@
     "test": "node --import tsx --test tests/*.test.* && pnpm -r --if-present test",
     "test:web": "node tests/web.mjs && pnpm test:tour && pnpm test:agent && pnpm test:diagnostics && pnpm test:routes && pnpm test:gallery && pnpm test:games",
     "test:tour": "node tests/tour.mjs",
+    "test:scenario": "node tools/tour/capture.mjs --draft",
+    "verify:tour": "node tools/tour/verify.mjs",
     "test:agent": "node tests/agent-flow.mjs",
     "test:diagnostics": "node tests/browser-diagnostics.mjs",
     "test:routes": "node tests/routes.mjs",

@@ -6,7 +6,7 @@ Find the code behind a bug, approve a patch and check the result in **Chrome or 
 
 [![Play the 40-second OpenDevv tour. Approve a sign-in fix and watch the request count drop to one.](docs/tour/watch.gif)](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)
 
-**[Watch the full 4K film](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)** · [Interactive player on your local server](http://127.0.0.1:3001/tour/) · [Reproduce the demo](tools/tour/README.md)
+**[Download the 4K film](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)** · [Interactive player on your local server](http://127.0.0.1:3001/tour/) · [Reproduce the demo](tools/tour/README.md)
 
 `00:00` Coding harness & model setup　 `00:20` Graph & Ask Code　 `00:30` CodeHawk AI
 
@@ -121,9 +121,13 @@ node /path/to/OpenDevv/tools/opendevv-graph-mcp.mjs --repo /path/to/project
 | `pnpm start` or `pnpm desktop` | Run an existing build in the browser or Electron |
 | `pnpm check` | Type-check, build and run unit, integration and CLI tests |
 | `pnpm test:web` | Exercise the running web app in Chrome, including the tour |
+| `pnpm test:scenario` | Rehearse the sign-in investigation in Chrome with simulated services |
+| `pnpm verify:tour` | Check the distributed movie, preview and gallery with FFprobe |
 | `pnpm test:desktop` | Test the built app using an isolated profile |
 | `pnpm package:desktop` | Produce an unpacked development app for the current platform |
 | `pnpm verify:release` | Inventory installed packages and hash the renderer under `test-results/` |
+
+See [verification on CI and locally](docs/verification.md) for the clean-install and packaged-app checks.
 
 With the server running, explore the [guides](http://127.0.0.1:3001/docs), [feature catalog](http://127.0.0.1:3001/features), [graph guide](http://127.0.0.1:3001/graph) and [classic workspace](http://127.0.0.1:3001/classic). To update the walkthrough, see [rendering the tour](tools/tour/README.md).
 
@@ -139,7 +143,7 @@ With the server running, explore the [guides](http://127.0.0.1:3001/docs), [feat
 
 ## Community and commercial offerings
 
-OpenDevv is our public community project.
+OpenDevv is our public community project. The [downstream guide](docs/downstream.md) explains how to keep a managed edition in sync.
 
 devv.here is our planned managed commercial offering. Commercial
 self-hosting licenses will also be available separately.
