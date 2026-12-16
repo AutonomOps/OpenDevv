@@ -184,4 +184,5 @@ export const expectations = {
   'Graph Guide.dc.html': reveal(/Evidence and context/, 'Trace each answer back to the repository.', 'tab'),
   'Icon Picker.dc.html': search('Search icons', 'airplane', 'airplane-landing'),
   'Keel.dc.html': reveal('Settings', 'Model, harness and appearance'),
+  'Model_integrations.dc.html': modelGuide,
 }
