@@ -179,4 +179,5 @@ export const expectations = {
   'ExtrasFilePicker.dc.html': folderPicker,
   'ExtrasReview.dc.html': reveal('GitHub PR', 'Load PR'),
   'ExtrasStudio.dc.html': reveal(/State management/, /P2 · State management/i),
+  'Features.dc.html': featureTour,
 }
