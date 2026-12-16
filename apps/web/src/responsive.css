@@ -57,7 +57,11 @@
 
     /* Reserve a spot on the rail for the closed games launcher. Its open
        state keeps the original bottom-right animation origin. */
-    &:has([data-bb-fab]) > nav { padding-bottom: 80px !important; }
+    /* Padding scrolls with the destinations. Reserve space outside the
+       scrollport so a short rail never puts MCP or Memory under Games. */
+    @media (width > 800px) {
+      &:has([data-bb-fab]) > nav { margin-bottom: 72px; }
+    }
     & [data-bb-fab][aria-label="Games"] {
       z-index: 40 !important;
       left: 6px;
