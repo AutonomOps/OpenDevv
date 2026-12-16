@@ -11,9 +11,8 @@ async function signIn() {
   await loadDashboard()
 }
 
-document.querySelector('form').onsubmit = async event => {
-  event.preventDefault()
-  const submit = event.target.querySelector('button')
+const submit = document.querySelector('button')
+submit.onclick = async () => {
   if (submit.disabled) return
   submit.disabled = true
   resetTrace()

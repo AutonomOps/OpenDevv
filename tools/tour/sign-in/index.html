@@ -5,9 +5,6 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Northline · Sign-in diagnostics</title>
   <link rel="stylesheet" href="style.css">
-  <script defer src="profile.js"></script>
-  <script defer src="dashboard.js"></script>
-  <script defer src="login.js"></script>
 </head>
 <body>
   <main>
@@ -18,7 +15,7 @@
     <p id="welcome" aria-live="polite">Start a session to trace profile requests.</p>
     <form>
       <select aria-label="Demo account"><option>Maya Chen</option><option>Sam Lee</option></select>
-      <button>Sign in</button>
+      <button type="button">Sign in</button>
     </form>
     <section aria-label="Network trace">
       <div class="row"><b>Network</b><code>GET /api/me</code></div>
@@ -27,5 +24,8 @@
     </section>
     <label><input type="checkbox"> Fail the next request</label>
   </main>
+  <script src="profile.js"></script>
+  <script src="dashboard.js"></script>
+  <script src="login.js"></script>
 </body>
 </html>
