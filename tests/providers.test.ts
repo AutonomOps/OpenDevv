@@ -20,6 +20,7 @@ type Contract = {
 const contracts: Contract[] = [
   { id: 'test', auth: 'session', base: '/api/trial/v1', model: 'operator-model', source: 'operator' },
   { id: 'anthropic', auth: 'messages', base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', source: 'default' },
+  { id: 'openai', auth: 'bearer', base: 'https://api.openai.com/v1', model: 'gpt-4.1-mini', source: 'input' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
