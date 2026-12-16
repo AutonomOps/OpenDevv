@@ -5,6 +5,7 @@ import { expectations } from './route-expectations.mjs'
 
 const base = 'http://127.0.0.1:3001/'
 const output = 'test-results/routes'
+const capture = process.env.OPENDEVV_CAPTURE === '1'
 await mkdir(output, { recursive: true })
 const routes = JSON.parse(await readFile('apps/web/dist/routes.json', 'utf8'))
 assert.deepEqual([...routes].sort(), Object.keys(expectations).sort(),
@@ -37,6 +38,8 @@ async function inspect() {
       return request.continue()
     })
     let body = ''
+    let readyMs = null
+    const started = performance.now()
     try {
       await page.goto(base + route.split('/').map(encodeURIComponent).join('/'), { timeout: 20000 })
       await page.evaluate(() => document.fonts.ready)
@@ -45,8 +48,9 @@ async function inspect() {
       await page.waitForFunction(() => document.querySelector('#dc-root')?.innerText.trim(), null, { timeout: 12000 })
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       body = (await page.locator('body').innerText()).trim()
+      readyMs = Math.round(performance.now() - started)
       if (/^((.+ )?failed to start|TypeError|ReferenceError)/i.test(body)) record(body)
-      if (process.env.OPENDEVV_CAPTURE) {
+      if (capture) {
         await page.screenshot({ path: output + '/' + route.replaceAll('/', '-') + '.png', animations: 'disabled', timeout: 10000 })
       }
       await expectations[route](page)
@@ -54,13 +58,15 @@ async function inspect() {
       assert.deepEqual([...external], [], 'The route attempted a network request outside the local app')
     } catch (error) { record(error.message) }
     finally { await page.close() }
-    const row = { route, errors: [...errors], external: [...external], text: body.slice(0, 100), characters: body.length }
+    const row = { route, readyMs, errors: [...errors], external: [...external], text: body.slice(0, 100), characters: body.length }
     findings.push(row)
     if (errors.size) console.error(route, row.errors[0])
   }
 }
 try {
-  await Promise.all([inspect(), inspect(), inspect()])
+  // Captures of concurrent animated WebGL pages share a compositor. Avoid
+  // racing frame capture against navigation in neighboring browser contexts.
+  await Promise.all(Array.from({ length: capture ? 1 : 3 }, inspect))
 } finally {
   await browser.close()
   await writeFile(output + '/report.json', JSON.stringify(findings.sort((a,b) => a.route.localeCompare(b.route)), null, 2))
