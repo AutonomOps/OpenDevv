@@ -23,4 +23,5 @@ export const cases: WidgetCase[] = [
   ['trace.trace-steps', 'steps', 'links the second hop to the charge method', d => assert.deepEqual(d.items[1], { title: 'PaymentService.charge', text: 'src/services/payments.ts:13' })],
   ['trace.flow-timeline', 'timeline', 'ends the four step trace with the query documentation', d => assert.deepEqual(d.items.at(-1), { when: 'Step 4', title: 'query', text: 'Runs one statement and returns its rows.' })],
   ['trace.callers-tree', 'tree', 'keeps direct and worker callers distinct', d => assert.deepEqual(d.children, [{ label: 'chargeHandler', children: [] }, { label: 'retryFailedCharges', children: ['startWorker'] }])],
+  ['trace.callees-tree', 'tree', 'expands findOrder into query', d => assert.deepEqual(d.children[0], { label: 'findOrder', children: ['query'] })],
 ]
