@@ -383,7 +383,7 @@ export function buildOpenDevvView(st?: any) {
     e.dock = null;
     st.changed();
   };
-  out.tPreviewE = e.dock === 'preview';
+  out.tPreviewE = out.dockOpen && e.dock === 'preview';
   /* single preview surface: panel when the Preview tool is open, floating card otherwise */
   const hasPreview =
     !!(st.preview && (st.preview.html || st.preview.entry)) ||
