@@ -185,4 +185,5 @@ export const expectations = {
   'Icon Picker.dc.html': search('Search icons', 'airplane', 'airplane-landing'),
   'Keel.dc.html': reveal('Settings', 'Model, harness and appearance'),
   'Model_integrations.dc.html': modelGuide,
+  'OpenDevv Landing.dc.html': landing,
 }
