@@ -25,6 +25,7 @@ const examples: Example[] = [
   ['cjs', 'js', 'marks named CommonJS exports', 'function start() {}\nmodule.exports = { start }', f => assert.equal(symbol(f, 'start').exported, true)],
   ['cts', 'js', 'preserves the CommonJS namespace binding', "const clock = require('./time')", f => assert.equal(f.imports[0].ns, 'clock')],
   ['vue', 'js', 'isolates script setup with original line numbers', '<template>{{ fake() }}</template>\n<script setup>\nfunction save() {}\n</script>', f => assert.deepEqual([symbol(f, 'save').line, f.fileCalls], [3, []])],
+  ['svelte', 'js', 'indexes module and instance scripts without markup calls', '<script module>export function load() {}</script>\n<script>function save() {}</script>\n{render()}', f => assert.deepEqual([f.symbols.map(s => s.name), f.fileCalls], [['load', 'save'], []])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
