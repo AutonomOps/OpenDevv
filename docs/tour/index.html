@@ -4,29 +4,41 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>One sign-in. Two profile requests. · OpenDevv</title>
+  <title>OpenDevv product tours</title>
   <link rel="stylesheet" href="tour.css">
+  <script defer src="films.js"></script>
+  <script defer src="intro-transcript.js"></script>
   <script defer src="transcript.js"></script>
   <script defer src="tour.js"></script>
 </head>
 <body>
 <main>
   <header>
-    <div class="brand">OpenDevv <span>Product tour</span></div>
+    <div class="brand">OpenDevv <span>Product tours</span></div>
+    <nav id="films" aria-label="Choose a film">
+      <a href="#intro">Overview <time datetime="PT60S">01:00</time></a>
+      <a href="#sign-in">Sign-in fix <time datetime="PT40S">00:40</time></a>
+    </nav>
     <a href="opendevv.mp4" download>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
       Download 4K MP4
     </a>
   </header>
-  <h1>One sign-in. <span>Two profile requests.</span></h1>
+  <noscript><p>Open a video to watch with captions.
+    <a href="intro.mp4">Overview</a> · <a href="opendevv.mp4">Sign-in fix</a></p></noscript>
+  <h1></h1>
   <div class="player">
     <section aria-label="Video player">
       <video aria-label="OpenDevv product tour" aria-describedby="summary"
-        controls playsinline preload="metadata" width="3840" height="2160" src="opendevv.mp4">
-        <a href="opendevv.mp4">Watch the 40-second tour</a>
+        controls muted playsinline preload="metadata" width="3840" height="2160">
+        Download the MP4 to watch this film.
       </video>
       <div class="toolbar">
-        <button id="replay" aria-label="Replay from the beginning">
+        <button id="sound">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>
+          <span>Watch with sound</span>
+        </button>
+        <button id="replay" aria-label="Replay from the beginning" title="Replay from the beginning">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 6M4 4v6h6"/></svg>
           <span>Replay</span>
         </button>
@@ -40,42 +52,12 @@
           </button>
         </div>
       </div>
-      <p id="summary">The header and dashboard both fetch <code>/api/me</code>. See how they can share
-        one response, then check what happens when that request fails.</p>
-      <p id="error" role="alert" hidden>Couldn’t load the video. Check that opendevv.mp4 is beside this page and try again.</p>
+      <p id="summary"></p>
+      <p id="error" role="alert" hidden></p>
     </section>
-    <nav aria-label="Tour chapters and steps">
+    <nav id="chapters" aria-label="Tour chapters and steps">
       <p>Play a chapter or pause on a step.</p>
-      <div>
-        <h2><button data-start="0"><time datetime="PT0S">00:00</time> Coding harness</button></h2>
-        <ol>
-          <li><button data-from="0" data-pause="1.6">Spot the duplicate request</button></li>
-          <li><button data-from="3" data-pause="5.35">Choose a model</button></li>
-          <li><button data-from="6" data-pause="8">Enhance the prompt</button></li>
-          <li><button data-from="9" data-pause="10">Look up the code graph</button></li>
-          <li><button data-from="11" data-pause="12">Attach relevant skills</button></li>
-          <li><button data-from="13" data-pause="14">Find a workflow</button></li>
-          <li><button data-from="15" data-pause="16.4">Approve the edit</button></li>
-          <li><button data-from="18" data-pause="19">Verify a single request</button></li>
-        </ol>
-      </div>
-      <div>
-        <h2><button data-start="20"><time datetime="PT20S">00:20</time> Graph &amp; Ask Code</button></h2>
-        <ol start="9">
-          <li><button data-from="20" data-pause="21.2">Explore the graph</button></li>
-          <li><button data-from="23" data-pause="24.8">Ask who uses the profile</button></li>
-          <li><button data-from="26" data-pause="27.9">Open the cited source</button></li>
-        </ol>
-      </div>
-      <div>
-        <h2><button data-start="30"><time datetime="PT30S">00:30</time> CodeHawk AI</button></h2>
-        <ol start="12">
-          <li><button data-from="30" data-pause="30.5">Inspect the pull request</button></li>
-          <li><button data-from="32" data-pause="33.6">Read the review</button></li>
-          <li><button data-from="35" data-pause="36.2">Fail the next request</button></li>
-          <li><button data-from="38" data-pause="39.1">Verify a fresh sign-in</button></li>
-        </ol>
-      </div>
+      <div id="outline"></div>
     </nav>
   </div>
   <details>
@@ -83,7 +65,7 @@
     <p>Choose a line to play from that point.</p>
     <ol id="transcript"></ol>
   </details>
-  <footer>Recorded in OpenDevv with a sample project and simulated API, model and pull request responses.
+  <footer>Recorded in OpenDevv with sample projects and simulated model and service responses.
     English narration and captions. Original score.</footer>
 </main>
 </body>

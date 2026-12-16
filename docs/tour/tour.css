@@ -24,7 +24,8 @@ header, .brand, header a, .toolbar, .arrows, button {
   align-items: center;
 }
 header, .toolbar { justify-content: space-between; }
-header { padding: 14px 0; gap: 12px; border-bottom: 1px solid var(--rule); }
+header { padding-top: 12px; gap: 12px; border-bottom: 1px solid var(--rule); }
+.brand, header > a { margin-bottom: 12px; }
 .brand { font-size: 23px; font-weight: 700; letter-spacing: -.045em; }
 .brand span {
   color: var(--secondary);
@@ -45,6 +46,14 @@ header a {
   gap: 8px;
 }
 header a:hover { text-decoration: underline; text-underline-offset: 4px; }
+#films { display: flex; gap: 24px; }
+#films a {
+  border-bottom: 3px solid transparent;
+  padding: 0 4px 9px;
+  min-height: 56px;
+  color: var(--secondary);
+}
+#films a[aria-current] { color: var(--blue); border-color: currentColor; }
 svg {
   width: 18px;
   height: 18px;
@@ -60,12 +69,12 @@ h1 {
   line-height: 1.15;
   font-weight: 600;
   letter-spacing: -.045em;
+  text-wrap: balance;
   margin: 24px 0;
 }
-h1 span { color: var(--blue); }
 .player {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(265px, 22vw, 300px);
+  grid-template-columns: minmax(0, 1fr) clamp(275px, 22vw, 300px);
   gap: clamp(24px, 3vw, 40px);
 }
 video {
@@ -104,14 +113,16 @@ button {
   border: 1px solid var(--rule);
   border-radius: 7px;
 }
-.arrows { gap: 6px; }
+.toolbar #sound { min-width: 172px; color: white; background: var(--blue); border-color: var(--blue); }
+.toolbar #sound:hover { color: white; background: #0e3990; }
+.arrows { gap: 8px; }
 button[aria-disabled="true"] { cursor: default; color: #8694a9; }
 p { color: var(--secondary); margin: 16px 0 0; }
 #summary { max-width: 72ch; }
 #error { color: #982a1d; }
 code { font-size: .92em; color: var(--ink); }
 
-nav { counter-reset: step; }
+#outline { counter-reset: step; }
 nav p, details p { font-size: 14px; margin: 0 0 8px; }
 h2, ol { margin: 0; padding: 0; }
 ol { list-style: none; }
@@ -129,7 +140,7 @@ h2 button::after {
   border-left: 8px solid currentColor;
   border-block: 5px solid transparent;
 }
-nav div + div { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+#outline div + div { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
 nav li { counter-increment: step; }
 nav li button::before {
   content: counter(step, decimal-leading-zero);
@@ -153,28 +164,35 @@ details p { margin: 4px 8px 8px; }
 footer { color: var(--secondary); margin-top: 20px; font-size: 14px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  button, summary { transition: background-color .2s, color .2s; }
+  button, summary, #films a { transition: background-color .2s, color .2s, border-color .2s; }
 }
 @media (pointer: fine) and (min-width: 1000px) {
   nav li button { min-height: 34px; }
 }
 @media (max-width: 999px) {
   .player { display: block; }
-  nav { margin-top: 24px; }
+  #chapters { margin-top: 24px; }
 }
 @media (min-width: 680px) and (max-width: 999px) {
-  nav { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
-  nav p { grid-column: 1 / -1; }
-  nav div:first-of-type { grid-row: span 2; }
-  nav div:nth-of-type(2) { margin: 0; padding: 0; border: 0; }
+  #outline { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+  #outline div:first-child:nth-last-child(3) { grid-row: span 2; }
+  #outline div:nth-of-type(2) { margin: 0; padding: 0; border: 0; }
+}
+@media (max-width: 820px) {
+  header { flex-wrap: wrap; padding-top: 6px; gap: 0; }
+  .brand, header > a { margin: 0; }
+  #films { order: 1; width: 100%; gap: 8px; }
+  #films a { flex: 1; justify-content: center; padding-bottom: 0; min-height: 48px; }
+}
+@media (max-width: 740px), (min-width: 1000px) and (max-width: 1100px) {
+  #replay span { display: none; }
+  .position { flex-direction: column; gap: 2px; align-items: flex-start; flex: 1; }
 }
 @media (max-width: 620px) {
-  .brand span, #replay span { display: none; }
-  header { padding: 6px 0; }
+  .brand span { display: none; }
   h1 { margin: 18px 0; }
-  h1 span { display: block; }
-  .toolbar { padding: 12px 0; gap: 10px; }
-  .position { flex-direction: column; gap: 2px; align-items: flex-start; flex: 1; }
+  .toolbar { flex-wrap: wrap; padding: 12px 0; gap: 10px; }
+  .toolbar #sound { width: 100%; }
   .position strong { font-size: 14px; line-height: 1.25; }
   #count { font-size: 12px; }
   #summary, #transcript button { font-size: 15px; }
