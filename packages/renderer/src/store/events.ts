@@ -70,11 +70,18 @@ export const eventsMethods = {
         break;
       }
       case 'text': {
-        const last = [...s.blocks].reverse().find((b) => b.type === 'text');
-        if (last && last.agent === ev.agent && last.text === ev.text) break;
+        // The client can deliver the final text before the agent loop removes
+        // its status marker. Reconcile that interim block within this turn.
+        const text = ev.interim ? ev.text.replace(/\n?STATUS:\s*(DONE|CONTINUE)\s*$/i, '').trim() : ev.text;
+        if (!text) break;
+        const last = s.blocks.at(-1)?.type === 'text' ? s.blocks.at(-1) : null;
+        if (last && last.agent === ev.agent && last.text === text) {
+          if (!ev.interim) last.interim = false;
+          break;
+        }
         if (!(ev.interim && last && last.agent === ev.agent && last.interim && Date.now() - last.at < 400))
-          this.push(s, { type: 'text', agent: ev.agent, text: ev.text, interim: !!ev.interim });
-        this.trace(s, ev.agent, 'text', ev.text);
+          this.push(s, { type: 'text', agent: ev.agent, text, interim: !!ev.interim });
+        this.trace(s, ev.agent, 'text', text);
         break;
       }
       case 'tool': {
