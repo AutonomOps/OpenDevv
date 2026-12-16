@@ -24,6 +24,7 @@ const examples: Example[] = [
   ['mtsx', 'js', 'associates nested components with a typed view', 'export function Panel(title: string) { return <UI.Title text={title}/> }', f => assert.deepEqual(symbol(f, 'Panel').renders, ['UI.Title'])],
   ['cjs', 'js', 'marks named CommonJS exports', 'function start() {}\nmodule.exports = { start }', f => assert.equal(symbol(f, 'start').exported, true)],
   ['cts', 'js', 'preserves the CommonJS namespace binding', "const clock = require('./time')", f => assert.equal(f.imports[0].ns, 'clock')],
+  ['vue', 'js', 'isolates script setup with original line numbers', '<template>{{ fake() }}</template>\n<script setup>\nfunction save() {}\n</script>', f => assert.deepEqual([symbol(f, 'save').line, f.fileCalls], [3, []])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
