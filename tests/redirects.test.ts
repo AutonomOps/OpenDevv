@@ -66,3 +66,12 @@ test('MCP keeps custom authentication and the session id on the selected endpoin
     assert.equal(call.headers.get('mcp-session-id'), index === 0 ? null : 'test-session')
   }
 })
+
+test('GitHub workspace credentials and mutations disallow redirects, anonymous reads still follow', async () => {
+  await new GitHub(token).user()
+  await new GitHub(token).api('/repos/' + repo + '/git/refs', { method: 'POST', body: { ref: 'refs/heads/docs' } })
+  checkGitHub('GET', 'POST')
+  await new GitHub().user()
+  assert.equal(calls[2].headers.has('authorization'), false)
+  assert.equal(calls[2].redirect, 'follow')
+})
