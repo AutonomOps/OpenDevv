@@ -10,6 +10,7 @@ const directory = resolve(import.meta.dirname, '../../docs/tour')
 const resources = new Map([
   ['index.html', 'text/html; charset=utf-8'],
   ['tour.js', 'text/javascript; charset=utf-8'],
+  ['transcript.js', 'text/javascript; charset=utf-8'],
   ['tour.css', 'text/css; charset=utf-8'],
   ['opendevv.mp4', 'video/mp4'],
 ])
