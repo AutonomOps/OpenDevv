@@ -61,6 +61,7 @@ const examples: Example[] = [
   ['cobol', 'cobol', 'indexes long extension programs and section ranges', 'program-id. report.\nprocedure division.\nrun section.\nperform first-step thru last-step.', f => assert.deepEqual(symbol(f, 'REPORT.RUN').calls.map(c => c.name), ['FIRST-STEP', 'LAST-STEP'])],
 
   ['htm', 'other', 'legacy web page', '<body onload="boot()">'],
+  ['html', 'other', 'inline scripts in static markup', '<script>function local() {}</script>'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
