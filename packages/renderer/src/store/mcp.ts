@@ -31,7 +31,7 @@ export const mcpMethods = {
       this.mcpLive[id] = {
         status: 'failed',
         error: /failed to fetch|networkerror|load failed/i.test(msg)
-          ? 'Blocked by the browser (CORS) or unreachable. The desktop app connects to any server.'
+          ? 'Could not reach this server. Check its URL and CORS settings. For desktop access, use HTTPS or a loopback address.'
           : msg,
       };
     }

@@ -684,7 +684,7 @@
             <div style="font-size:20px;letter-spacing:-.018em">Desktop app</div>
             <sc-if value="{{ isElectron }}"><div style="font-size:13px;color:var(--ok-ink)">You are running the desktop app: native folder access, shell commands behind approval, and MCP or API calls without browser CORS limits.</div></sc-if>
             <sc-if value="{{ notElectron }}">
-              <div style="font-size:13px;line-height:1.55;color:var(--text-2);max-width:660px">The same app runs as an Electron executable for macOS, Windows and Linux. The desktop build adds native folder access, a run_command tool gated behind hold-to-approve, and network calls that skip browser CORS. From the project root, run ppnpm install, then pnpm electron.</div>
+              <div style="font-size:13px;line-height:1.55;color:var(--text-2);max-width:660px">The Electron app adds a native folder picker and asks before running local commands. From the project root, run pnpm install --frozen-lockfile, then pnpm electron.</div>
               <button onClick="{{ downloadDesktop }}" style="align-self:flex-start;height:38px;padding:0 18px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:13px;font-weight:500">Download desktop source</button>
             </sc-if>
           </section>
@@ -716,7 +716,7 @@
               </sc-for>
             </div>
           </section>
-          <sc-if value="{{ noMcp }}"><div style="font-size:13px;color:var(--text-3);padding:8px 4px">No servers yet. Browsers can only reach servers that allow cross-origin requests; the desktop app connects to any server.</div></sc-if>
+          <sc-if value="{{ noMcp }}"><div style="font-size:13px;color:var(--text-3);padding:8px 4px">No servers yet. Browser connections need CORS support. On desktop, use HTTPS or a loopback address and approve new service origins when prompted.</div></sc-if>
           <sc-for list="{{ mcpServers }}" as="sv">
             <section style="padding:18px 20px;border-radius:24px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
