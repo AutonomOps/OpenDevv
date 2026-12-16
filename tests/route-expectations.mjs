@@ -159,4 +159,5 @@ export const expectations = {
   'Extras - 3D Studio.dc.html': search('Search assets', 'Planner', 'Planner'),
   'Extras - Amplify Prompt.dc.html': compose('Amplify Prompt', 'Instructions', 'Add keyboard navigation'),
   'Extras - Blueprint AI.dc.html': compose('Blueprint AI', 'Describe the product or feature', 'A shared inbox'),
+  'Extras - CodeHawk AI.dc.html': reveal('Paste a diff', 'Use this diff'),
 }
