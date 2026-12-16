@@ -157,6 +157,7 @@ export function parseZig(path: string, src: string): LangFacts {
     x.ranged.push({ name: own ? `${own.name}.${m[2]}` : m[2], kind: own ? 'Method' : 'Function', line: x.L(at), end: x.L(end), exported: !!m[1], owner: own ? own.name : undefined, sig: sigOf(x.lines, x.L(at)), doc: docAbove(x.lines, x.L(at)), calls: [], a: open, b: end });
   }
   for (const m of src.matchAll(/\bconst\s+([A-Za-z_]\w*)\s*=\s*@import\(\s*"([^"]+)"\s*\)/g)) {
+    if (c[m.index] !== 'c') continue;
     const spec = /\.zig$/.test(m[2]) ? (/^\.\.?\//.test(m[2]) ? m[2] : './' + m[2]) : m[2];
     f.imports.push({ spec, names: [], ns: m[1], line: x.L(m.index ?? 0) });
   }
@@ -197,6 +198,7 @@ export function parseR(path: string, src: string): LangFacts {
     x.ranged.push({ name: m[1], kind: 'Class', line: x.L(at), end: x.L(end), exported: true, ext: inherit ? [inherit] : [], impl: [], sig: (x.lines[x.L(at) - 1] || '').trim(), doc: docAbove(x.lines, x.L(at)), calls: [], a: open, b: end });
   }
   for (const m of src.matchAll(/\bsetClass\s*\(\s*["']([\w.]+)["']([^)]*)/g)) {
+    if (c[m.index] !== 's') continue;
     const at = m.index ?? 0;
     const contains = (/contains\s*=\s*(?:c\()?\s*["']([\w.]+)["']/.exec(m[2]) || [])[1];
     x.ranged.push({ name: m[1], kind: 'Class', line: x.L(at), end: x.L(at), exported: true, ext: contains ? [contains] : [], impl: [], sig: (x.lines[x.L(at) - 1] || '').trim(), doc: docAbove(x.lines, x.L(at)), calls: [], a: at, b: at });
@@ -223,8 +225,10 @@ export function parseR(path: string, src: string): LangFacts {
     x.defAt.add(at);
     x.ranged.push({ name: `${mm[2]}.${mm[1]}`, kind: 'Method', line: x.L(at), end: x.L(b), exported: true, owner: mm[2], sig: sigOf(x.lines, x.L(at)), doc: docAbove(x.lines, x.L(at)), calls: [], a, b });
   }
-  for (const m of src.matchAll(/\b(?:library|require|requireNamespace)\s*\(\s*["']?([\w.]+)["']?/g)) f.imports.push({ spec: m[1], names: [], ns: m[1], line: x.L(m.index ?? 0) });
-  for (const m of src.matchAll(/\bsource\s*\(\s*["']([^"']+\.[Rr])["']/g)) f.imports.push({ spec: /^\.\.?\//.test(m[1]) ? m[1] : './' + m[1], names: [], ns: '', line: x.L(m.index ?? 0) });
+  for (const m of src.matchAll(/\b(?:library|require|requireNamespace)\s*\(\s*["']?([\w.]+)["']?/g))
+    if (c[m.index] === m[0][0]) f.imports.push({ spec: m[1], names: [], ns: m[1], line: x.L(m.index) });
+  for (const m of src.matchAll(/\bsource\s*\(\s*["']([^"']+\.[Rr])["']/g))
+    if (c[m.index] === 's') f.imports.push({ spec: /^\.\.?\//.test(m[1]) ? m[1] : './' + m[1], names: [], ns: '', line: x.L(m.index) });
   // obj$method( → obj.method( and pkg::fn( → pkg .fn( (offsets unchanged)
   const calls = scanCalls(c.replace(/\$/g, '.').replace(/:::?/g, (s) => ' '.repeat(s.length - 1) + '.'), x.starts, x.defAt, R_KW) as Call[];
   for (const k of calls) if (k.recv === 'self' || k.recv === 'private' || k.recv === 'super') k.recv = k.recv === 'super' ? 'super' : 'this';
@@ -283,7 +287,8 @@ export function parseCobol(path: string, src: string): LangFacts {
     calls.push({ name: m[1], recv: 'this', line: x.L(m.index ?? 0), at: m.index ?? 0 });
     if (m[2]) calls.push({ name: m[2], recv: 'this', line: x.L(m.index ?? 0), at: m.index ?? 0 });
   }
-  for (const m of src.toUpperCase().matchAll(/\bCALL\s+["']([A-Z0-9][A-Z0-9-]*)["']/g)) calls.push({ name: m[1], recv: '', line: x.L(m.index ?? 0), at: m.index ?? 0 });
+  for (const m of src.matchAll(/\bCALL\s+["']([A-Z0-9][A-Z0-9-]*)["']/gi))
+    if (c[m.index] === 'C') calls.push({ name: m[1].toUpperCase(), recv: '', line: x.L(m.index), at: m.index });
   for (const m of c.matchAll(/\bCOPY\s+([A-Z0-9][A-Z0-9-]*)/g)) f.imports.push({ spec: './' + m[1].toLowerCase() + '.cpy', names: [], ns: '', line: x.L(m.index ?? 0) });
   return done(x, f, calls);
 }
