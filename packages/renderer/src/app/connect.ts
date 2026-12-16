@@ -225,7 +225,13 @@ export const connectMethods = {
     delete this.eui.doctor[id];
     // A different server may support native tool calls: let the next run (or Test) find out again.
     if (this.es.toolModes) delete this.es.toolModes[id];
-    this.saveE();
+    // Keep the endpoint and credential invalidation in effect even if storage is full.
+    try {
+      this.saveE();
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+      this.notify('Server address changed for this session. Could not save your preference.');
+    }
     this.changed();
   },
   setModel(this: OpenDevvStore, id: string, value: string) {

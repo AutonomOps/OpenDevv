@@ -13,7 +13,13 @@ export const themeMethods = {
   },
   applyTheme(this: Store, t?: any) {
     document.documentElement.setAttribute('data-theme', t);
-    localStorage.setItem('opendevv-v0.theme', t);
+    // This key only helps the next page paint the right background. A
+    // storage quota must not abort startup or reject a view transition.
+    try {
+      localStorage.setItem('opendevv-v0.theme', t);
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+    }
   },
   applyAccent(this: Store) {
     const a = this.settings.accent;
@@ -23,7 +29,12 @@ export const themeMethods = {
   },
   setThemePref(this: Store, pref?: any, e?: any) {
     this.settings.themePref = pref;
-    this.saveSettings();
+    try {
+      this.saveSettings();
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+      this.notify('Theme changed for this session. Could not save your preference.');
+    }
     const next = this.resolvedTheme();
     const apply = () => this.applyTheme(next);
     const reduced = this.settings.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches;
