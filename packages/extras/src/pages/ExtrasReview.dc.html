@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+
+  <link rel="stylesheet" href="tokens/colors.css">
+  <link rel="stylesheet" href="tokens/typography.css">
+  <link rel="stylesheet" href="tokens/spacing.css">
+  <link rel="stylesheet" href="tokens/elevation.css">
+  <link rel="stylesheet" href="tokens/motion.css">
+  <link rel="stylesheet" href="tokens/opendevv-theme.css">
+  <script>(function(){try{var d=document.documentElement;d.setAttribute('data-design','opendevv');var s=JSON.parse(localStorage.getItem('opendevv-v0.settings')||'{}');var p=s.themePref||'light';d.setAttribute('data-theme',p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <script src="assets/3d/explainer-gl.js"></script>
+  <script src="assets/3d/opendevv-gl-motion.js"></script>
+  <script src="assets/3d/opendevv-gl-robots.js"></script>
+  <script src="assets/3d/opendevv-gl-utility.js"></script>
+  <script src="dist/mascot.js"></script>
+  <script src="dist/extras.js"></script>
+  <style>
+    html,body{margin:0;min-height:100%;background:var(--e-page);color:var(--e-text);font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} button,input,textarea,select{font:inherit;color:inherit}
+    a{color:var(--e-accent)} a:hover{color:var(--e-blue-ink)}
+    textarea:focus,input:focus,select:focus{outline:none}
+    button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(120,160,255,.5)}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    .x-strip::-webkit-scrollbar{display:none}
+    @keyframes x-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes x-blink{0%,100%{opacity:1}50%{opacity:.2}}
+    @keyframes x-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+    @media (prefers-reduced-motion: reduce){*{animation-duration:0s!important;transition-duration:0s!important}}
+  </style>
+</helmet>
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}"><div style="min-height:60vh;display:grid;place-items:center;color:var(--e-text-3);font-size:13px">Loading…</div></sc-if>
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="{{ title }}" style="max-width:1440px;margin:0 auto;padding:14px 16px 48px;display:flex;flex-direction:column;gap:14px">
+  <header style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 4px">
+    <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px">
+      <sc-if value="{{ standalone }}"><div style="display:flex;gap:8px;font-size:12px;color:var(--e-text-3)"><a href="OpenDevv.dc.html" style="color:var(--e-text-2);text-decoration:none;font-weight:600">OpenDevv</a><span>/</span><span>Extras</span></div></sc-if>
+      <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h1 style="margin:0;font-size:26px;font-weight:650;letter-spacing:-.03em">{{ title }}</h1><span style="font-size:13.5px;color:var(--e-text-3)">{{ blurb }}</span></div>
+    </div>
+    <sc-if value="{{ hasFlash }}"><span style="font-size:12.5px;font-weight:600;color:var(--e-green-ink);animation:x-rise .2s both">{{ flash }}</span></sc-if>
+    <button onClick="{{ onToggleConfig }}" aria-expanded="{{ configOpen }}" style="height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Review settings</button>
+    <span style="display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;background:var(--e-card);border:1px solid var(--e-line);font-size:12px;color:var(--e-text-2)"><span style="width:7px;height:7px;border-radius:50%;background:{{ connDot }}"></span>{{ connLabel }}</span>
+      <button onClick="{{ onHosted }}" aria-expanded="{{ hostedOpen }}" title="The same graph review on every pull request, without OpenDevv open: a GitHub Action or a webhook service" style="height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px;cursor:pointer" style-hover="border-color:var(--e-text-3)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM2.5 12h19M12 2.5c2.6 2.6 4 6 4 9.5s-1.4 6.9-4 9.5c-2.6-2.6-4-6-4-9.5s1.4-6.9 4-9.5z"></path></svg>Hosted review</button>
+    <a href="Extras - PR Dashboard.dc.html" title="Every open pull request of a repository: risk, CI, overlaps and merge order" style="height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:7px;text-decoration:none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"></path></svg>All open pull requests</a>
+  </header>
+  <sc-if value="{{ hostedOpen }}">
+    <div onClick="{{ onHostedClose }}" style="position:fixed;inset:0;z-index:150;background:rgba(10,16,32,.42);backdrop-filter:blur(3px)"></div>
+    <aside role="dialog" aria-modal="true" aria-label="Hosted review" style="position:fixed;top:0;right:0;bottom:0;z-index:151;width:min(720px,100vw);display:flex;flex-direction:column;background:var(--e-page, var(--e-card));border-left:1px solid var(--e-line);box-shadow:-30px 0 80px -30px rgba(10,16,32,.45);animation:opendevv-pop .2s ease-out both">
+      <div style="flex:none;display:flex;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid var(--e-line)">
+        <div style="flex:1;min-width:0"><div style="font-size:17px;font-weight:700;color:var(--e-text)">Hosted review</div><div style="font-size:12.5px;color:var(--e-text-3);margin-top:2px">The graph review on every pull request, posted to GitHub without OpenDevv open.</div></div>
+        <button onClick="{{ onHostedClose }}" aria-label="Close" style="width:32px;height:32px;border-radius:50%;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:16px">×</button>
+      </div>
+      <div style="flex:1;min-height:0;overflow:auto;padding:18px 20px;display:flex;flex-direction:column;gap:16px">
+        <section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+          <div style="border-radius:16px;border:1px solid var(--e-line);background:var(--e-card);padding:14px;display:flex;flex-direction:column;gap:8px">
+            <div style="font-size:14px;font-weight:650;color:var(--e-text)">GitHub Action</div>
+            <div style="font-size:12.5px;line-height:1.5;color:var(--e-text-3)">Add the workflow to the repository. Pull requests from forks also need the posting workflow, which never runs their code.</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto"><button onClick="{{ onDownloadWorkflow }}" style="height:30px;padding:0 12px;border-radius:999px;border:0;background:var(--e-accent, #2F6BFF);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer">Download workflow</button><button onClick="{{ onDownloadPost }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:transparent;color:var(--e-text);font-size:12.5px;cursor:pointer">Posting workflow</button><button onClick="{{ onCopyWorkflow }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:transparent;color:var(--e-text);font-size:12.5px;cursor:pointer">{{ copyYmlLabel }}</button></div>
+          </div>
+          <div style="border-radius:16px;border:1px solid var(--e-line);background:var(--e-card);padding:14px;display:flex;flex-direction:column;gap:8px">
+            <div style="font-size:14px;font-weight:650;color:var(--e-text)">Your own service</div>
+            <div style="font-size:12.5px;line-height:1.5;color:var(--e-text-3)">A webhook service on any machine GitHub can reach. It also learns from replies such as "wrong" or "good catch".</div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:auto;padding:6px 6px 6px 10px;border-radius:10px;background:var(--e-card-2, rgba(0,0,0,.04));border:1px solid var(--e-line)"><code style="flex:1;min-width:0;font:500 11.5px/1.4 var(--font-mono);color:var(--e-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ hostedCmd }}</code><button onClick="{{ onCopyCmd }}" style="height:26px;padding:0 10px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);font-size:12px;cursor:pointer;flex:none">{{ copyCmdLabel }}</button></div>
+          </div>
+        </section>
+        <div style="font-size:12px;color:var(--e-text-3)">Setup steps, permissions and the cross-repository registry: docs/codehawk-hosted.md.</div>
+        <section style="border-radius:16px;border:1px solid var(--e-line);background:var(--e-card);overflow:hidden">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--e-line)">
+            <div style="font-size:13.5px;font-weight:650;color:var(--e-text)">What it would post for this change</div>
+            <sc-if value="{{ hostedHas }}"><span style="height:24px;padding:0 10px;border-radius:999px;background:{{ hostedStateBg }};color:{{ hostedStateFg }};font-size:12px;font-weight:600;display:inline-flex;align-items:center">{{ hostedStateLabel }}</span><span style="font-size:12px;color:var(--e-text-3)">{{ hostedCounts }}</span><button onClick="{{ onCopyHostedMd }}" style="margin-left:auto;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:transparent;color:var(--e-text);font-size:12px;cursor:pointer">{{ copyMdLabel }}</button></sc-if>
+          </div>
+          <sc-if value="{{ hostedHas }}"><div style="padding:6px 14px 14px"><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ hostedMd }}" hint-size="100%,240px"></x-import></div></sc-if>
+          <sc-if value="{{ hostedNone }}"><div style="padding:18px 14px;font-size:13px;color:var(--e-text-3)">{{ hostedNoneText }}</div></sc-if>
+        </section>
+      </div>
+    </aside>
+  </sc-if>
+
+  <sc-if value="{{ configOpen }}"><section style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;animation:x-rise .2s both">
+    <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:12.5px;font-weight:650">Review profile</span><div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--e-chip);align-self:flex-start"><sc-for list="{{ profiles }}" as="p"><button onClick="{{ p.onClick }}" style="height:28px;padding:0 13px;border-radius:999px;border:0;background:{{ p.bg }};color:{{ p.fg }};box-shadow:{{ p.shadow }};cursor:pointer;font-size:12px;font-weight:600">{{ p.label }}</button></sc-for></div><span style="font-size:11.5px;color:var(--e-text-3)">Chill reports real bugs and risks only; Assertive adds maintainability, performance and test gaps.</span>
+      <label style="display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:650">GitHub token<input value="{{ token }}" onInput="{{ onToken }}" type="password" placeholder="ghp_… (uses Settings → GitHub when empty)" style="height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);font-family:var(--font-mono);font-size:12px;font-weight:400"><span style="font-size:11.5px;color:var(--e-text-3);font-weight:400">{{ tokenHint }}. Needed for private repos and for posting reviews.</span></label></div>
+    <label style="display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:650">Path instructions<textarea value="{{ paths }}" onInput="{{ onPaths }}" rows="4" spellcheck="false" style="resize:vertical;padding:8px 10px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);font-family:var(--font-mono);font-size:12px;font-weight:400"></textarea><span style="font-size:11.5px;color:var(--e-text-3);font-weight:400">One per line: glob: what to look for there.</span>
+      <span style="margin-top:4px">Ignore</span><input value="{{ ignore }}" onInput="{{ onIgnore }}" spellcheck="false" style="height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);font-family:var(--font-mono);font-size:12px;font-weight:400"></label>
+    <label style="display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:650">Custom pre-merge checks<textarea value="{{ custom }}" onInput="{{ onCustom }}" rows="4" spellcheck="false" placeholder="API validation: every new route validates its input with zod&#10;No console.log: production code has no console.log calls" style="resize:vertical;padding:8px 10px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);font-size:12.5px;font-weight:400"></textarea><span style="font-size:11.5px;color:var(--e-text-3);font-weight:400">One per line, in plain language: name: rule. The AI review judges each one and adds it to the pre-merge checks.</span></label>
+    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12.5px;font-weight:650">Learnings</span><span style="font-size:11.5px;color:var(--e-text-3)">Added when you press "Don't flag again"; every review follows them.</span><sc-if value="{{ hasLearnings }}"><sc-for list="{{ learnings }}" as="l"><div style="display:flex;gap:8px;align-items:center;font-size:12px;padding:6px 8px;border-radius:9px;background:var(--e-card-2)"><span style="flex:1">{{ l.text }}</span><button onClick="{{ l.onForget }}" aria-label="Forget" style="border:0;background:transparent;cursor:pointer;color:var(--e-text-3)">✕</button></div></sc-for></sc-if></div>
+  </section></sc-if>
+
+  <div style="display:flex;align-items:stretch">
+    <div style="position:relative;width:124px;flex:none;display:grid;place-items:center">
+      <div style="position:absolute;inset:22px 16px;border-radius:50%;background:radial-gradient(closest-side, rgba(59,120,255,.32), transparent);filter:blur(8px)"></div>
+      <div style="position:relative;width:112px;height:112px;animation:x-float 5s ease-in-out infinite"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ robot }}" play="{{ true }}" fps="{{ 60 }}" hint-size="112px,112px" style="width:112px;height:112px;display:block"></x-import></div>
+    </div>
+    <section style="position:relative;flex:1;min-width:0;border-radius:26px;overflow:hidden;background:linear-gradient(118deg,#0A2A9E 0%,#1745E0 50%,#2E6BFF 100%);box-shadow:0 26px 60px -28px rgba(23,69,224,.75), inset 0 1px 0 rgba(255,255,255,.22);color:#fff;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+      <div style="position:absolute;inset:0;background-image:radial-gradient(circle, rgba(255,255,255,.12) 1px, transparent 1.3px);background-size:16px 16px;opacity:.4;pointer-events:none"></div>
+      <div style="position:relative;display:flex;gap:2px;padding:3px;border-radius:999px;background:rgba(255,255,255,.14);align-self:flex-start;flex-wrap:wrap"><sc-for list="{{ sources }}" as="s"><button onClick="{{ s.onClick }}" style="height:30px;padding:0 13px;border-radius:999px;border:0;background:{{ s.bg }};color:{{ s.fg }};cursor:pointer;font-size:12.5px;font-weight:650">{{ s.label }}</button></sc-for></div>
+      <sc-if value="{{ isPr }}"><div style="position:relative;display:flex;gap:8px;align-items:center;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(255,255,255,.96)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1745E0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12M18 9v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 9c0 4-6 4-12 6"></path></svg><input value="{{ prUrl }}" onInput="{{ onPrUrl }}" onKeyDown="{{ onPrKey }}" placeholder="https://github.com/owner/repo/pull/123" aria-label="Pull request link" style="flex:1;min-width:0;height:34px;border:0;background:transparent;color:#0B1220;font-size:14px"><button onClick="{{ onLoadPr }}" disabled="{{ busy }}" style="height:34px;padding:0 16px;border-radius:999px;border:0;background:#0A2A9E;color:#fff;cursor:pointer;font-size:12.5px;font-weight:650">Load PR</button></div></sc-if>
+      <sc-if value="{{ isDiff }}"><div style="position:relative;display:flex;flex-direction:column;gap:8px"><textarea value="{{ diffText }}" onInput="{{ onDiffText }}" rows="5" spellcheck="false" placeholder="Paste the output of git diff, or a .patch file" style="resize:vertical;padding:10px 12px;border-radius:14px;border:0;background:rgba(255,255,255,.96);color:#0B1220;font-family:var(--font-mono);font-size:12px"></textarea><button onClick="{{ onUseDiff }}" style="align-self:flex-start;height:32px;padding:0 14px;border-radius:999px;border:0;background:#fff;color:#0A2A9E;cursor:pointer;font-size:12.5px;font-weight:650">Use this diff</button></div></sc-if>
+      <sc-if value="{{ isFilesSrc }}"><div style="position:relative;border-radius:16px;background:var(--e-card);color:var(--e-text);padding:12px"><dc-import name="ExtrasFilePicker" p="{{ picker }}" max-height="200px" hint-size="100%,260px"></dc-import></div></sc-if>
+      <div style="position:relative;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px"><span style="font-size:17px;font-weight:650;letter-spacing:-.01em">{{ prTitle }}</span><span style="font-size:12px;color:#D6E2FF">{{ prMeta }}</span></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ sevCounts }}" as="sc"><button onClick="{{ sc.onClick }}" style="min-width:74px;height:52px;padding:6px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:{{ sc.bg }};color:{{ sc.fg }};cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;justify-content:center"><span style="font-family:var(--font-mono);font-size:18px;font-weight:600;line-height:1">{{ sc.n }}</span><span style="font-size:11px;opacity:.85">{{ sc.label }}</span></button></sc-for>
+          <div style="min-width:74px;height:52px;padding:6px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);display:flex;flex-direction:column;justify-content:center"><span style="font-family:var(--font-mono);font-size:18px;font-weight:600;line-height:1">{{ effort }}</span><span style="font-size:11px;opacity:.85">Effort · {{ risk }}</span></div>
+          <div style="min-width:74px;height:52px;padding:6px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);display:flex;flex-direction:column;justify-content:center"><span style="font-family:var(--font-mono);font-size:18px;font-weight:600;line-height:1">{{ checksLabel }}</span><span style="font-size:11px;opacity:.85">Pre-merge</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--e-chip)"><sc-for list="{{ tabs }}" as="t"><button onClick="{{ t.onClick }}" style="height:32px;padding:0 14px;border-radius:999px;border:0;background:{{ t.bg }};color:{{ t.fg }};box-shadow:{{ t.shadow }};cursor:pointer;font-size:12.5px;font-weight:650;white-space:nowrap">{{ t.label }}</button></sc-for></div>
+    <sc-if value="{{ busy }}"><span style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--e-accent)"><span style="width:7px;height:7px;border-radius:50%;background:var(--e-accent);animation:x-blink 1s infinite"></span>{{ status }}</span></sc-if>
+    <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <sc-if value="{{ canWatch }}"><button onClick="{{ onWatch }}" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:{{ watchBg }};color:{{ watchFg }};cursor:pointer;font-size:12.5px;font-weight:600">{{ watchLabel }}</button></sc-if>
+      <sc-if value="{{ canIncremental }}"><button onClick="{{ onIncremental }}" disabled="{{ busy }}" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--e-accent);background:var(--e-blue-soft);color:var(--e-blue-ink);cursor:pointer;font-size:12.5px;font-weight:650">Review new commits</button></sc-if>
+      <button onClick="{{ onCopyMd }}" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Copy Markdown</button>
+      <sc-if value="{{ canPost }}"><button onClick="{{ onPost }}" disabled="{{ busy }}" style="height:34px;padding:0 13px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Post to GitHub</button></sc-if>
+      <sc-if value="{{ reviewing }}"><button onClick="{{ onStop }}" style="height:38px;padding:0 16px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:13px;font-weight:650">Stop</button></sc-if>
+      <sc-if value="{{ idle }}"><button onClick="{{ onReview }}" style="height:38px;padding:0 18px;border-radius:999px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#fff;cursor:pointer;font-size:13.5px;font-weight:650;white-space:nowrap;box-shadow:0 12px 24px -12px rgba(23,69,224,.9)">Review this PR</button></sc-if>
+    </div>
+  </div>
+
+  <sc-if value="{{ notConnected }}"><section style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-radius:18px;border:1px solid var(--e-amber);background:var(--e-card);padding:14px 16px"><span style="flex:1;min-width:220px;font-size:13.5px;color:var(--e-text-2)">The AI review needs a model. Instant checks and pre-merge checks already ran without one.</span><button onClick="{{ onTestMode }}" style="height:36px;padding:0 14px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650">Check trial access</button></section></sc-if>
+  <sc-if value="{{ hasError }}"><div role="alert" style="border-radius:14px;background:var(--e-red-soft);color:var(--e-red-ink);padding:10px 14px;font-size:13px">{{ error }}</div></sc-if>
+
+  <sc-if value="{{ isReview }}"><div style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:14px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+      <div style="display:flex;align-items:center;gap:8px"><span style="font-size:14px;font-weight:650">Comments</span><span style="font-size:12px;color:var(--e-text-3)">{{ filterLabel }}</span><button onClick="{{ onClearFilter }}" style="border:0;background:transparent;color:var(--e-accent);cursor:pointer;font-size:12px">show all</button></div>
+      <sc-if value="{{ noReview }}"><div style="border-radius:18px;border:1px dashed var(--e-line-2);padding:16px;font-size:13px;line-height:1.55;color:var(--e-text-3)">{{ instantNote }} Press <b>Review this PR</b> for the AI review: a summary, a walkthrough, a sequence diagram and inline comments with suggested fixes.</div></sc-if>
+      <sc-if value="{{ noComments }}"><div style="border-radius:18px;background:var(--e-green-soft);color:var(--e-green-ink);padding:14px;font-size:13px">No open comments. Ship it.</div></sc-if>
+      <sc-for list="{{ comments }}" as="c" hint-placeholder-count="3"><article style="border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:12px 14px;display:flex;flex-direction:column;gap:7px;animation:x-rise .2s both">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:{{ c.sevBg }};color:{{ c.sevFg }}">{{ c.sev }}</span><span style="font-size:11px;color:var(--e-text-3)">{{ c.cat }} · {{ c.source }}</span><button onClick="{{ c.onJump }}" style="margin-left:auto;border:0;background:transparent;cursor:pointer;font-family:var(--font-mono);font-size:11.5px;color:var(--e-accent)">{{ c.where }}</button></div>
+        <div style="font-size:14px;font-weight:650">{{ c.title }}</div>
+        <div style="font-size:13px;line-height:1.55;color:var(--e-text-2);white-space:pre-line">{{ c.body }}</div>
+        <sc-if value="{{ c.hasSuggestion }}"><x-import component-from-global-scope="OpenDevvCode" code="{{ c.suggestion }}" lang="{{ c.lang }}" title="Suggested change" max-height="220px" hint-size="100%,90px"></x-import></sc-if>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button onClick="{{ c.onResolve }}" style="height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Resolve</button><sc-if value="{{ c.hasSuggestion }}"><button onClick="{{ c.onCopySuggestion }}" style="height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Copy fix</button><button onClick="{{ c.onCompareSuggestion }}" title="See the fix as a diff in File Compare" style="height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Compare</button></sc-if><button onClick="{{ c.onAsk }}" style="height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Ask</button><button onClick="{{ c.onDismiss }}" style="height:28px;padding:0 11px;border-radius:999px;border:0;background:transparent;cursor:pointer;font-size:12px;color:var(--e-text-3)">Dismiss</button><button onClick="{{ c.onLearn }}" style="height:28px;padding:0 11px;border-radius:999px;border:0;background:transparent;cursor:pointer;font-size:12px;color:var(--e-text-3)">Don't flag again</button><span style="flex:1"></span><button onClick="{{ c.onGood }}" title="Right call: weight this kind of finding up" style="height:28px;padding:0 10px;border-radius:999px;border:0;background:{{ c.goodBg }};color:{{ c.goodFg }};cursor:pointer;font-size:12px">Good</button><button onClick="{{ c.onWrong }}" title="Wrong: dismiss it and weight this kind of finding down" style="height:28px;padding:0 10px;border-radius:999px;border:0;background:transparent;cursor:pointer;font-size:12px;color:var(--e-text-3)">Wrong</button></div>
+      </article></sc-for>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+      <sc-if value="{{ graphShow }}"><section aria-label="OpenDevv-Graph review" style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);overflow:hidden">
+        <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:linear-gradient(160deg,#0E1B4D,#13245F);color:#fff">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8CB6FF" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"></circle><circle cx="18" cy="7" r="2.5"></circle><circle cx="12" cy="18" r="2.5"></circle><path d="M8 7l7.5.5M7 8l4 8M16.5 9l-3.5 7"></path></svg>
+          <div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:650">OpenDevv-Graph</div><div style="font-size:11.5px;color:rgba(214,224,255,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">What the change reaches beyond the diff</div></div>
+          <button onClick="{{ onGraphRerun }}" title="Run the graph lane again" style="height:26px;padding:0 10px;border-radius:999px;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:11.5px;cursor:pointer">Re-run</button>
+        </div>
+        <sc-if value="{{ graphBusy }}"><div style="padding:14px;font-size:13px;color:var(--e-text-3)">Building the graph of the code after this change…</div></sc-if>
+        <sc-if value="{{ graphErr }}"><div role="alert" style="padding:12px 14px;font-size:12.5px;line-height:1.5;color:#991B1B;background:#FEF2F2">{{ graphError }}</div></sc-if>
+        <sc-if value="{{ graphOk }}"><div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;gap:12px">
+            <div style="font-size:30px;font-weight:700;letter-spacing:-.03em;font-family:var(--font-mono)">{{ graphScore }}<span style="font-size:14px;color:var(--e-text-3)">/5</span></div>
+            <div style="flex:1;min-width:0"><div style="display:flex;gap:4px"><sc-for list="{{ graphDots }}" as="d" hint-placeholder-count="5"><span style="flex:1;height:6px;border-radius:9px;background:{{ d.bg }}"></span></sc-for></div><div style="font-size:12.5px;font-weight:600;margin-top:5px">Merge confidence · {{ graphVerdict }}</div></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:3px"><sc-for list="{{ graphReasons }}" as="r" hint-placeholder-count="2"><div style="font-size:12px;line-height:1.45;color:var(--e-text-2)">• {{ r.text }}</div></sc-for></div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px"><sc-for list="{{ graphNums }}" as="n" hint-placeholder-count="4"><div style="padding:8px 10px;border-radius:12px;background:var(--e-chip)"><div style="font-size:17px;font-weight:700;font-family:var(--font-mono)">{{ n.value }}</div><div style="font-size:11px;color:var(--e-text-3)">{{ n.label }}</div></div></sc-for></div>
+          <sc-if value="{{ graphHasBeyond }}"><div style="display:flex;flex-direction:column;gap:2px"><div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3);margin-bottom:2px">Beyond the diff</div><sc-for list="{{ graphBeyond }}" as="b" hint-placeholder-count="3"><div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>{{ b.name }}</b> <span style="color:var(--e-text-3)">{{ b.via }}</span></span><span style="font-family:var(--font-mono);font-size:10.5px;color:var(--e-text-3);max-width:44%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ b.at }}</span><span style="flex:none;padding:1px 7px;border-radius:999px;background:{{ b.tagBg }};color:{{ b.tagFg }};font-family:var(--font-mono);font-size:10px">{{ b.tag }}</span></div></sc-for></div></sc-if>
+          <sc-if value="{{ graphCross }}"><div style="padding:8px 10px;border-radius:10px;background:#FEF3C7;color:#92400E;font-size:12px;line-height:1.45">{{ graphCrossText }}</div></sc-if>
+          <div style="display:flex;flex-direction:column;gap:3px;padding-top:8px;border-top:1px solid var(--e-line)"><div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">Not checked</div><sc-for list="{{ graphNotChecked }}" as="nc" hint-placeholder-count="2"><div style="font-size:12px;line-height:1.45;color:var(--e-text-2)">{{ nc.text }}</div></sc-for></div>
+          <button onClick="{{ onGate }}" style="align-self:flex-start;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text-2);font-size:11.5px;cursor:pointer">{{ gateLabel }}</button>
+          <div style="font-family:var(--font-mono);font-size:10.5px;color:var(--e-text-3)">{{ graphStats }}</div>
+        </div></sc-if>
+      </section></sc-if>
+      <sc-if value="{{ hasOut }}"><section style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:14px;display:flex;flex-direction:column;gap:8px"><span style="font-size:13.5px;font-weight:650">Summary</span><span style="font-size:13px;line-height:1.6;color:var(--e-text-2)">{{ summary }}</span><sc-if value="{{ hasPoem }}"><span style="font-size:12.5px;font-style:italic;color:var(--e-text-3);white-space:pre-line">{{ poem }}</span></sc-if></section></sc-if>
+      <sc-if value="{{ hasChecks }}"><section style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:14px;display:flex;flex-direction:column;gap:6px"><span style="font-size:13.5px;font-weight:650">Pre-merge checks</span><sc-for list="{{ checks }}" as="k"><div style="display:flex;gap:9px;align-items:flex-start;font-size:12.5px"><span style="width:18px;height:18px;border-radius:50%;background:{{ k.bg }};color:{{ k.fg }};display:grid;place-items:center;font-size:11px;font-weight:700;flex:none">{{ k.icon }}</span><span><b>{{ k.label }}</b> <span style="color:var(--e-text-3)">{{ k.detail }}</span></span></div></sc-for></section></sc-if>
+      <sc-if value="{{ hasOut }}"><section style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:14px;display:flex;flex-direction:column;gap:6px"><span style="font-size:13.5px;font-weight:650">Walkthrough</span><sc-for list="{{ walkthrough }}" as="w"><button onClick="{{ w.onClick }}" style="text-align:left;border:0;background:transparent;cursor:pointer;padding:5px 0;border-bottom:1px solid var(--e-line);display:flex;flex-direction:column;gap:2px"><span style="font-family:var(--font-mono);font-size:11.5px;color:var(--e-accent)">{{ w.file }}</span><span style="font-size:12.5px;color:var(--e-text-2)">{{ w.change }}</span></button></sc-for></section></sc-if>
+      <sc-if value="{{ hasSequence }}"><section style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);overflow:hidden"><div style="padding:12px 14px 0;font-size:13.5px;font-weight:650">Sequence of the change</div><div style="position:relative;height:340px"><x-import component-from-global-scope="OpenDevvMermaid" code="{{ sequence }}" min-height="{{ 320 }}" hint-size="100%,340px" style="position:absolute;inset:0"></x-import></div></section></sc-if>
+    </div>
+  </div></sc-if>
+
+  <sc-if value="{{ isFiles }}"><section style="border-radius:22px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);overflow:hidden;display:flex;min-height:420px">
+    <aside style="flex:0 0 280px;max-width:40%;border-right:1px solid var(--e-line);overflow:auto;max-height:72vh;padding:6px"><sc-for list="{{ fileList }}" as="f"><button onClick="{{ f.onClick }}" style="width:100%;display:flex;align-items:center;gap:6px;padding:7px 8px;border:0;border-radius:9px;background:{{ f.bg }};cursor:pointer;text-align:left"><span style="flex:1;min-width:0;font-family:var(--font-mono);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ f.path }}</span><sc-if value="{{ f.hasN }}"><span style="font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--e-amber-soft);color:var(--e-amber-ink)">{{ f.n }}</span></sc-if><span style="font-family:var(--font-mono);font-size:10.5px;color:var(--e-green-ink)">{{ f.add }}</span><span style="font-family:var(--font-mono);font-size:10.5px;color:var(--e-red-ink)">{{ f.del }}</span></button></sc-for></aside>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column"><div style="padding:9px 14px;border-bottom:1px solid var(--e-line);background:var(--e-card-2);font-family:var(--font-mono);font-size:12.5px;font-weight:600">{{ fileName }}</div>
+      <div style="max-height:72vh;overflow:auto;font-family:var(--font-mono);font-size:12px;line-height:1.6"><sc-for list="{{ diffRows }}" as="r">
+        <sc-if value="{{ r.isHunk }}"><div style="padding:4px 14px;background:var(--e-blue-soft);color:var(--e-blue-ink);font-size:11px">{{ r.header }}</div></sc-if>
+        <sc-if value="{{ r.isLine }}"><div style="display:flex;background:{{ r.bg }}"><span style="width:42px;flex:none;text-align:right;padding-right:6px;color:var(--e-text-4);user-select:none">{{ r.oldNo }}</span><span style="width:42px;flex:none;text-align:right;padding-right:8px;color:var(--e-text-4);user-select:none">{{ r.newNo }}</span><span style="width:14px;flex:none;user-select:none">{{ r.mark }}</span><span style="flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;padding-right:10px"><sc-for list="{{ r.pieces }}" as="g"><span style="color:{{ g.fg }}">{{ g.text }}</span></sc-for></span></div></sc-if>
+        <sc-if value="{{ r.isComment }}"><div style="margin:6px 14px 8px 98px;padding:10px 12px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);box-shadow:var(--shadow-card);font-family:var(--font-sans);display:flex;flex-direction:column;gap:5px"><div style="display:flex;gap:8px;align-items:center"><span style="font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:{{ r.c.sevBg }};color:{{ r.c.sevFg }}">{{ r.c.sev }}</span><span style="font-size:13px;font-weight:650">{{ r.c.title }}</span></div><span style="font-size:12.5px;line-height:1.5;color:var(--e-text-2)">{{ r.c.body }}</span><sc-if value="{{ r.c.hasSuggestion }}"><x-import component-from-global-scope="OpenDevvCode" code="{{ r.c.suggestion }}" lang="{{ r.c.lang }}" title="Suggested change" max-height="200px" hint-size="100%,80px"></x-import></sc-if><div style="display:flex;gap:6px"><button onClick="{{ r.c.onResolve }}" style="height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:11.5px">Resolve</button><button onClick="{{ r.c.onAsk }}" style="height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:11.5px">Ask</button><button onClick="{{ r.c.onLearn }}" style="height:26px;padding:0 10px;border-radius:999px;border:0;background:transparent;cursor:pointer;font-size:11.5px;color:var(--e-text-3)">Don't flag again</button></div></div></sc-if>
+      </sc-for></div></div>
+  </section></sc-if>
+
+  <sc-if value="{{ isTests }}"><section style="border-radius:22px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:16px;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--e-chip)"><sc-for list="{{ touches }}" as="t"><button onClick="{{ t.onClick }}" style="height:30px;padding:0 13px;border-radius:999px;border:0;background:{{ t.bg }};color:{{ t.fg }};box-shadow:{{ t.shadow }};cursor:pointer;font-size:12.5px;font-weight:650">{{ t.label }}</button></sc-for></div>
+      <sc-if value="{{ isTestsTouch }}"><label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--e-text-3)">Framework<select value="{{ framework }}" onChange="{{ onFramework }}" style="height:30px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);padding:0 10px;font-size:12px;font-weight:600"><sc-for list="{{ frameworks }}" as="fw"><option value="{{ fw.key }}">{{ fw.key }}</option></sc-for></select></label></sc-if>
+      <div style="margin-left:auto;display:flex;gap:6px"><sc-if value="{{ hasTouch }}"><button onClick="{{ onCopyTouch }}" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Copy</button><button onClick="{{ onDownloadTouch }}" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">Download</button></sc-if><button onClick="{{ onTouch }}" disabled="{{ busy }}" style="height:36px;padding:0 16px;border-radius:999px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#fff;cursor:pointer;font-size:13px;font-weight:650">{{ touchLabel }}</button></div></div>
+    <span style="font-size:12.5px;color:var(--e-text-3)">Works on the loaded PR, the pasted diff or the project files you pick above, and covers every bug the review found.</span>
+    <sc-if value="{{ hasTouch }}"><div style="border-top:1px solid var(--e-line);padding-top:12px"><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ touchOut }}" hint-size="100%,200px"></x-import></div></sc-if>
+  </section></sc-if>
+
+  <sc-if value="{{ isChat }}"><section style="border-radius:22px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:16px;display:flex;flex-direction:column;gap:12px">
+    <sc-for list="{{ chat }}" as="m"><div style="display:flex;flex-direction:column;gap:4px"><sc-if value="{{ m.hasAbout }}"><span style="font-family:var(--font-mono);font-size:11px;color:var(--e-text-3)">about {{ m.about }}</span></sc-if><sc-if value="{{ m.isUser }}"><div style="align-self:flex-end;max-width:80%;padding:9px 13px;border-radius:16px 16px 4px 16px;background:var(--e-text);color:var(--e-card);font-size:13px;line-height:1.5">{{ m.text }}</div></sc-if><sc-if value="{{ m.isBot }}"><div style="max-width:92%;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--e-card-2)"><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ m.text }}" hint-size="100%,40px"></x-import></div></sc-if></div></sc-for>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ chatStarters }}" as="q"><button onClick="{{ q.onClick }}" style="height:28px;padding:0 11px;border-radius:999px;border:1px dashed var(--e-line-2);background:transparent;cursor:pointer;font-size:12px;color:var(--e-text-2)">{{ q.label }}</button></sc-for></div>
+    <div style="display:flex;gap:8px;align-items:center;padding:6px 6px 6px 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card-2)"><input value="{{ chatInput }}" onInput="{{ onChatInput }}" onKeyDown="{{ onChatKey }}" placeholder="Ask about this pull request" aria-label="Ask about this pull request" style="flex:1;min-width:0;height:34px;border:0;background:transparent;font-size:13.5px"><button onClick="{{ onAskChat }}" disabled="{{ busy }}" style="height:34px;padding:0 15px;border-radius:999px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:12.5px;font-weight:650">Ask</button></div>
+  </section></sc-if>
+</div>
+</sc-if>
+<x-import component-from-global-scope="OpenDevvToast" hint-size="0px,0px"></x-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  // CodeHawk AI: pull-request review in the CodeRabbit style (summary, walkthrough, inline comments with fixes,
+  // pre-merge checks, finishing touches). Behaviour: src/extras/review/controller.ts; values: src/extras/review/view.ts.
+  // TestPilot AI has its own page ("Extras - TestPilot AI.dc.html", src/extras/testpilot).
+  state = { v: 0 };
+  componentDidMount() {
+    const started = Date.now();
+    const boot = () => {
+      const X = window.OpenDevv && window.OpenDevv.extras;
+      if (!X || !X.ReviewController) { if (Date.now() - started > 20000) return; this._t = setTimeout(boot, 25); return; }
+      const q = new URLSearchParams(location.search);
+      this.X = X;
+      this.embedded = q.get('embed') === '1' || X.isEmbedded();
+      this.untheme = X.syncTheme(() => this.forceUpdate());
+      this.ctl = new X.ReviewController(() => this.setState((s) => ({ v: s.v + 1 })), React);
+      const pr = q.get('pr');
+      if (pr) { this.ctl.prUrl = pr; this.ctl.loadPrLink(); }
+      window.__extras = this.ctl; // console access for support and automated checks
+      this.forceUpdate();
+    };
+    boot();
+  }
+  componentWillUnmount() { clearTimeout(this._t); if (this.untheme) this.untheme(); if (this.ctl) this.ctl.dispose(); }
+  renderVals() {
+    if (!this.ctl) return { ready: false, loading: true };
+    return { ...this.X.reviewView(this.ctl), ready: true, loading: false, standalone: !this.embedded };
+  }
+}
+</script>
+</body>
+</html>
