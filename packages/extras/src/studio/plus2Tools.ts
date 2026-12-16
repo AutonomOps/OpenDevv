@@ -157,9 +157,9 @@ export function assumptions(md: string): string[] {
 /** Names and numbers that differ across documents of a suite (e.g. "Postgres" vs "MySQL", "99.9%" vs "99.95%"). */
 export function consistency(docs: { label: string; text: string }[]): string[] {
   const issues: string[] = [];
-  const groups: [string, RegExp][] = [['database', /\b(Postgres(?:QL)?|MySQL|MongoDB|SQLite|DynamoDB|Redis)\b/g], ['cloud', /\b(AWS|GCP|Azure|Cloudflare|Vercel)\b/g], ['framework', /\b(React|Vue|Angular|Svelte|Next\.js|Django|Rails|Spring|FastAPI|Express)\b/g], ['uptime', /\b99(?:\.\d+)?%/g]];
+  const groups: [string, RegExp][] = [['database', /\b(Postgres|PostgreSQL|MySQL|MongoDB|SQLite|DynamoDB|Redis)\b/g], ['cloud', /\b(AWS|GCP|Azure|Cloudflare|Vercel)\b/g], ['framework', /\b(React|Vue|Angular|Svelte|Next\.js|Django|Rails|Spring|FastAPI|Express)\b/g], ['uptime', /\b99(?:\.\d+)?%/g]];
   for (const [name, re] of groups) {
-    const per = docs.map((d) => ({ label: d.label, found: [...new Set((d.text.match(re) || []).map((x) => x.replace(/QL$/, '')))] })).filter((x) => x.found.length);
+    const per = docs.map((d) => ({ label: d.label, found: [...new Set((d.text.match(re) || []).map((x) => x === 'PostgreSQL' ? 'Postgres' : x))] })).filter((x) => x.found.length);
     const all = [...new Set(per.flatMap((x) => x.found))];
     if (all.length > 1 && per.length > 1) issues.push(`${name}: ${per.map((x) => `${x.label} says ${x.found.join(' / ')}`).join('; ')}`);
   }
