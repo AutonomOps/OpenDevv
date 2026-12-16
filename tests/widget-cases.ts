@@ -43,4 +43,5 @@ export const cases: WidgetCase[] = [
   ['quality.cycles', 'checklist', 'marks the acyclic import graph complete', d => assert.deepEqual(d.items, [{ text: 'No import cycles', done: true }])],
   ['quality.orphans', 'table', 'lists only the detached tool module', d => assert.deepEqual(d.rows, [['src/mcp/tools.ts', '14']])],
   ['quality.unresolved', 'kpi', 'separates unresolved calls from ambiguous ones', d => assert.deepEqual([d.value, d.delta], ['145', '0 ambiguous'])],
+  ['quality.provenance', 'donut', 'counts all relation sources', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [255, 15, 0])],
 ]
