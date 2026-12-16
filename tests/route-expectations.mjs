@@ -174,4 +174,5 @@ export const expectations = {
   'Extras - TestPilot AI.dc.html': reveal(/^Whole project/, '12 targets in 11 files', 'row'),
   "Extras - What's on Your Mind.dc.html": compose("What's on Your Mind", "What's on your mind?", 'Plan the release'),
   'Extras - Workflows.dc.html': search('Search workflows', 'Refactor', 'Accessibility fixes for components'),
+  'Extras - Workspaces.dc.html': reveal('Start with the sample', 'React 1'),
 }
