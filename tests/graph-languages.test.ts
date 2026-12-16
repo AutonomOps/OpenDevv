@@ -26,6 +26,8 @@ const examples: Example[] = [
   ['cts', 'js', 'preserves the CommonJS namespace binding', "const clock = require('./time')", f => assert.equal(f.imports[0].ns, 'clock')],
   ['vue', 'js', 'isolates script setup with original line numbers', '<template>{{ fake() }}</template>\n<script setup>\nfunction save() {}\n</script>', f => assert.deepEqual([symbol(f, 'save').line, f.fileCalls], [3, []])],
   ['svelte', 'js', 'indexes module and instance scripts without markup calls', '<script module>export function load() {}</script>\n<script>function save() {}</script>\n{render()}', f => assert.deepEqual([f.symbols.map(s => s.name), f.fileCalls], [['load', 'save'], []])],
+
+  ['py', 'py', 'keeps one-line suites separate from later calls', 'def f(n: int): return add(n)\ndef g(): return read()\nmain()', f => assert.deepEqual([symbol(f, 'f').end, symbol(f, 'f').calls[0].name, f.fileCalls.map(c => c.name)], [1, 'add', ['main']])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
