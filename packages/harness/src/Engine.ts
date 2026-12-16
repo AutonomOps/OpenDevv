@@ -1,0 +1,170 @@
+/**
+ * OpenDevv-v0/engine/Engine.ts
+ *
+ * The agent engine. One instance runs one request: it builds the model client, owns the abort controller, emits
+ * events for the UI and dispatches to a strategy. Method groups live in sibling files and are mixed into the prototype:
+ *   loop.ts      model calls, the agent loop, wrap-up and context-reset handoffs
+ *   toolbelt.ts  tool definitions, permission gates and tool execution
+ *   strategies/  plan, solo, harness (planner, contract, generator, evaluator) and swarm
+ */
+import { makeClient } from '../../providers/src/clients/makeClient';
+import { wsHeader } from './rules';
+import type { Workspace } from '../../workspaces/src/Workspace';
+import type { PreviewHost } from '../../workspaces/src/preview';
+import type { StoppedError } from '../../protocol/src/domain';
+import type {
+  ApprovalAnswer,
+  ApprovalRequest,
+  EngineEvent,
+  McpServer,
+  ModelClient,
+  NativeBridge,
+  Settings,
+} from '../../protocol/src/domain';
+import { mixin } from '../../runtime/src/shared/mixin';
+import { loopMethods, type LoopMethods } from './loop';
+import { toolbeltMethods, type ToolbeltMethods } from './toolbelt';
+import { planMethods, type PlanMethods } from './strategies/plan';
+import { soloMethods, type SoloMethods } from './strategies/solo';
+import { harnessMethods, type HarnessMethods } from './strategies/harness';
+import { swarmMethods, type SwarmMethods } from './strategies/swarm';
+
+export class Engine {
+  declare s: Settings;
+  declare ws: Workspace;
+  declare preview: PreviewHost;
+  declare mcp: McpServer[];
+  declare emitFn: (e: EngineEvent) => void;
+  declare approve: (req: ApprovalRequest) => Promise<ApprovalAnswer>;
+  declare native: NativeBridge | null;
+  declare client: ModelClient;
+  declare ctrl: AbortController;
+  declare usage: { in: number; out: number; calls: number; tools: number; cost: number; estimated: boolean; unpriced?: boolean };
+  declare todos: Record<string, any>;
+  declare approveAll: boolean;
+  declare toolCount: number;
+  declare readChars: number;
+  declare mode: string;
+  declare t0: number;
+  declare agentsMd: string;
+  declare observed: any;
+  declare _fallbackNoted: boolean;
+  declare budgetHit: boolean;
+
+  /**
+   * @param {object} o
+   * @param {object} o.settings  provider, apiKey, model, customModel, maxRounds, threshold, stepBudget
+   * @param {Workspace} o.ws
+   * @param {PreviewHost} o.preview
+   * @param {Array} o.mcp        connected MCP servers [{name, client, tools}]
+   * @param {Function} o.emit    event sink for the UI
+   * @param {Function} o.approve async (request) => 'yes' | 'all' | 'no'
+   */
+  constructor({ settings, ws, preview, mcp = [], emit, approve, native }: any) {
+    this.s = settings;
+    this.ws = ws;
+    this.preview = preview;
+    this.mcp = mcp;
+    this.emitFn = emit;
+    this.approve = approve;
+    this.native = native;
+    this.client = makeClient(settings);
+    this.ctrl = new AbortController();
+    this.usage = { in: 0, out: 0, calls: 0, tools: 0, cost: 0, estimated: this.client.kind === 'builtin' };
+    this.todos = {};
+    this.approveAll = false;
+    this.toolCount = 0;
+    this.readChars = 0;
+  }
+  emit(ev?: any) {
+    try {
+      this.emitFn({ at: Date.now(), ...ev });
+    } catch (e) {
+      console.error('[opendevv-v0] emit', e);
+    }
+  }
+  get signal() {
+    return this.ctrl.signal;
+  }
+  stop() {
+    this.ctrl.abort();
+    this.emit({ type: 'status', text: 'Stopping…' });
+  }
+  checkAbort() {
+    if (this.signal.aborted) {
+      const e: StoppedError = new Error('Run stopped by user');
+      e.aborted = true;
+      throw e;
+    }
+  }
+  sleep(ms?: any) {
+    return new Promise((res, rej) => {
+      const t = setTimeout(res, ms);
+      this.signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(t);
+          rej(Object.assign(new Error('Run stopped by user'), { aborted: true }));
+        },
+        { once: true },
+      );
+    });
+  }
+  node(id?: any, state?: any, sub?: any) {
+    this.emit({ type: 'node', id, state, sub });
+  }
+
+  async instructions() {
+    for (const p of ['AGENTS.md', 'CLAUDE.md', 'agents.md'])
+      if (this.ws.has(p)) {
+        try {
+          return await this.ws.read(p);
+        } catch {}
+      }
+    return '';
+  }
+
+  /** Public entry. Returns { text } with the final summary. */
+  async run({ prompt, strategy = 'solo', mode = 'ask', history = [], context = '' }: any) {
+    this.mode = mode;
+    this.t0 = Date.now();
+    // context: OpenDevv's skills + project memory, appended to the project instructions every agent sees
+    this.agentsMd = [await this.instructions(), context].filter(Boolean).join('\n\n');
+    try {
+      if (mode === 'plan') return await this.runPlan(prompt, history);
+      if (strategy === 'harness') return await this.runHarness(prompt, history);
+      if (strategy === 'swarm') return await this.runSwarm(prompt, history);
+      return await this.runSolo(prompt, history);
+    } finally {
+      this.emit({ type: 'usage', ...this.usage });
+    }
+  }
+
+  sys(role?: any, extra = '') {
+    return `You are OpenDevv, ${role}, running inside a coding harness that shows every step to the user. You change the workspace only through tools.\n\n${wsHeader(this.ws, this.agentsMd)}\n\n${extra}`;
+  }
+
+  /** /compact — summarise a long session into one message (keeps the next run's context small). */
+  async compact(history?: any) {
+    const r = await this.call({
+      agent: 'builder',
+      system:
+        'Summarise this coding session for a fresh agent: goal, decisions, files changed, open issues. Under 250 words.',
+      messages: [
+        {
+          role: 'user',
+          content: history
+            .map((m: any) => `${m.role.toUpperCase()}: ${m.content}`)
+            .join('\n\n')
+            .slice(0, 60000),
+        },
+      ],
+      max_tokens: 1200,
+    });
+    return r.text;
+  }
+}
+
+// The Engine method groups declared in sibling files, typed onto the instance and installed on the prototype.
+export interface Engine extends LoopMethods, ToolbeltMethods, PlanMethods, SoloMethods, HarnessMethods, SwarmMethods {}
+mixin(Engine, loopMethods, toolbeltMethods, planMethods, soloMethods, harnessMethods, swarmMethods);
