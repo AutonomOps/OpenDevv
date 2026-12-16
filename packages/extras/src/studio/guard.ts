@@ -128,8 +128,10 @@ export function codeMetrics(code: string): { lines: number; branches: number } {
 /** mailto: link for an email answer: the first subject line found, and the body without the subject block. */
 export function mailtoUrl(md: string): string {
   const text = String(md || '');
-  const subj = text.match(/^\s*(?:[-*]\s*|\d+[.)]\s*)?(?:\*\*)?Subject(?:\s+line)?(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(.+)$/im)
-    || text.match(/Subject options[^\n]*\n+\s*(?:[-*]|\d+[.)])\s*(.+)/i);
+  // Prefer the first choice in the generated list. The singular form
+  // would otherwise treat the heading itself as the subject "options:".
+  const subj = text.match(/^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?Subject options\b[^\n]*\n\s*(?:[-*]|\d+[.)])[ \t]+([^\n]+)/im)
+    || text.match(/^[ \t]*(?:[-*][ \t]*|\d+[.)][ \t]*)?(?:\*\*)?Subject\b(?![ \t]+options\b)(?:[ \t]+line)?(?:\*\*)?[ \t]*:?[ \t]*(?:\*\*)?[ \t]*(.+)$/im);
   const subject = subj ? subj[1].replace(/\*\*/g, '').replace(/^["“]|["”]$/g, '').trim() : '';
   const body = text
     .replace(/^[^\n]*Subject options[^\n]*\n(?:\s*(?:[-*]|\d+[.)])[^\n]*\n?)*/im, '')

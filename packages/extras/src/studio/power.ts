@@ -26,6 +26,7 @@ import type { StudioController } from './controller';
 const healthCache = new WeakMap<StudioController, { files: { path: string; text: string }[]; value: DocHealth }>();
 
 const scoreColor = (pct: number, target: number) => (pct >= target ? 'var(--e-green)' : pct >= target / 2 ? 'var(--e-amber)' : 'var(--e-red)');
+const wordCount = (count: number) => count.toLocaleString() + (count === 1 ? ' word' : ' words');
 
 const STATUS: Record<string, { label: string; dot: string }> = {
   queued: { label: 'Queued', dot: 'var(--e-text-4)' },
@@ -131,7 +132,7 @@ export function studioPower(ctl: StudioController) {
 
   // Stats --------------------------------------------------------------------------------------------------------
   const st = text && idle ? textStats(text) : null;
-  const statsLine = st ? [`${st.words.toLocaleString()} words`, `${st.minutes} min read`, isFinite(st.ease) ? `${st.band} · ease ${st.ease}` : ''].filter(Boolean).join(' · ') : '';
+  const statsLine = st ? [wordCount(st.words), `${st.minutes} min read`, isFinite(st.ease) ? `${st.band} · ease ${st.ease}` : ''].filter(Boolean).join(' · ') : '';
 
   // Variants (What's on Your Mind → Three versions) ----------------------------------------------------------------
   const parts = out && out.action === 'variants' && idle ? splitVersions(text) : [];
@@ -139,7 +140,7 @@ export function studioPower(ctl: StudioController) {
     key: i,
     title: p.title,
     text: p.text,
-    words: textStats(p.text).words + ' words',
+    words: wordCount(textStats(p.text).words),
     onUse: () => ctl.adopt(p.text, `Picked ${p.title}`),
     onCopy: async () => ctl.flash((await copyText(p.text)) ? `${p.title} copied.` : 'The clipboard is blocked here.'),
   }));
