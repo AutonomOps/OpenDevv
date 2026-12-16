@@ -48,6 +48,7 @@ const examples: Example[] = [
   ['hpp', 'cpp', 'owns inline struct methods', 'struct Store {\n  void close() { release(); }\n};', f => assert.equal(symbol(f, 'Store.close').kind, 'Method')],
   ['hxx', 'cpp', 'indexes a union as a composite type', 'union Value { int n; char c; };', f => assert.equal(symbol(f, 'Value').kind, 'Class')],
   ['ino', 'cpp', 'keeps Arduino setup and loop calls separate', 'void setup() { pinMode(1, OUTPUT); }\nvoid loop() { tick(); }', f => assert.deepEqual(symbol(f, 'loop').calls.map(c => c.name), ['tick'])],
+  ['swift', 'swift', 'recognizes SwiftUI view conformance', 'struct Cart: View { var body: some View { EmptyView() } }', f => assert.equal(symbol(f, 'Cart').kind, 'Component')],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
