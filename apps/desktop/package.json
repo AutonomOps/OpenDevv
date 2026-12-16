@@ -1,0 +1,64 @@
+{
+  "name": "@opendevv/desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenDevv workspace for macOS, Windows and Linux",
+  "author": "AutonomOps",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "install-electron && electron .",
+    "dist": "install-electron && electron-builder",
+    "dist:dir": "install-electron && electron-builder --dir",
+    "dist:mac": "install-electron && electron-builder --mac",
+    "dist:win": "install-electron && electron-builder --win",
+    "dist:linux": "install-electron && electron-builder --linux",
+    "test": "node --test *.test.mjs ../../packages/runtime/host/*.test.mjs",
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --target es2022 --moduleResolution bundler --module esnext preload.ts ../companion/browser.ts"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "dev.opendevv.desktop",
+    "productName": "OpenDevv",
+    "files": [
+      "main.mjs",
+      "build/preload.cjs",
+      "protocol.mjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "renderer"
+      },
+      {
+        "from": "../../packages/runtime/host",
+        "to": "host",
+        "filter": [
+          "*.mjs",
+          "!*.test.mjs"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        "dmg"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development"
+    }
+  }
+}
