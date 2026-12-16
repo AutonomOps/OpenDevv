@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <script src="dist/beat-boredom.js"></script>
+</helmet>
+<section data-screen-label="Games settings" style="border-radius:18px;background:var(--e-card, #FFFFFF);border:1px solid var(--e-line, #E3E7EE);box-shadow:var(--shadow-card, 0 6px 16px -8px rgba(16,24,40,.12));padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <div style="flex:1;min-width:220px">
+      <div style="font-size:15px;font-weight:600">Games</div>
+      <div style="font-size:12.5px;line-height:1.5;color:var(--e-text-3, #7A8394)">Beat Boredom: seventeen games with endless levels, including Pacman with OpenDevv's robots. {{ totals }}</div>
+    </div>
+    <button onClick="{{ openGames }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line, #E3E7EE);background:var(--e-card, #FFFFFF);cursor:pointer;font-size:12px;font-weight:600;color:var(--e-text, #0B1220)">Open games</button>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px">
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--e-line, #E3E7EE);background:var(--e-card-2, #F8FAFC)">
+      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">Enable games mode</div><div style="font-size:11.5px;line-height:1.45;color:var(--e-text-3, #7A8394)">The games button in the bottom-right corner. Off hides it and stops every game suggestion.</div></div>
+      <button onClick="{{ toggleEnabled }}" role="switch" aria-checked="{{ enabled }}" aria-label="Enable games mode" style="position:relative;width:38px;height:22px;flex:none;border-radius:999px;border:0;background:{{ swOn.bg }};cursor:pointer;transition:background .2s"><span style="position:absolute;top:2px;left:{{ swOn.knob }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--e-line, #E3E7EE);background:var(--e-card-2, #F8FAFC);opacity:{{ sugDim }}">
+      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">Suggest a game while OpenDevv works</div><div style="font-size:11.5px;line-height:1.45;color:var(--e-text-3, #7A8394)">In AI Coding, after a run has been going for a few seconds.</div></div>
+      <button onClick="{{ toggleSuggest }}" role="switch" aria-checked="{{ suggest }}" aria-label="Suggest a game while OpenDevv works" style="position:relative;width:38px;height:22px;flex:none;border-radius:999px;border:0;background:{{ swSug.bg }};cursor:pointer;transition:background .2s"><span style="position:absolute;top:2px;left:{{ swSug.knob }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--e-line, #E3E7EE);background:var(--e-card-2, #F8FAFC)">
+      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">Game sound</div><div style="font-size:11.5px;line-height:1.45;color:var(--e-text-3, #7A8394)">Effects and music cues in every game.</div></div>
+      <button onClick="{{ toggleSound }}" role="switch" aria-checked="{{ sound }}" aria-label="Game sound" style="position:relative;width:38px;height:22px;flex:none;border-radius:999px;border:0;background:{{ swSnd.bg }};cursor:pointer;transition:background .2s"><span style="position:absolute;top:2px;left:{{ swSnd.knob }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--e-line, #E3E7EE);background:var(--e-card-2, #F8FAFC)">
+      <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">Game progress</div><div style="font-size:11.5px;line-height:1.45;color:var(--e-text-3, #7A8394)">Levels, stars and best scores, kept in this browser.</div></div>
+      <button onClick="{{ reset }}" style="height:28px;padding:0 11px;flex:none;border-radius:999px;border:1px solid var(--e-line, #E3E7EE);background:var(--e-card, #FFFFFF);cursor:pointer;font-size:12px;font-weight:600;color:var(--e-red-ink, #B42318)">{{ resetLabel }}</button>
+    </div>
+  </div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;: {&quot;width&quot;: 820, &quot;height&quot;: 300}}">
+class Component extends DCLogic {
+  // Settings → Games: Games mode (launcher + suggestions), suggestions, sound, progress reset.
+  // Logic: window.OpenDevvGames.SettingsCard (src/beat-boredom/suggest.ts), stored in localStorage (store.ts).
+  state = { v: 0 };
+  componentDidMount() {
+    const t0 = Date.now();
+    const boot = () => {
+      const G = window.OpenDevvGames;
+      if (!G) { if (Date.now() - t0 < 30000) this._t = setTimeout(boot, 40); return; }
+      this.c = new G.SettingsCard(() => this.setState((s) => ({ v: s.v + 1 })));
+      this.forceUpdate();
+    };
+    boot();
+  }
+  componentWillUnmount() { clearTimeout(this._t); if (this.c) this.c.dispose(); }
+  renderVals() {
+    if (!this.c) return { totals: '', swOn: { bg: 'var(--line-3, #CBD2DD)', knob: '2px' }, swSug: { bg: 'var(--line-3, #CBD2DD)', knob: '2px' }, swSnd: { bg: 'var(--line-3, #CBD2DD)', knob: '2px' }, sugDim: '1', resetLabel: 'Reset progress' };
+    return this.c.view();
+  }
+}
+</script>
+</body>
+</html>
