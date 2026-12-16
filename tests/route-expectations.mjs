@@ -178,4 +178,5 @@ export const expectations = {
   'ExtrasDiagram.dc.html': reveal(/Sequence Diagram/, 'Your Sequence Diagram appears here'),
   'ExtrasFilePicker.dc.html': folderPicker,
   'ExtrasReview.dc.html': reveal('GitHub PR', 'Load PR'),
+  'ExtrasStudio.dc.html': reveal(/State management/, /P2 · State management/i),
 }
