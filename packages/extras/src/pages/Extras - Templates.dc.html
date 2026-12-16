@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>Template gallery · OpenDevv Extras</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link rel="stylesheet" href="tokens/colors.css">
+  <link rel="stylesheet" href="tokens/typography.css">
+  <link rel="stylesheet" href="tokens/spacing.css">
+  <link rel="stylesheet" href="tokens/elevation.css">
+  <link rel="stylesheet" href="tokens/motion.css">
+  <link rel="stylesheet" href="tokens/opendevv-theme.css">
+  <script>(function(){try{var d=document.documentElement;d.setAttribute('data-design','opendevv');var s=JSON.parse(localStorage.getItem('opendevv-v0.settings')||'{}');var p=s.themePref||'light';d.setAttribute('data-theme',p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <script src="assets/3d/explainer-gl.js"></script>
+  <script src="assets/3d/opendevv-gl-motion.js"></script>
+  <script src="assets/3d/opendevv-gl-robots.js"></script>
+  <script src="dist/mascot.js"></script>
+  <script src="dist/extras.js"></script>
+  <style>
+    html,body{margin:0;min-height:100%;background:var(--e-page);color:var(--e-text);font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} button,input{font:inherit;color:inherit}
+    a{color:var(--e-accent)} a:hover{color:var(--e-blue-ink)}
+    button:focus-visible,a:focus-visible,input:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(120,160,255,.5)}
+    @keyframes x-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    @media (prefers-reduced-motion: reduce){*{animation-duration:0s!important;transition-duration:0s!important}}
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A2A9E"/><stop offset="1" stop-color="#2E6BFF"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#g)"/><text x="50" y="61" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="30" font-weight="700" fill="#FFFFFF">TG</text></svg></template>
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}"><div style="min-height:50vh;display:grid;place-items:center;color:var(--e-text-3);font-size:13px">Loading templates…</div></sc-if>
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="Template gallery" style="max-width:1180px;margin:0 auto;padding:14px 16px 48px;display:flex;flex-direction:column;gap:16px">
+  <header style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+    <div style="width:78px;height:78px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="bot-thinker" play="{{ true }}" hint-size="78px,78px" style="width:78px;height:78px;display:block"></x-import></div>
+    <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px">
+      <sc-if value="{{ standalone }}"><div style="display:flex;gap:8px;font-size:12px;color:var(--e-text-3)"><a href="OpenDevv.dc.html" style="color:var(--e-text-2);text-decoration:none;font-weight:600">OpenDevv</a><span>/</span><span>Extras</span></div></sc-if>
+      <h1 style="margin:0;font-size:28px;font-weight:650;letter-spacing:-.03em">Template gallery</h1>
+      <span style="font-size:13.5px;color:var(--e-text-3)">{{ total }}. [Bracketed] parts become fields you fill in when you use one.</span>
+    </div>
+    <input value="{{ q }}" onInput="{{ onQ }}" type="search" placeholder="Search templates" aria-label="Search templates" style="height:40px;width:min(300px,100%);padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);font-size:13.5px;outline:none">
+  </header>
+  <div role="group" aria-label="Tools" style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ tools }}" as="t" hint-placeholder-count="6"><button onClick="{{ t.onClick }}" aria-pressed="{{ t.on }}" style="height:32px;padding:0 12px;border-radius:999px;border:1px solid {{ t.border }};background:{{ t.bg }};color:{{ t.fg }};cursor:pointer;font-size:12.5px;font-weight:600">{{ t.label }} <span style="opacity:.7;font-family:var(--font-mono);font-size:11px">{{ t.n }}</span></button></sc-for></div>
+  <sc-if value="{{ empty }}"><div style="padding:40px 16px;border-radius:20px;border:1px dashed var(--e-line);text-align:center;font-size:13.5px;color:var(--e-text-2)">No template matches.</div></sc-if>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px">
+    <sc-for list="{{ cards }}" as="c" hint-placeholder-count="9">
+      <article style="display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);animation:x-rise .3s both">
+        <div style="display:flex;gap:8px;font-size:11.5px;color:var(--e-text-3);flex-wrap:wrap"><b style="color:var(--e-accent);font-weight:650">{{ c.tool }}</b><span>{{ c.group }}</span></div>
+        <h2 style="margin:0;font-size:15px;font-weight:650">{{ c.label }}</h2>
+        <pre style="margin:0;max-height:120px;overflow:hidden;white-space:pre-wrap;font-family:var(--font-mono);font-size:11.5px;line-height:1.5;color:var(--e-text-2);padding:8px 10px;border-radius:10px;background:var(--e-card-2)">{{ c.preview }}</pre>
+        <div style="display:flex;gap:4px;flex-wrap:wrap"><sc-for list="{{ c.fields }}" as="f"><span style="font-size:11px;padding:2px 8px;border-radius:999px;border:1px dashed var(--e-line);color:var(--e-text-2)">{{ f.label }}</span></sc-for></div>
+        <div style="margin-top:auto;display:flex;gap:6px"><a href="{{ c.href }}" style="height:30px;padding:0 12px;border-radius:999px;background:var(--e-accent);color:var(--e-on-accent);display:inline-flex;align-items:center;font-size:12px;font-weight:650;text-decoration:none">Use it</a><button onClick="{{ c.onOpen }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Preview</button></div>
+      </article>
+    </sc-for>
+  </div>
+</div>
+<sc-if value="{{ hasOpen }}">
+  <div onClick="{{ onClose }}" aria-hidden="true" style="position:fixed;inset:0;z-index:90;background:var(--scrim, rgba(8,12,24,.45))"></div>
+  <div role="dialog" aria-modal="true" aria-label="{{ openLabel }}" style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:91;width:min(680px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;border-radius:22px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);padding:18px;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;align-items:center;gap:8px"><div style="flex:1"><div style="font-size:11.5px;color:var(--e-accent);font-weight:650">{{ openTool }}</div><h2 style="margin:0;font-size:18px;font-weight:650">{{ openLabel }}</h2></div><button onClick="{{ onClose }}" aria-label="Close" style="width:32px;height:32px;border-radius:10px;border:0;background:var(--e-card-2);cursor:pointer">×</button></div>
+    <pre style="margin:0;white-space:pre-wrap;font-family:var(--font-mono);font-size:12.5px;line-height:1.6;padding:12px 14px;border-radius:12px;background:var(--e-card-2)">{{ openText }}</pre>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;color:var(--e-text-3)">Fields:</span><sc-for list="{{ openFields }}" as="f"><span style="font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px dashed var(--e-line)">{{ f.label }}</span></sc-for></div>
+    <div style="display:flex;justify-content:flex-end"><a href="{{ openHref }}" style="height:34px;padding:0 16px;border-radius:999px;background:var(--e-accent);color:var(--e-on-accent);display:inline-flex;align-items:center;font-size:12.5px;font-weight:650;text-decoration:none">Use this template</a></div>
+  </div>
+</sc-if>
+</sc-if>
+<x-import component-from-global-scope="OpenDevvToast" hint-size="0px,0px"></x-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = { v: 0 };
+  componentDidMount() {
+    const started = Date.now();
+    const boot = () => {
+      const X = window.OpenDevv && window.OpenDevv.extras;
+      if (!X || !X.TemplateGalleryController) { if (Date.now() - started > 20000) return; this._t = setTimeout(boot, 25); return; }
+      this.X = X;
+      this.embedded = new URLSearchParams(location.search).get('embed') === '1' || X.isEmbedded();
+      this.untheme = X.syncTheme(() => this.forceUpdate());
+      this.ctl = new X.TemplateGalleryController(() => this.setState((s) => ({ v: s.v + 1 })));
+      window.__gallery = this.ctl;
+      this.forceUpdate();
+    };
+    boot();
+    this._onKey = (e) => { if (e.key === 'Escape' && this.ctl && this.ctl.open) { this.ctl.open = ''; this.forceUpdate(); } };
+    window.addEventListener('keydown', this._onKey);
+  }
+  componentWillUnmount() { clearTimeout(this._t); window.removeEventListener('keydown', this._onKey); if (this.untheme) this.untheme(); }
+  renderVals() {
+    if (!this.ctl) return { ready: false, loading: true };
+    return { ...this.ctl.view(), ready: true, loading: false, standalone: !this.embedded };
+  }
+}
+</script>
+</body>
+</html>
