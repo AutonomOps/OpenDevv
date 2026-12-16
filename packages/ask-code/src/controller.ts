@@ -16,7 +16,8 @@ import { ensureKnowledge, knowledgeOf, type Knowledge } from '../../graph/src/kn
 import { findSymbols } from '../../graph/src/api';
 import { logQuery, markOutcome, type Outcome } from '../../graph/src/memory';
 import { askStream } from '../../extras/src/stream';
-import { connectionLabel, NotConnectedError } from '../../extras/src/ai';
+import { connectionLabel, NotConnectedError, untilAborted } from '../../extras/src/ai';
+import type { Workspace } from '../../workspaces/src/Workspace';
 import { nativeProject } from '../../workspaces/src/sources';
 import { retrieve } from './retrieve';
 import { parseAnswer, type Block } from './parse';
@@ -75,6 +76,8 @@ function loadScript(src: string): Promise<void> {
 
 export class AskCode {
   st: any;
+  private workspace: Workspace | null = null;
+  private session: unknown;
   repoId = '';
   msgs: AskMsg[] = [];
   input = '';
@@ -100,9 +103,9 @@ export class AskCode {
     }
   })();
   /** Rename from the node card: the new name, the plan (preview) and a status line. */
-  ren: { open: boolean; to: string; busy: boolean; plan: RenamePlan | null; note: string } = { open: false, to: '', busy: false, plan: null, note: '' };
-  /** The last applied rename (Undo in the node card until the next rename or a reload). */
-  lastRename: { label: string; undo: UndoEntry[] } | null = null;
+  ren: { open: boolean; to: string; busy: boolean; plan: RenamePlan | null; note: string; revision?: string } = { open: false, to: '', busy: false, plan: null, note: '' };
+  /** Undo is scoped to the session and exact workspace revision produced by the rename. */
+  lastRename: { label: string; undo: UndoEntry[]; revision: string } | null = null;
   inputRef: { current: HTMLTextAreaElement | null } = { current: null };
   libReady = typeof window !== 'undefined' && !!(window as any).AIMVisual;
   regReady = false;
@@ -117,29 +120,69 @@ export class AskCode {
   }
 
   get g(): CodeGraph | null {
-    return this.st.graphNow ? this.st.graphNow() : null;
+    const g = this.st.graphNow?.();
+    return g && g.repoId === this.repoId && this.current() ? g : null;
   }
   get k(): Knowledge | null {
-    return knowledgeOf(this.g);
+    const g = this.g;
+    const k = knowledgeOf(g);
+    return k && k.version === g?.version ? k : null;
   }
   changed(): void {
-    this.st.changed();
+    if (!this.st.disposed) this.st.changed();
   }
 
-  /** Called on every render while Ask Code is open: switches conversations with the repo, builds what is missing. */
+  // The storage key can survive a reconnect. Permission to continue an operation cannot.
+  private current(): boolean {
+    return !this.st.disposed && !!this.workspace && this.st.ws === this.workspace
+      && this.workspace.id === this.repoId && this.st.session === this.session;
+  }
+
+  private clearThread(): void {
+    this.msgs = [];
+    this.input = '';
+    this.sel = null;
+    this.lit = [];
+    this.litFrom = '';
+    this.mode = 'answer';
+    this.libOpen = false;
+    this.libFilter = '';
+    this.corrector = null;
+    this.correction = '';
+    this.ren = { open: false, to: '', busy: false, plan: null, note: '' };
+    this.lastRename = null;
+    this.present = { mounted: false, open: false, mode: 'deck', nonce: this.present.nonce + 1, sig: '', source: null };
+  }
+
+  /** Also called by the shell when switching while the Ask Code page is hidden. */
+  workspaceChanged(): void {
+    const ws = this.st.ws || null;
+    const id = ws?.id || '';
+    if (ws === this.workspace && id === this.repoId && this.session === this.st.session) return;
+    this.cancelAnswer();
+    this.save();
+    this.clearThread();
+    this.workspace = ws;
+    this.session = this.st.session;
+    this.repoId = id;
+    if (id) this.msgs = this.load(id);
+  }
+
+  /** Called on every render while Ask Code is open. */
   sync(): void {
-    const ws = this.st.ws;
-    const id = ws ? ws.id : '';
-    if (id !== this.repoId) {
-      this.save();
-      this.repoId = id;
-      this.msgs = this.load(id);
-      this.sel = null;
-      this.lit = [];
+    this.workspaceChanged();
+    const ws = this.workspace;
+    if (!ws || !this.current()) return;
+    if (this.lastRename?.revision !== ws.revision) this.lastRename = null;
+    if (this.ren.plan && !this.ren.busy && this.ren.revision !== ws.revision) {
+      this.ren.plan = null;
+      this.ren.note = 'Files changed. Preview the rename again.';
     }
     const g = this.g;
-    if (g && g.status === 'ready' && ws && (!this.k || this.k.version !== g.version)) ensureKnowledge(g, (p) => ws.read(p)).then(() => this.changed(), () => {});
-    if (!this.libReady && !LIB_LOADING) {
+    if (g && g.status === 'ready' && !this.k) {
+      ensureKnowledge(g, (p) => ws.read(p)).then(() => { if (this.g === g) this.changed(); }, () => {});
+    }
+    if (typeof document !== 'undefined' && !this.libReady && !LIB_LOADING) {
       LIB_LOADING = loadScript('visuals/runtime/browser.js').then(() => {
         this.libReady = true;
         this.changed();
@@ -255,17 +298,21 @@ export class AskCode {
 
   async send(text?: string): Promise<void> {
     const q = String(text ?? this.input).trim();
+    const ws = this.workspace;
     const g = this.g;
-    if (!q || this.busy) return;
+    if (!q || this.busy || !ws || !this.current()) return;
     if (!g || g.status !== 'ready') {
       this.st.notify('Ask Code needs the repository graph: turn on OpenDevv-Graph and wait for indexing to finish.');
       return;
     }
-    this.input = '';
-    this.busy = true;
     const user: AskMsg = { id: uid(), role: 'user', text: q, at: Date.now() };
     const pack = retrieve(g, this.k, q, this.repoId);
     const a: AskMsg = { id: uid(), role: 'assistant', text: '', at: Date.now(), busy: true, focus: pack.focus, lit: pack.lit, evidence: pack.evidence.map((e) => ({ n: e.n, at: e.at, name: e.name, id: e.id })) };
+    const run = this.abort = new AbortController();
+    const revision = ws.revision;
+    const active = () => this.abort === run && !run.signal.aborted && this.g === g && ws.revision === revision;
+    this.input = '';
+    this.busy = true;
     this.msgs.push(user, a);
     this.light(pack.lit, 'question');
     this.changed();
@@ -275,35 +322,41 @@ export class AskCode {
       .filter((m) => m.role !== 'widget' && !m.error && m.text)
       .slice(-6)
       .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text.slice(0, 3000) }));
-    this.abort = new AbortController();
     const t0 = performance.now();
     try {
-      const r = await askStream({
+      const r = await untilAborted(askStream({
         system: systemPrompt(g.repoName),
         prompt: userPrompt(q, pack.text),
         history: history as any,
         maxTokens: 2600,
-        signal: this.abort.signal,
+        signal: run.signal,
         onDelta: (t: string) => {
+          if (!active()) return;
           a.text = t;
           this.changed();
           this.scroll();
         },
-      }, undefined, nativeProject(this.st.ws));
+      }, undefined, nativeProject(ws)), run.signal);
+      if (!active()) return;
       a.text = r.text;
       a.model = r.model;
       a.cost = r.cost;
     } catch (e: any) {
+      if (!active()) return;
       a.error = e instanceof NotConnectedError || (e && e.name === 'NotConnectedError') ? 'Choose Connect a model to select a provider or check trial availability.' : e && e.name === 'AbortError' ? 'Stopped.' : String((e && e.message) || e);
-      if (!a.text) a.text = '';
+    } finally {
+      // A stopped transport can deliver a final chunk after another question began.
+      if (this.abort === run && !active()) this.stop();
     }
     a.busy = false;
     a.ms = Math.round(performance.now() - t0);
     // light what the answer cites, best first
-    const cites = parseAnswer(a.text, (p) => g.facts.has(p)).cites;
-    const citedIds = cites.map((c) => this.nodeAt(c.file, c.line)).filter(Boolean) as string[];
-    if (citedIds.length) this.light([...new Set([...citedIds, ...(a.lit || [])])], 'answer');
-    a.memoryId = logQuery(this.repoId, q, citedIds.length ? citedIds : pack.focus.slice(0, 8));
+    if (!a.error && a.text.trim()) {
+      const cites = parseAnswer(a.text, (p) => g.facts.has(p)).cites;
+      const citedIds = cites.map((c) => this.nodeAt(c.file, c.line)).filter(Boolean) as string[];
+      if (citedIds.length) this.light([...new Set([...citedIds, ...(a.lit || [])])], 'answer');
+      a.memoryId = logQuery(this.repoId, q, citedIds.length ? citedIds : pack.focus.slice(0, 8));
+    }
     this.busy = false;
     this.abort = null;
     this.save();
@@ -311,15 +364,28 @@ export class AskCode {
     this.scroll();
   }
 
+  private cancelAnswer(): void {
+    const run = this.abort;
+    this.abort = null;
+    this.busy = false;
+    for (const message of this.msgs) {
+      if (!message.busy) continue;
+      message.busy = false;
+      message.error = 'Stopped.';
+    }
+    run?.abort();
+  }
+
   stop(): void {
-    if (this.abort) this.abort.abort();
+    if (!this.abort) return;
+    this.cancelAnswer();
+    this.save();
+    this.changed();
   }
 
   newChat(): void {
-    this.stop();
-    this.msgs = [];
-    this.lit = [];
-    this.sel = null;
+    this.cancelAnswer();
+    this.clearThread();
     this.save();
     this.changed();
   }
@@ -364,7 +430,7 @@ export class AskCode {
   cite(file: string, line: number): void {
     const id = this.nodeAt(file, line);
     if (!id) return;
-    this.sel = id;
+    this.pick(id);
     this.light([id, ...this.lit.filter((x) => x !== id)], 'citation');
     this.mode = 'answer';
     this.changed();
@@ -378,6 +444,7 @@ export class AskCode {
   }
 
   pick(id: string | null): void {
+    if (this.sel !== id && this.ren.open) this.renameClose();
     this.sel = id;
     this.changed();
   }
@@ -419,7 +486,9 @@ export class AskCode {
    * after widgets finish drawing.
    */
   scroll(force = false): void {
+    const thread = this.msgs;
     const go = (smooth: boolean): void => {
+      if (!this.current() || this.msgs !== thread) return;
       const el = this.scrollRef.current;
       if (!el) return;
       if (!force && el.scrollHeight - el.scrollTop - el.clientHeight > 240) return;
@@ -442,6 +511,42 @@ export class AskCode {
 
   /* ───────────── rename from the node card ───────────── */
 
+  /** Bind delayed I/O to one dialog and one workspace instance, including a reconnect with the same ID.
+   * The graph helper compensates failed writes in order. Allow only its exact rollback on the original files. */
+  private renameIO(ws: Workspace) {
+    const card = this.ren;
+    const plan = card.plan;
+    const before = new Map<string, string>();
+    const written = new Map<string, string>();
+    let revision = ws.revision;
+    const current = () => this.ren === card && this.workspace === ws && this.current();
+    const check = () => {
+      if (!current() || card.plan !== plan || ws.revision !== revision || this.st.running || this.st.restoring || this.st.ship?.busy) {
+        throw new Error('Workspace changed. Preview the rename again.');
+      }
+    };
+    return {
+      current,
+      read: async (path: string) => {
+        check();
+        const text = await ws.read(path, { fresh: true });
+        check();
+        before.set(path, text);
+        return text;
+      },
+      write: async (path: string, text: string) => {
+        if (written.has(path) && before.get(path) === text) {
+          if (await ws.read(path, { fresh: true }) === written.get(path)) await ws.write(path, text);
+          return;
+        }
+        check();
+        await ws.write(path, text);
+        written.set(path, text);
+        revision = ws.revision;
+      },
+    };
+  }
+
   renameOpen(): void {
     const n = this.sel && this.g ? this.g.nodes.get(this.sel) : null;
     if (!n || n.kind === 'File' || n.kind === 'Folder' || n.kind === 'Route') return;
@@ -454,18 +559,29 @@ export class AskCode {
   }
   async renamePreview(): Promise<void> {
     const g = this.g;
-    const ws = this.st.ws;
+    const ws = this.workspace;
     if (!g || !ws || !this.sel || this.ren.busy) return;
+    const symbol = this.sel;
+    const target = this.ren.to;
+    const revision = ws.revision;
+    const io = this.renameIO(ws);
     this.ren.busy = true;
     this.changed();
     try {
-      const plan = await planRename(g, (p) => ws.read(p), this.sel, this.ren.to, { texts: knowledgeOf(g)?.texts });
+      const plan = await planRename(g, io.read, symbol, target, { texts: this.k?.texts });
+      if (!io.current()) return;
+      if (this.sel !== symbol || this.ren.to !== target || ws.revision !== revision || this.g !== g) {
+        throw new Error('The selection or files changed. Preview the rename again.');
+      }
       this.ren.plan = plan;
+      this.ren.revision = revision;
       const gEd = plan.edits.filter((e) => e.source === 'graph').length;
       this.ren.note = plan.ok
         ? `${plan.edits.length} edit${plan.edits.length === 1 ? '' : 's'} in ${plan.files.length} file${plan.files.length === 1 ? '' : 's'}: ${gEd} from the graph, ${plan.edits.length - gEd} text reference${plan.edits.length - gEd === 1 ? '' : 's'}${plan.skipped.length ? `, ${plan.skipped.length} left for you to check` : ''}${plan.mentions.length ? `, ${plan.mentions.length} unrelated file${plan.mentions.length === 1 ? '' : 's'} mention it (not changed)` : ''}. Strings and comments stay as they are.`
         : plan.error;
     } catch (e: any) {
+      if (!io.current()) return;
+      this.ren.plan = null;
       this.ren.note = String((e && e.message) || e);
     }
     this.ren.busy = false;
@@ -473,30 +589,41 @@ export class AskCode {
   }
   async renameApply(): Promise<void> {
     const g = this.g;
-    const ws = this.st.ws;
+    const ws = this.workspace;
     const plan = this.ren.plan;
     if (!g || !ws || !plan || !plan.ok || this.ren.busy) return;
+    if (this.ren.revision !== ws.revision || plan.symbol !== this.sel || plan.to !== this.ren.to.trim()) {
+      this.ren.plan = null;
+      this.ren.note = 'The selection or files changed. Preview the rename again.';
+      this.changed();
+      return;
+    }
+    const io = this.renameIO(ws);
+    const source = g.nodes.get(plan.symbol)?.file;
     this.ren.busy = true;
     this.changed();
     try {
-      const io = { read: (p: string) => ws.read(p), write: (p: string, t: string) => ws.write(p, t) };
       const r = await applyRename(plan, io);
+      if (!io.current()) return;
       if (r.status !== 'applied') {
         // nothing (or nothing lasting) was written: say why and keep the card open
         this.ren.note = r.error;
         if (r.status === 'stale') this.ren.plan = null;
       } else {
+        const revision = ws.revision;
         await g.refresh(ws, r.written).catch(() => {});
-        const moved = [...g.nodes.values()].find((x) => x.file === g.nodes.get(plan.symbol)?.file && x.name.split('.').pop() === plan.to) || null;
+        if (!io.current()) return;
+        const moved = [...g.nodes.values()].find((x) => x.file === source && x.name.split('.').pop() === plan.to) || null;
         if (moved) this.sel = moved.id;
-        this.lastRename = { label: `${plan.from} → ${plan.to}`, undo: r.undo };
+        this.lastRename = { label: `${plan.from} → ${plan.to}`, undo: r.undo, revision };
         this.msgs.push({ id: uid(), role: 'assistant', text: '**Rename applied.** ' + renameText(plan, r), at: Date.now() } as any);
         this.save();
-        this.ren = { open: true, to: plan.to, busy: false, plan: null, note: `Renamed in ${r.written.length} file${r.written.length === 1 ? '' : 's'} (${r.lines} line${r.lines === 1 ? '' : 's'}). Undo restores them unless they were edited again.` };
+        this.ren = { open: true, to: plan.to, busy: false, plan: null, note: `Renamed in ${r.written.length} file${r.written.length === 1 ? '' : 's'} (${r.lines} line${r.lines === 1 ? '' : 's'}). Undo is available until the next workspace change.` };
         this.st.notify(`Renamed ${plan.from} to ${plan.to} in ${r.written.length} file${r.written.length === 1 ? '' : 's'}.`);
         this.scroll(true);
       }
     } catch (e: any) {
+      if (!io.current()) return;
       this.ren.note = 'Could not write: ' + String((e && e.message) || e);
     }
     this.ren.busy = false;
@@ -506,14 +633,24 @@ export class AskCode {
   /** Takes the last rename back (files edited since are left alone and named). */
   async renameUndo(): Promise<void> {
     const g = this.g;
-    const ws = this.st.ws;
+    const ws = this.workspace;
     const last = this.lastRename;
     if (!g || !ws || !last || this.ren.busy) return;
+    if (ws.revision !== last.revision) {
+      this.lastRename = null;
+      this.ren.note = 'Files changed since the rename. Undo is unavailable.';
+      this.changed();
+      return;
+    }
+    if (this.st.running || this.st.restoring || this.st.ship?.busy) return this.st.notify('Wait for the current operation to finish');
+    const io = this.renameIO(ws);
     this.ren.busy = true;
     this.changed();
     try {
-      const r = await undoRename(last.undo, { read: (p) => ws.read(p), write: (p, t) => ws.write(p, t) });
+      const r = await undoRename(last.undo, io);
+      if (!io.current()) return;
       await g.refresh(ws, r.restored).catch(() => {});
+      if (!io.current()) return;
       this.lastRename = null;
       this.ren.note = `Undid ${last.label}: ${r.restored.length} file${r.restored.length === 1 ? '' : 's'} restored${r.skipped.length ? `, ${r.skipped.length} left as they are because they changed since (${r.skipped.slice(0, 3).join(', ')})` : ''}.`;
       this.msgs.push({ id: uid(), role: 'assistant', text: `**Rename undone.** ${this.ren.note}`, at: Date.now() } as any);
@@ -521,6 +658,7 @@ export class AskCode {
       this.st.notify(`Undid the rename ${last.label}.`);
       this.scroll(true);
     } catch (e: any) {
+      if (!io.current()) return;
       this.ren.note = 'Could not undo: ' + String((e && e.message) || e);
     }
     this.ren.busy = false;

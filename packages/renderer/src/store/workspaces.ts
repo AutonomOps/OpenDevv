@@ -53,6 +53,8 @@ export const workspacesMethods = {
     this.sessions = sessions || [];
     if (!this.sessions.length) this.sessions = [this.makeSession()];
     this.activeId = this.sessions[0].id;
+    // Hidden pages do not render on a workspace switch. Retire their work now.
+    (this as any).askCode?.workspaceChanged();
     this.ui.openFile = null;
     this.ui.openChange = null;
     this.ui.modal = null;

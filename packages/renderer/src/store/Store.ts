@@ -298,6 +298,7 @@ export class Store {
   }
   dispose() {
     this.disposed = true;
+    (this as any).askCode?.stop();
     this.stop();
     this.flushSessions();
     this.wsUnsub?.();
