@@ -76,4 +76,5 @@ export const cases: WidgetCase[] = [
   ['prs.pr-subsystems', 'donut', 'groups three new symbols outside established clusters', d => assert.deepEqual(d.items.find((x: { label: string }) => x.label === 'new'), { label: 'new', value: 3 })],
   ['prs.pr-impact', 'stats', 'counts changed and reachable symbols, flows and tests', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['6', '12', '10', '1'])],
   ['prs.pr-queue', 'ranking', 'puts the services review ahead of database and API', d => assert.deepEqual(d.items.map((x: { label: string }) => x.label), ['src/services', 'src/db', 'src/api'])],
+  ['prs.pr-areas', 'board', 'assigns product changes to the database area', d => assert.deepEqual(d.columns.find((c: { title: string }) => c.title === 'src/db').cards, [{ title: 'products.repo.ts', tag: 'modified' }])],
 ]
