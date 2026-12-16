@@ -129,7 +129,7 @@ export type EngineEvent = { at?: number; [k: string]: any } & (
       diff?: { path: string; before: string | null; after: string | null };
     }
   | { type: 'todos'; agent: string; todos: { content: string; status: 'pending' | 'in_progress' | 'completed' }[] }
-  | { type: 'usage'; in: number; out: number; calls: number; tools: number; cost: number; estimated: boolean }
+  | { type: 'usage'; in: number; out: number; calls: number; tools: number; cost: number; estimated: boolean; unpriced?: boolean }
   | { type: string }
 );
 

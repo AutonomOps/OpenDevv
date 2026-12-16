@@ -254,7 +254,7 @@ export const eventsMethods = {
         break;
       }
       case 'usage':
-        r.usage = { in: ev.in, out: ev.out, cost: ev.cost, calls: ev.calls, tools: ev.tools, estimated: ev.estimated };
+        r.usage = { in: ev.in, out: ev.out, cost: ev.cost, calls: ev.calls, tools: ev.tools, estimated: ev.estimated, unpriced: ev.unpriced };
         break;
       case 'context':
         r.context = { parts: ev.parts, actual: ev.actual || null };

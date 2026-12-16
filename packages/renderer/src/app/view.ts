@@ -4,11 +4,11 @@
  * buildOpenDevvView(store): every value the OpenDevv template binds to, on top of the OpenDevv-v0 view.
  */
 import { buildView } from '../classic/buildView';
-import { DOCK, PAGES, PROP, ROBOT, STATE, truncate, usd } from './constants';
+import { DOCK, PAGES, PROP, ROBOT, STATE, truncate } from './constants';
 import { fmtMs, graphModel, nodeView, toolKind } from './graph';
 import { hoverCard, inspector } from './inspector';
 import { MEMORY_KINDS } from '../../../harness/src/context/memory';
-import { MODEL_LABEL, priceOf, vsOpus } from '../../../providers/src/pricing';
+import { fmtUsd } from '../../../harness/src/context/savings';
 import { PROVIDERS, providerById } from '../../../providers/src/providers';
 import { fetchOriginalSkill, matchSkills } from '../../../harness/src/context/skills';
 import { skillDocView } from './skillDoc';
@@ -90,8 +90,8 @@ export function buildOpenDevvView(st?: any) {
   const toolsN = s ? s.blocks.filter((b: any) => b.type === 'tool').length : 0;
   const mcpN = s ? s.blocks.filter((b: any) => b.type === 'tool' && toolKind(b.name) === 'mcp').length : 0;
   const u = s ? s.usage : { in: 0, out: 0, cost: 0 };
-  const model = (last && last.model) || rs.model;
-  const vs = H.vsOpus(model, u.in, u.out);
+  const hasUsage = u.in + u.out > 0;
+  const priced = hasUsage && !u.unpriced && Number.isFinite(u.cost) && u.cost > 0;
   out.showKpis = (typeof window !== 'undefined' ? window.innerHeight : 900) >= 760;
   out.kpis = [
     {
@@ -132,15 +132,12 @@ export function buildOpenDevvView(st?: any) {
     {
       key: 's',
       label: 'Spend',
-      value: usd(u.cost || 0),
+      value: priced ? fmtUsd(u.cost) : '—',
       unit: '',
-      delta: vs && vs.opus > 0 ? `−${vs.pct}% vs Opus 5.5` : 'vs Opus 5.5',
-      dFg: 'var(--e-green-ink)',
-      dBg: 'var(--e-green-soft)',
-      sub:
-        vs && vs.opus > 0
-          ? `${u.estimated || (last && last.usage && last.usage.estimated) ? '≈ ' : ''}same tokens on Opus 5.5: ${usd(vs.opus)}`
-          : 'list price × tokens',
+      delta: priced ? 'estimate' : hasUsage ? 'unpriced' : 'no usage',
+      dFg: 'var(--e-blue-ink)',
+      dBg: 'var(--e-blue-soft)',
+      sub: hasUsage ? (u.estimated ? 'Estimated' : 'Reported') + ' tokens · ' + (u.in + u.out).toLocaleString() : 'Completed runs',
       obj: 'u-token-coins',
     },
   ];

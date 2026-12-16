@@ -4,11 +4,10 @@
  * The harness header of the AI Coding page:
  *   - the phase strip (Planner → Contract → Generator → Evaluator → Ship) with one 3D robot per phase that
  *     animates while its phase runs and holds a pose once it is done, like OpenDevv-v0's strip
- *   - the savings meter: this run against Claude Opus 5.5, Claude Fable 5.2, GPT-6.2 Astra and Gemini 4 Neon,
- *     plus the human re-ask time the harness absorbed (algorithms in opendevv/harness/savings.ts)
+ *   - engine usage and same-token pricing scenarios for completed runs
  * Values are written onto ctx.out as hs* keys.
  */
-import { ASSUME, fmtDur, fmtUsd, measureSavings } from '../../../../harness/src/context/savings';
+import { fmtDur, fmtUsd, measureSavings } from '../../../../harness/src/context/savings';
 import { flatRate, providerById } from '../../../../providers/src/providers';
 import { countLabel } from '../../../../runtime/src/shared/count';
 import type { ViewCtx } from './ctx';
@@ -58,50 +57,50 @@ export function harnessStripSection(ctx: ViewCtx & { rs?: any }): void {
       opacity: state === 'idle' ? '0.55' : '1',
     };
   });
-  // Savings, from the live run.
-  const usage = r.usage || { in: 0, out: 0 };
-  const lanes: any[] = Array.isArray(r.lanes) ? r.lanes : r.lanes && typeof r.lanes === 'object' ? Object.values(r.lanes) : [];
-  const calls = lanes.reduce((n: number, l: any) => n + (Array.isArray(l.spans) ? l.spans.length : 0), 0) || Math.max(1, nodes.filter((n) => n.state !== 'idle').length * 2);
-  const rounds = Array.isArray(r.scores) ? r.scores.length : 0;
-  const contract = (s.blocks || []).filter((b: any) => b.type === 'contract' && (!b.runId || b.runId === r.id)).pop();
-  const criteria = contract && Array.isArray(contract.criteria) ? contract.criteria.length : 0;
-  const model = (ctx.rs && ctx.rs.model) || r.model || '';
-  const sv = measureSavings({ model, inTok: usage.in || 0, outTok: usage.out || 0, calls, wallMs: (r.t1 || Date.now()) - (r.t0 || Date.now()), rounds, criteria });
+  // Spans include retries and waits. Only the engine knows how many calls returned.
+  const usage = r.usage || {};
+  const calls = usage.calls || 0;
+  const model = r.model || ctx.rs?.model || '';
+  const elapsed = r.t0 ? (r.t1 || Date.now()) - r.t0 : 0;
+  const tokens = (usage.in || 0) + (usage.out || 0);
+  const priced = !usage.unpriced && Number.isFinite(usage.cost) && usage.cost > 0;
+  const sv = measureSavings({ model, inTok: usage.in || 0, outTok: usage.out || 0, calls, wallMs: elapsed,
+    rounds: 0, criteria: 0 });
   out.hsModel = sv.modelLabel;
-  // Your own server and flat-fee plans cost nothing per token; the engine's own total (priced per call, so routed
-  // fix rounds count at their model) wins over the single-model estimate when it is known.
-  const prov = providerById(r.provider);
-  out.hsCost = flatRate(r.provider)
-    ? prov && prov.group === 'hosted' ? '$0 · your server' : 'in your plan'
-    : usage.unpriced || sv.actualCost == null ? 'not priced' : fmtUsd(usage.cost > 0 ? usage.cost : sv.actualCost);
+  out.hsCost = !calls || !tokens ? 'No usage yet' : flatRate(r.provider)
+    ? providerById(r.provider)?.group === 'hosted' ? 'Your server' : 'In your plan'
+    : priced ? 'Est. ' + fmtUsd(usage.cost) : 'Unpriced';
   out.hsWall = fmtDur(sv.wallSec);
   out.hsRunLine = `${sv.modelLabel} · ${out.hsCost} · ${out.hsWall}`;
-  out.hsHuman = sv.humanMin >= 1 ? `${Math.round(sv.humanMin)} min` : `${Math.round(sv.humanMin * 60)}s`;
-  out.hsHumanTip = `Re-asks absorbed: ${Math.max(0, rounds - 1)} × ${ASSUME.reaskMin} min · criteria verified: ${criteria} × ${ASSUME.verifyMinPerCriterion} min · brief written: ${ASSUME.briefMin} min (estimates)`;
-  const best = sv.refs.reduce((a, b) => (b.costSaved > a.costSaved ? b : a), sv.refs[0]);
-  out.hsHeadline = sv.actualCost != null && best.costSaved > 0 ? `${fmtUsd(best.costSaved)} cheaper than ${best.ref.label}` : 'Measured live';
-  out.hsRefs = sv.refs.map((x) => {
-    const cheaper = x.costSaved >= 0;
-    const faster = x.timeSavedSec >= 0;
+  out.hsCalls = countLabel(calls, 'call');
+  out.hsCallsTip = 'Completed engine calls · ' + (usage.estimated ? 'estimated' : 'reported') + ' tokens';
+  // Compare list prices against the sum priced at each routed model. A
+  // hypothetical throughput profile cannot establish a real time saving.
+  const comparable = s.status === 'done' && r.t1 && calls && tokens && priced && !flatRate(r.provider);
+  out.hsHeadline = comparable
+    ? 'List price estimates for the same ' + (usage.estimated ? 'estimated' : 'reported') + ' token counts'
+    : 'Comparison needs a completed run with known token prices';
+  out.hsRefs = comparable ? sv.refs.map(({ ref, refCost }) => {
+    const delta = refCost - usage.cost;
     return {
-      key: x.ref.id,
-      label: x.ref.label,
-      robot: x.ref.robot,
-      refCost: fmtUsd(x.refCost),
-      costLine: sv.actualCost == null ? '' : cheaper ? `${x.costRatio >= 1.5 ? Math.round(x.costRatio) + '× cheaper' : fmtUsd(x.costSaved) + ' saved'}` : `${fmtUsd(-x.costSaved)} more`,
-      costFg: cheaper ? 'var(--e-green-ink)' : 'var(--e-red-ink)',
-      timeLine: `${faster ? fmtDur(x.timeSavedSec) + ' faster' : fmtDur(-x.timeSavedSec) + ' slower'}`,
-      timeFg: faster ? 'var(--e-green-ink)' : 'var(--e-text-3)',
-      speedNote: `${x.ref.tps} tok/s, ${x.ref.ttft}s first token${x.ref.measured ? ' (measured)' : ' (estimate)'}`,
+      key: ref.id,
+      label: ref.label,
+      robot: ref.robot,
+      refCost: fmtUsd(refCost),
+      costLine: delta === 0 ? 'same cost' : (delta > 0 ? '+' : '−') + fmtUsd(Math.abs(delta)),
+      costFg: 'var(--e-text)',
+      timeLine: 'per 1M · $' + ref.price.join(' / $'),
+      timeFg: 'var(--e-text-3)',
+      speedNote: 'Input and output rates per million tokens. Actual charges vary by provider.',
     };
-  });
+  }) : [];
   out.hsOpen = !!ctx.e.hsOpen;
   // Harness enhancement results (engine/enhance.ts), latest per kind, as compact lines for the popover.
   const en = (r.enh || {}) as Record<string, any>;
   const lines: { key: string; label: string; value: string; fg: string }[] = [];
   const add = (key: string, label: string, value: string, good: boolean | null) => lines.push({ key, label, value, fg: good === null ? 'var(--e-text-2)' : good ? 'var(--e-green-ink)' : 'var(--e-red-ink)' });
   if (en.gates) add('gates', 'Gates', en.gates.issues.length ? countLabel(en.gates.issues.length, 'problem') : `${countLabel(en.gates.checked, 'file')} clean`, !en.gates.issues.length);
-  if (en.checks && en.checks.results && en.checks.results.length) { const ran = en.checks.results.filter((c: any) => c.ok !== null); add('checks', 'Contract checks', `${ran.filter((c: any) => c.ok).length}/${ran.length} passed`, ran.every((c: any) => c.ok)); }
+  if (en.checks && en.checks.results && en.checks.results.length) { const ran = en.checks.results.filter((c: any) => c.ok !== null); add('checks', 'Contract checks', `${ran.filter((c: any) => c.ok).length}/${ran.length} passed`, ran.length ? ran.every((c: any) => c.ok) : null); }
   if (en.risk) add('risk', 'Risk', `${en.risk.tier} · ${en.risk.score}/100`, en.risk.tier !== 'high');
   if (en.drift) add('drift', 'Spec fidelity', `${en.drift.present}/${en.drift.total}`, en.drift.present === en.drift.total);
   if (en.rules) add('rules', 'Project rules', en.rules.violated.length ? `${en.rules.violated.length} violated` : `${en.rules.count} followed`, !en.rules.violated.length);

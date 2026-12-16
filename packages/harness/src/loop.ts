@@ -53,6 +53,7 @@ export const loopMethods = {
           this.usage.in += r.usage.in;
           this.usage.out += r.usage.out;
         } else {
+          this.usage.estimated = true;
           this.usage.in +=
             parts.system + parts.instructions + parts.tools + parts.history + Math.ceil(this.readChars / 4);
           this.usage.out += est(r.text) + 120;

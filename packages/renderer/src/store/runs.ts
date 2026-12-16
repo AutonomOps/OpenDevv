@@ -99,6 +99,9 @@ export const runsMethods = {
       in: s.usage.in + u.in,
       out: s.usage.out + u.out,
       cost: s.usage.cost + u.cost,
+      // A later priced call cannot make an earlier partial total complete.
+      estimated: !!(s.usage.estimated || u.estimated),
+      unpriced: !!(s.usage.unpriced || u.unpriced),
       calls: s.usage.calls + u.calls,
       tools: s.usage.tools + u.tools,
     };
