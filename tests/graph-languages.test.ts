@@ -52,6 +52,7 @@ const examples: Example[] = [
   ['dart', 'dart', 'resolves both quote styles and Flutter widgets', 'import "cart.dart";\nimport \'package:flutter/widgets.dart\';\nclass Cart extends StatelessWidget {}', f => assert.deepEqual([f.imports.map(i => i.spec), symbol(f, 'Cart').kind], [['./cart.dart', 'package:flutter/widgets.dart'], 'Component'])],
   ['m', 'objc', 'tracks messages sent to self', '@implementation Cart\n- (void)close { [self save]; }\n@end', f => assert.deepEqual(symbol(f, 'Cart.close').calls, [{ name: 'save', recv: 'this', line: 2 }])],
   ['mm', 'objc', 'preserves multi-part selectors', '@implementation Cart\n- (void)add:(int)n price:(int)p { total(n, p); }\n@end', f => assert.equal(symbol(f, 'Cart.add').sig, '- add:price:')],
+  ['zig', 'zig', 'excludes commented imports from the module graph', '// const old = @import("old.zig");\nconst db = @import("db.zig");', f => assert.deepEqual(f.imports, [{ spec: './db.zig', ns: 'db', line: 2, names: [] }])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
