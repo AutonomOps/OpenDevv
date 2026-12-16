@@ -150,6 +150,7 @@ export class CodeGraph {
         }
       };
       await Promise.all(Array.from({ length: remote ? 6 : 12 }, worker));
+      signal?.throwIfAborted();
       this.facts = facts;
       this.rebuild();
       this.stats = { ...this.stats, parsed, cached: reused, skipped, truncated, ms: Math.round(performance.now() - t0) };
@@ -161,7 +162,7 @@ export class CodeGraph {
       const sizeOf = new Map(keep.map((k) => [k.path, k.size]));
       const files: Record<string, { size: number; hash: string; facts: FileFacts }> = {};
       for (const [p, ff] of facts) files[p] = { size: sizeOf.get(p) ?? ff.size, hash: ff.hash, facts: ff };
-      kv.set('graph:' + this.repoId, { v: CACHE_V, files });
+      if (!RETIRED.has(this)) kv.set('graph:' + this.repoId, { v: CACHE_V, files });
     } catch (e) {
       this.status = 'error';
       this.error = (e as Error).message || String(e);
@@ -265,31 +266,40 @@ export function setGraphConfig(p: Partial<typeof graphConfig>): void {
 }
 
 const REG = new Map<string, CodeGraph>();
-const PENDING = new Map<string, Promise<CodeGraph>>();
+// Persistent IDs identify the parse cache. Open workspaces (and their grants) have a shorter lifetime.
+const OWNED = new WeakMap<WorkspaceLike, CodeGraph>();
+const PENDING = new WeakMap<CodeGraph, Promise<CodeGraph>>();
+const RETIRED = new WeakSet<CodeGraph>();
 
 /** Every graph built in this page (one per indexed repository), for cross-repository questions. */
 export function allGraphs(): CodeGraph[] {
   return [...REG.values()].filter((g) => g.status === 'ready');
 }
 
-/** The graph of a workspace, if one was built in this page. */
-export function graphFor(id?: string | null): CodeGraph | null {
-  return (id && REG.get(id)) || null;
+/** Pass the workspace itself for live operations. IDs are also supported for repository lookups. */
+export function graphFor(workspace?: string | WorkspaceLike | null): CodeGraph | null {
+  if (!workspace) return null;
+  if (typeof workspace === 'string') return REG.get(workspace) || null;
+  const graph = OWNED.get(workspace);
+  return graph && REG.get(workspace.id) === graph ? graph : null;
 }
 
 /** Ready graph for the workspace, indexing it first when needed (concurrent callers share one run). */
 export function ensureGraph(ws: WorkspaceLike, o: { force?: boolean; signal?: AbortSignal } = {}): Promise<CodeGraph> {
-  const have = REG.get(ws.id);
+  const have = graphFor(ws);
   if (have && have.status === 'ready' && !o.force) return Promise.resolve(have);
-  const p = PENDING.get(ws.id);
+  const p = have && PENDING.get(have);
   if (p) return p;
   const g = have || new CodeGraph(ws.id, ws.name, ws.kind);
+  const previous = REG.get(ws.id);
+  if (previous && previous !== g) RETIRED.add(previous);
+  OWNED.set(ws, g);
   REG.set(ws.id, g);
   const run = g
     .index(ws, o.signal)
     .then(() => g)
-    .finally(() => PENDING.delete(ws.id));
-  PENDING.set(ws.id, run);
+    .finally(() => PENDING.delete(g));
+  PENDING.set(g, run);
   return run;
 }
 
@@ -301,7 +311,7 @@ export function watchWorkspace(ws: WorkspaceLike): () => void {
   let full = false;
   const flush = (): void => {
     timer = null;
-    const g = REG.get(ws.id);
+    const g = graphFor(ws);
     if (!g || g.status !== 'ready') return;
     if (full) {
       full = false;
@@ -313,10 +323,10 @@ export function watchWorkspace(ws: WorkspaceLike): () => void {
     pending.clear();
     if (paths.length) g.refresh(ws, paths).catch((e) => console.warn('[opendevv-graph] refresh failed', e));
   };
-  return ws.on((ch: any) => {
-    const g = REG.get(ws.id);
+  const unsubscribe = ws.on((ch: any) => {
+    const g = graphFor(ws);
     if (!g) return;
-    if (ch && (ch.type === 'write' || ch.type === 'delete') && ch.path) {
+    if (ch && (ch.type === 'write' || ch.type === 'delete' || ch.type === 'disk') && ch.path) {
       pending.add(ch.path);
       g.dirty.add(ch.path);
     } else if (ch && (ch.type === 'restore' || ch.type === 'scan')) full = true;
@@ -324,13 +334,18 @@ export function watchWorkspace(ws: WorkspaceLike): () => void {
     if (timer) clearTimeout(timer);
     timer = setTimeout(flush, 900);
   });
+  return () => {
+    unsubscribe();
+    if (timer) clearTimeout(timer);
+    pending.clear();
+  };
 }
 
 /** Forgets a repository's graph and its cached parse facts. */
 export function dropGraph(id: string): void {
   const g = REG.get(id);
   REG.delete(id);
-  PENDING.delete(id);
+  if (g) RETIRED.add(g);
   kv.del('graph:' + id);
   if (g) g.emit('dropped');
 }

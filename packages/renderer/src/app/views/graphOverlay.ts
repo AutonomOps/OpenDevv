@@ -13,8 +13,8 @@ import { dataFlow, dataFlowText } from '../../../../graph/src/dataflow';
 import { forgetRepo, loadRegistry, registerRepo, registryLinks, registrySummary } from '../../../../graph/src/contracts';
 import { gitHooksGuide } from '../../../../graph/src/hooks';
 import type { ViewCtx } from './ctx';
-import { GX_KINDS, graphMediaStatus } from '../graphStore';
-import { KIND_COLOR, PALETTE, buildScene, graphFor, graphSkin, setGraphSkin, graphReport, wikiPages, areaSkills, toNodeLink, toGraphML, toMermaid, toCypher, reflectMarkdown, tokenBenchmark, type CodeGraph, type NodeKind } from '../../../../graph/src';
+import { GX_KINDS } from '../graphStore';
+import { KIND_COLOR, PALETTE, buildScene, graphSkin, setGraphSkin, graphReport, wikiPages, areaSkills, toNodeLink, toGraphML, toMermaid, toCypher, reflectMarkdown, tokenBenchmark, type CodeGraph, type NodeKind } from '../../../../graph/src';
 
 const fmt = (n: number): string => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n));
 const RISK = { LOW: ['var(--e-green-soft)', 'var(--e-green-ink)'], MEDIUM: ['var(--e-amber-soft)', 'var(--e-amber-ink)'], HIGH: ['var(--e-red-soft)', 'var(--e-red-ink)'] } as Record<string, string[]>;
@@ -31,7 +31,7 @@ export function graphOverlaySection(ctx: ViewCtx): void {
   const { st, s, out } = ctx;
   const es = st.es;
   const gx = st.eui.gx;
-  const g: CodeGraph | null = st.ws ? graphFor(st.ws.id) : null;
+  const g: CodeGraph | null = st.graphNow();
   const on = !!es.graph;
   const ready = !!g && g.status === 'ready';
   const indexing = !!g && g.status === 'indexing';
@@ -80,7 +80,7 @@ export function graphOverlaySection(ctx: ViewCtx): void {
     sh: skin === k ? '0 1px 2px rgba(0,0,0,.12), inset 0 0 0 1px var(--e-line)' : 'none',
     dot: k === 'light' ? '#1D52DB' : k === 'regular' ? 'radial-gradient(circle at 35% 30%, #FFFFFF, #8CB6FF 50%, #1C3E9E)' : 'radial-gradient(circle at 35% 30%, #FFF3D6, #E9C27B 45%, #6B4C18)',
   }));
-  out.gsMediaStatus = graphMediaStatus();
+  out.gsMediaStatus = st.eui.graphMediaStatus || '';
   out.gsHasMedia = !!out.gsMediaStatus;
   out.onGsMedia = (e: any) => {
     const input = e.target;

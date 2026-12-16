@@ -13,13 +13,6 @@
 import { registerRepo } from '../../../graph/src/contracts';
 import type { OpenDevvStore } from './OpenDevvStore';
 
-/** One subscription per page to the app-wide graph style. */
-let skinHooked = false;
-/** One MCP postMessage bridge per page. */
-let mcpHooked = false;
-/** The last documents-and-media import, shown in Settings. */
-let mediaStatus = '';
-export const graphMediaStatus = (): string => mediaStatus;
 import type { Turn } from '../../../protocol/src/domain';
 import { ensureKnowledge, extractMedia, addMediaToKnowledge, createMcpServer, onGraphSkin, ensureGraph, graphFor, graphLookup, setGraphConfig, watchWorkspace, type CodeGraph, type NodeKind } from '../../../graph/src';
 
@@ -55,35 +48,43 @@ export const graphStoreMethods = {
     return !!this.es.graph && !!this.ws;
   },
   graphNow(this: OpenDevvStore): CodeGraph | null {
-    return this.ws ? graphFor(this.ws.id) : null;
+    return this.graphOn() && !this.disposed ? graphFor(this.ws) : null;
   },
   /** Applies the switches and indexes the open repo when the graph is on. Called on start, on switch and on repo change. */
   graphApply(this: OpenDevvStore): void {
-    // repaint the shell when the graph style changes anywhere (Settings, a graph toolbar, another tab or frame)
-    if (!skinHooked) {
-      skinHooked = true;
-      onGraphSkin(() => this.changed());
-    }
-    // MCP over postMessage: same-origin pages and frames can ask the open repository's graph (opendevv-graph/mcp.ts)
-    if (!mcpHooked) {
-      mcpHooked = true;
-      const srv = createMcpServer({ graph: () => (this.ws ? graphFor(this.ws.id) || null : null), name: 'opendevv-graph', version: 'app' });
-      window.addEventListener('message', async (e: MessageEvent) => {
+    if (this.disposed) return;
+    // Keep page listeners on the mounted store. A remount must never answer from a disposed workspace.
+    if (!this._gxDetach) {
+      const unskin = onGraphSkin(() => this.changed());
+      const srv = createMcpServer({ graph: () => this.graphNow(), name: 'opendevv-graph', version: 'app' });
+      const message = async (e: MessageEvent) => {
         const d = e.data;
         if (!d || d.type !== 'opendevv:mcp' || !d.request || (e.origin !== location.origin && e.origin !== 'null')) return;
+        const graph = this.graphNow();
         const response = await srv.handle(d.request);
+        if (this.disposed || this.graphNow() !== graph) return;
         if (response && e.source) (e.source as Window).postMessage({ type: 'opendevv:mcp:response', id: d.id, response }, e.origin === 'null' ? '*' : e.origin);
-      });
-    }
-    setGraphConfig({ enabled: !!this.es.graph, overlay: this.es.graphOverlay !== false, tools: this.es.graphTools !== false, impact: this.es.graphImpact !== false });
-    if (!this._gxKey) {
-      this._gxKey = (e: KeyboardEvent) => {
+      };
+      const key = (e: KeyboardEvent) => {
         if (e.key === 'Escape' && this.eui.gx && this.eui.gx.open) this.closeGraph();
       };
-      window.addEventListener('keydown', this._gxKey);
+      window.addEventListener('message', message);
+      window.addEventListener('keydown', key);
+      this._gxDetach = () => {
+        unskin();
+        window.removeEventListener('message', message);
+        window.removeEventListener('keydown', key);
+      };
     }
-    if (this.es.graph && this.ws) this.graphSync(false);
-    else if (this.eui.gx && this.eui.gx.open && !this.es.graph) this.closeGraph();
+    setGraphConfig({ enabled: !!this.es.graph, overlay: this.es.graphOverlay !== false, tools: this.es.graphTools !== false, impact: this.es.graphImpact !== false });
+    if (!this.graphOn() || this._gxWs?.workspace !== this.ws) {
+      clearTimeout(this._gxTimer);
+      this._gxWs?.dispose();
+      this._gxWs = undefined;
+      this.eui.gx = gxDefault();
+      this.eui.graphMediaStatus = '';
+    }
+    if (this.graphOn()) this.graphSync(false);
     this.changed();
   },
   /** Reads PDFs, captions, video and audio files into the open repository's knowledge layer (opendevv-graph/media.ts). */
@@ -91,57 +92,72 @@ export const graphStoreMethods = {
     const files = Array.from(list || []);
     if (!files.length) return;
     const ws = this.ws;
-    const g = ws ? graphFor(ws.id) : null;
+    const g = this.graphNow();
     if (!ws || !g || g.status !== 'ready') {
-      mediaStatus = 'Open a repository and let OpenDevv-Graph finish indexing first.';
+      this.eui.graphMediaStatus = 'Open a repository and let OpenDevv-Graph finish indexing first.';
       this.changed();
       return;
     }
-    mediaStatus = `Reading ${files.length} file${files.length > 1 ? 's' : ''}…`;
+    this.eui.graphMediaStatus = `Reading ${files.length} file${files.length > 1 ? 's' : ''}…`;
+    const owner = this._gxWs;
+    const current = () => this._gxWs === owner && this.graphNow() === g;
     this.changed();
     try {
       const k = await ensureKnowledge(g, (p: string) => ws.read(p));
+      if (!current()) return;
       const items = await extractMedia(files);
+      if (!current()) return;
       const r = addMediaToKnowledge(g, k, items);
-      mediaStatus = items.length ? `${items.map((i) => `${i.path.split('/').pop()}: ${i.note}`).join(' · ')} · ${r.mentions} symbol${r.mentions === 1 ? '' : 's'} mentioned` : 'None of these files is a PDF, caption, video or audio file.';
+      this.eui.graphMediaStatus = items.length ? `${items.map((i) => `${i.path.split('/').pop()}: ${i.note}`).join(' · ')} · ${r.mentions} symbol${r.mentions === 1 ? '' : 's'} mentioned` : 'None of these files is a PDF, caption, video or audio file.';
     } catch (e) {
-      mediaStatus = `Could not read the files: ${(e as Error).message || e}`;
+      if (!current()) return;
+      this.eui.graphMediaStatus = `Could not read the files: ${(e as Error).message || e}`;
     }
     this.changed();
   },
   /** Indexes (or re-indexes with force) the open repo and follows its progress, lit nodes and writes. */
   graphSync(this: OpenDevvStore, force = false): Promise<CodeGraph | null> {
     const ws = this.ws;
-    if (!ws) return Promise.resolve(null);
-    const run = ensureGraph(ws, { force });
-    const g = graphFor(ws.id);
-    if (g && this._gxWs !== ws.id) {
-      if (this._gxUnsub) this._gxUnsub();
-      if (this._gxWatch) this._gxWatch();
-      this._gxWs = ws.id;
-      this._gxWatch = watchWorkspace(ws);
+    if (!ws || !this.graphOn() || this.disposed) return Promise.resolve(null);
+    // A workspace may have changed while the watcher was disabled.
+    const run = ensureGraph(ws, { force: force || this._gxWs?.workspace !== ws });
+    const g = graphFor(ws);
+    if (g && this._gxWs?.graph !== g) {
+      this._gxWs?.dispose();
+      (this as any)._ctBuilt = '';
+      const unwatch = watchWorkspace(ws);
       let raf = 0;
-      this._gxUnsub = g.on((ev) => {
+      const unsubscribe = g.on((ev) => {
+        if (this.graphNow() !== g) return;
         if (ev.type === 'lit' && this.eui.gx.open) this.eui.gx.litN = Math.max(this.eui.gx.litN, 0);
         cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(() => this.changed());
+        raf = requestAnimationFrame(() => { if (this.graphNow() === g) this.changed(); });
       });
+      this._gxWs = { workspace: ws, graph: g, dispose: () => {
+        unwatch();
+        unsubscribe();
+        cancelAnimationFrame(raf);
+      } };
     }
+    const owner = this._gxWs;
+    const current = () => this._gxWs === owner && this.graphNow() === g;
     return run.then(
       (x) => {
+        if (!current()) return null;
         // contract registry: what this repository provides and consumes, recorded once per full index (before any
         // run changes it), so reviews and the harness can tell what a change breaks in other repositories
         const built = x ? `${x.repoId}@${x.builtAt}` : '';
         if (x && x.status === 'ready' && (this as any)._ctBuilt !== built) {
           (this as any)._ctBuilt = built;
           ensureKnowledge(x, (p: string) => ws.read(p))
-            .then((k) => registerRepo(x, k))
+            .then((k) => { if (current() && x.version === k.version) registerRepo(x, k); })
             .catch((e) => console.warn('[opendevv-graph] contract registry', e));
         }
         this.changed();
         return x;
       },
       (e) => {
+        if (!current()) return null;
         this.notify('OpenDevv-Graph could not index this repo: ' + ((e && e.message) || e));
         this.changed();
         return null;

@@ -21,6 +21,7 @@ import { mixin } from '../../../runtime/src/shared/mixin';
 import { connectMethods, type ConnectMethods } from './connect';
 import { shellMethods, type ShellMethods } from './shell';
 import { graphStoreMethods, gxDefault, type GraphStoreMethods } from './graphStore';
+import type { CodeGraph } from '../../../graph/src/indexer';
 
 export class OpenDevvStore extends Store {
   /** Removes the Extras message listener (set in init). */
@@ -63,11 +64,9 @@ export class OpenDevvStore extends Store {
   declare fdrag: { x: any; y: any; f: any };
   declare mmCramped: boolean;
   /* OpenDevv-Graph wiring (graphStore.ts) */
-  declare _gxWs?: string;
-  declare _gxUnsub?: () => void;
-  declare _gxWatch?: () => void;
+  declare _gxWs?: { workspace: NonNullable<Store['ws']>; graph: CodeGraph; dispose: () => void };
   declare _gxTimer?: ReturnType<typeof setTimeout>;
-  declare _gxKey?: (e: KeyboardEvent) => void;
+  declare _gxDetach?: () => void;
 
   constructor(o?: any) {
     super(o);
@@ -496,9 +495,10 @@ export class OpenDevvStore extends Store {
     if (this._unbindExtras) this._unbindExtras();
     this._accessUnsub?.();
     window.removeEventListener('resize', this.onWinResize);
-    if (this._gxKey) window.removeEventListener('keydown', this._gxKey);
-    if (this._gxUnsub) this._gxUnsub();
-    if (this._gxWatch) this._gxWatch();
+    clearTimeout(this._gxTimer);
+    this._gxDetach?.();
+    this._gxWs?.dispose();
+    this._gxWs = undefined;
     if (this.gRO) this.gRO.disconnect();
     if ((super.dispose as any)) super.dispose();
   }
