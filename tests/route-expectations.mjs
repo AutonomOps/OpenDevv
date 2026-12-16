@@ -199,4 +199,5 @@ export const expectations = {
   'docs/Context.dc.html': guide('Context assembly', 'Workspace', 'Memory'),
   'docs/Desktop.dc.html': guide('Desktop app', 'Package', 'Commands'),
   'docs/DocPage.dc.html': guide('Prompt enhancement', 'Brief', 'Context'),
+  'docs/Docs.dc.html': overview,
 }
