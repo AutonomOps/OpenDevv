@@ -5,7 +5,7 @@ The [Verify workflow](../.github/workflows/verify.yml) runs on pull requests, pu
 | Job | Environment | What it verifies |
 | --- | --- | --- |
 | Agent flows and release checks | Ubuntu 24.04, Node 22 | Type checks, build, unit and integration tests, CLI tools, release inventory, approvals and diagnostics |
-| Workspace and tour | Ubuntu 24.04, Node 22 | Responsive workspace, isolated previews and the web and offline players |
+| Workspace and tour | Ubuntu 24.04, Node 22 | Responsive workspace, isolated previews, encoded media, both rehearsals and the web and offline players |
 | Standalone routes | Ubuntu 24.04, Node 22 | Browser acceptance checks for every template |
 | Gallery and games | Ubuntu 24.04, Node 22 | Graph guide, design library, 3D export and interactive games |
 | Electron smoke and packaging | macOS 15, Apple silicon, Node 24 | The source app and unpacked desktop bundle both launch and pass the same workspace checks |
@@ -28,6 +28,8 @@ pnpm verify:release
 Inspect `test-results/renderer.json` for the renderer files, hashes and routes. The installed dependency inventory is in `test-results/sbom.cdx.json`. The release check compares the bundled license and third-party notices with their repository copies.
 
 Use Google Chrome for the tour's [H.264 playback checks](https://playwright.dev/docs/browsers#media-codecs). With the built app running at `http://127.0.0.1:3001`, run `pnpm test:web` from another terminal. Reuse an existing server. On a fresh checkout, start one with `OPENDEVV_BROWSER_ONLY=1 pnpm start` after `pnpm check` to match CI. This disables the local companion on the web server. The suite covers the workspace, online and offline tour, agent flow, diagnostics, routes, gallery and games.
+
+Run `pnpm test:scenario` against the same server to rehearse the release search and sign-in changes with simulated services. The gallery suite also exercises ten standalone tools without replacing the published images. Run `pnpm verify:tour` with FFmpeg and FFprobe to audit the delivered media independently of Chrome.
 
 ## Desktop checks
 
