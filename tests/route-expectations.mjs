@@ -156,4 +156,5 @@ export const expectations = {
   'ConnectModel.dc.html': modelPicker,
   'Design Library.dc.html': reveal(/^Charts/, 'Correlation', 'tab'),
   'Extras - 1 Million Prompts.dc.html': search('Search prompts', 'security', '23,625 prompts match'),
+  'Extras - 3D Studio.dc.html': search('Search assets', 'Planner', 'Planner'),
 }
