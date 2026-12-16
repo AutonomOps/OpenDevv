@@ -70,6 +70,7 @@ const examples: Example[] = [
   ['mdx', 'other', 'embedded component examples', '<Example render={() => run()} />'],
   ['json', 'other', 'script configuration', '{"command":"run()"}'],
   ['yaml', 'other', 'deployment configuration', 'command: run()'],
+  ['yml', 'other', 'workflow commands', 'run: build()'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
