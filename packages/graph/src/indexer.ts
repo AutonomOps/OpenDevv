@@ -1,0 +1,335 @@
+/**
+ * opendevv-graph/indexer.ts
+ *
+ * CodeGraph: one indexed repository. `index(ws)` lists the workspace, reads and parses code files (parse facts are
+ * cached in IndexedDB by content hash; GitHub repos reuse cached facts by size so nothing is downloaded twice), then
+ * resolves the graph, clusters it, traces flows and builds the search indexes. `refresh(ws, paths)` re-parses only
+ * the touched files and rebuilds the derived layers. A small registry keeps one graph per workspace id, and
+ * `graphConfig` carries the user's switches to the engine (OpenDevv-v0 has no access to OpenDevv's settings).
+ */
+import type { Community, FileFacts, GraphEdge, GraphNode, GraphProgress, GraphStats, Process } from './types';
+import { INDEXABLE, LOCKFILE, langOf, parseFile } from './parse';
+import { buildGraph } from './resolve';
+import { cluster } from './community';
+import { detectProcesses } from './process';
+import { RankGraph, SearchIndex } from './search';
+import { hashText } from './scan';
+import { kv } from '../../workspaces/src/kv';
+
+/** The slice of a Workspace the indexer needs. */
+export interface WorkspaceLike {
+  id: string;
+  name: string;
+  kind: string;
+  list(): { path: string; size: number }[];
+  has(p: string): boolean;
+  read(p: string): Promise<string>;
+  on?(fn: (change: any) => void): () => void;
+}
+
+export const MAX_FILES = 4000;
+export const MAX_BYTES = 400 * 1024;
+const CACHE_V = 3;
+
+export type GraphEvent = { type: 'progress' | 'ready' | 'error' | 'lit' | 'dropped' };
+
+export class CodeGraph {
+  repoId: string;
+  repoName: string;
+  kind: string;
+  nodes = new Map<string, GraphNode>();
+  edges: GraphEdge[] = [];
+  out = new Map<string, GraphEdge[]>();
+  inc = new Map<string, GraphEdge[]>();
+  facts = new Map<string, FileFacts>();
+  files: { path: string; size: number }[] = [];
+  communities: Community[] = [];
+  processes: Process[] = [];
+  /** symbol id → ids of the processes it takes part in */
+  procOf = new Map<string, string[]>();
+  search: SearchIndex | null = null;
+  rank: RankGraph | null = null;
+  status: 'idle' | 'indexing' | 'ready' | 'error' = 'idle';
+  progress: GraphProgress = { phase: 'listing', done: 0, total: 0, note: '' };
+  error = '';
+  stats: GraphStats = { files: 0, folders: 0, symbols: 0, edges: 0, communities: 0, processes: 0, parsed: 0, cached: 0, skipped: 0, truncated: false, ms: 0 };
+  builtAt = 0;
+  version = 0;
+  unresolved = 0;
+  ambiguous = 0;
+  /** Files changed in the workspace since the graph last saw them. */
+  dirty = new Set<string>();
+  /** The nodes most recently lit by a lookup or an agent's graph tool. */
+  lit: { ids: string[]; at: number; source: string } = { ids: [], at: 0, source: '' };
+  private listeners = new Set<(e: GraphEvent) => void>();
+
+  constructor(repoId: string, repoName: string, kind: string) {
+    this.repoId = repoId;
+    this.repoName = repoName;
+    this.kind = kind;
+  }
+
+  on(fn: (e: GraphEvent) => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+  emit(type: GraphEvent['type']): void {
+    this.listeners.forEach((fn) => {
+      try {
+        fn({ type });
+      } catch (e) {
+        console.error('[opendevv-graph] listener', e);
+      }
+    });
+  }
+  private step(phase: GraphProgress['phase'], done: number, total: number, note = ''): void {
+    this.progress = { phase, done, total, note };
+    this.emit('progress');
+  }
+  /** Lights nodes (a lookup or a graph tool call) so the overlay can show what is being used. */
+  light(ids: string[], source: string): void {
+    this.lit = { ids: [...new Set(ids)].filter((id) => this.nodes.has(id)).slice(0, 240), at: Date.now(), source };
+    this.emit('lit');
+  }
+
+  /** Files worth parsing, code first, within the caps. */
+  private pick(all: { path: string; size: number }[]): { keep: { path: string; size: number }[]; skipped: number; truncated: boolean } {
+    const ok = all.filter((f) => INDEXABLE.test(f.path) && !LOCKFILE.test(f.path) && !/\.min\.(js|css)$|(^|\/)(dist|build|out|coverage|vendor)\//.test(f.path) && f.size <= MAX_BYTES);
+    ok.sort((a, b) => Number(langOf(a.path) === 'other') - Number(langOf(b.path) === 'other') || a.path.localeCompare(b.path));
+    return { keep: ok.slice(0, MAX_FILES), skipped: all.length - Math.min(ok.length, MAX_FILES), truncated: ok.length > MAX_FILES };
+  }
+
+  async index(ws: WorkspaceLike, signal?: AbortSignal): Promise<void> {
+    const t0 = performance.now();
+    this.status = 'indexing';
+    this.error = '';
+    this.step('listing', 0, 0, 'listing files');
+    try {
+      const { keep, skipped, truncated } = this.pick(ws.list());
+      this.files = keep;
+      const cacheRead = kv.get<{ v: number; files: Record<string, { size: number; hash: string; facts: FileFacts }> }>('graph:' + this.repoId);
+      // storage can hang (blocked IndexedDB, sandboxed frames): never wait more than 1.5 s for the cache
+      const cache = ((await Promise.race([cacheRead, new Promise((r) => setTimeout(() => r(undefined), 1500))])) || { v: 0, files: {} }) as { v: number; files: Record<string, { size: number; hash: string; facts: FileFacts }> };
+      const cached = cache.v === CACHE_V ? cache.files : {};
+      const code = keep.filter((f) => langOf(f.path) !== 'other');
+      const facts = new Map<string, FileFacts>();
+      let parsed = 0;
+      let reused = 0;
+      let done = 0;
+      const remote = ws.kind === 'github';
+      const queue = [...code];
+      const worker = async (): Promise<void> => {
+        while (queue.length) {
+          if (signal?.aborted) throw new Error('Indexing stopped');
+          const f = queue.shift()!;
+          const c = cached[f.path];
+          try {
+            if (remote && c && c.size === f.size) {
+              facts.set(f.path, c.facts);
+              reused++;
+            } else {
+              const text = await ws.read(f.path);
+              const h = hashText(text);
+              if (c && c.hash === h) {
+                facts.set(f.path, c.facts);
+                reused++;
+              } else {
+                facts.set(f.path, parseFile(f.path, text));
+                parsed++;
+              }
+            }
+          } catch {
+            /* unreadable file: it stays a plain file node */
+          }
+          done++;
+          if (done % 24 === 0) {
+            this.step('reading', done, code.length, f.path);
+            await new Promise((r) => setTimeout(r, 0));
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: remote ? 6 : 12 }, worker));
+      this.facts = facts;
+      this.rebuild();
+      this.stats = { ...this.stats, parsed, cached: reused, skipped, truncated, ms: Math.round(performance.now() - t0) };
+      this.status = 'ready';
+      this.builtAt = Date.now();
+      this.dirty.clear();
+      this.step('done', code.length, code.length, '');
+      this.emit('ready');
+      const sizeOf = new Map(keep.map((k) => [k.path, k.size]));
+      const files: Record<string, { size: number; hash: string; facts: FileFacts }> = {};
+      for (const [p, ff] of facts) files[p] = { size: sizeOf.get(p) ?? ff.size, hash: ff.hash, facts: ff };
+      kv.set('graph:' + this.repoId, { v: CACHE_V, files });
+    } catch (e) {
+      this.status = 'error';
+      this.error = (e as Error).message || String(e);
+      this.step('error', 0, 0, this.error);
+      this.emit('error');
+      throw e;
+    }
+  }
+
+  /** Re-parses the given paths (deleted ones drop out) and rebuilds the derived layers. */
+  async refresh(ws: WorkspaceLike, paths: string[]): Promise<void> {
+    if (this.status !== 'ready') return;
+    const t0 = performance.now();
+    this.files = this.pick(ws.list()).keep;
+    const keep = new Set(this.files.map((f) => f.path));
+    for (const p of paths) {
+      if (!ws.has(p) || !keep.has(p)) {
+        this.facts.delete(p);
+        continue;
+      }
+      if (langOf(p) === 'other') continue;
+      try {
+        this.facts.set(p, parseFile(p, await ws.read(p)));
+      } catch {
+        this.facts.delete(p);
+      }
+    }
+    for (const p of [...this.facts.keys()]) if (!keep.has(p)) this.facts.delete(p);
+    this.rebuild();
+    paths.forEach((p) => this.dirty.delete(p));
+    this.stats.ms = Math.round(performance.now() - t0);
+    this.builtAt = Date.now();
+    this.emit('ready');
+  }
+
+  /** Resolution, clusters, flows and search, from the current facts. */
+  rebuild(): void {
+    this.step('resolving', 0, 0, 'resolving imports and calls');
+    const built = buildGraph(this.facts, this.files);
+    this.nodes = built.nodes;
+    this.edges = built.edges;
+    this.unresolved = built.unresolved;
+    this.ambiguous = built.ambiguous;
+    this.out = new Map();
+    this.inc = new Map();
+    for (const e of this.edges) {
+      const o = this.out.get(e.from);
+      if (o) o.push(e);
+      else this.out.set(e.from, [e]);
+      const i = this.inc.get(e.to);
+      if (i) i.push(e);
+      else this.inc.set(e.to, [e]);
+    }
+    this.step('clustering', 0, 0, 'finding clusters');
+    this.communities = cluster(this.nodes, this.edges);
+    this.step('flows', 0, 0, 'tracing execution flows');
+    this.processes = detectProcesses(this.nodes, this.out, this.inc);
+    this.procOf = new Map();
+    for (const p of this.processes)
+      for (const s of p.steps) {
+        const a = this.procOf.get(s);
+        if (a) a.push(p.id);
+        else this.procOf.set(s, [p.id]);
+      }
+    this.step('search', 0, 0, 'building search');
+    this.search = new SearchIndex(this.nodes, this.facts);
+    this.rank = new RankGraph(this.nodes, this.edges);
+    let folders = 0;
+    let symbols = 0;
+    for (const n of this.nodes.values()) {
+      if (n.kind === 'Folder') folders++;
+      else if (n.kind !== 'File') symbols++;
+    }
+    this.stats = { ...this.stats, files: this.files.length, folders, symbols, edges: this.edges.length, communities: this.communities.length, processes: this.processes.length };
+    this.version++;
+  }
+
+  /* small helpers used by the tools */
+  node(id: string): GraphNode | undefined {
+    return this.nodes.get(id);
+  }
+  outgoing(id: string, types?: string[]): GraphEdge[] {
+    const a = this.out.get(id) || [];
+    return types ? a.filter((e) => types.includes(e.type)) : a;
+  }
+  incoming(id: string, types?: string[]): GraphEdge[] {
+    const a = this.inc.get(id) || [];
+    return types ? a.filter((e) => types.includes(e.type)) : a;
+  }
+  processById(id: string): Process | undefined {
+    return this.processes.find((p) => p.id === id);
+  }
+}
+
+/* ═════════════════════════════════════ registry and switches ═════════════════════════════════════ */
+
+/** The user's OpenDevv-Graph switches, set by the OpenDevv store and read by the engine. */
+export const graphConfig = { enabled: false, overlay: true, tools: true, impact: true };
+export function setGraphConfig(p: Partial<typeof graphConfig>): void {
+  Object.assign(graphConfig, p);
+}
+
+const REG = new Map<string, CodeGraph>();
+const PENDING = new Map<string, Promise<CodeGraph>>();
+
+/** Every graph built in this page (one per indexed repository), for cross-repository questions. */
+export function allGraphs(): CodeGraph[] {
+  return [...REG.values()].filter((g) => g.status === 'ready');
+}
+
+/** The graph of a workspace, if one was built in this page. */
+export function graphFor(id?: string | null): CodeGraph | null {
+  return (id && REG.get(id)) || null;
+}
+
+/** Ready graph for the workspace, indexing it first when needed (concurrent callers share one run). */
+export function ensureGraph(ws: WorkspaceLike, o: { force?: boolean; signal?: AbortSignal } = {}): Promise<CodeGraph> {
+  const have = REG.get(ws.id);
+  if (have && have.status === 'ready' && !o.force) return Promise.resolve(have);
+  const p = PENDING.get(ws.id);
+  if (p) return p;
+  const g = have || new CodeGraph(ws.id, ws.name, ws.kind);
+  REG.set(ws.id, g);
+  const run = g
+    .index(ws, o.signal)
+    .then(() => g)
+    .finally(() => PENDING.delete(ws.id));
+  PENDING.set(ws.id, run);
+  return run;
+}
+
+/** Keeps a graph in step with workspace writes (debounced incremental refresh). Returns the unsubscribe. */
+export function watchWorkspace(ws: WorkspaceLike): () => void {
+  if (!ws.on) return () => {};
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const pending = new Set<string>();
+  let full = false;
+  const flush = (): void => {
+    timer = null;
+    const g = REG.get(ws.id);
+    if (!g || g.status !== 'ready') return;
+    if (full) {
+      full = false;
+      pending.clear();
+      ensureGraph(ws, { force: true }).catch(() => {});
+      return;
+    }
+    const paths = [...pending];
+    pending.clear();
+    if (paths.length) g.refresh(ws, paths).catch((e) => console.warn('[opendevv-graph] refresh failed', e));
+  };
+  return ws.on((ch: any) => {
+    const g = REG.get(ws.id);
+    if (!g) return;
+    if (ch && (ch.type === 'write' || ch.type === 'delete') && ch.path) {
+      pending.add(ch.path);
+      g.dirty.add(ch.path);
+    } else if (ch && (ch.type === 'restore' || ch.type === 'scan')) full = true;
+    else return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(flush, 900);
+  });
+}
+
+/** Forgets a repository's graph and its cached parse facts. */
+export function dropGraph(id: string): void {
+  const g = REG.get(id);
+  REG.delete(id);
+  PENDING.delete(id);
+  kv.del('graph:' + id);
+  if (g) g.emit('dropped');
+}
