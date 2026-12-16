@@ -37,6 +37,7 @@ const examples: Example[] = [
   ['rs', 'rust', 'preserves the declaration line below Rust documentation', '/// Read the current state.\npub fn snapshot() { load(); }', f => assert.deepEqual([symbol(f, 'snapshot').line, symbol(f, 'snapshot').doc], [2, 'Read the current state.'])],
   ['php', 'php', 'ignores retired routes and normalizes a controller action', "<?php\n// Route::get('/old', 'Shop@index');\nRoute::get('new', 'Shop@index');", f => assert.deepEqual(f.routes, [{ method: 'GET', path: '/new', line: 3, handler: 'Shop.index' }])],
   ['rb', 'ruby', 'maps a Rails controller to an action', "get '/orders', to: 'order_items#index'", f => assert.equal(f.routes[0].handler, 'OrderItemsController.index')],
+  ['rake', 'ruby', 'normalizes relative Ruby imports', "require_relative 'tasks/build'", f => assert.equal(f.imports[0].spec, './tasks/build.rb')],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
