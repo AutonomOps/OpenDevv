@@ -14,6 +14,7 @@
  */
 import { areaOf } from '../../../workspaces/src/github';
 import { makeClient } from '../../../providers/src/clients/makeClient';
+import { countLabel } from '../../../runtime/src/shared/count';
 import * as X from '../enhance';
 import { approvedCriteria, evaluate, specCoverage } from './verification';
 import { CLOUD_RULES, buildRules } from '../rules';
@@ -78,7 +79,7 @@ export const harnessMethods = {
       { tools: this.ws.kind === 'cloud' ? undefined : this.tools('read'), max_tokens: 5000 },
     );
     this.emit({ type: 'spec', spec });
-    this.node('plan', 'done', `${(spec.features || []).length} features`);
+    this.node('plan', 'done', countLabel((spec.features || []).length, 'feature'));
     // 2 · sprint contract: generator proposes, evaluator tightens (and, with enhancement 3, writes a check per item)
     this.node('contract', 'running', 'negotiating');
     this.emit({ type: 'phase', agent: 'generator', title: 'Sprint contract', detail: 'Generator proposes what "done" means; evaluator reviews' });
@@ -101,11 +102,14 @@ export const harnessMethods = {
     );
     const criteria = approvedCriteria(review);
     this.emit({ type: 'contract', state: 'agreed', criteria, notes: review.notes || '' });
-    this.node('contract', 'done', `${criteria.length} criteria`);
-    if (previewChecks) enh('checks', { total: criteria.length, runnable: criteria.filter((c) => c.check).length, results: [] }, `${criteria.filter((c) => c.check).length} of ${criteria.length} criteria have a runnable check`);
+    this.node('contract', 'done', countLabel(criteria.length, 'criterion', 'criteria'));
+    if (previewChecks) {
+      const runnable = criteria.filter((c) => c.check).length;
+      enh('checks', { total: criteria.length, runnable, results: [] }, `Runnable contract checks · ${runnable}/${criteria.length}`);
+    }
     // Enhancement 5: the project's own rules.
     const rules = on('rules') ? await X.loadRules(this.ws) : [];
-    if (rules.length) enh('rules', { count: rules.length, violated: [] }, `${rules.length} project rules loaded from the context files`);
+    if (rules.length) enh('rules', { count: rules.length, violated: [] }, `${countLabel(rules.length, 'project rule')} loaded from the context files`);
     // 3 · build ⇄ QA rounds
     let findings: any[] | null = null;
     let verdict: string | null = null;
@@ -175,7 +179,7 @@ export const harnessMethods = {
       if (on('gates')) {
         this.node('qa', 'running', 'gates');
         gates = await X.runGates(this.ws, qaTools);
-        enh('gates', { issues: gates.issues, checked: gates.checked, round }, gates.issues.length ? `Gates: ${gates.issues.length} problem${gates.issues.length > 1 ? 's' : ''} in ${gates.checked} files` : `Gates passed on ${gates.checked} changed files`);
+        enh('gates', { issues: gates.issues, checked: gates.checked, round }, gates.issues.length ? `Gates: ${countLabel(gates.issues.length, 'problem')} in ${countLabel(gates.checked, 'file')}` : `Gates passed on ${countLabel(gates.checked, 'changed file')}`);
         if (gates.issues.length) {
           gateFails++;
           if (round < maxRounds) {
@@ -283,7 +287,7 @@ export const harnessMethods = {
     // Enhancement 10: trust telemetry for this project, by area.
     if (on('trust')) {
       const rec = X.recordTrust(this.ws.name || this.ws.id || 'project', changed.map(areaOf), verdict === 'PASS', gateFails, roundsRun);
-      enh('trust', rec, `Trust: ${rec.passes} of ${rec.runs} runs passed in this project`);
+      enh('trust', rec, `Trust: ${rec.passes} of ${countLabel(rec.runs, 'run')} passed in this project`);
     }
     return { text: summary, verdict };
   },

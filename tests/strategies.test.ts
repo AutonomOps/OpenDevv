@@ -64,6 +64,15 @@ test('only complete, finite rubric scores and explicit, evidenced verdicts can p
   for (const threshold of [NaN, 0, 8, 11]) assert.ok(failures(review, threshold).length)
 })
 
+test('single-feature runs label the planner, contract and gate results in the singular', async () => {
+  const { engine, events } = harness()
+  await engine.run({ strategy: 'harness', prompt: 'Add a counter' })
+  const subtitle = (id: string) => events.find(e => e.type === 'node' && e.id === id && e.state === 'done')?.sub
+  assert.equal(subtitle('plan'), '1 feature')
+  assert.equal(subtitle('contract'), '1 criterion')
+  assert.equal(events.find(e => e.kind === 'gates')?.text, 'Gates passed on 1 changed file')
+})
+
 test('a rejected evidence receipt leaves the existing file unchanged', async () => {
   const { engine, ws, approvals, events, node } = harness()
   await ws.write('RECEIPT.md', 'keep this')
