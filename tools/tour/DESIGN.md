@@ -1,43 +1,35 @@
-# OpenDevv on screen
+# One sign-in. Two profile requests.
 
-## Style prompt
+Begin on a running example. Show the request count before explaining the
+harness, return to the same screen after approval, then check a failed sign-in.
+The change and the review share the same source. Never replace the count,
+diff, inspector or answer with editorial text.
 
-Frame a real editor session in dark mode. Let the product occupy the screen
-and let one line above it explain why the engineer is clicking. A short,
-precise pointer movement connects each decision to the next state. Hold on
-the result so that a reader can pause and inspect the file, symbol or fix.
+## Frame
 
-## Colors
+Use a 3840 × 2160 composition. Set Geist on a pale blue surface (`#f2f6fc`)
+with graphite text (`#101f36`) and a blue accent (`#164ecb`). Keep the
+narration in a single line above the application, clear of playback controls.
+Reserve the left column for the current action, chapter and progress.
 
-| Role | Value |
-| --- | --- |
-| Canvas | `#061014` |
-| Product frame | `#294049` |
-| Headline | `#F3F9FA` |
-| Chapter label | `#B2C6CC` |
-| Action and elapsed time | `#45D7CE` |
+The 2720 × 1700 product window uses a **5760 × 3600** capture. The largest
+allowed zoom is the source width divided by the product window width.
+Keep the entire sign-in trace in view across attempts. Keep the preparation
+inspectors aligned to make changes in the included guidance easy to compare.
+Use the light graph in the video. The Ask Code gallery image alone uses the
+dark glossy graph.
 
-## Typography
+## Motion and timing
 
-Use the local Geist variable font for the wordmark and action labels. Give
-the overlay a tighter tracking than the app copy. Keep the chapter timer
-tabular so the digits stay in place.
+The harness occupies the first 20 seconds. Give the repository map and
+Ask Code the next ten. Finish with ten seconds of review and retry.
+Drive the camera and pointer from the frame index at 60 fps. A short
+crossfade connects each decision to its result. The captured textarea
+states supply the typing sequence. Use the same clock for narration,
+transcript, inspection buttons and chapter keyframes.
 
-## Source material
-
-Record a 1600 × 900 viewport at device scale one. Start in an isolated
-profile, switch to dark mode and use disposable projects. Use intercepted
-responses for provider and pull request endpoints. Keep real credentials,
-notifications and personal paths out of every frame.
-
-## Motion
-
-Keep the stage at 1920 × 1080 and 30 frames per second. Follow the pointer
-to the relevant controls. Cut on an action with a brief dissolve, then
-settle on the readable area. Use three markers at 0, 20 and 30 seconds.
-
-## Avoid
-
-Keep decorative browser chrome, extra dialogs, fake terminal output,
-unrelated stock footage and marketing claims out of the walkthrough.
-Preserve the product colors and never recolor a diff for emphasis.
+Before publishing, inspect the proofs and encoded film for missing tiles,
+clipped controls, cursor alignment and readable type. Check the retry trace
+shows a new success, the issue appears in the same file that changed, and
+the selected model is visible. Keep personal accounts, secrets, absolute
+file paths and unrelated project content out of the captures.

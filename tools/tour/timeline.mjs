@@ -1,28 +1,42 @@
-export const fps = 30
+export const fps = 60
 export const duration = 40
+export const screenWidth = 2720
+export const screenHeight = 1700
 
-// Each shot carries a focal point and magnification, then a pointer path.
-// Coordinates use the original 1600 by 900 viewport. The chapter clock
-// stays in seconds so that the boundaries remain clear during edits.
-const cues = [
-  [0, 'home', 'Fix a checkout bug with the harness', [800, 340, 1], [823, 474, 1064, 732]],
-  [1.5, 'before', 'The $5 coupon didn’t apply', [1190, 480, 1.57], [1265, 548, 1368, 646]],
-  [3.5, 'model', 'Choose a provider', [750, 392, 1.3], [788, 415, 285, 435]],
-  [5, 'subscription', 'Use a supported subscription', [735, 402, 1.31], [710, 369, 285, 530]],
-  [6.25, 'hosted', 'Or run your own inference server', [735, 411, 1.32], [781, 315, 285, 320]],
-  [7.5, 'config', 'Connect the model you want', [932, 384, 1.77], [936, 373, 931, 472]],
-  [9, 'task', 'Give the agent a testable goal', [805, 789, 1.75], [699, 821, 1166, 852]],
-  [11.5, 'plan', 'Follow the plan and its checks', [665, 443, 1.17], [325, 293, 394, 605]],
-  [14, 'diff', 'Read the edit before approving', [1195, 590, 1.72], [1044, 519, 1427, 622]],
-  [17, 'verified', 'Verify the $5 total in preview', [1210, 486, 1.66], [1143, 553, 1379, 661]],
-  [20, 'graph', 'Map the storefront code', [1020, 414, 1.22], [768, 273, 1275, 640]],
-  [23, 'question', 'What calls applyDiscount?', [1221, 709, 1.54], [1036, 774, 1527, 784]],
-  [26, 'ask', 'Trace cartTotal to the source', [800, 450, 1], [178, 515, 1248, 216]],
-  [28, 'source', 'Inspect the caller and its tests', [516, 345, 1.63], [954, 352, 627, 385]],
-  [30, 'review', 'Review the checkout pull request', [938, 478, 1.15], [581, 627, 1434, 353]],
-  [33, 'detail', 'A $5 coupon on a $3 cart?', [884, 681, 1.76], [586, 628, 822, 697]],
-  [36.5, 'findings', 'Cap the discount at the subtotal', [496, 534, 1.7], [381, 531, 218, 604]],
+// Centers and pointer coordinates use CSS pixels in the captured browser.
+// At the closest view 2720 * 2.08 = 5658, still inside the 5760 px source.
+const trace = [1090, 474, 1.75]
+const panel = [365, 609, 1.58]
+const provider = [720, 450, 1.0]
+const scenes = [
+  // Start, frame, action, detail, focus, pointer origin, optional click target.
+  [0, 'ready', 'One sign-in.', 'GET /api/me', trace, [1010, 375], 'ready'],
+  [.70, 'before', 'Two profile\nrequests.', 'GET /api/me', trace, 'ready'],
+  [1.95, 'task', 'Describe\nthe bug.', 'AI Coding', [1070, 730, 1.9], [1120, 832]],
+  [3, 'model', 'Choose\na model.', 'API key', provider, [556, 394], 'model'],
+  [3.74, 'subscription', 'Choose\na model.', 'Subscription', provider, 'model', 'subscription'],
+  [4.27, 'hosted', 'Choose\na model.', 'Hosted', provider, 'subscription', 'hosted'],
+  [4.8, 'config', 'Choose\na model.', 'gpt-4.1-mini', [851, 340, 1.92], [811, 411], 'config'],
+  [5.66, 'send', 'Choose\na model.', 'gpt-4.1-mini', [1070, 730, 1.9], [902, 789], 'send'],
+  [6, 'prepare', 'Set the\nchecks.', 'Prompt enhancement', [577, 559, 1.25], [596, 397], 'prepare'],
+  [6.63, 'enhance', 'Set the\nchecks.', 'Prompt enhancement', panel, 'prepare'],
+  [9, 'graph', 'Find the\ncallers.', 'Graph lookup', panel, [305, 527]],
+  [11, 'skills', 'Attach the\nskills.', 'Debugging & performance', panel, [297, 524]],
+  [13, 'workflow', 'Match a\nworkflow.', 'Opt-in guidance', panel, [277, 574]],
+  [15, 'diff', 'Share one\nprofile.', 'Review login.js', [1072, 426, 1.92], [883, 367], 'diff'],
+  [17.55, 'after', 'Sign in\nagain.', 'Check the result', trace, [1075, 399], 'after'],
+  [18.27, 'verified', 'One profile\nrequest.', 'GET /api/me', trace, 'after'],
+  [20, 'map', 'Explore\nthe graph.', 'signIn → loadProfile', [408, 596, 1.86], [309, 725]],
+  [21.48, 'question', 'Who uses\nthe result?', 'Ask Code', [1077, 699, 1.9], [1250, 840]],
+  [22.95, 'answer', 'Trace the\ncall path.', 'Follow the citation', [710, 450, 1], [184, 502], 'answer'],
+  [25.84, 'source', 'Two views.\nOne result.', 'login.js · line 1', [555, 646, 1.82], 'answer'],
+  [30, 'review', 'Review\nthe change.', 'Pull request #42', [720, 342, 1.08], [842, 330], 'review'],
+  [31.56, 'findings', 'A missing\nretry test.', 'Check the failure path', [475, 638, 1.72], [654, 447]],
+  [35.3, 'failure', 'First call\nfails.', '503 · Unavailable', trace, [1152, 632], 'failure'],
+  [37.64, 'retry', 'Retry\nsucceeds.', '200 · One fresh request', trace, 'failure'],
 ]
-export const shots = cues.map(([start, image, label, focus, pointer], i) => ({
-  start, image, label, focus, pointer, end: cues[i + 1]?.[0] ?? duration,
+export const shots = scenes.map(([start, image, label, detail, focus, origin, click], i) => ({
+  start, image, label, detail, focus, origin, click, end: scenes[i + 1]?.[0] ?? duration,
+  // Keep the four preparation panels registered to one another.
+  locked: focus === panel || focus === trace || focus === provider,
 }))
