@@ -69,4 +69,5 @@ export const cases: WidgetCase[] = [
   ['review.stale-docs', 'checklist', 'flags the idempotency decision for review', d => assert.match(d.items[0].text, /ADR-0003.*0003-idempotent-payments\.md/)],
   ['review.lanes', 'board', 'places both critical findings in the security lane', d => assert.deepEqual(d.columns.find((c: { title: string }) => c.title === 'Security').cards.map((x: { tag: string }) => x.tag), ['critical', 'critical', 'major'])],
   ['review.collisions', 'table', 'indicates low risk when areas are disjoint', d => assert.deepEqual(d.rows, [['Areas do not overlap', '', '', 'low']])],
+  ['review.not-checked', 'callout', 'discloses that the tests were never executed', d => assert.match(d.items[0].t, /Tests were not run/)],
 ]
