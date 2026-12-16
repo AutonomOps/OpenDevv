@@ -122,7 +122,8 @@ export function createMcpServer(opts: McpServerOptions) {
         const io = opts.io;
         const read = io ? (p: string) => io.read(p) : async (p: string) => (knowledgeOf(g2)?.texts.get(p) ?? Promise.reject(new Error('no text')));
         const plan = await planRename(g2, read, String(a.symbol), String(a.newName), { minConfidence: typeof a.minConfidence === 'number' ? a.minConfidence : 0.6, texts: knowledgeOf(g2)?.texts });
-        if (!a.apply || !plan.ok) return renameText(plan) + (plan.ok && !a.apply ? '\nCall again with apply: true to write it.' : '');
+        if (!plan.ok) return renameText(plan);
+        if (!Object.hasOwn(a, 'apply') || a.apply !== true) return renameText(plan) + '\nCall again with apply: true to write it.';
         if (!io) return renameText(plan) + '\nThis server has no write access; apply the edits above yourself.';
         return renameText(plan, await applyRename(plan, io));
       },
@@ -170,8 +171,11 @@ export function createMcpServer(opts: McpServerOptions) {
           const name = String(msg.params && msg.params.name);
           const t = tools(g).find((x) => x.name === name);
           if (!t) return err(msg.id, -32602, `Unknown tool "${name}".`);
+          const args = msg.params?.arguments || {};
+          if (name === 'graph_rename' && Object.hasOwn(args, 'apply') && typeof args.apply !== 'boolean')
+            return err(msg.id, -32602, 'graph_rename: apply must be a boolean.');
           try {
-            const text = await t.run(g, (msg.params && msg.params.arguments) || {});
+            const text = await t.run(g, args);
             return ok(msg.id, { content: [{ type: 'text', text: String(text) }], isError: false });
           } catch (e) {
             return ok(msg.id, { content: [{ type: 'text', text: `The tool failed: ${(e as Error).message || e}` }], isError: true });
