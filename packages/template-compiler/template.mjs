@@ -155,7 +155,9 @@ export function compileTemplate(source, name) {
       return `(${attribute(data.value || '')} ? r.fragment(${key},[${children(node)}]) : null)`
     }
     if (tag === 'sc-for') {
-      return `r.each(${key},v,${attribute(data.list || '')},${quote(data.as || 'item')},v=>[${children(node)}])`
+      // The row alias and $index only exist inside the iterator's scope.
+      const identity = data.key ? `,v=>${attribute(data.key)}` : ''
+      return `r.each(${key},v,${attribute(data.list || '')},${quote(data.as || 'item')},v=>[${children(node)}]${identity})`
     }
     const { fields, style } = properties(node)
     const kids = children(node)

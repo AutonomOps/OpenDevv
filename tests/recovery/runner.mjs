@@ -25,6 +25,7 @@ function recordFailure(error) {
 let driver
 try {
   const remote = host === 'web'
+  if (remote) await import('./templates.mjs')
   driver = remote
     ? await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
     : await electron.launch({

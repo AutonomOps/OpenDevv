@@ -45,13 +45,24 @@
     return h('span', { className: 'sc-interp', key }, String(value))
   }
 
-  function each(key, scope, list, alias, render) {
+  function each(key, scope, list, alias, render, identity) {
     if (!Array.isArray(list)) return null
+    const seen = identity && new Set()
     return fragment(key, list.map((item, index) => {
       // Inherit outer scopes without copying a large view model per row.
       const nested = Object.create(scope)
       nested[alias] = item
       nested.$index = index
+      // Unkeyed lists keep positional identity. Prefix explicit keys so a
+      // missing or repeated ID cannot collide with a positional fallback.
+      const id = identity?.(nested)
+      if (typeof id === 'string' || Number.isFinite(id)) {
+        const rowKey = typeof id + ':' + id
+        if (!seen.has(rowKey)) {
+          seen.add(rowKey)
+          return fragment(rowKey, render(nested))
+        }
+      }
       return fragment(index, render(nested))
     }))
   }
