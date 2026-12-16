@@ -71,4 +71,6 @@ export const cases: WidgetCase[] = [
   ['review.collisions', 'table', 'indicates low risk when areas are disjoint', d => assert.deepEqual(d.rows, [['Areas do not overlap', '', '', 'low']])],
   ['review.not-checked', 'callout', 'discloses that the tests were never executed', d => assert.match(d.items[0].t, /Tests were not run/)],
   ['review.changed-timeline', 'timeline', 'distinguishes a new refund method from edits to charge', d => assert.deepEqual(d.items.slice(1, 3).map((x: { when: string, title: string }) => [x.when, x.title]), [['modified', 'PaymentService.charge'], ['added', 'PaymentService.refundAll']])],
+
+  ['prs.pr-files', 'treemap', 'sizes both payment files independently', d => assert.deepEqual(d.items.slice(0, 2), [{ label: 'payments.ts', value: 55 }, { label: 'payments.ts', value: 34 }])],
 ]
