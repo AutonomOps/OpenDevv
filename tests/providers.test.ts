@@ -26,6 +26,7 @@ const contracts: Contract[] = [
   { id: 'deepseek', auth: 'bearer', base: 'https://api.deepseek.com/v1', model: 'deepseek-flash', source: 'default' },
   { id: 'moonshot', auth: 'bearer', base: 'https://api.moonshot.ai/v1', model: 'kimi-k3.1-pro', source: 'default' },
   { id: 'zai', auth: 'bearer', base: 'https://api.z.ai/api/paas/v4', model: 'glm-5.3', source: 'default' },
+  { id: 'minimax', auth: 'bearer', base: 'https://api.minimax.io/v1', model: 'MiniMax-M3.1-Flash', source: 'default' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
