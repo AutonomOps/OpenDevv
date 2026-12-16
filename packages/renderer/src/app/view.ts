@@ -1,0 +1,478 @@
+/**
+ * opendevv/app/view.ts
+ *
+ * buildOpenDevvView(store): every value the OpenDevv template binds to, on top of the OpenDevv-v0 view.
+ */
+import { buildView } from '../classic/buildView';
+import { DOCK, PAGES, PROP, ROBOT, STATE, truncate, usd } from './constants';
+import { fmtMs, graphModel, nodeView, toolKind } from './graph';
+import { hoverCard, inspector } from './inspector';
+import { MEMORY_KINDS } from '../../../harness/src/context/memory';
+import { MODEL_LABEL, priceOf, vsOpus } from '../../../providers/src/pricing';
+import { PROVIDERS, providerById } from '../../../providers/src/providers';
+import { fetchOriginalSkill, matchSkills } from '../../../harness/src/context/skills';
+import { skillDocView } from './skillDoc';
+import { extrasView } from './extras';
+import * as H from '../../../harness/src/context';
+
+import { testsSection } from './views/tests';
+import { assetsSection } from './views/assets';
+import { skillsSection } from './views/skills';
+import { memorySection } from './views/memory';
+import { connectSection } from './views/connect';
+import { harnessStripSection } from './views/harnessStrip';
+import { graphOverlaySection } from './views/graphOverlay';
+import { askCodeSection } from './views/askcode';
+import type { ViewCtx } from './views/ctx';
+
+export function buildOpenDevvView(st?: any) {
+  const v = buildView(st);
+  const s = st.session;
+  const e = st.eui;
+  const R = st.React;
+  const page = e.page;
+  const dark = st.resolvedTheme() === 'dark';
+  // Rail buttons. Settings is pinned to the bottom of the rail, under the light/dark switch.
+  const railItem = (p: { id: string; label: string; icon: string }) => ({
+    key: p.id,
+    label: p.label,
+    icon: p.icon,
+    onClick: () => st.goE(p.id),
+    bg: page === p.id ? 'var(--e-rail-on)' : 'transparent',
+    fg: page === p.id ? 'var(--e-accent)' : 'var(--e-text-3)',
+    shadow: page === p.id ? 'var(--e-rail-on-shadow)' : 'none',
+  });
+  const settingsPage = PAGES.find((p) => p.id === 'settings');
+  const out: Record<string, any> = Object.assign(v, {
+    isDark: dark,
+    onTheme: (ev?: any) => st.toggleTheme(ev),
+    // sun in dark mode (switches to light), moon in light mode
+    themeIcon: dark ? 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' : 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+    themeLabel: dark ? 'Switch to light theme' : 'Switch to dark theme',
+    rail: PAGES.filter((p) => p.id !== 'settings').map(railItem),
+    railSettings: settingsPage ? railItem(settingsPage) : { key: 'settings', label: 'Settings', icon: '', onClick: () => st.goE('settings'), bg: 'transparent', fg: 'var(--e-text-3)', shadow: 'none' },
+    pgHome: page === 'home',
+    pgCodeE: page === 'code',
+    pgAssets: page === 'assets',
+    pgSkills: page === 'skills',
+    pgMemory: page === 'memory',
+    pgSettingsE: page === 'settings',
+    pgMcpE: page === 'mcp',
+    pageTitle: (PAGES.find((p) => p.id === page) || PAGES[1]).label,
+    projectsOpen: e.projectsOpen,
+    toggleProjects: () => {
+      e.projectsOpen = !e.projectsOpen;
+      st.changed();
+    },
+    projChevron: e.projectsOpen ? 'rotate(90deg)' : 'none',
+    // below 1100px the projects panel floats over the content (with a scrim) instead of squeezing the graph
+    pjOverlay: e.projectsOpen && window.innerWidth < 1100,
+    pjPos: window.innerWidth < 1100 ? 'fixed' : 'relative',
+    pjLeft: window.innerWidth < 1100 ? '76px' : 'auto',
+    pjZ: window.innerWidth < 1100 ? '70' : 'auto',
+    pjShadow: window.innerWidth < 1100 ? 'var(--shadow-pop)' : 'none',
+    homeMascot: window.innerHeight < 700 ? '84px' : '150px',
+    // OpenDevv's mascot (home, empty graph, Extras hub): the Orchestrator unless the 3D Studio picked another asset
+    // (the kit scripts may still be loading on the first render, so the id is checked by its shape, not against X3G.defs)
+    appMascotObj: (() => { try { const id = localStorage.getItem('opendevv.mascot.app') || ''; return /^(bot|u|gx)-[a-z0-9-]+$/.test(id) ? id : 'bot-orchestrator'; } catch { return 'bot-orchestrator'; } })(),
+    homeTall: window.innerHeight >= 700, // short windows: smaller mascot, no intro paragraph, so the hero fits above the pinned composer
+    previewOpacity: 1,
+    previewEvents: 'auto',
+  });
+  connectSection({ st, s, e, v, out, page, dark, R });
+  const rs = st.runSettings();
+  /* kpis */
+  const turns = (s && s.turns) || [];
+  const last = turns[turns.length - 1];
+  const allNodes = turns
+    .flatMap((t: any) => (t === last && st.running && s.run ? s.run.graph.nodes : t.graph || []))
+    .filter((n: any) => n.id !== 'input' && n.id !== 'done');
+  const toolsN = s ? s.blocks.filter((b: any) => b.type === 'tool').length : 0;
+  const mcpN = s ? s.blocks.filter((b: any) => b.type === 'tool' && toolKind(b.name) === 'mcp').length : 0;
+  const u = s ? s.usage : { in: 0, out: 0, cost: 0 };
+  const model = (last && last.model) || rs.model;
+  const vs = H.vsOpus(model, u.in, u.out);
+  out.showKpis = (typeof window !== 'undefined' ? window.innerHeight : 900) >= 760;
+  out.kpis = [
+    {
+      key: 'a',
+      label: 'Agents',
+      value: String(allNodes.length),
+      unit: '',
+      delta: allNodes.filter((n: any) => n.state === 'running').length
+        ? allNodes.filter((n: any) => n.state === 'running').length + ' active'
+        : 'idle',
+      dFg: 'var(--e-blue-ink)',
+      dBg: 'var(--e-blue-soft)',
+      sub: `${turns.length} turn${turns.length === 1 ? '' : 's'} in this session`,
+      obj: 'bot-orchestrator',
+    },
+    {
+      key: 't',
+      label: 'Tool calls',
+      value: String(toolsN),
+      unit: '',
+      delta: mcpN ? mcpN + ' MCP' : 'no MCP',
+      dFg: 'var(--e-violet-ink)',
+      dBg: 'var(--e-violet-soft)',
+      sub: 'reads, edits, checks and commands',
+      obj: 'u-tool-call',
+    },
+    {
+      key: 'f',
+      label: 'Files changed',
+      value: String((v.changes || []).length),
+      unit: '',
+      delta: v.hasChanges ? 'unshipped' : 'clean',
+      dFg: v.hasChanges ? 'var(--e-amber-ink)' : 'var(--e-green-ink)',
+      dBg: v.hasChanges ? 'var(--e-amber-soft)' : 'var(--e-green-soft)',
+      sub: st.ws ? st.ws.name : '',
+      obj: 'u-braces',
+    },
+    {
+      key: 's',
+      label: 'Spend',
+      value: usd(u.cost || 0),
+      unit: '',
+      delta: vs && vs.opus > 0 ? `−${vs.pct}% vs Opus 5.5` : 'vs Opus 5.5',
+      dFg: 'var(--e-green-ink)',
+      dBg: 'var(--e-green-soft)',
+      sub:
+        vs && vs.opus > 0
+          ? `${u.estimated || (last && last.usage && last.usage.estimated) ? '≈ ' : ''}same tokens on Opus 5.5: ${usd(vs.opus)}`
+          : 'list price × tokens',
+      obj: 'u-token-coins',
+    },
+  ];
+  /* graph */
+  const gm: Record<string, any> = s
+    ? graphModel(st, s)
+    : { nodes: [], edges: [], chips: [], labels: [], links: [], bounds: { minX: -200, maxX: 200, minY: 0, maxY: 100 } };
+  /* graph: one fixed fit-to-width layout scaled to the canvas; the canvas scrolls vertically only */
+  const el = st.liveGraphEl();
+  const box = el ? { width: el.clientWidth, height: el.clientHeight } : { width: 720, height: 560 };
+  // narrow canvas: side chips would force the column below a readable scale, so drop them (hover and the inspector list every call)
+  const narrowG = box.width < 520;
+  if (narrowG) {
+    gm.chips = [];
+    gm.edges = gm.edges.filter((x: any) => !x.chip);
+  }
+  const xs = gm.nodes
+    .flatMap((n: any) => [n.x, n.x + n.w])
+    .concat(gm.chips.map((c: any) => c.x + Math.min(210, 30 + String(c.text).length * 6.4)));
+  if (gm.links.length && gm.nodes.length) xs.push(Math.min(...gm.nodes.map((n: any) => n.x)) - 74);
+  const minX = xs.length ? Math.min(...xs) : -160,
+    maxX = xs.length ? Math.max(...xs) : 160;
+  const minY = -14,
+    maxY = gm.bounds.maxY;
+  const PADX = 22,
+    PADT = 26,
+    PADB = 92;
+  const z = Math.max(0.72, Math.min(1.3, (box.width - PADX * 2) / Math.max(1, maxX - minX)));
+  const x0 = Math.max(PADX, (box.width - (maxX - minX) * z) / 2) - minX * z,
+    y0 = PADT - minY * z;
+  e.zoom = z;
+  out.gRef = st.gRefCb;
+  out.gTransform = `translate(${x0.toFixed(1)}px, ${y0.toFixed(1)}px) scale(${z.toFixed(4)})`;
+  out.gStageH = Math.max(box.height, (maxY - minY) * z + PADT + PADB) + 'px';
+  // follow live: bring the running (else newest) node to ~38 % of the canvas height, once per change of the active node
+  const fNode = gm.active || gm.nodes[gm.nodes.length - 1];
+  const fKey = fNode ? fNode.key + '#' + gm.nodes.length : '';
+  if (e.follow && fNode && el && fKey !== st.lastFollowKey) {
+    st.lastFollowKey = fKey;
+    const top = Math.max(0, fNode.y * z + y0 - box.height * 0.38);
+    const smooth = !!st.followedOnce;
+    st.followedOnce = true;
+    requestAnimationFrame(() => {
+      const g = st.liveGraphEl();
+      if (g) g.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' });
+    });
+  }
+  out.onGScroll = () => st.onGScroll();
+  out.onFollow = () => st.followLive();
+  out.followBg = e.follow ? 'var(--e-accent)' : 'var(--e-card)';
+  out.followFg = e.follow ? 'var(--e-on-accent)' : 'var(--e-text-2)';
+  out.followLabel = e.follow ? 'Following live' : 'Follow live';
+  const hv = e.hover && !e.sel && gm.nodes.find((n: any) => n.key === e.hover);
+  out.hov = hv && s ? hoverCard(st, s, gm, hv, { z, x0, y0, box }) : { has: false };
+  out.gNodes = gm.nodes.map((n: any) => nodeView(st, n));
+  out.gEdges = gm.edges.map((x: any) => ({
+    key: x.key,
+    d: x.d,
+    stroke: x.stroke,
+    dash: x.dash,
+    width: x.chip ? 1.2 : 1.6,
+    animCss: x.anim ? 'opendevv-dash 0.9s linear infinite' : 'none',
+  }));
+  out.gArrows = gm.edges
+    .filter((x: any) => !x.chip)
+    .map((x: any) => ({
+      key: 'a' + x.key,
+      d: `M${x.ax - 4.5} ${x.ay - 7} L${x.ax} ${x.ay - 1} L${x.ax + 4.5} ${x.ay - 7}`,
+      stroke: x.stroke,
+    }));
+  out.gLinks = gm.links;
+  out.hasLinks = gm.links.length > 0;
+  out.gChips = gm.chips.map((c: any) => ({
+    key: c.key,
+    left: c.x + 'px',
+    top: c.y + 'px',
+    text: c.text,
+    icon: c.icon,
+    onClick: () => st.selectNode(c.parent.key),
+    onEnter: () => st.hoverNode(c.parent.key),
+    onLeave: () => st.hoverNode(null),
+    bg: ({
+      violet: 'var(--e-violet-soft)',
+      green: 'var(--e-green-soft)',
+      blue: 'var(--e-blue-soft)',
+      red: 'var(--e-red-soft)',
+      grey: 'var(--e-card)',
+    } as any)[c.tone],
+    fg: ({
+      violet: 'var(--e-violet-ink)',
+      green: 'var(--e-green-ink)',
+      blue: 'var(--e-blue-ink)',
+      red: 'var(--e-red-ink)',
+      grey: 'var(--e-text-2)',
+    } as any)[c.tone],
+    running: !!c.running,
+  }));
+  out.gLabels = gm.labels.map((l: any) => ({ key: l.key, left: l.x + 'px', top: l.y + 'px', text: l.text }));
+  out.gEmpty = gm.nodes.length === 0;
+  out.gHas = gm.nodes.length > 0;
+  out.gSummary = gm.nodes.length
+    ? `${gm.nodes.filter((n: any) => n.kind === 'node').length} steps · ${gm.chips.length ? gm.chips.length + ' tool groups' : 'hover a step for details'}`
+    : '';
+  out.gFilters = [
+    ['all', 'All'],
+    ['agents', 'Agents'],
+    ['context', 'Harness'],
+  ].map(([id, label]: any) => ({
+    key: id,
+    label,
+    bg: e.gFilter === id ? 'var(--e-card)' : 'transparent',
+    fg: e.gFilter === id ? 'var(--e-text)' : 'var(--e-text-3)',
+    shadow: e.gFilter === id ? 'var(--e-node-shadow)' : 'none',
+    onClick: () => {
+      e.gFilter = id;
+      st.changed();
+    },
+  }));
+  out.gRunning = st.running;
+  out.gGlow = R.createElement('div', {
+    key: 'glow',
+    'aria-hidden': 'true',
+    style: {
+      position: 'absolute',
+      left: '50%',
+      top: '50%',
+      width: '160%',
+      aspectRatio: '1',
+      transform: 'translate(-50%,-50%)',
+      background:
+        'conic-gradient(from 0deg, transparent 0 62%, var(--e-hot) 72%, #FF9A62 80%, var(--e-hot) 88%, transparent 96%)',
+      animation: st.running ? 'opendevv-spin 3.2s linear infinite' : 'none',
+      opacity: st.running ? 1 : 0,
+      transition: 'opacity .4s',
+    },
+  });
+  out.insp = s ? inspector(st, s, gm) : { has: false };
+  /* the pre-step card inside the activity stream */
+  if (s)
+    s.blocks.forEach((raw: any, i: any) => {
+      if (raw.type !== 'pre') return;
+      const t = (s.turns || []).find((x: any) => x.id === raw.turnId);
+      const vb = v.blocks[i];
+      if (!t || !vb) return;
+      const ex = st.ui.expanded[raw.id] !== false;
+      Object.assign(vb, {
+        isPre: true,
+        preOpen: ex,
+        onTogglePre: () => {
+          st.ui.expanded[raw.id] = !ex;
+          st.changed();
+        },
+        preChevron: ex ? 'rotate(180deg)' : 'none',
+        preSteps: ['memory', 'enhance', 'graph', 'skills']
+          .filter((id) => t.steps[id])
+          .map((id) => {
+            const x = t.steps[id];
+            const S = (STATE as any)[x.state] || STATE.idle;
+            return {
+              key: id,
+              label: ({ memory: 'Memory', enhance: 'Enhance', graph: 'Graph', skills: 'Skills' } as any)[id],
+              sub: x.sub || '',
+              fg: S.fg,
+              bg: S.bg,
+              state: S.label,
+              running: x.state === 'running',
+              obj: (PROP as any)[id],
+              mstate: x.state === 'running' ? 'running' : 'idle',
+            };
+          }),
+        hasBrief: !!t.brief,
+        briefTitle: t.brief ? t.brief.title : '',
+        briefText: t.brief ? t.brief.enhanced : '',
+        briefAcc: t.brief ? (t.brief.acceptance || []).map((a: any, k: any) => ({ key: k, text: a })) : [],
+        briefFallback: !!(t.brief && t.brief.fallback),
+        fallbackNote: t.fallback
+          ? `This run used ${(H.MODEL_LABEL as any)[t.model] || t.model}.`
+          : '',
+        hasFallback: !!t.fallback,
+        preSkills: t.skills.map((k: any) => ({ key: k.id, name: k.name, owner: k.owner, category: k.category, url: k.url })),
+        hasPreSkills: t.skills.length > 0,
+        preMems: t.memories.map((m: any) => ({ key: m.id, text: truncate(m.text, 80) })),
+        hasPreMems: t.memories.length > 0,
+        learned: (t.learned || []).map((x: any, k: any) => ({ key: k, text: truncate(x, 90) })),
+        hasLearned: !!(t.learned && t.learned.length),
+      });
+    });
+  // KPI cards open where each number comes from
+  const kpiGo = {
+    a: () => {
+      const n = gm.active || gm.nodes.find((x: any) => x.kind === 'node');
+      if (n) st.selectNode(n.key);
+    },
+    t: () => st.openDock('terminal'),
+    f: () => st.openDock('changes'),
+    s: () => st.openDock('harness'),
+  };
+  out.kpis = out.kpis.map((k: any) => ({ ...k, onClick: (kpiGo as any)[k.key] }));
+  const ctx: ViewCtx = { st, s, e, v, out, page, dark, R, turns };
+  testsSection(ctx);
+  /* fisheye dock */
+  const counts = {
+    preview: (st.preview.logs || []).filter((l: any) => /error/i.test(String(l.level || l.type || l.kind || ''))).length,
+    files: 0,
+    changes: (v.changes || []).length,
+    tests: ctx.failN || 0,
+    harness: s && s.run && s.run.scores ? s.run.scores.length : 0,
+    terminal: toolsN,
+  };
+  out.dockItems = DOCK.map((d, i) => {
+    const cy = 30 + i * 58;
+    const dist = e.dockY == null ? 999 : Math.abs(e.dockY - cy);
+    const sc2 = 1 + 0.42 * Math.exp(-((dist / 52) ** 2));
+    return {
+      key: d.id,
+      label: d.label,
+      icon: d.icon,
+      onClick: () => st.openDock(d.id),
+      scale: `scale(${sc2.toFixed(3)})`,
+      shift: `${-(sc2 - 1) * 26}px`,
+      active: e.dock === d.id,
+      bg: e.dock === d.id ? 'var(--e-accent)' : 'var(--e-card)',
+      fg: e.dock === d.id ? '#fff' : 'var(--e-text-2)',
+      showLabel: dist < 30,
+      badge: (counts as any)[d.id] ? String((counts as any)[d.id]) : '',
+      hasBadge: !!(counts as any)[d.id] && d.id !== 'terminal',
+    };
+  });
+  out.onDockMove = (ev?: any) => {
+    const r = ev.currentTarget.getBoundingClientRect();
+    e.dockY = ev.clientY - r.top;
+    st.changed();
+  };
+  out.onDockLeave = () => {
+    e.dockY = null;
+    st.changed();
+  };
+  out.dockOpen = !!e.dock && page === 'code';
+  out.dockTitle = e.dock ? DOCK.find((d) => d.id === e.dock)!.label : '';
+  out.onDockClose = () => {
+    e.dock = null;
+    st.changed();
+  };
+  out.tPreviewE = e.dock === 'preview';
+  /* single preview surface: panel when the Preview tool is open, floating card otherwise */
+  const hasPreview =
+    !!(st.preview && (st.preview.html || st.preview.entry)) ||
+    (st.ws && st.ws.kind === 'cloud' && st.ws.has && st.ws.has('index.html'));
+  const W = typeof window !== 'undefined' ? window.innerWidth : 1440,
+    Hh = typeof window !== 'undefined' ? window.innerHeight : 900;
+  let pv;
+  if (out.tPreviewE)
+    pv = {
+      x: W - 64 - 8 - Math.min(560, W * 0.4),
+      y: 8 + 58,
+      w: Math.min(560, W * 0.4),
+      h: Hh - 16 - 58 - 8,
+      mode: 'panel',
+    };
+  // Smart preview. The floating card opens by itself only while the agent checks its work in the preview
+  // (check_preview / run_in_preview running, then PREVIEW_LINGER_MS so the result can be seen), or when the user opened
+  // it from the Preview pill. The rest of the time the preview waits behind the pill instead of popping up mid-run.
+  // Minimising or closing it during a run keeps it folded for the rest of that run; the next run's checks show it again.
+  const runId = (s && s.run && s.run.id) || '';
+  const checking = !!(st.preview && ((st.preview.checks || 0) > 0 || Date.now() < (st.preview.showUntil || 0)));
+  const snoozed = !!runId && e.floatSnooze === runId;
+  const floatOn = page === 'code' && hasPreview && !out.tPreviewE && (!!e.floatWant || (checking && !snoozed));
+  if (out.tPreviewE) {
+    /* handled above */
+  } else if (floatOn) {
+    // a dragged card keeps its spot but stays inside the window after a resize
+    const f = e.float
+      ? {
+          ...e.float,
+          x: Math.max(8, Math.min(e.float.x, W - e.float.w - 8)),
+          y: Math.max(8, Math.min(e.float.y, Hh - e.float.h - 8)),
+        }
+      : st.floatRect();
+    pv = f ? { ...f, mode: 'float' } : { x: W - 2, y: Hh - 2, w: 1, h: 1, mode: 'hidden' };
+  } else pv = { x: W - 2, y: Hh - 2, w: 1, h: 1, mode: 'hidden' };
+  out.pvLeft = pv.x + 'px';
+  out.pvTop = pv.y + 'px';
+  out.pvW = pv.w + 'px';
+  out.pvH = pv.h + 'px';
+  out.pvVis = pv.mode === 'hidden' ? 'hidden' : 'visible';
+  out.pvDevicesShow = pv.mode !== 'float' || pv.w >= 260; // narrow card: refresh/open/expand only; device sizes live in the Preview panel
+  // narrow viewports: give the graph more of the row, trim the dock gutter, and drop the header chips so the title stays readable
+  out.codeCols = W < 1100 ? 'minmax(0,1fr) minmax(330px,.8fr)' : 'minmax(0,1.12fr) minmax(400px,.88fr)';
+  out.codePadR = W < 1100 ? '76px' : '92px';
+  out.hdrChips = W >= 1200;
+  out.pvFloat = pv.mode === 'float';
+  out.pvRadius = pv.mode === 'float' ? '16px' : '0 0 14px 14px';
+  out.pvShadow = pv.mode === 'float' ? 'var(--e-float-shadow)' : 'none';
+  out.pvBorder = pv.mode === 'float' ? '1px solid var(--e-line)' : '0';
+  out.pvHeadH = pv.mode === 'float' ? '38px' : '0px';
+  out.pvHeadLine = pv.mode === 'float' ? '1px solid var(--e-line)' : '0';
+  out.onFloatDown = (ev?: any) => st.onFloatDown(ev);
+  out.onFloatMove = (ev?: any) => st.onFloatMove(ev);
+  out.onFloatUp = () => st.onFloatUp();
+  out.onFloatExpand = () => st.openDock('preview');
+  const fold = () => {
+    e.floatWant = false;
+    if (runId && st.running) e.floatSnooze = runId; // not again during this run
+    st.changed();
+  };
+  out.onFloatMin = fold;
+  out.onFloatClose = fold;
+  // the pill: always there while the card is folded, so the preview is one click away
+  out.floatMinShow = page === 'code' && hasPreview && !floatOn && !out.tPreviewE;
+  out.onFloatRestore = () => {
+    e.floatWant = true;
+    st.changed();
+  };
+  out.pvStatus = st.running
+    ? st.preview.driving
+      ? 'Agent is using the app'
+      : 'Live · updates as files change'
+    : 'Live preview';
+  out.pvDot = st.running ? 'var(--e-amber)' : counts.preview ? 'var(--e-red)' : 'var(--e-green)';
+  /* home */
+  out.homeTitle = st.ws ? st.ws.name : 'your project';
+  out.homeKind = v.ws ? v.ws.kind : '';
+  out.homeRecent = (v.sessions || []).slice(0, 4);
+  out.hasHomeRecent = out.homeRecent.length > 0 && !!(s && s.blocks.length);
+  out.onHomeSandbox = () => st.newCloud('blank');
+  assetsSection(ctx);
+  skillsSection(ctx);
+  memorySection(ctx);
+  harnessStripSection({ ...ctx, rs });
+  graphOverlaySection(ctx);
+  out.isNative = !!st.native;
+  askCodeSection(st, out);
+  extrasView(st, out);
+  return out;
+}
