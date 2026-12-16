@@ -92,4 +92,5 @@ export const cases: WidgetCase[] = [
   ['sec.deps', 'table', 'marks the test runner as a development dependency', d => assert.deepEqual(d.rows.find((r: string[]) => r[0] === 'vitest'), ['vitest', '^3.2.0', '4 files · dev'])],
   ['sec.risky-apis', 'callout', 'uses an empty callout when there are no direct matches', d => assert.deepEqual(d.items.map((x: { k: string }) => x.k), ['None'])],
   ['sec.sec-score', 'scorecard', 'scores data flows separately from secret detection', d => assert.deepEqual(d.items.slice(0, 2), [{ label: 'Data flows', score: 8 }, { label: 'Secrets', score: 10 }])],
+  ['sec.sec-callout', 'callout', 'discloses the limits of static analysis', d => assert.match(d.items.find((x: { k: string }) => x.k === 'Limits').t, /dynamic flows/)],
 ]
