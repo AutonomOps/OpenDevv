@@ -31,12 +31,33 @@ test('project grants are scoped to one host and revoked on close', async t => {
   await assert.rejects(call('scan', token), /abort/i)
 })
 
+test('same-named projects have distinct ids, and reopening preserves identity without extending the grant', async t => {
+  const { token, project, call } = await setup(t)
+  const other = await setup(t)
+  const id = await call('projectId', token)
+  assert.match(id, /^native:[a-f0-9]{64}$/)
+  assert.notEqual(id, await other.call('projectId', other.token))
+  await assert.rejects(call('scan', id), /grant access/)
+  await assert.rejects(other.call('projectId', token), /grant access/)
+
+  const reopened = createHost({ pickFolder: async () => project })
+  t.after(() => reopened.close())
+  const grant = await reopened.invoke('pickFolder', [])
+  assert.notEqual(grant, token)
+  await writeFile(path.join(project, 'changed.txt'), 'new contents')
+  assert.equal(await reopened.invoke('projectId', [grant]), id)
+  await assert.rejects(reopened.invoke('scan', [token]), /grant access/)
+})
+
 test('replacing the chosen folder invalidates a grant even at the same path', async t => {
   const { token, call, project } = await setup(t)
+  const id = await call('projectId', token)
   await rename(project, project + '-old')
   await mkdir(project)
   await assert.rejects(call('scan', token), /replaced/)
   await assert.rejects(call('writeFile', token, 'file', 'x'), /grant access/)
+  await assert.rejects(call('projectId', token), /grant access/)
+  assert.notEqual(await call('projectId', await call('pickFolder')), id)
 })
 
 test('read, write and delete reject protected paths, streams and traversal', async t => {
@@ -148,7 +169,37 @@ test('subscription discovery reports executables without accepting arbitrary com
   assert.deepEqual(Object.keys(detected).sort(), ['claude-code', 'codex'])
   assert.ok(Object.values(detected).every(value => typeof value === 'boolean'))
   await assert.rejects(call('run', 'sh', { prompt: 'hello' }), /Unknown/)
+  // A sole remaining grant cannot authorize a sandbox or an unrelated tab.
+  await assert.rejects(call('run', 'codex', { prompt: 'hello' }), /grant access/)
   await assert.rejects(call('run', 'codex', { prompt: 'hello', root: '/invalid' }), /grant access/)
+})
+
+test('stopping during approval blocks execution even if the operator approves late', async t => {
+  const started = Promise.withResolvers()
+  const decision = Promise.withResolvers()
+  const { call, token, project } = await setup(t, {
+    confirm: async () => { started.resolve(); return decision.promise },
+  })
+  const pending = call('exec', token, 'echo late > late.txt', 'ask')
+  await started.promise
+  assert.equal(await call('cancel', 'ask'), true)
+  decision.resolve(true)
+  await assert.rejects(pending, /abort/i)
+  await assert.rejects(stat(path.join(project, 'late.txt')), { code: 'ENOENT' })
+  assert.equal(await call('cancel', 'ask'), false)
+})
+
+test('closing one host cancels its process without touching another host with the same request id', { skip: process.platform === 'win32' }, async t => {
+  const started = Promise.withResolvers()
+  const left = await setup(t, { confirm: async () => { started.resolve(); return true } })
+  const right = await setup(t, { confirm: async () => true })
+  const pending = left.call('exec', left.token, 'sleep 60', 'run')
+  await started.promise
+  const result = await right.call('exec', right.token, 'echo independent', 'run')
+  assert.match(result.stdout, /independent/)
+  left.host.close()
+  await assert.rejects(pending, /abort/i)
+  assert.equal(await right.call('cancel', 'run'), false)
 })
 
 test('cancel interrupts a child process and clears its request identifier', { skip: process.platform === 'win32' }, async t => {

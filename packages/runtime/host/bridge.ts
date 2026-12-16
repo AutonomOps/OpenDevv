@@ -13,6 +13,7 @@ export type NetworkReply = { status: number; headers: Record<string, string>; bo
 
 export interface Operations {
   pickFolder(): string | null
+  projectId(root: string): string
   scan(root: string): { path: string; size: number }[]
   readFile(root: string, path: string): string
   writeFile(root: string, path: string, text: string): true
@@ -25,7 +26,7 @@ export interface Operations {
   setSecret(key: string, value: string): true
   getSecret(key: string): string
   detect(): Record<Runtime, boolean>
-  run(kind: Runtime, options: { prompt: string; root?: string; requestId?: string }): RuntimeResult
+  run(kind: Runtime, options: { prompt: string; root: string; requestId?: string }): RuntimeResult
 }
 
 export type Invoke = <K extends keyof Operations>(
@@ -41,6 +42,7 @@ export function createBridge(invoke: Invoke, platform: string, isElectron: boole
   return Object.freeze({
     isElectron, platform,
     pickFolder: bind('pickFolder'),
+    projectId: bind('projectId'),
     scan: bind('scan'),
     readFile: bind('readFile'),
     writeFile: bind('writeFile'),

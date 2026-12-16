@@ -37,6 +37,7 @@ export function createHost({ pickFolder, confirm, vault, transport, home = path.
   const methods = {
     ...createStore(home, vault, signal),
     pickFolder: files.pickFolder,
+    projectId: files.projectId,
     scan: files.scan,
     readFile: files.readFile,
     writeFile: files.writeFile,

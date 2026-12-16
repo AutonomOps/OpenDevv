@@ -9,6 +9,15 @@ import { kv } from './kv';
 import { assertWritable, decodeText, encodeText, fsAccessSource, nativeSource, type TextFormat } from './localfs';
 import { normPath, skipPath } from './paths';
 import { TEMPLATES } from './templates';
+import type { NativeBridge } from '../../protocol/src/domain';
+
+/** The project id can be saved. Only the live workspace holds a grant, bound
+ * to the host that issued it and never exposed by describe() or Recent. */
+export type NativeProject = Readonly<{ bridge: NativeBridge; root: string }>;
+const nativeProjects = new WeakMap<Workspace, NativeProject>();
+export function nativeProject(ws?: Workspace | null): NativeProject | undefined {
+  return ws ? nativeProjects.get(ws) : undefined;
+}
 
 export async function createCloud(name = 'Untitled sandbox', template = 'web') {
   const files = ((TEMPLATES as any)[template] || TEMPLATES.web).files;
@@ -29,6 +38,7 @@ export async function loadCloud(id?: any) {
     meta: rec.meta || {},
   });
   for (const [p, t] of Object.entries(rec.files || {})) ws.cur.set(p, t);
+  if (typeof rec.revision === 'string') ws.revision = rec.revision;
   return ws;
 }
 
@@ -105,20 +115,19 @@ export function folderAccessBlock(): '' | 'native' | 'insecure' | 'unsupported' 
   return '';
 }
 
-/** A stable workspace id per folder: same folder → same id, a different folder with the same name gets a suffix. */
-export async function localIdFor(handle: any, name: string, known: { id: string; kind: string }[]): Promise<string> {
-  const base = 'local:' + name;
-  for (let k = 1; k < 20; k++) {
-    const id = k === 1 ? base : `${base}~${k}`;
-    if (!known.some((w) => w.id === id)) return id;
+/** Compare actual entries, including older name-based ids. A gap in Recent
+ * must not hide another match or let a new folder inherit an evicted id. */
+export async function localIdFor(handle: FileSystemDirectoryHandle, known: { id: string; kind: string; meta?: { access?: string } }[]): Promise<string> {
+  for (const { id, kind, meta } of known) {
+    if (kind !== 'local' || !id.startsWith('local:') || (meta?.access && meta.access !== 'fs-access')) continue;
     const saved = await kv.get('handle:' + id);
     try {
-      if (saved && handle?.isSameEntry && await handle.isSameEntry(saved)) return id;
+      if (saved && await handle.isSameEntry(saved)) return id;
     } catch {
       continue;
     }
   }
-  return `${base}~${Date.now().toString(36)}`;
+  return 'local:' + crypto.randomUUID();
 }
 
 /**
@@ -195,24 +204,31 @@ export async function localFromFileList(fileList?: any) {
     // Save to folder writes each file back in its own format (localfs.ts encodeText).
     formatOf: (p: string) => formats.get(p) || null,
   };
-  const ws = new Workspace({ kind: 'local', name: root, source, meta: { access: 'import' } });
+  // A FileList has no directory handle to verify on a subsequent import.
+  const ws = new Workspace({ id: 'import:' + crypto.randomUUID(), kind: 'local', name: root, source, meta: { access: 'import' } });
   await ws.scan();
   return ws;
 }
 
 /** Electron: native fs through the preload bridge (read, write, delete, and shell commands). */
-async function openNativeFolder() {
+export async function openNativeFolder(expectedId?: string) {
   const n = window.opendevvNative;
-  const root = await n!.pickFolder();
+  if (!n?.projectId) throw new Error('Reconnect the local companion or reopen the desktop app to choose this folder.');
+  const root = await n.pickFolder();
   if (!root) throw new Error('No folder selected');
+  const id = await n.projectId(root);
+  if (!/^native:[0-9a-f]{64}$/.test(id)) throw new Error('Invalid project identity. Reopen the folder.');
+  if (expectedId && expectedId !== id) throw new Error('This is a different folder. Use Choose folder to open it as a separate project.');
   // Same guarantees as the browser source: conflict check, CRLF / BOM round-trip, no writes inside .git.
-  const source = nativeSource(n as any, root);
+  const source = nativeSource(n, root);
   const ws = new Workspace({
+    id,
     kind: 'local',
-    name: root.split(/[\\/]/).pop(),
+    name: root.split('/').pop(),
     source,
-    meta: { access: 'native', root },
+    meta: { access: 'native' },
   });
   await ws.scan();
+  nativeProjects.set(ws, Object.freeze({ bridge: n, root }));
   return ws;
 }

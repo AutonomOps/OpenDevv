@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, mkdir, open, opendir, realpath, rename, unlink } from 'node:fs/promises'
 import os from 'node:os'
@@ -105,16 +105,21 @@ export function workspaceFiles(pick, signal) {
   const grants = new Map()
   signal.addEventListener('abort', () => grants.clear(), { once: true })
 
-  async function rootFor(token) {
+  async function grantFor(token) {
     signal.throwIfAborted()
     const grant = grants.get(token)
     if (!grant) throw new Error('Open the project folder again to grant access.')
     const current = await checkedDirectory(grant.dir)
+    signal.throwIfAborted()
     if (grant.dev !== current.dev || grant.ino !== current.ino) {
       grants.delete(token)
       throw new Error('The selected folder has been replaced. Reopen the project.')
     }
-    return grant.dir
+    return grant
+  }
+
+  async function rootFor(token) {
+    return (await grantFor(token)).dir
   }
 
   async function locate(token, relative, create = false) {
@@ -150,7 +155,12 @@ export function workspaceFiles(pick, signal) {
 
   return {
     rootFor,
-    onlyRoot() { return grants.size === 1 ? grants.keys().next().value : undefined },
+    async projectId(token) {
+      // A project may be reopened under a fresh grant. Include the directory
+      // identity so replacing a folder at the same path starts a new project.
+      const { dir, dev, ino } = await grantFor(token)
+      return 'native:' + createHash('sha256').update(`${dir}\0${dev}\0${ino}`).digest('hex')
+    },
     async pickFolder() {
       const chosen = await pick(signal)
       if (!chosen) return null

@@ -299,6 +299,7 @@ export interface NativeBridge {
   isElectron: boolean;
   platform: string;
   pickFolder(): Promise<string | null>;
+  projectId(root: string): Promise<string>;
   scan(root: string): Promise<{ path: string; size: number }[]>;
   readFile(root: string, rel: string): Promise<string>;
   writeFile(root: string, rel: string, text: string): Promise<true>;
@@ -316,7 +317,7 @@ export interface NativeBridge {
   };
   runtime: {
     detect(): Promise<Record<'claude-code' | 'codex', boolean>>;
-    run(kind: 'claude-code' | 'codex', o: { prompt: string; root?: string; requestId?: string }): Promise<{ ok: boolean; text?: string; error?: string }>;
+    run(kind: 'claude-code' | 'codex', o: { prompt: string; root: string; requestId?: string }): Promise<{ ok: boolean; text?: string; error?: string }>;
   };
 }
 

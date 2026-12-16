@@ -97,18 +97,20 @@ export async function execute(files, approve, token, command, signal) {
   return runChild(shell, windows ? ['/d', '/s', '/c', command] : ['-c', command], cwd, '', signal, 120_000)
 }
 
-export async function runRuntime(files, approve, kind, { prompt, root }, signal) {
+export async function runRuntime(files, approve, kind, options, signal) {
   const runtime = runtimes.get(kind)
   if (!runtime) throw new Error('Unknown subscription runtime.')
+  const { prompt, root } = options ?? {}
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 100000 || prompt.includes('\0')) {
     throw new Error('Provide a prompt of up to 100,000 characters.')
   }
-  const token = root ?? files.onlyRoot()
-  const cwd = await files.rootFor(token)
+  // An earlier folder grant may still exist after switching to a sandbox.
+  // Never infer the target from the grants that happen to be open.
+  const cwd = await files.rootFor(root)
   const file = await executable(runtime.bin)
   if (!file) return { ok: false, error: 'Install ' + runtime.bin + ' and sign in from your terminal first.' }
   await approve('Hand this task to the local CLI once?', { cwd, executable: file, prompt }, signal)
-  await files.rootFor(token)
+  await files.rootFor(root)
   // Never pass model text as an option, shell fragment, or command-line argument.
   const result = await runChild(file, runtime.args, cwd, prompt, signal, 1_200_000)
   if (result.code !== 0) {
