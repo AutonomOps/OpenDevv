@@ -41,11 +41,11 @@ const preview = probe(gif, '-show_streams').streams[0]
 assert.deepEqual([preview.width, preview.height, +preview.nb_frames, +preview.duration, preview.r_frame_rate],
   [1440, 810, 120, 4.8, '25/1'])
 assert.ok(!(await readFile(gif)).includes('NETSCAPE2.0'), 'Preview must play once')
-const names = ['ask', 'diff', 'enhance', 'findings', 'graph', 'model', 'skills', 'verified', 'workflow']
+const names = ['ask', 'before', 'diff', 'enhance', 'findings', 'graph', 'model', 'skills', 'verified', 'workflow']
 const gallery = join(root, 'frames')
 assert.deepEqual((await readdir(gallery)).filter(f => f.endsWith('.png')).sort(), names.map(s => s + '.png'))
 for (const name of names) {
   const image = probe(join(gallery, name + '.png'), '-show_streams').streams[0]
   assert.deepEqual([image.width, image.height], [2880, 1800], name)
 }
-console.log('Verified 4K H.264, 2400 frames, stereo AAC, chapter access, single-play preview and nine stills.')
+console.log('Verified 4K H.264, 2400 frames, stereo AAC, chapter access, single-play preview and ten stills.')

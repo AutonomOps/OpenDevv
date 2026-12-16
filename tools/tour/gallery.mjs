@@ -7,7 +7,7 @@ import { rename, mkdir } from 'node:fs/promises'
 const source = join(import.meta.dirname, '../../.opendevv/tour/capture')
 const gallery = join(import.meta.dirname, '../../docs/tour/frames')
 await mkdir(gallery, { recursive: true })
-for (const name of ['diff', 'verified', 'ask', 'findings', 'enhance', 'skills', 'graph', 'workflow', 'model']) {
+for (const name of ['before', 'diff', 'verified', 'ask', 'findings', 'enhance', 'skills', 'graph', 'workflow', 'model']) {
   const input = join(source, name + '.png')
   const image = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', input])).streams[0]
   if (image.width !== 5760 || image.height !== 3600) throw Error('Capture again at scale 4 for ' + name)
