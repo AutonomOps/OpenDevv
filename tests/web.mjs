@@ -95,6 +95,18 @@ try {
     await composer.blur()
     await page.evaluate(() => document.querySelector('h2')?.scrollIntoView({ block: 'nearest' }))
     await page.screenshot({ path: 'test-results/web/home-' + width + 'x' + height + '.png', animations: 'disabled' })
+    const rail = page.locator('[data-screen-label="OpenDevv app"] > nav')
+    const launcher = page.getByRole('button', { name: 'Games', exact: true })
+    if (width <= 1080) {
+      const bar = await rail.boundingBox()
+      const games = await launcher.boundingBox()
+      assert.ok(bar && games)
+      assert.ok(width <= 800 ? bar.x + bar.width <= games.x : bar.y + bar.height <= games.y,
+        'The games launcher overlaps the navigation scrollport at ' + width + '×' + height)
+      for (const name of ['Memory', 'MCP', 'Settings', 'Home']) {
+        await rail.getByTitle(name, { exact: true }).click({ trial: true })
+      }
+    }
     if (width <= 390) {
       await nav('Ask Code')
       const graph = page.getByRole('region', { name: 'Repository graph' })
