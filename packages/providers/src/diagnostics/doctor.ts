@@ -57,21 +57,31 @@ export interface Target {
 const TIMEOUT = 9000;
 const desktop = () => typeof window !== 'undefined' && !!(window as any).opendevvNative;
 
+/** A native transport can ignore cancellation. Reject and abort on the same deadline. */
+async function probe<T>(ms: number, send: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const ctl = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('timeout'));
+      ctl.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([send(ctl.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** fetch through the desktop bridge when present, with a timeout. Resolves to the response or an error string. */
 async function call(url: string, init: Record<string, any>, ms = TIMEOUT): Promise<{ res?: any; err?: string; ms: number }> {
   const t0 = performance.now();
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), ms);
   try {
-    const res = await Promise.race([
-      xfetch(url, { ...fetchHints(url), ...init, redirect: 'error', signal: ctl.signal }),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms + 50)),
-    ]);
+    const res = await probe(ms, signal => xfetch(url, { ...fetchHints(url), ...init, redirect: 'error', signal }));
     return { res, ms: Math.round(performance.now() - t0) };
   } catch (e: any) {
-    return { err: ctl.signal.aborted || /timeout/.test(String(e && e.message)) ? 'timeout' : String((e && e.message) || e), ms: Math.round(performance.now() - t0) };
-  } finally {
-    clearTimeout(timer);
+    return { err: /timeout/.test(String(e && e.message)) ? 'timeout' : String((e && e.message) || e), ms: Math.round(performance.now() - t0) };
   }
 }
 
@@ -100,7 +110,7 @@ const modelsUrl = (t: Target) => (t.p.api === 'anthropic' ? 'https://api.anthrop
 /** Is anything listening at the base URL? A no-cors request succeeds (opaque) even when CORS is missing. */
 async function listening(url: string): Promise<boolean> {
   try {
-    await Promise.race([fetch(url, { ...fetchHints(url), mode: 'no-cors' } as RequestInit), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))]);
+    await probe(5000, signal => fetch(url, { ...fetchHints(url), mode: 'no-cors', signal }));
     return true;
   } catch {
     return false;
