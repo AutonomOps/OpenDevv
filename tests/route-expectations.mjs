@@ -150,4 +150,5 @@ export const expectations = {
   'BeatBoredom.dc.html': launcher,
   'BeatBoredomSettings.dc.html': reveal('Reset progress', 'Click again to reset'),
   'BeatBoredomSuggest.dc.html': suggestions,
+  'Charts.dc.html': reveal(/^Correlation/, 'Scatter plot with trend line'),
 }
