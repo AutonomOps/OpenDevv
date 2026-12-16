@@ -9,7 +9,7 @@ import { COMMANDS, EXAMPLES } from '../store/constants';
 import { STATUS, STRATEGY_INFO, agentMeta } from './agents';
 import { blockView } from './blocks';
 import { rowsFor } from './diffs';
-import { ago, clock, tok, usd } from './format';
+import { ago, clock, tok, usageCost } from './format';
 import { I } from './icons';
 import { contextView, graphView, lanesView } from './panels';
 import { langOf } from '../../../workspaces/src/paths';
@@ -235,8 +235,8 @@ export function buildView(st?: any): Record<string, any> {
     runNodes: graphView(r),
     elapsed,
     tokens: r ? tok(r.usage.in + r.usage.out) : '0',
-    cost: r ? usd(r.usage.cost || 0) : '$0',
-    costPrefix: r && r.usage.estimated ? '≈ ' : '',
+    cost: usageCost(r?.usage),
+    costPrefix: '',
     usageTitle: r
       ? `${tok(r.usage.in)} in · ${tok(r.usage.out)} out · ${r.usage.calls || 0} calls · ${r.usage.tools || 0} tools${r.usage.estimated ? ' (estimated)' : ''}`
       : '',

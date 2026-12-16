@@ -21,6 +21,12 @@ export const tok = (n?: any) =>
 
 export const usd = (n?: any) => (n < 0.01 ? '<$0.01' : '$' + n.toFixed(n < 1 ? 3 : 2));
 
+// The per-run badge and summary must agree even for partial provider totals.
+export function usageCost(usage?: { cost: number; in: number; out: number; unpriced?: boolean }) {
+  if (!usage || !(usage.in + usage.out > 0)) return '—';
+  return usage.unpriced || !Number.isFinite(usage.cost) || usage.cost <= 0 ? 'Unpriced' : '≈ ' + usd(usage.cost);
+}
+
 export const statsOf = (s?: any) => {
   const m = String(s || '').match(/\+(\d+)\s*[−-](\d+)/);
   return m ? { add: +m[1], del: +m[2] } : null;

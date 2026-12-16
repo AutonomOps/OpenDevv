@@ -67,3 +67,10 @@ test('compare only completed priced runs, using per-call totals across models', 
   assert.equal(finished.hsRefs[0].costLine, '+$2.50')
   assert.doesNotMatch(JSON.stringify(finished), /faster|cheaper|saved|measured live/i)
 })
+
+test('the run summary distinguishes missing and partial price information', () => {
+  const summary = (usage: object) => blockView({ ui: { expanded: {} }, ws: { kind: 'sandbox' } }, {}, { type: 'summary', usage, files: [] })
+  assert.equal(summary({ in: 0, out: 0, cost: 0 }).cost, '—')
+  assert.equal(summary({ in: 20, out: 10, cost: 0.02, unpriced: true }).cost, 'Unpriced')
+  assert.equal(summary({ in: 20, out: 10, cost: 0.02 }).cost, '≈ $0.020')
+})

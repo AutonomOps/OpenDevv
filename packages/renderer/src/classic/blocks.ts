@@ -8,7 +8,7 @@ import { summarizeInput } from '../store/constants';
 import { countLabel } from '../../../runtime/src/shared/count';
 import { STATE, STRATEGY_INFO, agentMeta } from './agents';
 import { rowsFor } from './diffs';
-import { clock, statsOf, tok, usd } from './format';
+import { clock, statsOf, tok, usageCost } from './format';
 import { I } from './icons';
 import { paras } from './markdown';
 
@@ -334,7 +334,7 @@ export function blockView(st?: any, s?: any, b?: any) {
         verdictBg: b.verdict === 'PASS' ? 'var(--ok)' : 'var(--crit)',
         time: clock(b.ms),
         tokens: tok((b.usage || {}).in + (b.usage || {}).out) + ' tokens',
-        cost: usd((b.usage || {}).cost || 0),
+        cost: usageCost(b.usage),
         calls: (() => {
           const c = (b.usage || {}).calls || 0;
           const t = (b.usage || {}).tools || 0;
