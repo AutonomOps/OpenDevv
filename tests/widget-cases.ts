@@ -57,4 +57,5 @@ export const cases: WidgetCase[] = [
   ['tests.tested-by-subsystem', 'stackcols', 'splits the first API cluster into reached and unreached symbols', d => assert.deepEqual(d.series.map((s: { name: string, values: number[] }) => [s.name, s.values[0]]), [['Reached', 0], ['Not reached', 13]])],
   ['tests.test-map', 'tree', 'maps pricing tests to the pricing module', d => assert.ok(d.children.some((x: { label: string, children: string[] }) => x.label === 'pricing.test.ts' && x.children[0] === 'pricing.ts'))],
   ['tests.coverage-heat', 'heatmap', 'aligns the services row with function reach', d => assert.deepEqual([d.rows[1], d.cols[0], d.values[1][0]], ['src/services', 'Function', 0.9])],
+  ['tests.test-gaps', 'callout', 'reports five untested routes', d => assert.match(d.items[1].t, /^5 untested routes/)],
 ]
