@@ -112,3 +112,10 @@ test('FAQ generation protects authenticated issue reads', async () => {
   await issuesContext(repo, token)
   checkGitHub('GET')
 })
+
+test('documentation publishing keeps the branch, file and pull request on GitHub', async () => {
+  await openDocsPr({ repo, token, title: 'Docs', body: 'Summary', files: [{ path: 'README.md', text: 'Docs' }] })
+  checkGitHub('GET', 'GET', 'POST', 'GET', 'PUT', 'POST')
+  assert.equal(calls[4].url.pathname, '/repos/team/project/contents/README.md')
+  assert.equal(calls[5].url.pathname, '/repos/team/project/pulls')
+})
