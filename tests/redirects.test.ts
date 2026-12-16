@@ -119,3 +119,17 @@ test('documentation publishing keeps the branch, file and pull request on GitHub
   assert.equal(calls[4].url.pathname, '/repos/team/project/contents/README.md')
   assert.equal(calls[5].url.pathname, '/repos/team/project/pulls')
 })
+
+test('Drive export rejects redirects for the authenticated document upload', async () => {
+  const source = readFileSync(new URL('../packages/visuals/src/runtime/aiminds-export.js', import.meta.url), 'utf8')
+  const browser: any = { open() {} }
+  runInNewContext(source, { window: browser, fetch, Blob, FormData })
+  const drive = browser.AIM_EXPORT.google
+  drive.token = async () => token
+  await drive.upload(new Blob(['example']), 'Slides', 'slides')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url.origin, 'https://www.googleapis.com')
+  assert.equal(calls[0].method, 'POST')
+  assert.equal(calls[0].headers.get('authorization'), 'Bearer ' + token)
+  assert.equal(calls[0].redirect, 'error')
+})
