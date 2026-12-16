@@ -72,20 +72,53 @@ async function checkRuntime(p: Provider, contract: Contract, state: RouteState) 
   const route = routeFor(p, state, true)
   assert.ok(route)
   assert.equal(route.apiKey, '')
-  const calls: unknown[] = []
+  const calls: Array<[string, { prompt: string; root: string; requestId: string }]> = []
   window.opendevvNative = {
     runtime: {
-      async run(kind: string, options: unknown) {
+      async run(kind: string, options: { prompt: string; root: string; requestId: string }) {
         calls.push([kind, options])
         return { ok: true, text: 'Ready' }
       }
     }
   } as any
-  const client = makeClient(route)
+  await assert.rejects(makeClient(route).complete(request), /project folder/)
+  assert.equal(calls.length, 0)
+  const client = makeClient(route, { bridge: window.opendevvNative!, root: 'active/site' })
   assert.equal(client.model, contract.model)
   assert.equal((await client.complete(request)).text, 'Ready')
-  assert.deepEqual(calls, [[contract.base, { prompt: 'Answer briefly\n\nStatus?' }]])
+  const { requestId } = calls[0][1]
+  assert.match(requestId, /^[a-f0-9-]{36}$/)
+  assert.deepEqual(calls, [[contract.base, { prompt: 'Answer briefly\n\nStatus?', root: 'active/site', requestId }]])
 }
+
+test('concurrent CLI calls bind to their own grant and only cancel the stopped request', async () => {
+  const calls: { root: string; requestId: string; finish: () => void }[] = []
+  const cancelled: string[] = []
+  const bridge = {
+    runtime: {
+      run(_kind: string, { root, requestId }: { root: string; requestId: string }) {
+        return new Promise(resolve => {
+          calls.push({ root, requestId, finish: () => resolve({ ok: true, text: root }) })
+        })
+      },
+    },
+    async cancel(id: string) { cancelled.push(id); return true },
+  } as any
+  const client = (root: string) => makeClient({ provider: 'codex' }, { root, bridge })
+  const first = new AbortController(), second = new AbortController()
+  const left = client('left/site').complete({ ...request, signal: first.signal })
+  const right = client('right/site').complete({ ...request, signal: second.signal })
+  assert.deepEqual(calls.map(c => c.root), ['left/site', 'right/site'])
+  assert.notEqual(calls[0].requestId, calls[1].requestId)
+  first.abort()
+  calls.forEach(c => c.finish())
+  await assert.rejects(left, { name: 'AbortError' })
+  assert.equal((await right).text, 'right/site')
+  second.abort()
+  await assert.rejects(client('left/site').complete({ ...request, signal: first.signal }), { name: 'AbortError' })
+  assert.equal(calls.length, 2)
+  assert.deepEqual(cancelled, [calls[0].requestId])
+})
 
 async function checkTrial(p: Provider, contract: Contract, state: RouteState) {
   const route = routeFor(p, state, false)

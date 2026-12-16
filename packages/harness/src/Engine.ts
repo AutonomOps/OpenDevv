@@ -11,6 +11,7 @@ import { makeClient } from '../../providers/src/clients/makeClient';
 import { wsHeader } from './rules';
 import { CONTEXT_LIMIT } from './context/context';
 import type { Workspace } from '../../workspaces/src/Workspace';
+import { nativeProject } from '../../workspaces/src/sources';
 import type { PreviewHost } from '../../workspaces/src/preview';
 import type { StoppedError } from '../../protocol/src/domain';
 import type {
@@ -70,7 +71,7 @@ export class Engine {
     this.emitFn = emit;
     this.approve = approve;
     this.native = native;
-    this.client = makeClient(settings);
+    this.client = makeClient(settings, nativeProject(ws));
     this.ctrl = new AbortController();
     this.usage = { in: 0, out: 0, calls: 0, tools: 0, cost: 0, estimated: this.client.kind === 'builtin' };
     this.todos = {};

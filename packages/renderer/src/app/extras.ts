@@ -14,6 +14,7 @@ import { ask, NotConnectedError, type AskOptions } from '../../../extras/src/ai'
 import { askStream } from '../../../extras/src/stream';
 import type { Settings } from '../../../protocol/src/domain';
 import type { OpenDevvStore } from './OpenDevvStore';
+import { nativeProject } from '../../../workspaces/src/sources';
 
 export interface ExtrasUi {
   feature: string | null;
@@ -92,10 +93,11 @@ async function answerTool(st: OpenDevvStore, event: MessageEvent, port: MessageP
     const request: AskOptions = { system, prompt, history, maxTokens, model,
       signal: controller.signal, onRetry: retry => reply({ retry }) };
     const route = st.runSettings() as Settings;
+    const project = nativeProject(st.ws);
     key = route.apiKey || '';
     const result = event.data.stream
-      ? await askStream({ ...request, onDelta: delta => reply({ delta }) }, route)
-      : await ask(request, route);
+      ? await askStream({ ...request, onDelta: delta => reply({ delta }) }, route, project)
+      : await ask(request, route, project);
     reply({ result });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Model request failed.';

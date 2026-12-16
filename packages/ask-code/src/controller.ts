@@ -17,6 +17,7 @@ import { findSymbols } from '../../graph/src/api';
 import { logQuery, markOutcome, type Outcome } from '../../graph/src/memory';
 import { askStream } from '../../extras/src/stream';
 import { connectionLabel, NotConnectedError } from '../../extras/src/ai';
+import { nativeProject } from '../../workspaces/src/sources';
 import { retrieve } from './retrieve';
 import { parseAnswer, type Block } from './parse';
 import { systemPrompt, userPrompt } from './prompt';
@@ -288,7 +289,7 @@ export class AskCode {
           this.changed();
           this.scroll();
         },
-      });
+      }, undefined, nativeProject(this.st.ws));
       a.text = r.text;
       a.model = r.model;
       a.cost = r.cost;

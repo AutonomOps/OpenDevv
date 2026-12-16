@@ -14,6 +14,7 @@ import { fetchHints, normalizeBase, providerById, validEndpoint } from '../../pr
 import { costOf } from '../../providers/src/pricing';
 import { trialCompletion } from '../../providers/src/trial';
 import type { Settings } from '../../protocol/src/domain';
+import type { NativeProject } from '../../workspaces/src/sources';
 import { ask, askParent, embedded, requestSettings, untilAborted, type AskOptions, type AskResult } from './ai';
 
 export interface StreamOptions extends AskOptions {
@@ -57,9 +58,10 @@ async function reveal(text: string, onDelta: (t: string) => void, signal?: Abort
   onDelta(text);
 }
 
-export async function askStream(o: StreamOptions, route?: Settings): Promise<AskResult> {
+export async function askStream(o: StreamOptions, route?: Settings, project?: NativeProject): Promise<AskResult> {
   if (embedded()) return askParent(o, o.onDelta);
   const s0 = route ?? await requestSettings();
+  o.signal?.throwIfAborted();
   // A per-tool model (Studio's model picker) on the same connection.
   const want = s0.provider === 'builtin' ? '' : (o.model && o.model.trim()) || currentProjectModel();
   const s = want ? { ...s0, model: want } : s0;
@@ -91,7 +93,7 @@ export async function askStream(o: StreamOptions, route?: Settings): Promise<Ask
     return done(usage);
   }
   if (window.opendevvNative) {
-    const result = await ask(o, s);
+    const result = await ask(o, s, project);
     await reveal(result.text, o.onDelta, o.signal);
     return result;
   }
@@ -148,7 +150,7 @@ export async function askStream(o: StreamOptions, route?: Settings): Promise<Ask
     if (o.signal?.aborted || text) throw e; // a stop, or a failure after text arrived, is reported as is
     o.onRetry?.('Streaming was not available, waiting for the full answer…');
   }
-  const r = await untilAborted(ask(o, s), o.signal);
+  const r = await untilAborted(ask(o, s, project), o.signal);
   await reveal(r.text, o.onDelta, o.signal);
   return r;
 }

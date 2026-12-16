@@ -21,6 +21,7 @@ import { readProviderKey, readTabProviderKey } from '../../providers/src/secrets
 import { trialApproved } from '../../providers/src/trial';
 import { MODEL_LABEL, costOf } from '../../providers/src/pricing';
 import type { ChatMessage, Settings } from '../../protocol/src/domain';
+import type { NativeProject } from '../../workspaces/src/sources';
 
 /** localStorage keys shared with the OpenDevv app. */
 export const KEYS = { openDevv: 'opendevv.settings', v0: 'opendevv-v0.settings' };
@@ -203,18 +204,21 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   });
 
 /** One model call with the connected provider. Retries rate limits twice. Stop (the signal) ends it at once. */
-export async function ask(o: AskOptions, route?: Settings): Promise<AskResult> {
+export async function ask(o: AskOptions, route?: Settings, project?: NativeProject): Promise<AskResult> {
   if (embedded()) return askParent(o);
   const connected = route ?? await requestSettings();
   // A model named by the call (per-tool picker) wins; otherwise the open project's default model (Workspaces), if any.
   const want = connected.provider === 'builtin' ? '' : (o.model && o.model.trim()) || currentProjectModel();
   const settings = want ? { ...connected, model: want } : connected;
-  const client = makeClient(settings);
+  const client = makeClient(settings, project);
   const messages: ChatMessage[] = [...(o.history || []), ...(o.prompt != null ? [{ role: 'user' as const, content: o.prompt }] : [])];
   const t0 = Date.now();
   for (let attempt = 0; ; attempt++) {
     try {
-      // Some routes (the built-in helper, desktop subscriptions) cannot be cancelled; the race makes Stop immediate there.
+      // Settings and retry delays are asynchronous. Do not start a request
+      // after a stop, even when the transport would reject it immediately.
+      o.signal?.throwIfAborted();
+      // Stop remains immediate even when a transport is slow to acknowledge cancellation.
       const r = await untilAborted(client.complete({ system: o.system, messages, max_tokens: o.maxTokens || 4096, signal: o.signal }), o.signal);
       const est = (s: string) => Math.ceil(String(s || '').length / 4);
       const inTok = r.usage ? r.usage.in : est(o.system) + est(JSON.stringify(messages));

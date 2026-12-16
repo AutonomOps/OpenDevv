@@ -4,6 +4,7 @@ import { Engine } from '../packages/harness/src/Engine'
 import { runChecks, runGates } from '../packages/harness/src/enhance'
 import { approvedCriteria, evaluate } from '../packages/harness/src/strategies/verification'
 import { Workspace } from '../packages/workspaces/src/Workspace'
+import { openLocalFolder } from '../packages/workspaces/src/sources'
 
 const scores = { product_depth: 7, functionality: 8, visual_design: 9, code_quality: 10 }
 const criteria = [{ id: 'C1', text: 'Return a count', verify: 'Read the count' }]
@@ -167,19 +168,28 @@ test('Solo distinguishes unchecked text, checked code and actual failures', asyn
   }
 })
 
-test('aborting a shell operation cancels its exact native request', async () => {
-  const { engine, ws } = engineContext()
-  ws.meta.root = 'project'
+test('aborting a shell operation cancels its exact native request', async t => {
+  const { engine } = engineContext()
   const calls: string[] = []
   engine.approve = async () => 'yes'
   engine.native = {
-    async exec(_root: string, _command: string, requestId: string) {
+    async pickFolder() { return 'grant/project' },
+    async projectId() { return 'native:' + '1'.repeat(64) },
+    async scan() { return [] },
+    async exec(root: string, _command: string, requestId: string) {
+      assert.equal(root, 'grant/project')
       calls.push(requestId)
       engine.stop()
       return { code: 1, stdout: '', stderr: 'aborted' }
     },
     async cancel(id: string) { calls.push(id); return true },
   } as any
+  const original = globalThis.window
+  Object.assign(globalThis, { window: { opendevvNative: engine.native } })
+  t.after(() => { if (original) globalThis.window = original; else Reflect.deleteProperty(globalThis, 'window') })
+  engine.ws.meta.root = 'grant/project'
+  assert.equal(engine.tools('write').some(t => t.name === 'run_command'), false)
+  engine.ws = await openLocalFolder()
   const shell = engine.tools('write').find(t => t.name === 'run_command')!
   await assert.rejects(engine.runTool('builder', shell, { command: 'echo hi' }), /stopped/)
   assert.ok(calls[0])

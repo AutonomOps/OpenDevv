@@ -99,6 +99,30 @@ test('a failed native vault read cannot fall back to a browser key', async () =>
   await assert.rejects(requestSettings(), /vault/i)
 })
 
+test('the native stream uses the grant from its caller, never one inferred from the selected provider', async () => {
+  select('codex')
+  const roots: string[] = []
+  const bridge = {
+    runtime: {
+      async run(_kind: string, options: { root: string }) {
+        roots.push(options.root)
+        return { ok: true, text: 'Checked' }
+      },
+    },
+  } as any
+  Object.assign(window, { opendevvNative: bridge })
+  const args = { system: 'Review', prompt: 'Trace the callers', onDelta() {} }
+  await assert.rejects(askStream(args), /project folder/)
+  const project = { bridge, root: 'active/site' }
+  const stopped = AbortSignal.abort()
+  await assert.rejects(askStream({ ...args, signal: stopped }, undefined, project), { name: 'AbortError' })
+  await assert.rejects(ask({ ...args, signal: stopped }, undefined, project), { name: 'AbortError' })
+  const result = await askStream(args, undefined, project)
+  assert.equal(result.text, 'Checked')
+  assert.deepEqual(roots, ['active/site'])
+  assert.doesNotMatch(localStorage.getItem(KEYS.openDevv)!, /active\/site/)
+})
+
 test('an embedded tool sends prompts to its parent without touching the vault', async () => {
   localStorage.setItem(KEYS.openDevv, JSON.stringify({ provider: 'openai', keys: { openai: '' }, models: { openai: 'host-model' } }))
   location.search = '?embed=1'

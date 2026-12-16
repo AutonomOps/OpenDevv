@@ -7,6 +7,7 @@
 import { tryJSON } from './json';
 import { diffStats } from '../../workspaces/src/diff';
 import { normPath } from '../../workspaces/src/paths';
+import { nativeProject } from '../../workspaces/src/sources';
 import { buildPreview } from '../../workspaces/src/preview';
 import type { Engine } from './Engine';
 import { graphAgentTools, graphConfig, graphFor, graphSearchHint } from '../../graph/src';
@@ -29,6 +30,7 @@ export const toolbeltMethods = {
     this.emit({ type: 'tool', id, agent, name: tool.name, input, state: 'running' });
     try {
       const res = await tool.run(input, agent);
+      this.checkAbort();
       const out =
         res && typeof res === 'object' && 'output' in res
           ? res
@@ -65,6 +67,7 @@ export const toolbeltMethods = {
     }
   },
   async gate(this: Engine, agent?: any, req?: any) {
+    this.checkAbort();
     if (this.mode === 'plan') throw new Error('Plan mode is read-only. Describe the change in your plan instead.');
     const command = req.tool === 'run_command' || req.tool === 'mcp';
     if (this.mode === 'auto' && !command) return;
@@ -217,14 +220,21 @@ export const toolbeltMethods = {
           properties: { entry: { type: 'string', description: 'HTML file, default index.html' } },
         },
         run: async ({ entry }: any, agent?: any) => {
+          self.checkAbort();
+          const revision = ws.revision;
           const built = await buildPreview(ws, entry);
+          self.checkAbort();
+          if (revision !== ws.revision) throw new Error('Workspace changed while loading the preview. Check it again.');
           if (!built.html) return 'No HTML entry point in this workspace. Review the code by reading files instead.';
           self.emit({ type: 'preview', agent, entry: built.entry, html: built.html, driving: true });
           const res = await self.preview.load(built.html);
+          self.checkAbort();
+          if (!res.ok || revision !== ws.revision) throw new Error('Preview timed out or was replaced. Check it again.');
           let snap = null;
           try {
             snap = JSON.parse(String(await self.preview.evaluate('return window.__opendevv.snapshot()', 5000)));
           } catch (e) {
+            self.checkAbort();
             snap = { error: e.message };
           }
           const errors = res.logs.filter((l) => l.level === 'error').map((l) => l.text);
@@ -247,9 +257,11 @@ export const toolbeltMethods = {
           'Run an async JavaScript function body inside the loaded preview page and return its result. Helpers: window.__opendevv.click(sel), .type(sel, text), .key(key, sel?), .text(sel?), .all(sel), .exists(sel), .wait(ms), .snapshot(). Use `return` to send a value back. Call check_preview first.',
         input_schema: { type: 'object', properties: { script: { type: 'string' } }, required: ['script'] },
         run: async ({ script }: any, agent?: any) => {
+          self.checkAbort();
           const n = self.preview.logs.length;
           self.emit({ type: 'probe', agent, script });
           const result = await self.preview.evaluate(script, 15000);
+          self.checkAbort();
           const logs = self.preview.logs
             .slice(n)
             .filter((l) => l.level === 'error' || l.level === 'warn')
@@ -273,6 +285,7 @@ export const toolbeltMethods = {
           guard(p);
           const before = ws.has(p) ? await ws.read(p) : null;
           await self.gate(agent, { tool: 'write_file', path: p, before, after: content });
+          self.checkAbort();
           await ws.write(p, content);
           const st = diffStats(before, content);
           return {
@@ -312,6 +325,7 @@ export const toolbeltMethods = {
             ? before.split(old_string).join(new_string)
             : before.replace(old_string, () => new_string);
           await self.gate(agent, { tool: 'edit_file', path: p, before, after });
+          self.checkAbort();
           await ws.write(p, after);
           const st = diffStats(before, after);
           return { output: `Edited ${p} (+${st.add} −${st.del})`, diff: { path: p, before, after } };
@@ -326,11 +340,13 @@ export const toolbeltMethods = {
           guard(p);
           const before = await ws.read(p).catch(() => '');
           await self.gate(agent, { tool: 'delete_file', path: p, before, after: null });
+          self.checkAbort();
           await ws.remove(p);
           return { output: `Deleted ${p}`, diff: { path: p, before, after: null } };
         },
       });
-      if (this.native && (this.native.exec as any) && ws.meta && ws.meta.root) {
+      const project = nativeProject(ws);
+      if (project && this.native === project.bridge) {
         T.push({
           name: 'run_command',
           description:
@@ -340,11 +356,11 @@ export const toolbeltMethods = {
             await self.gate(agent, { tool: 'run_command', command });
             self.checkAbort();
             const requestId = crypto.randomUUID();
-            const cancel = () => { void self.native!.cancel?.(requestId).catch(() => {}); };
+            const cancel = () => { void project.bridge.cancel?.(requestId).catch(() => {}); };
             self.signal.addEventListener('abort', cancel, { once: true });
             let r;
             try {
-              r = await self.native!.exec(ws.meta.root, command, requestId);
+              r = await project.bridge.exec(project.root, command, requestId);
               self.checkAbort();
             } finally {
               self.signal.removeEventListener('abort', cancel);
@@ -370,6 +386,7 @@ export const toolbeltMethods = {
                 label: `${srv.name} · ${t.name}`,
                 command: JSON.stringify(input).slice(0, 400),
               });
+            self.checkAbort();
             return srv.client.call(t.name, input);
           },
         });
@@ -397,7 +414,8 @@ export const toolbeltMethods = {
               for (const e of plan.edits) if (e.file === f && ls[e.line - 1] === e.before) ls[e.line - 1] = e.after;
               await self.gate(agent, { tool: 'graph_rename', path: f, before, after: ls.join('\n') });
             }
-            const r = await applyRename(plan, { read: (p) => ws.read(p), write: (p, t) => ws.write(p, t) });
+            const r = await applyRename(plan, { read: (p) => ws.read(p), write: (p, t) => ws.write(p, t) }, self.signal);
+            self.checkAbort();
             if (r.status === 'applied') await graph.refresh(ws, r.written).catch(() => {});
             return { output: renameText(plan, r) };
           },
