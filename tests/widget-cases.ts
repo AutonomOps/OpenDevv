@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict'
+import type { VisualSpec } from '../packages/ask-code/src/widgets'
+
+// Pin one meaningful result per view of the Helios repository and its sample pull request.
+// The rendered type can differ from the default when the widget has an empty state.
+type WidgetCase = [id: string, type: string, behavior: string, check: (data: VisualSpec['data']) => void]
+
+export const cases: WidgetCase[] = [
+  ['arch.subsystems', 'treemap', 'partitions all 70 symbols across subsystems', d => assert.equal(d.items.reduce((sum: number, x: { value: number }) => sum + x.value, 0), 70)],
+]
