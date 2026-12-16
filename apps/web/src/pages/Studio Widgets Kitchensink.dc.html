@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>OpenDevv · Studio widgets kitchensink</title>
+  <link rel="stylesheet" href="design-system/styles.css">
+  <script src="app/aiminds-reveal.js"></script>
+  <script src="visuals/registry.chat.js"></script>
+  <script src="visuals/registry.studio.js"></script>
+  <script src="visuals/registry.studio-plus.js"></script>
+  <style>
+    html, body { margin: 0; }
+    body { background: #EEF3F8; color: #0F1522; -webkit-font-smoothing: antialiased; }
+    *, *::before, *::after { box-sizing: border-box; }
+    a { color: #2F6FEB; } a:hover { color: #2459C9; }
+    input::placeholder { color: #98A2B3; }
+  </style>
+</helmet>
+<div data-screen-label="Studio widgets kitchensink" style="min-height:100vh; background:var(--ga-ground); color:#0F1522; font-family:var(--ga-font-ui);">
+  <header style="position:sticky; top:0; z-index:20; backdrop-filter:blur(18px) saturate(1.3); -webkit-backdrop-filter:blur(18px) saturate(1.3); background:rgba(238,243,248,.74); box-shadow:0 1px 0 rgba(15,21,34,.07);">
+    <div style="max-width:1800px; margin:0 auto; padding:14px clamp(11px, 2.8vw, 34px); display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px;">
+      <a href="OpenDevv Landing.dc.html" style="display:{{ brandShow }}; align-items:center; gap:10px; text-decoration:none; color:#0F1522;">
+        <span style="width:34px; height:34px; border-radius:11px; display:flex; align-items:center; justify-content:center; background:var(--ga-tile-azure); color:#FFFFFF; font:600 16px/1 var(--ga-font-serif); box-shadow:var(--ga-tile-rim);">Ai</span>
+        <span style="font:450 19px/1 var(--ga-font-ui); letter-spacing:-0.02em;">OpenDevv</span>
+      </a>
+      <nav aria-label="Kitchensinks" style="display:{{ brandShow }}; gap:6px; padding:3px; border-radius:13px; background:rgba(255,255,255,.7);">
+        <a href="Chat Visuals Kitchensink.dc.html" style="height:34px; padding:0 14px; display:flex; align-items:center; border-radius:10px; color:#0F1522; text-decoration:none; font:450 14.5px/1 var(--ga-font-ui);" style-hover="background:rgba(127,140,170,.12)">Chat visuals · 1,000</a>
+        <span style="height:34px; padding:0 14px; display:flex; align-items:center; border-radius:10px; background:var(--ga-btn); color:#FFFFFF; box-shadow:var(--ga-btn-shadow); font:450 14.5px/1 var(--ga-font-ui);">Studio widgets · 1,000</span>
+      </nav>
+      <label style="flex:1 1 260px; max-width:420px; margin-left:auto; height:40px; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:12px; background:rgba(255,255,255,.85); box-shadow:inset 0 0 0 1px rgba(15,21,34,.08);">
+        <span aria-hidden="true" style="font:400 16px/1 var(--ga-font-ui); color:#98A2B3;">⌕</span>
+        <input value="{{ q }}" onInput="{{ onSearch }}" placeholder="Search 1,000 blocks: KPIs, roadmap, bento, glow, careers…" aria-label="Search widgets" style="flex:1; min-width:0; border:0; outline:0; background:transparent; color:#0F1522; font:400 15px/1 var(--ga-font-ui);">
+      </label>
+    </div>
+  </header>
+
+  <main style="max-width:1800px; margin:0 auto; padding:clamp(20px, 2.8vw, 39px) clamp(11px, 2.8vw, 34px) 80px;">
+    <section style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:18px 40px;">
+      <div style="display:flex; flex-direction:column; gap:12px; max-width:780px;">
+        <span style="align-self:flex-start; height:28px; padding:0 12px; display:inline-flex; align-items:center; border-radius:8px; box-shadow:inset 0 0 0 1px rgba(15,21,34,.1); font:450 12.5px/1 var(--ga-font-ui); letter-spacing:.08em; text-transform:uppercase; color:#5D6778;">Slides studio · Website studio</span>
+        <h1 style="margin:0; font:590 clamp(34px, 4.4vw, 60px)/1.04 var(--ga-font-serif); letter-spacing:-0.01em; text-wrap:balance;">A Thousand Blocks For Decks And Sites</h1>
+        <p style="margin:0; font:400 17px/1.55 var(--ga-font-ui); color:#5D6778; text-wrap:pretty;">The Slides and Websites studios assemble every deck and page from these blocks, so edits stay structural: change a layout, swap a chart, switch the theme. Five themes, eight colour voices, ten content packs.</p>
+      </div>
+      <div role="tablist" aria-label="Family" style="display:flex; padding:4px; border-radius:16px; background:#FFFFFF; box-shadow:0 1px 2px rgba(20,32,60,.05), 0 14px 30px -20px rgba(20,40,80,.4);">
+        <sc-for list="{{ families }}" as="f" hint-placeholder-count="2">
+          <button role="tab" aria-selected="{{ f.on }}" onClick="{{ f.pick }}" style="height:44px; padding:0 18px; display:flex; align-items:center; gap:10px; border:0; border-radius:12px; cursor:pointer; background:{{ f.bg }}; color:{{ f.fg }}; box-shadow:{{ f.sh }}; font:450 15.5px/1 var(--ga-font-ui);">{{ f.name }}<span style="font:600 16px/1 var(--ga-font-dots);">{{ f.count }}</span></button>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="margin-top:28px; display:flex; flex-direction:column; gap:12px;">
+      <div role="tablist" aria-label="Categories" style="display:flex; flex-wrap:wrap; gap:8px;">
+        <sc-for list="{{ cats }}" as="c" hint-placeholder-count="11">
+          <button role="tab" aria-selected="{{ c.on }}" onClick="{{ c.pick }}" style="height:38px; padding:0 14px 0 8px; display:inline-flex; align-items:center; gap:8px; border:0; border-radius:999px; cursor:pointer; background:{{ c.bg }}; color:{{ c.fg }}; box-shadow:{{ c.sh }}; font:450 14.5px/1 var(--ga-font-ui); transition:transform .15s var(--ga-ease);" style-hover="transform:translateY(-1px)">
+            <span aria-hidden="true" style="width:24px; height:24px; border-radius:50%; background:{{ c.dot }}; box-shadow:inset 0 0 0 1px rgba(255,255,255,.45);"></span>{{ c.name }}<span style="font:600 13px/1 var(--ga-font-dots); opacity:.8;">{{ c.count }}</span>
+          </button>
+        </sc-for>
+      </div>
+      <div role="group" aria-label="Theme" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+        <span style="font:450 13.5px/1 var(--ga-font-ui); color:#5D6778; margin-right:4px;">Theme</span>
+        <sc-for list="{{ themes }}" as="t" hint-placeholder-count="6">
+          <button aria-pressed="{{ t.on }}" onClick="{{ t.pick }}" style="height:30px; padding:0 12px 0 6px; display:inline-flex; align-items:center; gap:7px; border:0; border-radius:999px; cursor:pointer; background:{{ t.bg }}; color:{{ t.fg }}; box-shadow:inset 0 0 0 1px rgba(15,21,34,.08); font:450 13.5px/1 var(--ga-font-ui);"><span aria-hidden="true" style="width:18px; height:18px; border-radius:50%; background:{{ t.swatch }}; box-shadow:inset 0 0 0 1px rgba(15,21,34,.12);"></span>{{ t.name }}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top:40px; padding:40px; border-radius:28px; background:#FFFFFF; text-align:center; font:400 16px/1.5 var(--ga-font-ui); color:#5D6778;">No block matches “{{ q }}” here. Try another category or theme.</div>
+    </sc-if>
+
+    <div ref="{{ gridRef }}" style="margin-top:26px; display:grid; grid-template-columns:{{ gridCols }}; gap:26px 22px; align-items:stretch;">
+      <sc-for list="{{ shown }}" as="it" hint-placeholder-count="9">
+        <article data-reveal="rise" style="min-width:0; display:flex; flex-direction:column; gap:10px; content-visibility:auto; contain-intrinsic-size:auto 360px;">
+          <button onClick="{{ it.open }}" aria-label="Open {{ it.name }}" style="flex:1; display:block; width:100%; padding:0; border:0; border-radius:20px; overflow:hidden; cursor:zoom-in; background:#FFFFFF; box-shadow:0 1px 2px rgba(20,32,60,.06), 0 24px 48px -30px rgba(30,60,130,.5); transition:transform .2s var(--ga-ease), box-shadow .2s var(--ga-ease);" style-hover="transform:translateY(-3px); box-shadow:0 1px 2px rgba(20,32,60,.06), 0 30px 60px -30px rgba(30,60,130,.6)">
+            <x-import component-from-global-scope="AIMVisual" from="./visuals/runtime/browser.js" vid="{{ it.id }}" hint-size="100%,220px"></x-import>
+          </button>
+          <div style="display:flex; align-items:center; gap:10px; padding:0 6px;">
+            <span aria-hidden="true" style="flex:none; width:10px; height:10px; border-radius:3px; background:{{ it.dot }};"></span>
+            <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;">
+              <span style="font:450 14.5px/1.25 var(--ga-font-ui); color:#0F1522; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ it.name }}</span>
+              <span style="font:400 12.5px/1.3 var(--ga-font-mono); color:#5D6778; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ it.archetype }} · {{ it.short }}</span>
+            </div>
+          </div>
+        </article>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{ hasMore }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top:34px; display:flex; justify-content:center;">
+        <button ref="{{ moreRef }}" data-more="1" onClick="{{ more }}" style="height:50px; padding:0 24px; display:inline-flex; align-items:center; gap:10px; border:0; border-radius:14px; cursor:pointer; background:#FFFFFF; color:#0F1522; box-shadow:0 1px 2px rgba(20,32,60,.05), 0 14px 30px -18px rgba(20,40,80,.45); font:500 16px/1 var(--ga-font-ui);" style-hover="transform:translateY(-2px)">Show {{ moreCount }} more<span style="font:600 15px/1 var(--ga-font-dots); color:#5D6778;">{{ remaining }} left</span></button>
+      </div>
+    </sc-if>
+  </main>
+
+  <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-modal="true" aria-label="{{ sel.name }}" onClick="{{ closeBackdrop }}" style="position:fixed; inset:0; z-index:80; overflow:auto; padding:clamp(8px, 2.1vw, 28px); background:rgba(12,18,32,.4); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);">
+      <div style="max-width:1500px; margin:0 auto; display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:14px 16px; border-radius:20px; background:rgba(255,255,255,.92); box-shadow:0 20px 40px -24px rgba(10,20,50,.5);">
+          <div style="flex:1 1 260px; min-width:0; display:flex; flex-direction:column; gap:4px;">
+            <span style="font:450 17px/1.25 var(--ga-font-ui); color:#0F1522;">{{ sel.name }}</span>
+            <span style="font:400 13px/1.3 var(--ga-font-mono); color:#5D6778;">{{ sel.id }}</span>
+          </div>
+          <button onClick="{{ copySpec }}" style="height:36px; padding:0 14px; border:0; border-radius:10px; cursor:pointer; background:#EEF1F5; color:#0F1522; font:450 14px/1 var(--ga-font-ui);">{{ copySpecLabel }}</button>
+          <button onClick="{{ copyImport }}" style="height:36px; padding:0 14px; border:0; border-radius:10px; cursor:pointer; background:var(--ga-btn); color:#FFFFFF; box-shadow:var(--ga-btn-shadow); font:450 14px/1 var(--ga-font-ui);">{{ copyImportLabel }}</button>
+          <button onClick="{{ close }}" aria-label="Close" style="width:36px; height:36px; border:0; border-radius:10px; cursor:pointer; background:#EEF1F5; color:#0F1522; font:400 19px/1 var(--ga-font-ui);">×</button>
+        </div>
+        <div style="border-radius:24px; overflow:hidden; background:#FFFFFF; box-shadow:0 40px 90px -40px rgba(10,20,50,.6);">
+          <x-import component-from-global-scope="AIMVisual" from="./visuals/runtime/browser.js" vid="{{ sel.id }}" hint-size="100%,520px"></x-import>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap:14px;">
+          <pre style="margin:0; padding:16px; border-radius:20px; background:linear-gradient(180deg,#121A2B,#0D1422); color:#C9D6EE; overflow:auto; max-height:420px; font:400 13px/1.6 var(--ga-font-mono); white-space:pre;">{{ sel.json }}</pre>
+          <pre style="margin:0; padding:16px; border-radius:20px; background:linear-gradient(180deg,#121A2B,#0D1422); color:#C9D6EE; overflow:auto; font:400 13px/1.6 var(--ga-font-mono); white-space:pre;">{{ sel.usage }}</pre>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+const PAGE = 12;
+const VOICE_TILES = ["violet", "rose", "azure", "sky", "lime", "magenta", "ocean", "amber"];
+const THEME_SWATCH = {
+  all: "conic-gradient(#C9B8FF, #A8D2FF, #FFB3C7, #C9B8FF)",
+  glass: "linear-gradient(135deg,#F3F6FB,#DDE6F2)",
+  ocean: "linear-gradient(165deg,#2B8FD8,#0E7FA0)",
+  paper: "linear-gradient(180deg,#FBF8F2,#EFE7DA)",
+  ink: "linear-gradient(180deg,#1A2338,#0A0F1B)",
+  candy: "var(--ga-tile-violet)",
+};
+
+class Component extends DCLogic {
+  state = { q: "", family: "slide", cat: "all", theme: "all", limit: PAGE, sel: null, copied: "", ready: typeof window !== "undefined" && !!window.AIM_REGISTRY && window.AIM_REGISTRY.items.some((x) => x.family !== "chat") };
+
+  moreRef = React.createRef();
+  gridRef = React.createRef();
+  componentDidUpdate() {
+    // DCLogic passes only prevProps here, so readiness is tracked by hand.
+    const st = this.state, fk = [st.q, st.family, st.cat, st.theme].join("|");
+    if (this._fk !== undefined && fk !== this._fk && window.AIM_REVEAL && this.gridRef.current) { const g = this.gridRef.current; requestAnimationFrame(() => window.AIM_REVEAL.replay(g)); }
+    this._fk = fk;
+    if (st.ready && !this._wasReady && this.props.onReady) requestAnimationFrame(() => this.props.onReady());
+    this._wasReady = !!st.ready;
+    this.autoFill();
+  }
+  /** Keep the next screenful ready: one small batch per idle slot while "Show more" is within ~1,000 px of the viewport. */
+  autoFill() {
+    cancelAnimationFrame(this._af);
+    this._af = requestAnimationFrame(() => {
+      const m = this.moreRef.current; if (!m || this._mq) return;
+      const R = window.AIM_REVEAL;
+      if (R && R.near) { if (!R.near(m, 1000)) return; } else { const r = m.getBoundingClientRect(); if (!(r.width || r.height) || r.top > (window.innerHeight || 800) + 1000) return; }
+      const run = () => { this._mq = 0; this.setState((x) => ({ limit: x.limit + PAGE })); };
+      this._mq = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 140 }) : setTimeout(run, 24);
+    });
+  }
+  componentDidMount() {
+    this._wasReady = !!this.state.ready;
+    this._sc = () => this.autoFill(); window.addEventListener("scroll", this._sc, { passive: true, capture: true });
+    if (new URLSearchParams(location.search).get("theme")) document.documentElement.setAttribute("data-theme", new URLSearchParams(location.search).get("theme"));
+    if (!this.state.ready) {
+      this._poll = setInterval(() => {
+        if (window.AIM_REGISTRY && window.AIM_REGISTRY.items.some((x) => x.family !== "chat")) { clearInterval(this._poll); this.setState({ ready: true }); }
+      }, 60);
+    } else if (this.props.onReady) requestAnimationFrame(() => this.props.onReady());
+    this._onReg = () => this.forceUpdate();
+    window.addEventListener("aim-registry", this._onReg);
+    this._onKey = (e) => { if (e.key === "Escape" && this.state.sel) this.setState({ sel: null }); };
+    window.addEventListener("keydown", this._onKey);
+  }
+
+  componentWillUnmount() {
+    clearInterval(this._poll);
+    clearTimeout(this._copyT);
+    window.removeEventListener("keydown", this._onKey);
+    window.removeEventListener("aim-registry", this._onReg);
+    window.removeEventListener("scroll", this._sc, { capture: true });
+  }
+
+  copy(text, key) {
+    const done = () => { this.setState({ copied: key }); clearTimeout(this._copyT); this._copyT = setTimeout(() => this.setState({ copied: "" }), 1400); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done);
+    else done();
+  }
+
+  renderVals() {
+    const R = (typeof window !== "undefined" && window.AIM_REGISTRY) || { items: [], categories: [] };
+    const { family, cat, theme, limit } = this.state;
+    const pool = R.items.filter((x) => x.family === family);
+    const q = this.state.q.trim().toLowerCase();
+    const matches = (x) => !q || [x.name, x.archetype, x.description, x.category, ...(x.tags || [])].join(" ").toLowerCase().includes(q);
+    const themeOk = (x) => theme === "all" || (x.spec && x.spec.theme) === theme;
+    const filtered = pool.filter((x) => (cat === "all" || x.category === cat) && themeOk(x) && matches(x));
+    const catDefs = R.categories.filter((c) => c.family === family);
+    const catIndex = (id) => Math.max(0, catDefs.findIndex((c) => c.id === id));
+
+    const pill = (on) => ({
+      bg: on ? "#0F1522" : "#FFFFFF",
+      fg: on ? "#FFFFFF" : "#0F1522",
+      sh: on ? "0 10px 24px -14px rgba(15,21,34,.6)" : "0 1px 2px rgba(20,32,60,.05), 0 10px 22px -16px rgba(20,40,80,.35)",
+    });
+    const families = [["slide", "Slides"], ["web", "Websites"]].map(([id, name]) => {
+      const on = family === id;
+      return { id, name, on, count: String(R.items.filter((x) => x.family === id).length), bg: on ? "var(--ga-btn)" : "transparent", fg: on ? "#FFFFFF" : "#0F1522", sh: on ? "var(--ga-btn-shadow)" : "none", pick: () => this.setState({ family: id, cat: "all", limit: PAGE }) };
+    });
+    const cats = [
+      { id: "all", name: "All", count: pool.filter((x) => themeOk(x) && matches(x)).length, dot: "var(--ga-btn)", on: cat === "all", ...pill(cat === "all"), pick: () => this.setState({ cat: "all", limit: PAGE }) },
+      ...catDefs.map((c, i) => ({ id: c.id, name: c.name, count: pool.filter((x) => x.category === c.id && themeOk(x) && matches(x)).length, dot: `var(--ga-tile-${VOICE_TILES[i % VOICE_TILES.length]})`, on: cat === c.id, ...pill(cat === c.id), pick: () => this.setState({ cat: c.id, limit: PAGE }) })),
+    ];
+    const themes = ["all", "glass", "ocean", "paper", "ink", "candy"].map((t) => ({ id: t, name: t === "all" ? "All" : t[0].toUpperCase() + t.slice(1), on: theme === t, bg: theme === t ? "#0F1522" : "#FFFFFF", fg: theme === t ? "#FFFFFF" : "#0F1522", swatch: THEME_SWATCH[t], pick: () => this.setState({ theme: t, limit: PAGE }) }));
+
+    const sel = this.state.sel ? R.items.find((x) => x.id === this.state.sel) : null;
+    const fileOf = (x) => {
+      const fam = x.family === "slide" ? "slides" : "web";
+      const short = x.category.replace(/^(slides|web)-/, "");
+      return `studio/${fam}/${short}/${x.id.split(".").pop()}`;
+    };
+    const comp = sel ? sel.id.split(".").pop().split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join("") : "";
+    const usage = sel ? `import ${comp} from "@workspace/visuals/${fileOf(sel)}";\n\n<${comp} />\n\n// same layout, your content:\n<${comp} spec={{ ...definition.spec, title: "Your title" }} />` : "";
+    const remaining = Math.max(0, filtered.length - limit);
+
+    return {
+      brandShow: this.props.embedded ? "none" : "flex", moreRef: this.moreRef, gridRef: this.gridRef,
+      q: this.state.q,
+      onSearch: (e) => this.setState({ q: e.target.value, limit: PAGE }),
+      families,
+      cats,
+      themes,
+      shown: filtered.slice(0, limit).map((x) => ({ ...x, short: x.id.split(".").pop(), dot: `var(--ga-tile-${VOICE_TILES[catIndex(x.category) % VOICE_TILES.length]})`, open: () => this.setState({ sel: x.id }) })),
+      empty: this.state.ready && filtered.length === 0,
+      gridCols: family === "slide" ? "repeat(auto-fill, minmax(min(100%, 360px), 1fr))" : "repeat(auto-fill, minmax(min(100%, 460px), 1fr))",
+      hasMore: remaining > 0,
+      remaining: String(remaining),
+      moreCount: String(Math.min(PAGE, remaining)),
+      more: () => this.setState({ limit: limit + PAGE }),
+      hasSel: !!sel,
+      sel: sel ? { ...sel, json: JSON.stringify(sel.spec, null, 2), usage } : { id: "", name: "", json: "", usage: "" },
+      close: () => this.setState({ sel: null }),
+      closeBackdrop: (e) => { if (e.target === e.currentTarget) this.setState({ sel: null }); },
+      copySpec: () => sel && this.copy(JSON.stringify(sel.spec, null, 2), "spec"),
+      copyImport: () => sel && this.copy(usage, "import"),
+      copySpecLabel: this.state.copied === "spec" ? "Copied" : "Copy spec",
+      copyImportLabel: this.state.copied === "import" ? "Copied" : "Copy usage",
+    };
+  }
+}
+</script>
+</body>
+</html>
