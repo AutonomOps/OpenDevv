@@ -45,6 +45,7 @@ const contracts: Contract[] = [
   { id: 'lmstudio', auth: 'optional', base: 'http://localhost:1234/v1', model: 'openai/gpt-oss-20b', source: 'input' },
   { id: 'vllm', auth: 'optional', base: 'http://localhost:8000/v1', model: 'gpu-pool/vllm-model', source: 'input' },
   { id: 'sglang', auth: 'optional', base: 'http://localhost:30000/v1', model: 'gpu-pool/sglang-model', source: 'input' },
+  { id: 'trtllm', auth: 'optional', base: 'http://localhost:8000/v1', model: 'gpu-pool/tensorrt-model', source: 'input' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
