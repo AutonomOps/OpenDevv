@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { INDEXABLE, langOf, LOCKFILE, parseFile } from '../packages/graph/src/parse'
+import type { FileFacts, Lang } from '../packages/graph/src/types'
+
+type Example = [extension: string, language: Lang, behavior: string, source: string, check?: (facts: FileFacts) => void]
+
+function symbol(facts: FileFacts, name: string) {
+  const found = facts.symbols.find(s => s.name === name)
+  assert.ok(found, 'missing symbol ' + name)
+  return found
+}
+
+// Exercise the public dispatch path and a distinguishing semantic fact for each source format.
+// Markup, documentation and configuration are searchable files without language-specific symbols.
+const examples: Example[] = [
+  ['js', 'js', 'assigns the first call in a concise arrow to its function', 'const read = () => load()', f => assert.deepEqual(symbol(f, 'read').calls, [{ name: 'load', recv: '', line: 1 }])],
+]
+
+for (const [ext, lang, behavior, source, check] of examples) {
+  test(`Graph .${ext} · ${behavior}`, () => {
+    for (const suffix of [ext, ext.toUpperCase()]) {
+      const path = 'src/sample.' + suffix
+      assert.ok(INDEXABLE.test(path), path)
+      assert.equal(langOf(path), lang)
+      const f = parseFile(path, source)
+      assert.equal(f.lang, lang)
+      assert.equal(f.path, path)
+      assert.equal(f.size, source.length)
+      if (lang === 'other') {
+        assert.deepEqual([f.symbols, f.imports, f.fileCalls, f.routes], [[], [], [], []])
+      } else {
+        assert.ok(check, 'missing language-specific assertion')
+        check(f)
+      }
+    }
+  })
+}
+
+test('graph indexing keeps package manifests but excludes lockfiles and binary formats', () => {
+  assert.ok(INDEXABLE.test('app/package.json'))
+  assert.equal(LOCKFILE.test('app/package.json'), false)
+  for (const name of ['package-lock.json', 'pnpm-lock.yaml', 'go.sum', 'Cargo.lock', 'yarn.lock']) {
+    assert.ok(LOCKFILE.test('app/' + name))
+  }
+  assert.equal(INDEXABLE.test('logo.png'), false)
+  assert.equal(langOf('ts'), 'other')
+})
+
+test('nested JSX comments and quoted markup do not create component edges', () => {
+  const source = 'export function Label() { return "<Card />" }\nexport function Page() { return <><Tag />{/* <Fake /> */}<Icon /></> }'
+  const facts = parseFile('page.js', source)
+  assert.equal(symbol(facts, 'Label').kind, 'Function')
+  assert.deepEqual(symbol(facts, 'Page').renders, ['Tag', 'Icon'])
+})
+
+test('Python multiline annotations leave the docstring, route and body in the same function', () => {
+  const source = '@router.get("/invoices")\nasync def invoices(\n    uid: int = 3,\n) -> list[str]:\n    """Return invoices."""\n    return repo.read(uid)\nsave()'
+  const facts = parseFile('billing.py', source)
+  const fn = symbol(facts, 'invoices')
+  assert.deepEqual([fn.line, fn.end, fn.doc], [2, 6, 'Return invoices.'])
+  assert.deepEqual(fn.calls, [{ name: 'read', recv: 'repo', line: 6 }])
+  assert.deepEqual(facts.routes, [{ method: 'GET', path: '/invoices', line: 2, handler: 'invoices' }])
+})
+
+test('Kotlin abstract declarations do not absorb the next method body', () => {
+  const facts = parseFile('api.kt', 'interface Api {\n  fun fetch(): Int\n  fun count(): Int { return load() }\n}')
+  assert.deepEqual(symbol(facts, 'Api.count').calls, [{ name: 'load', recv: '', line: 3 }])
+  assert.deepEqual(symbol(facts, 'Api').calls, [])
+})
+
+test('Scala block expressions retain multiline call locations and wildcard imports', () => {
+  const facts = parseFile('clock.scala', 'import app.time._\nobject Clock {\n  def read(): Time = {\n    fetch()\n  }\n}')
+  assert.equal(facts.imports[0].spec, 'app.time.*')
+  assert.deepEqual(symbol(facts, 'Clock.read').calls, [{ name: 'fetch', recv: '', line: 4 }])
+})
