@@ -65,4 +65,5 @@ export const cases: WidgetCase[] = [
   ['review.severity', 'donut', 'groups the nine findings by severity', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [2, 2, 3, 2])],
   ['review.merge-confidence', 'gauge', 'blocks a merge with critical findings', d => assert.deepEqual([d.value, d.max, d.label], [1, 5, 'Fix before merging'])],
   ['review.premerge', 'checklist', 'leaves documentation and risk checks open', d => assert.deepEqual(d.items.filter((x: { done: boolean }) => !x.done).map((x: { text: string }) => x.text), ['Docs that mention the change were updated', 'Graph risk is not HIGH'])],
+  ['review.beyond-diff', 'table', 'finds the unchanged retry worker affected by payments', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'retryFailedCharges' && r[1] === 'src/jobs/worker.ts:20'))],
 ]
