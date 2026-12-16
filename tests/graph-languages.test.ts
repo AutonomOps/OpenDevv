@@ -56,6 +56,7 @@ const examples: Example[] = [
   ['r', 'r', 'recognizes namespaced calls and active library imports', '# library(old)\nlibrary(stats)\nfit <- function(x) stats::lm(x)', f => assert.deepEqual([f.imports.map(i => i.spec), symbol(f, 'fit').calls[0].recv], [['stats'], 'stats'])],
 
   ['cbl', 'cobol', 'excludes calls inside free-format comments', "PROGRAM-ID. INIT.\nPROCEDURE DIVISION.\nSTART-JOB.\n*> CALL 'OLD'.\nCALL 'SAVE'.", f => assert.deepEqual(symbol(f, 'INIT.START-JOB').calls.map(c => c.name), ['SAVE'])],
+  ['cob', 'cobol', 'ignores sequence numbers and fixed-format comments', "000100 PROGRAM-ID. CLOCK.\n000200*CALL 'SKIP'.\n000300 PROCEDURE DIVISION.\n000400 MAIN.\n000500     PERFORM RESET.", f => assert.deepEqual(symbol(f, 'CLOCK.MAIN').calls, [{ name: 'RESET', recv: 'this', line: 5 }])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
