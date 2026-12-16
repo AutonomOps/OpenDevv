@@ -24,6 +24,8 @@ const HKEY = (feature: string) => `opendevv.extras.${feature}.history`;
  */
 export function syncUrlTab(tab: string): void {
   try {
+    // The host authorizes tool requests against the exact URL it mounted.
+    if (window.parent !== window) return;
     const u = new URL(location.href);
     if (u.searchParams.get('tab') === tab) return;
     u.searchParams.set('tab', tab);

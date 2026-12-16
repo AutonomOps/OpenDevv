@@ -101,6 +101,8 @@ export class MillionController {
   /** ?q=…&role=…&cat=…&stack=…&out=…&pack=… so a filtered view can be shared. The #number hash is left alone. */
   syncUrl(): void {
     try {
+      // Keep the host's registered frame URL intact for Remix and Test.
+      if (window.parent !== window) return;
       const u = new URL(location.href);
       const map: [string, string | null | undefined][] = [['q', this.q.text], ['role', this.q.role], ['cat', this.q.category], ['stack', this.q.stack], ['out', this.q.output], ['pack', this.q.pack]];
       for (const [k, v] of map) { if (v) u.searchParams.set(k, v); else u.searchParams.delete(k); }
@@ -140,7 +142,7 @@ export class MillionController {
     this.error = '';
     this.testOut = '';
     this.store(S.touchRecent(this.st, p.index + 1));
-    try { history.replaceState(null, '', location.pathname + location.search + '#' + (p.index + 1)); } catch { /* sandboxed frame */ }
+    try { if (window.parent === window) history.replaceState(null, '', location.pathname + location.search + '#' + (p.index + 1)); } catch { /* sandboxed frame */ }
   }
 
   /** Opens prompt number `num` (1-based). */
@@ -154,7 +156,7 @@ export class MillionController {
     this.ctl?.abort();
     this.open = null;
     this.menu = '';
-    try { if (/^#\d+$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed frame */ }
+    try { if (window.parent === window && /^#\d+$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed frame */ }
     this.changed();
   }
 
