@@ -164,4 +164,5 @@ export const expectations = {
   'Extras - CodeViz AI.dc.html': reveal('Call Trees', 'What a function calls, down to the I/O'),
   'Extras - CodeWhisper.dc.html': compose('CodeWhisper', 'Code', 'export const sum = (a, b) => a + b'),
   'Extras - DocForge AI.dc.html': compose('DocForge AI', 'What should the documentation cover?', 'Quick start'),
+  'Extras - Document Library.dc.html': compose('Document Library', 'Search documents', 'Release notes'),
 }
