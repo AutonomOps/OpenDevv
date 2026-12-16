@@ -56,6 +56,8 @@ function completion({ messages, tools }, steps, original) {
         assert.match(last.content, /^Edited index\.html /)
         return call('check_preview', { entry: 'index.html' })
       case 'check_preview': {
+        // Preserve the tool's actual failure instead of masking it as JSON syntax.
+        assert.doesNotMatch(last.content, /^Error:/, last.content)
         const result = JSON.parse(last.content)
         assert.equal(result.loaded, true)
         assert.deepEqual(result.errors, [])
@@ -202,7 +204,14 @@ async function exercise(browser, strategy) {
     if (strategy === 'Harness') {
       // The generated receipt needs separate permission even after the edit was approved.
       // Preview, the DOM check and evaluation all precede this second prompt.
-      await page.getByText(/^(Create|Change) RECEIPT\.md$/).waitFor({ timeout: 45_000 })
+      await page.waitForFunction(() => {
+        const app = window.__opendevv
+        return !app.running || app.session.blocks.some(block =>
+          block.type === 'approval' && block.state === 'pending' && block.req.path === 'RECEIPT.md')
+      }, undefined, { timeout: 45_000 })
+      assert.deepEqual(errors, [])
+      assert.ok(await page.evaluate(() => window.__opendevv.running), 'Harness stopped before receipt approval')
+      await page.getByText(/^(Create|Change) RECEIPT\.md$/).waitFor()
       await page.getByText('**Estimated token cost:** Unpriced').waitFor()
       assert.deepEqual(await snapshot(), edited, 'Receipt was written without approval')
       await button('Reject').click()

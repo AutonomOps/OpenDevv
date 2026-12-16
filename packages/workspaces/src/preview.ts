@@ -84,7 +84,7 @@ export class PreviewHost {
   declare readyWaiters: any[];
   declare _onMsg: (e: any) => void;
   declare title: any;
-  private transfer?: { ticket: string; html: string };
+  private transfer?: () => void;
   private activeTicket?: string;
   private ready = false;
   private disposed = false;
@@ -103,10 +103,10 @@ export class PreviewHost {
       // resolve a check, send output or acknowledge the new load.
       if (e.origin !== 'null' || !this.activeTicket || d.ticket !== this.activeTicket) return;
       if (d.kind === 'preview-host') {
-        if (this.transfer && d.ticket === this.transfer.ticket) {
-          f.contentWindow.postMessage(this.transfer, '*');
-          this.transfer = undefined;
-        }
+        // A repeated handshake cannot resend the page or extend its deadline.
+        const send = this.transfer;
+        this.transfer = undefined;
+        send?.();
         return;
       }
       if (this.transfer) return;
@@ -143,26 +143,42 @@ export class PreviewHost {
     const frame = this.getFrame();
     if (clearFrame && frame) frame.src = 'about:blank';
   }
-  async load(html?: any, timeout = 5000) {
+  async load(html?: any, timeout?: number) {
     const f = this.getFrame();
     if (this.disposed || !f) throw new Error('Preview is not mounted');
     this.reset(false);
     const ticket = this.activeTicket = crypto.randomUUID();
+    let timeoutError: string | undefined;
     const ready = new Promise<boolean>((res) => {
-      const timer = setTimeout(() => {
-        if (this.activeTicket === ticket) this.reset();
-      }, timeout);
+      const expire = () => {
+        if (this.activeTicket !== ticket) return;
+        timeoutError = this.transfer
+          ? 'Preview timed out while starting the sandbox.'
+          : 'Preview timed out while loading the page.';
+        this.reset();
+      };
+      // Cold iframe navigation can use up the entire page budget before the
+      // sandbox even receives the HTML. Start the page timer at handoff.
+      // An explicit caller deadline still caps both phases together.
+      let timer = setTimeout(expire, timeout ?? 15_000);
+      this.transfer = () => {
+        f.contentWindow.postMessage({ ticket, html }, '*');
+        if (timeout === undefined) {
+          clearTimeout(timer);
+          timer = setTimeout(expire, 10_000);
+        }
+      };
       this.readyWaiters.push((value: boolean) => {
         clearTimeout(timer);
         res(value);
       });
     });
-    this.transfer = { ticket, html };
     f.setAttribute('sandbox', 'allow-scripts');
     // A fragment-only change reuses the previous document, whose one-shot
     // receiver has already gone away. Keep the ticket out of the HTTP request.
     f.src = 'preview.html?load=' + crypto.randomUUID() + '#' + ticket;
     const ok = await ready;
+    if (timeoutError) return { ok: false, title: '', logs: [], error: timeoutError };
     if (ok) await new Promise((r) => setTimeout(r, 450)); // let first-frame scripts run and report errors
     if (ticket !== this.activeTicket) return { ok: false, title: '', logs: [] };
     return { ok, title: this.title, logs: this.logs.slice() };

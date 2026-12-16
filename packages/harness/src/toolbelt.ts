@@ -229,14 +229,13 @@ export const toolbeltMethods = {
           self.emit({ type: 'preview', agent, entry: built.entry, html: built.html, driving: true });
           const res = await self.preview.load(built.html);
           self.checkAbort();
-          if (!res.ok || revision !== ws.revision) throw new Error('Preview timed out or was replaced. Check it again.');
-          let snap = null;
-          try {
-            snap = JSON.parse(String(await self.preview.evaluate('return window.__opendevv.snapshot()', 5000)));
-          } catch (e) {
-            self.checkAbort();
-            snap = { error: e.message };
-          }
+          if (revision !== ws.revision) throw new Error('Workspace changed while loading the preview. Check it again.');
+          if (!res.ok) throw new Error((res.error || 'Preview was replaced.') + ' Check it again.');
+          // The iframe can also be replaced or the files edited while the
+          // snapshot is pending. Only verify a completed, current observation.
+          const snap = JSON.parse(String(await self.preview.evaluate('return window.__opendevv.snapshot()', 5000)));
+          self.checkAbort();
+          if (revision !== ws.revision) throw new Error('Workspace changed while inspecting the preview. Check it again.');
           const errors = res.logs.filter((l) => l.level === 'error').map((l) => l.text);
           self.emit({ type: 'verify', agent, errors: errors.length, entry: built.entry });
           return JSON.stringify({
@@ -258,10 +257,12 @@ export const toolbeltMethods = {
         input_schema: { type: 'object', properties: { script: { type: 'string' } }, required: ['script'] },
         run: async ({ script }: any, agent?: any) => {
           self.checkAbort();
+          const revision = ws.revision;
           const n = self.preview.logs.length;
           self.emit({ type: 'probe', agent, script });
           const result = await self.preview.evaluate(script, 15000);
           self.checkAbort();
+          if (revision !== ws.revision) throw new Error('Workspace changed while running the preview script. Check it again.');
           const logs = self.preview.logs
             .slice(n)
             .filter((l) => l.level === 'error' || l.level === 'warn')
