@@ -49,7 +49,6 @@ export const workspacesMethods = {
     const rec = { id: ws.id, kind: ws.kind, name: ws.name, meta: { ...ws.meta }, at: Date.now() };
     this.workspaces = [rec, ...this.workspaces.filter((w) => w.id !== ws.id)].slice(0, 12);
     kv.set('workspaces', this.workspaces);
-    localStorage.setItem('opendevv-v0.ws', ws.id);
     this.sessions = sessions || [];
     if (!this.sessions.length) this.sessions = [this.makeSession()];
     this.activeId = this.sessions[0].id;
@@ -62,7 +61,17 @@ export const workspacesMethods = {
     this.fileCache = { path: null, text: '' };
     this.preview = { html: null, entry: null, entryPref: null, logs: [], driving: false, probe: null, engineLoadAt: 0, error: '', checks: 0, showUntil: 0 };
     if (this.frameRef.current) this.refreshPreview();
-    if (!silent) this.notify(`Opened ${ws.name}`);
+    // A full preference store must never leave the previous transcript
+    // attached to the new workspace. Remember the selection only after
+    // switching the files, session and preview together.
+    let remembered = true;
+    try {
+      localStorage.setItem('opendevv-v0.ws', ws.id);
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+      remembered = false;
+    }
+    if (!silent) this.notify(remembered ? `Opened ${ws.name}` : `Opened ${ws.name}. Could not remember this workspace for next time.`);
     this.changed();
   },
   onWsChange(this: Store, change?: { type: string }) {

@@ -93,6 +93,62 @@ test('redo cannot follow the user to a same-named workspace, another session or 
   assert.equal(store.redo_, null)
 })
 
+test('a full last-workspace store cannot mix files, sessions or previews during a switch', async t => {
+  const { store, workspace, records } = setup(t)
+  const next = folder()
+  await store.submit('private to first project')
+  const first = store.session.id
+  const second = store.makeSession('second project')
+  records.set('sessions:' + next.id, [second])
+  store.preview.html = 'first project'
+  store.fileCache = { path: 'main.ts', text: 'private to first project' }
+  const notify = t.mock.method(store, 'notify')
+  const hint = t.mock.method(localStorage, 'setItem', () => {
+    throw new DOMException('Storage full', 'QuotaExceededError')
+  })
+  await store.useWorkspace(next)
+  assert.deepEqual(hint.mock.calls[0].arguments, ['opendevv-v0.ws', next.id])
+  assert.match(notify.mock.calls.at(-1)!.arguments[0], /Could not remember/)
+  assert.equal(store.ws, next)
+  assert.equal(store.session.id, second.id)
+  assert.deepEqual(store.preview.logs, [])
+  assert.equal(store.preview.html, null)
+  assert.deepEqual(store.fileCache, { path: null, text: '' })
+  assert.deepEqual(next.list(), [])
+  await store.submit('private to second project')
+  hint.mock.restore()
+  await store.useWorkspace(workspace)
+  assert.equal(store.session.id, first)
+  assert.equal(await workspace.read('main.ts'), 'private to first project')
+  assert.equal(await next.read('main.ts'), 'private to second project')
+  const otherSessions = records.get('sessions:' + next.id) as any[]
+  assert.deepEqual(otherSessions.map(s => s.id), [second.id])
+  assert.match(JSON.stringify(otherSessions), /private to second project/)
+  assert.doesNotMatch(JSON.stringify(otherSessions), /private to first project/)
+})
+
+test('startup can reopen the sandbox when the last workspace hint is inaccessible', async t => {
+  const { store, records } = setup(t)
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() })
+  t.after(() => {
+    store.dispose()
+    if (prior) Object.defineProperty(globalThis, 'window', prior)
+    else Reflect.deleteProperty(globalThis, 'window')
+  })
+  Object.assign(store, { applyTheme() {}, applyAccent() {}, credentials: { async load() {} } })
+  const sandbox = new Workspace({ name: 'saved', kind: 'cloud', source: {} })
+  await sandbox.write('entry.txt', 'saved content')
+  records.set('workspaces', [{ id: sandbox.id, kind: sandbox.kind, name: sandbox.name }])
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() {
+    throw new DOMException('Storage denied', 'SecurityError')
+  } })
+  await store.init()
+  assert.equal(store.ready, true)
+  assert.equal(store.ws?.id, sandbox.id)
+  assert.equal(await store.ws?.read('entry.txt'), 'saved content')
+})
+
 test('a newer session breaks the old checkpoint chain even after the first session runs again', async t => {
   const { store, workspace } = setup(t)
   await store.submit('first session')

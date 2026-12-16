@@ -281,7 +281,14 @@ export class Store {
       if (record.meta?.access === 'native') delete record.meta.root;
     }
     let ws = null;
-    const lastId = localStorage.getItem('opendevv-v0.ws');
+    // The last selection is only a hint. A denied read must still allow
+    // startup with the sandbox available in the workspace database.
+    let lastId: string | null = null;
+    try {
+      lastId = localStorage.getItem('opendevv-v0.ws');
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+    }
     const rec = this.workspaces.find((w) => w.id === lastId);
     try {
       if (rec && rec.kind === 'cloud') ws = await loadCloud(rec.id);
