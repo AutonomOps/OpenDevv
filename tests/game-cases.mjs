@@ -122,4 +122,14 @@ export const games = [
       }, count)
     },
   },
+  {
+    id: 'power-bricks', label: 'DX Ball 3D',
+    async play({ page, board, stat }) {
+      await stat('Bricks', 40)
+      await board.getByText('Ball style', { exact: true }).click()
+      await page.keyboard.press('Digit2')
+      await page.keyboard.press('Space')
+      await stat('Bricks', 39)
+    },
+  },
 ]
