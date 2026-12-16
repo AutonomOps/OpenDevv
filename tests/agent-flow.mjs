@@ -102,7 +102,7 @@ async function exercise(browser, strategy) {
       }
       assert.equal(url.href, endpoint)
       assert.equal(request.method(), 'POST')
-      assert.equal(request.headers().authorization, 'Bearer ' + key)
+      assert.ok(request.headers().authorization === 'Bearer ' + key, 'Unexpected provider credential')
       const body = request.postDataJSON()
       assert.equal(body.model, model)
       const message = { role: 'assistant', ...completion(body, steps, before['index.html']) }
@@ -116,7 +116,22 @@ async function exercise(browser, strategy) {
   const button = name => page.getByRole('button', { name, exact: true })
   const snapshot = () => page.evaluate(() => Object.fromEntries(window.__opendevv.ws.snapshot()))
   const preview = name => page.frameLocator('iframe[title="Preview"]').getByRole('heading', { name, exact: true })
+  const checkLocalStorage = async () => {
+    const leaked = await page.evaluate(secret => JSON.stringify(localStorage).includes(secret), key)
+    assert.equal(leaked, false, 'Provider key found in localStorage')
+  }
   try {
+    // Observe writes across navigations, including a transient leak erased before a snapshot.
+    const storage = await page.context().newCDPSession(page)
+    const inspectWrite = ({ storageId, key: name, newValue }) => {
+      if (storageId.isLocalStorage && (name.includes(key) || newValue.includes(key))) {
+        errors.push('Provider key written to localStorage')
+      }
+    }
+    storage.on('DOMStorage.domStorageItemAdded', inspectWrite)
+    storage.on('DOMStorage.domStorageItemUpdated', inspectWrite)
+    await storage.send('DOMStorage.enable')
+
     await page.goto(origin)
     await page.waitForFunction(() => window.__opendevv?.ready)
     before = await snapshot()
@@ -130,6 +145,14 @@ async function exercise(browser, strategy) {
     await card.locator('input[list]').fill(model)
     await card.getByRole('button', { name: 'Connect', exact: true }).click()
     await card.waitFor({ state: 'detached' })
+    await checkLocalStorage()
+    // Solo exercises the first connection. Harness must recover the same token from
+    // this tab without asking for it again. The HTTP fixture checks every bearer.
+    if (strategy === 'Harness') {
+      await page.reload()
+      await page.waitForFunction(() => window.__opendevv?.ready && window.__opendevv.connected())
+      assert.deepEqual(await snapshot(), before)
+    }
     await button('Ask').click()
     await button(strategy).click()
     await page.getByPlaceholder('Describe a task').fill(prompt)
@@ -161,6 +184,7 @@ async function exercise(browser, strategy) {
     await page.getByText('Files restored to before this request.', { exact: true }).waitFor()
     assert.deepEqual(await snapshot(), before)
     await preview('Ready when you are').waitFor()
+    await checkLocalStorage()
     assert.deepEqual(errors, [])
     console.info('PASS', strategy, '·', steps.join(' → '), '→ undo')
   } catch (error) {
