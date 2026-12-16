@@ -108,4 +108,18 @@ export const games = [
       await stat('Try', 2)
     },
   },
+  {
+    id: 'pacman-opendevv', label: 'Pacman (OpenDevv theme)',
+    async play({ page, board }) {
+      const remaining = board.getByText(/^\d+ tokens left$/)
+      const count = parseInt(await remaining.innerText(), 10)
+      assert.ok(count > 0)
+      await page.keyboard.press('ArrowLeft')
+      await board.getByText(/press an arrow key to start/i).waitFor({ state: 'hidden' })
+      await page.waitForFunction(initial => {
+        const text = document.querySelector('[data-bb-host]').innerText
+        return Number(text.match(/(\d+) tokens left/)?.[1]) < initial
+      }, count)
+    },
+  },
 ]
