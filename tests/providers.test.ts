@@ -46,6 +46,7 @@ const contracts: Contract[] = [
   { id: 'vllm', auth: 'optional', base: 'http://localhost:8000/v1', model: 'gpu-pool/vllm-model', source: 'input' },
   { id: 'sglang', auth: 'optional', base: 'http://localhost:30000/v1', model: 'gpu-pool/sglang-model', source: 'input' },
   { id: 'trtllm', auth: 'optional', base: 'http://localhost:8000/v1', model: 'gpu-pool/tensorrt-model', source: 'input' },
+  { id: 'custom', auth: 'optional', base: 'https://inference.example/region/v1', model: 'org/team/model', source: 'input', endpoint: 'configured' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
@@ -204,3 +205,9 @@ for (const contract of contracts) {
     await checkHttp(p, contract, state)
   })
 }
+
+test('each registered provider has one distinct transport contract', () => {
+  const ids = contracts.map(c => c.id)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.deepEqual(ids.sort(), PROVIDERS.map(p => p.id).sort())
+})
