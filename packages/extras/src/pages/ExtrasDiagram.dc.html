@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+  <sc-if value="{{ flow }}"><dc-import name="Extras - Flow IQ" hint-size="100%,100vh"></dc-import></sc-if>
+  <sc-if value="{{ code }}"><dc-import name="Extras - CodeViz AI" hint-size="100%,100vh"></dc-import></sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;feature&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;default&quot;:&quot;flowiq&quot;,&quot;options&quot;:[&quot;flowiq&quot;,&quot;codeviz&quot;],&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  // The shared URL follows the active tool, including its workspace and export controls.
+  renderVals() {
+    const feature = new URLSearchParams(location.search).get('feature') || this.props.feature;
+    return { flow: feature !== 'codeviz', code: feature === 'codeviz' };
+  }
+}
+</script>
+</body>
+</html>
