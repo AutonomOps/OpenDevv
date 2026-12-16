@@ -1,7 +1,7 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { pipeline } from 'node:stream/promises'
-import { mkdir, mkdtemp, rm, writeFile, rename, readFile, readdir, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile, rename, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
@@ -20,19 +20,31 @@ const { duration } = film
 const targets = JSON.parse(await readFile(join(raw, 'positions.json')))
 const typing = {}
 const sources = new Map()
-const names = await readdir(raw)
+const { question, task } = await import(intro ? './intro/scenario.mjs' : './scenario.mjs')
+const prompts = { question, task }
 for (const shot of shots) {
   if (shot.focus[2] * screenWidth > 5760) throw Error('Undersized capture for ' + shot.image)
   const path = join(raw, shot.image + '.png')
   const png = await readFile(path)
   if (png.readUInt32BE(16) !== 5760 || png.readUInt32BE(20) !== 3600) throw Error('Capture again at scale 4 for ' + shot.image)
   sources.set(shot.image, path)
-  if (!targets[shot.image + 'Box']) continue
-  const order = names.filter(name => name.startsWith(shot.image + '-') && name.endsWith('.png'))
-    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-  if (!order.length) throw Error('Missing typing sequence')
+  const text = prompts[shot.image]
+  if (text === undefined) continue
+  const captured = targets[shot.image + 'Text']
+  if (!targets[shot.image + 'Box'] || (captured !== undefined && captured !== text)) {
+    throw Error('Capture the current text again for ' + shot.image)
+  }
+  // Both capture scripts save even-length prefixes, excluding the final text.
+  // Ignore leftover PNGs when a prompt gets shorter, including on older captures.
+  const order = []
+  for (let i = 2; i < text.length; i += 2) {
+    const name = shot.image + '-' + i + '.png'
+    const frame = join(raw, name)
+    if (!(await stat(frame)).isFile()) throw Error('Invalid typing frame ' + name)
+    order.push(name)
+    sources.set(name, frame)
+  }
   typing[shot.image] = order
-  for (const path of order) sources.set(path, join(raw, path))
 }
 sources.set('font', '../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2')
 const { outputFiles } = await build({

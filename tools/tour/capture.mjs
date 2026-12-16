@@ -55,6 +55,7 @@ async function type(locator, text, name) {
   }
   assert.equal(await locator.inputValue(), text)
   positions[name + 'Box'] = await locator.boundingBox()
+  positions[name + 'Text'] = text
 }
 
 try {
