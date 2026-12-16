@@ -93,4 +93,6 @@ export const cases: WidgetCase[] = [
   ['sec.risky-apis', 'callout', 'uses an empty callout when there are no direct matches', d => assert.deepEqual(d.items.map((x: { k: string }) => x.k), ['None'])],
   ['sec.sec-score', 'scorecard', 'scores data flows separately from secret detection', d => assert.deepEqual(d.items.slice(0, 2), [{ label: 'Data flows', score: 8 }, { label: 'Secrets', score: 10 }])],
   ['sec.sec-callout', 'callout', 'discloses the limits of static analysis', d => assert.match(d.items.find((x: { k: string }) => x.k === 'Limits').t, /dynamic flows/)],
+
+  ['docs.rationale', 'callout', 'retains the reason for charge idempotency', d => assert.match(d.items.find((x: { k: string }) => x.k === 'WHY').t, /idempotency key is the order id/)],
 ]
