@@ -9,11 +9,11 @@ import { project, model, task, question, finding, pull, isolate, verifyEdit } fr
 const draft = process.argv.includes('--draft')
 const output = resolve(import.meta.dirname, '../../.opendevv/tour', draft ? 'draft' : 'capture')
 await mkdir(output, { recursive: true })
-// Force full rasterization before each high-resolution readback. Otherwise
-// tiled scrolling surfaces can be captured before all of their text paints.
+// Force full rasterization only for 4x captures so tiled text paints before
+// readback. Drafts need normal frame delivery for Playwright's stability checks.
 const scale = draft ? 1 : 4
 const browser = await chromium.launch({
-  args: ['--disable-gpu', '--disable-partial-raster', '--run-all-compositor-stages-before-draw', `--force-device-scale-factor=${scale}`],
+  args: draft ? [] : ['--disable-gpu', '--disable-partial-raster', '--run-all-compositor-stages-before-draw', `--force-device-scale-factor=${scale}`],
   channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome',
 })
 const planner = Promise.withResolvers()
