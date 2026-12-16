@@ -31,4 +31,5 @@ export const cases: WidgetCase[] = [
   ['impact.blast-stats', 'stats', 'distinguishes direct and indirect payment impact', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['2', '2', '0', 'MEDIUM'])],
   ['impact.blast-rings', 'rings', 'preserves the three depth values', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [6, 12, 12])],
   ['impact.risk-gauge', 'gauge', 'explains the risk score with file and test counts', d => assert.deepEqual([d.value, d.display, d.label], [29, 'MEDIUM', '2 files · 0 tests'])],
+  ['impact.tests-to-run', 'checklist', 'suggests the matching API test', d => assert.deepEqual(d.items, [{ text: 'src/api/orders.test.ts' }])],
 ]
