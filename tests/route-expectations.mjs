@@ -155,4 +155,5 @@ export const expectations = {
   'Code Widgets.dc.html': search('Search code widgets', 'impact', 'Changing PaymentService.charge'),
   'ConnectModel.dc.html': modelPicker,
   'Design Library.dc.html': reveal(/^Charts/, 'Correlation', 'tab'),
+  'Extras - 1 Million Prompts.dc.html': search('Search prompts', 'security', '23,625 prompts match'),
 }
