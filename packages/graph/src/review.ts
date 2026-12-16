@@ -64,6 +64,12 @@ export const noisy = (fb: ReviewFeedback | undefined, category: string): boolean
 
 const ICON: Record<ReviewSeverity, string> = { critical: '🔴', major: '🟠', minor: '🟡', info: '🔵' };
 
+/** Scores of 4–5 signal a safe merge. An open major issue rules that out
+ * without stacking another deduction on checks already reflected in the score. */
+export function boundMergeConfidence(score: number, hasOpenMajor: boolean): number {
+  return Math.max(1, Math.min(hasOpenMajor ? 3 : 5, score));
+}
+
 export function reviewChange(g: CodeGraph, k: Knowledge | null, o: { changes: ChangeInput[]; registry?: Registry; title?: string; maxFindings?: number; feedback?: ReviewFeedback }): GraphReview {
   const findings: ReviewFinding[] = [];
   const add = (f0: Omit<ReviewFinding, 'key'>): void => {
@@ -119,7 +125,7 @@ export function reviewChange(g: CodeGraph, k: Knowledge | null, o: { changes: Ch
   const kept = findings.slice(0, o.maxFindings || 40);
   const crit = kept.filter((f) => f.severity === 'critical').length;
   const major = kept.filter((f) => f.severity === 'major').length;
-  const confidence = Math.max(1, Math.min(5, 5 - crit * 2 - Math.min(2, Math.floor(major / 2)) - (reach > 25 ? 1 : 0)));
+  const confidence = boundMergeConfidence(5 - crit * 2 - Math.min(2, Math.floor(major / 2)) - (reach > 25 ? 1 : 0), major > 0);
   const state: GraphReview['state'] = crit ? 'failure' : 'success';
   const summary = `${changed.length} changed symbol${changed.length === 1 ? '' : 's'}, reaching ${reach} place${reach === 1 ? '' : 's'} outside the diff · ${crit} critical, ${major} major · merge confidence ${confidence}/5`;
   const markdown = [

@@ -19,6 +19,7 @@ import { openTool } from '../state';
 /** Written by File Compare ("Review in CodeHawk AI"): { diff, review, title, at }. */
 const CODEHAWK_HANDOFF = 'opendevv.codehawk.handoff';
 import { NotConnectedError } from '../ai';
+import { boundMergeConfidence } from '../../../graph/src/review';
 import { parseJSON } from '../../../harness/src/json';
 import { sampleProject } from '../files';
 import { ProjectState } from '../project';
@@ -202,10 +203,11 @@ export class ReviewController {
     const crit = open.filter((f) => f.severity === 'critical' && f.source !== 'graph').length;
     const major = open.filter((f) => f.severity === 'major' && f.source !== 'graph').length;
     if (crit) (s -= 2), reasons.push(`${crit} critical review comment${crit > 1 ? 's' : ''} open`);
-    else if (major > 2) (s -= 1), reasons.push(`${major} major review comments open`);
+    else if (major > 2) s -= 1;
+    if (major) reasons.push(`${major} major review comment${major > 1 ? 's' : ''} open`);
     const failed = this.checks.filter((c) => c.status === 'fail').length;
     if (failed) (s -= 1), reasons.push(`${failed} pre-merge check${failed > 1 ? 's' : ''} failing`);
-    return { score: Math.max(1, Math.min(5, s)), reasons };
+    return { score: boundMergeConfidence(s, open.some((f) => f.severity === 'major')), reasons };
   }
 
   /** File Compare's "Review in CodeHawk": opens the change as a pasted diff (hand-off is read once, within 10 minutes). */
