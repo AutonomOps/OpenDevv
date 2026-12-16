@@ -19,6 +19,7 @@ type Contract = {
 // They make no availability claim about any particular user's account.
 const contracts: Contract[] = [
   { id: 'test', auth: 'session', base: '/api/trial/v1', model: 'operator-model', source: 'operator' },
+  { id: 'anthropic', auth: 'messages', base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', source: 'default' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
