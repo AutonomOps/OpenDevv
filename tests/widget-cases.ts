@@ -63,4 +63,5 @@ export const cases: WidgetCase[] = [
 
   ['review.change-stats', 'stats', 'summarizes the changed files, lines, symbols and risk', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['3', '+19', '6', 'HIGH'])],
   ['review.severity', 'donut', 'groups the nine findings by severity', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [2, 2, 3, 2])],
+  ['review.merge-confidence', 'gauge', 'blocks a merge with critical findings', d => assert.deepEqual([d.value, d.max, d.label], [1, 5, 'Fix before merging'])],
 ]
