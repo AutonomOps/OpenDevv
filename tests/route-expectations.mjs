@@ -167,4 +167,5 @@ export const expectations = {
   'Extras - Document Library.dc.html': compose('Document Library', 'Search documents', 'Release notes'),
   'Extras - Experts Chat.dc.html': reveal(/Backend Architect/, 'Ask the Backend Architect'),
   'Extras - File Compare.dc.html': reveal('Three-way', 'Three-way merge', 'tab'),
+  'Extras - Flow IQ.dc.html': reveal(/UML Diagrams/, 'Your UML Diagrams appears here'),
 }
