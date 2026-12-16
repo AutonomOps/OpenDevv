@@ -1,0 +1,68 @@
+import test, { afterEach, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
+import { McpClient } from '../packages/harness/src/mcp'
+import { GitHub } from '../packages/workspaces/src/github'
+import { loadGitHubProject } from '../packages/extras/src/amplify/github'
+import { compareRefs } from '../packages/extras/src/compare/remote'
+import { loadDashboard } from '../packages/extras/src/review/dashboard'
+import { loadCommitFiles } from '../packages/extras/src/review/graphLane'
+import { postReview } from '../packages/extras/src/review/github'
+import { issuesContext } from '../packages/extras/src/studio/docTools'
+import { openDocsPr } from '../packages/extras/src/studio/workshop'
+
+const token = 'fixture-token'
+const repo = 'team/project'
+const github = 'https://api.github.com'
+type Call = { url: URL; method: string; redirect?: RequestRedirect; headers: Headers }
+const calls: Call[] = []
+
+// Use a single, offline fetch boundary. Record all calls before returning fixtures because
+// some loaders deliberately recover from read failures and would swallow inline assertions.
+beforeEach(() => {
+  calls.length = 0
+  test.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit = {}) => {
+    const target = new URL(url)
+    const path = target.pathname
+    const headers = new Headers(init.headers)
+    calls.push({ url: target, method: init.method || 'GET', redirect: init.redirect, headers })
+    if (path === '/mcp') {
+      return Response.json({ result: { tools: [] } }, { headers: { 'mcp-session-id': 'test-session' } })
+    }
+    if (path.includes('/compare/')) return Response.json({ files: [{ filename: 'hello.ts' }] })
+    if (path.includes('/git/trees/')) return Response.json({ tree: [{ type: 'blob', path: 'hello.ts', size: 15 }] })
+    if (path.includes('/contents/')) {
+      return headers.get('accept') === 'application/vnd.github.raw'
+        ? new Response('export const value = 1')
+        : Response.json({ sha: 'content-hash' })
+    }
+    if (path.includes('/git/ref/')) return Response.json({ object: { sha: 'base-hash' } })
+    if (path.endsWith('/issues') || (path.endsWith('/pulls') && !init.method)) return Response.json([])
+    return Response.json({ default_branch: 'main', html_url: 'https://github.example/team/project' })
+  })
+})
+
+afterEach(() => test.mock.restoreAll())
+
+function checkGitHub(...methods: string[]) {
+  assert.deepEqual(calls.map(call => call.method), methods)
+  for (const call of calls) {
+    assert.equal(call.url.origin, github)
+    assert.equal(call.headers.get('authorization'), 'Bearer ' + token)
+    assert.equal(call.redirect, 'error', call.url.pathname)
+  }
+}
+
+test('MCP keeps custom authentication and the session id on the selected endpoint', async () => {
+  const url = 'https://tools.example/mcp'
+  await new McpClient({ url, headers: { 'X-Client-Key': token } }).connect()
+  assert.equal(calls.length, 3)
+  for (const [index, call] of calls.entries()) {
+    assert.equal(call.url.href, url)
+    assert.equal(call.method, 'POST')
+    assert.equal(call.redirect, 'error')
+    assert.equal(call.headers.get('X-Client-Key'), token)
+    assert.equal(call.headers.get('mcp-session-id'), index === 0 ? null : 'test-session')
+  }
+})
