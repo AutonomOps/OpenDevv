@@ -111,4 +111,7 @@ jobs:
         run: pnpm test:desktop
       - name: Launch the packaged Apple silicon app
         if: runner.os == 'macOS'
-        run: node apps/desktop/smoke.mjs apps/desktop/dist/mac-arm64/OpenDevv.app/Contents/MacOS/OpenDevv
+        run: |
+          executable=apps/desktop/dist/mac-arm64/OpenDevv.app/Contents/MacOS/OpenDevv
+          node apps/desktop/smoke.mjs "$executable"
+          node tests/desktop-lifecycle.mjs "$executable"

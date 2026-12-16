@@ -37,7 +37,7 @@
     "test:routes": "node tests/routes.mjs",
     "test:gallery": "node tests/gallery.mjs && node tools/tour/features.mjs --check",
     "test:games": "node tests/games.mjs",
-    "test:desktop": "pnpm --filter @opendevv/desktop exec install-electron && node apps/desktop/smoke.mjs",
+    "test:desktop": "pnpm --filter @opendevv/desktop exec install-electron && node apps/desktop/smoke.mjs && node tests/desktop-lifecycle.mjs",
     "test:tools": "node --test tests/tools.mjs",
     "verify:release": "pnpm licenses list --recursive --include-workspace-root --json | node tools/verify-release.mjs",
     "check": "pnpm typecheck && pnpm build && pnpm test && pnpm test:tools"

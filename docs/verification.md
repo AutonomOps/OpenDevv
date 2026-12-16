@@ -40,9 +40,10 @@ pnpm install --frozen-lockfile
 CSC_IDENTITY_AUTO_DISCOVERY=false pnpm package:desktop
 pnpm test:desktop
 node apps/desktop/smoke.mjs apps/desktop/dist/mac-arm64/OpenDevv.app/Contents/MacOS/OpenDevv
+node tests/desktop-lifecycle.mjs apps/desktop/dist/mac-arm64/OpenDevv.app/Contents/MacOS/OpenDevv
 ```
 
-Both launches use disposable profiles. The smoke test checks renderer isolation, folder access, conflicting file changes, grant invalidation on reload, preview and worker behavior. It logs the time to display the home screen.
+Both launches use disposable profiles. The smoke test checks renderer isolation, folder access, conflicting file changes, grant invalidation on reload, preview and worker behavior. It logs the time to display the home screen. The lifecycle test also opens same-named projects in separate windows, cancels a request and restarts with damaged preferences. It uses a simulated chooser, service and keychain inside the disposable profile.
 
 ## What still requires a release check
 
