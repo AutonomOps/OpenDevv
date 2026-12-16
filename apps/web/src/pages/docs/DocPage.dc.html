@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>OpenDevv docs</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+  <script src="content.js"></script>
+  <script src="../assets/3d/explainer-gl.js"></script>
+  <script src="../assets/3d/opendevv-gl-motion.js"></script>
+  <script src="../assets/3d/opendevv-gl-robots.js"></script>
+  <script src="../assets/3d/opendevv-gl-utility.js"></script>
+  <script src="../dist/mascot.js"></script>
+  <style>
+    html,body{margin:0;background:#EEF1F6;color:#0B1220;font-family:'Geist',ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} a{color:#1F55E0;text-decoration:none} a:hover{text-decoration:underline}
+    @keyframes doc-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    @keyframes doc-dash{to{stroke-dashoffset:-16}}
+  </style>
+</helmet>
+<div data-screen-label="OpenDevv docs" style="min-height:100vh;display:grid;grid-template-columns:260px minmax(0,1fr)">
+  <aside style="position:sticky;top:0;height:100vh;overflow:auto;padding:22px 14px;background:#FFFFFF;border-right:1px solid #E6E9EF;display:flex;flex-direction:column;gap:4px">
+    <a href="Docs.dc.html" style="display:flex;align-items:center;gap:10px;padding:0 8px 18px;color:#0B1220;text-decoration:none"><span style="width:32px;height:32px;border-radius:9px;background:linear-gradient(160deg,#4C84FF,#1F4FE0);display:grid;place-items:center"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><path d="M17 5H7v14h10M7 12h8"></path></svg></span><span style="font-size:15px;font-weight:600;letter-spacing:-.02em">OpenDevv docs</span></a>
+    <sc-for list="{{ nav }}" as="n" hint-placeholder-count="12">
+      <a href="{{ n.href }}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;font-size:13.5px;color:{{ n.fg }};background:{{ n.bg }};font-weight:{{ n.weight }};text-decoration:none"><span style="font-family:'Geist Mono',monospace;font-size:10.5px;color:#A8AFBB;width:18px">{{ n.num }}</span>{{ n.title }}</a>
+    </sc-for>
+    <div style="flex:1"></div>
+    <a href="../OpenDevv.dc.html" style="display:flex;align-items:center;justify-content:center;height:38px;border-radius:10px;background:linear-gradient(180deg,#4C84FF,#2F6BFF);color:#fff;font-size:13px;font-weight:600;text-decoration:none;margin-top:14px">Open OpenDevv</a>
+    <a href="../OpenDevv Landing.dc.html" style="text-align:center;font-size:12.5px;color:#7A8394;padding:10px">OpenDevv</a>
+  </aside>
+  <main style="min-width:0;padding:28px 40px 80px">
+    <sc-if value="{{ isIndex }}">
+      <div style="max-width:1100px">
+        <div style="font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:.12em;color:#7A8394">OPENDEVV · DOCUMENTATION</div>
+        <h1 style="margin:10px 0 0;font-size:44px;line-height:1.05;letter-spacing:-.035em;font-weight:600">How the harness works</h1>
+        <p style="margin:14px 0 0;max-width:680px;font-size:16px;line-height:1.6;color:#4A5465">These {{ cards.length }} short guides cover how OpenDevv prepares a task, what each agent does and where it can work. Each guide shows the steps, the key facts and the code behind them.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:30px">
+          <sc-for list="{{ cards }}" as="c" hint-placeholder-count="8">
+            <a href="{{ c.href }}" style="display:flex;flex-direction:column;border-radius:16px;background:#fff;border:1px solid #E6E9EF;box-shadow:0 1px 2px rgba(16,24,40,.05);overflow:hidden;color:#0B1220;text-decoration:none;animation:doc-rise .3s both" style-hover="border-color:#2F6BFF">
+              <div style="position:relative;height:150px;background:#F7F8FB;background-image:radial-gradient(circle,#D3D9E3 1px,transparent 1.2px);background-size:16px 16px;display:grid;place-items:center"><div style="width:120px;height:120px"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ c.robot }}" hint-size="120px,120px" style="width:120px;height:120px;display:block"></x-import></div><span style="position:absolute;left:12px;top:12px;font-family:'Geist Mono',monospace;font-size:10.5px;color:#7A8394">{{ c.num }}</span></div>
+              <div style="padding:14px 16px 16px"><div style="font-family:'Geist Mono',monospace;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#1F55E0">{{ c.kicker }}</div><div style="font-size:16px;font-weight:600;margin-top:4px">{{ c.title }}</div><div style="font-size:13px;line-height:1.5;color:#7A8394;margin-top:6px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical">{{ c.lead }}</div></div>
+            </a>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isTopic }}">
+      <article style="max-width:1000px;display:flex;flex-direction:column;gap:22px">
+        <div style="display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:18px;align-items:stretch">
+          <div style="padding:28px;border-radius:20px;background:#fff;border:1px solid #E6E9EF;box-shadow:0 1px 2px rgba(16,24,40,.05)">
+            <div style="font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#1F55E0">{{ t.num }} · {{ t.kicker }}</div>
+            <h1 style="margin:10px 0 0;font-size:40px;line-height:1.05;letter-spacing:-.035em;font-weight:600">{{ t.title }}</h1>
+            <p style="margin:14px 0 0;font-size:16px;line-height:1.65;color:#4A5465;text-wrap:pretty">{{ t.lead }}</p>
+            <div style="display:flex;gap:10px;margin-top:20px;flex-wrap:wrap"><a href="../OpenDevv.dc.html" style="display:inline-flex;align-items:center;height:38px;padding:0 16px;border-radius:10px;background:linear-gradient(180deg,#4C84FF,#2F6BFF);color:#fff;font-size:13px;font-weight:600;text-decoration:none">Try it in OpenDevv</a><a href="{{ t.nextHref }}" style="display:inline-flex;align-items:center;height:38px;padding:0 16px;border-radius:10px;border:1px solid #E6E9EF;background:#fff;color:#0B1220;font-size:13px;font-weight:500;text-decoration:none">{{ t.nextLabel }}</a></div>
+          </div>
+          <div style="position:relative;border-radius:20px;background:linear-gradient(160deg,#EAF1FF,#F7F8FB);border:1px solid #DCE6FF;overflow:hidden;min-height:260px">
+            <div style="position:absolute;inset:0;background-image:radial-gradient(circle,#CFD8EA 1px,transparent 1.2px);background-size:16px 16px;opacity:.7"></div>
+            <div style="position:absolute;left:6%;top:10%;width:64%;aspect-ratio:1"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ t.robot }}" play="{{ true }}" hint-size="100%,100%" style="width:100%;height:100%;display:block"></x-import></div>
+            <div style="position:absolute;right:6%;bottom:8%;width:42%;aspect-ratio:1;border-radius:18px;background:rgba(255,255,255,.75);box-shadow:0 10px 30px -12px rgba(16,24,40,.25)"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ t.obj }}" play="{{ true }}" hint-size="100%,100%" style="width:100%;height:100%;display:block"></x-import></div>
+          </div>
+        </div>
+        <section style="padding:20px 22px;border-radius:20px;background:#fff;border:1px solid #E6E9EF">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><span style="font-size:15px;font-weight:600">How it flows</span><span style="font-size:12px;color:#7A8394">click a step · {{ flowHint }}</span></div>
+          <div style="display:flex;align-items:stretch;gap:0;overflow-x:auto;padding-bottom:4px">
+            <sc-for list="{{ flow }}" as="f">
+              <div style="display:flex;align-items:center;flex:none">
+                <button onClick="{{ f.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;width:158px;padding:12px;border-radius:14px;border:1.5px solid {{ f.border }};background:{{ f.bg }};box-shadow:{{ f.glow }};transition:all .25s;display:flex;flex-direction:column;gap:4px">
+                  <span style="display:flex;align-items:center;gap:8px"><span style="width:22px;height:22px;border-radius:7px;background:{{ f.numBg }};color:{{ f.numFg }};display:grid;place-items:center;font-family:'Geist Mono',monospace;font-size:11px;font-weight:600">{{ f.n }}</span><span style="font-size:13.5px;font-weight:600;color:#0B1220">{{ f.label }}</span></span>
+                  <span style="font-size:12px;line-height:1.4;color:#7A8394">{{ f.sub }}</span>
+                </button>
+                <sc-if value="{{ f.hasNext }}"><svg width="34" height="12" style="flex:none"><path d="M2 6 H30" stroke="{{ f.line }}" stroke-width="1.6" stroke-dasharray="4 4" style="animation:{{ f.anim }}"></path><path d="M26 2 L31 6 L26 10" fill="none" stroke="{{ f.line }}" stroke-width="1.6"></path></svg></sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+          <sc-for list="{{ facts }}" as="k"><div style="border-radius:16px;background:#fff;border:1px solid #E6E9EF;overflow:hidden"><div style="padding:10px 14px;border-bottom:1px solid #E6E9EF;font-size:12.5px;color:#7A8394">{{ k.k }}</div><div style="padding:12px 14px 14px;font-size:15px;font-weight:600;line-height:1.35">{{ k.v }}</div></div></sc-for>
+        </div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px">
+          <sc-for list="{{ sections }}" as="s">
+            <section style="padding:20px 22px;border-radius:18px;background:#fff;border:1px solid #E6E9EF">
+              <h2 style="margin:0;font-size:18px;font-weight:600;letter-spacing:-.015em">{{ s.h }}</h2>
+              <sc-if value="{{ s.hasP }}"><p style="margin:10px 0 0;font-size:14.5px;line-height:1.65;color:#4A5465;text-wrap:pretty">{{ s.p }}</p></sc-if>
+              <sc-if value="{{ s.hasList }}"><div style="display:flex;flex-direction:column;gap:8px;margin-top:12px"><sc-for list="{{ s.list }}" as="li"><div style="display:flex;gap:10px;font-size:14px;line-height:1.5;color:#4A5465"><span style="width:6px;height:6px;border-radius:50%;background:#2F6BFF;margin-top:8px;flex:none"></span>{{ li.t }}</div></sc-for></div></sc-if>
+            </section>
+          </sc-for>
+        </div>
+        <section style="border-radius:18px;background:#0B1220;color:#E6EAF2;overflow:hidden">
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid rgba(255,255,255,.08)"><span style="width:9px;height:9px;border-radius:50%;background:#FF5F57"></span><span style="width:9px;height:9px;border-radius:50%;background:#FEBC2E"></span><span style="width:9px;height:9px;border-radius:50%;background:#28C840"></span><span style="font-family:'Geist Mono',monospace;font-size:12px;color:#8A91A0;margin-left:6px">{{ t.codeLabel }}</span></div>
+          <pre style="margin:0;padding:16px 18px;font-family:'Geist Mono',monospace;font-size:13px;line-height:1.7;white-space:pre-wrap;color:#C9D3FF">{{ t.codeText }}</pre>
+        </section>
+        <div style="display:flex;justify-content:space-between;gap:12px;padding-top:8px;border-top:1px solid #E6E9EF"><a href="{{ t.prevHref }}" style="font-size:14px">← {{ t.prevTitle }}</a><a href="{{ t.nextHref }}" style="font-size:14px">{{ t.nextTitle }} →</a></div>
+      </article>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;topic&quot;: {&quot;editor&quot;: &quot;enum&quot;, &quot;default&quot;: &quot;prompts&quot;, &quot;options&quot;: [&quot;index&quot;, &quot;prompts&quot;, &quot;context&quot;, &quot;memory&quot;, &quot;skills&quot;, &quot;mcp&quot;, &quot;tools&quot;, &quot;planning&quot;, &quot;agents&quot;, &quot;modes&quot;, &quot;checkpoints&quot;, &quot;sandbox&quot;, &quot;github&quot;, &quot;local&quot;, &quot;providers&quot;, &quot;desktop&quot;, &quot;commands&quot;], &quot;tsType&quot;: &quot;string&quot;}}">
+class Component extends DCLogic {
+  // Renders one OpenDevv docs topic (or the index) from docs/content.js. Topic comes from the `topic` prop or the URL hash.
+  state = { step: 0, pinned: false };
+  componentDidMount() {
+    this.timer = setInterval(() => { if (!this.state.pinned) this.setState((s) => ({ step: s.step + 1 })); }, 1600);
+    this.onHash = () => this.forceUpdate(); window.addEventListener('hashchange', this.onHash);
+    if (!window.OPENDEVV_DOCS) { this.poll = setInterval(() => { if (window.OPENDEVV_DOCS) { clearInterval(this.poll); this.forceUpdate(); } }, 100); }
+  }
+  componentWillUnmount() { clearInterval(this.timer); clearInterval(this.poll); window.removeEventListener('hashchange', this.onHash); }
+  renderVals() {
+    const D = window.OPENDEVV_DOCS; if (!D) return { nav: [], cards: [], isIndex: false, isTopic: false, flow: [], facts: [], sections: [], t: {} };
+    const id = this.props.topic || (location.hash || '').slice(1) || 'index';
+    const order = D.order; const href = (k) => D.topics[k].file + '.dc.html'; const num = (k) => String(order.indexOf(k) + 1).padStart(2, '0');
+    const nav = [{ key: 'index', href: 'Docs.dc.html', title: 'Overview', num: '··', fg: id === 'index' ? '#1F55E0' : '#4A5465', bg: id === 'index' ? '#EAF1FF' : 'transparent', weight: id === 'index' ? 600 : 400 }]
+      .concat(order.map((k) => ({ key: k, href: href(k), title: D.topics[k].title, num: num(k), fg: id === k ? '#1F55E0' : '#4A5465', bg: id === k ? '#EAF1FF' : 'transparent', weight: id === k ? 600 : 400 })));
+    if (id === 'index' || !D.topics[id]) return { nav, isIndex: true, isTopic: false, cards: order.map((k) => ({ key: k, href: href(k), num: num(k), title: D.topics[k].title, kicker: D.topics[k].kicker, lead: D.topics[k].lead, robot: D.topics[k].robot })), flow: [], facts: [], sections: [], t: {} };
+    const T = D.topics[id]; const i = order.indexOf(id); const prev = order[(i - 1 + order.length) % order.length]; const next = order[(i + 1) % order.length];
+    const n = T.flow.length; const cur = this.state.step % n;
+    return {
+      nav, isIndex: false, isTopic: true, cards: [],
+      t: { num: num(id), kicker: T.kicker, title: T.title, lead: T.lead, robot: T.robot, obj: T.obj, codeLabel: T.code.label, codeText: T.code.text, prevHref: href(prev), prevTitle: D.topics[prev].title, nextHref: href(next), nextTitle: D.topics[next].title, nextLabel: 'Next: ' + D.topics[next].title },
+      flowHint: this.state.pinned ? 'pinned, click again to replay' : 'replaying',
+      flow: T.flow.map(([label, sub], k) => { const on = k === cur; const done = k < cur; return { key: k, n: k + 1, label, sub, hasNext: k < n - 1,
+        border: on ? '#2F6BFF' : done ? '#BBD0FF' : '#E6E9EF', bg: on ? '#EAF1FF' : '#fff', glow: on ? '0 0 0 4px rgba(47,107,255,.12)' : 'none', numBg: on || done ? '#2F6BFF' : '#F1F3F7', numFg: on || done ? '#fff' : '#7A8394',
+        line: done ? '#2F6BFF' : '#CBD2DD', anim: done ? 'doc-dash .8s linear infinite' : 'none',
+        onClick: () => this.setState((s) => (s.pinned && s.step % n === k ? { pinned: false } : { pinned: true, step: k })) }; }),
+      facts: T.facts.map(([k, v], j) => ({ key: j, k, v })),
+      sections: T.sections.map((s, j) => ({ key: j, h: s.h, p: s.p || '', hasP: !!s.p, hasList: !!s.list, list: (s.list || []).map((t, q) => ({ key: q, t })) })),
+    };
+  }
+}
+</script>
+</body>
+</html>
