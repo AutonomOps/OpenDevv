@@ -1,0 +1,316 @@
+/**
+ * types/domain.ts
+ *
+ * Shared domain types for OpenDevv and the OpenDevv-v0 engine. The runtime modules import these with `import type`,
+ * so this file adds nothing to the bundle. It documents the event model that the activity stream, the execution
+ * graph, the Gantt lanes and the trace all share.
+ */
+
+/* ───────────── engine ───────────── */
+
+/** Every way a run can reach a model. */
+export type ProviderId =
+  | 'builtin'
+  | 'anthropic'
+  | 'openai'
+  | 'deepseek'
+  | 'gemini'
+  | 'openrouter'
+  | 'claude-code'
+  | 'codex'
+  // Bring-your-key providers added Dec 2026 (src/opendevv/harness/providers.ts)
+  | 'xai'
+  | 'moonshot'
+  | 'zai'
+  | 'minimax'
+  | 'qwen'
+  | 'mistral'
+  | 'together'
+  | 'fireworks'
+  | 'groq'
+  // Coding plan with its own key
+  | 'zai-plan'
+  // Hosted: the user's own OpenAI-compatible inference server
+  | 'ollama'
+  | 'llamacpp'
+  | 'lmstudio'
+  | 'vllm'
+  | 'sglang'
+  | 'trtllm'
+  | 'custom'
+  | 'none';
+/** Plan is read-only, Ask routes every write through an approval, Auto applies edits (shell and MCP still ask). */
+export type Mode = 'plan' | 'ask' | 'auto';
+/** How the agents are arranged for a request. */
+export type Strategy = 'solo' | 'harness' | 'swarm';
+export type NodeState = 'idle' | 'running' | 'waiting' | 'done' | 'failed' | 'skipped';
+
+/** Persisted user settings (localStorage "opendevv-v0.settings"). */
+export interface Settings {
+  provider: ProviderId;
+  apiKey: string;
+  model: string;
+  customModel?: string;
+  baseUrl?: string;
+  /** 'json' when the connection test found no native tool calls on the server (clients/openai.ts JSON tool mode). */
+  toolMode?: 'native' | 'json';
+  maxRounds: number;
+  threshold: number;
+  stepBudget: number;
+  ghToken: string;
+  accent: string;
+  themePref: 'light' | 'dark' | 'system';
+  motion: 'full' | 'reduced';
+  [extra: string]: unknown;
+}
+
+/** A tool as the model sees it (Anthropic tool schema). */
+export interface Tool {
+  name: string;
+  description: string;
+  input_schema: Record<string, unknown>;
+  /** MCP servers describe tools with camelCase inputSchema and behaviour hints. */
+  inputSchema?: Record<string, unknown>;
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; [k: string]: unknown };
+}
+export interface Usage {
+  in: number;
+  out: number;
+}
+
+/** One message in a model conversation. */
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string | unknown[];
+}
+
+/** Request accepted by every model client. */
+export interface CompleteRequest {
+  system: string;
+  messages: ChatMessage[];
+  tools?: Tool[];
+  max_tokens?: number;
+  /** Runs a tool call and returns its result; clients loop until the model stops calling tools. */
+  onTool?: (tool: Tool, input: Record<string, unknown>) => Promise<string | object>;
+  /** Receives intermediate assistant text, so the stream shows thoughts between tool calls. */
+  onText?: (text: string) => void;
+  signal?: AbortSignal;
+}
+
+/** The interface every provider client implements (built-in helper, Anthropic, OpenAI-compatible, CLI runtimes). */
+export interface ModelClient {
+  kind: ProviderId | string;
+  model: string;
+  /** Model calls one complete() may make before it returns `exhausted`. */
+  maxCalls: number;
+  /** Set when test mode had to leave Haiku 5.5 for Haiku 4.5; the engine announces it in the stream. */
+  fallbackFrom?: string;
+  noThinking?: boolean;
+  complete(req: CompleteRequest): Promise<{ text: string; usage: Usage | null; exhausted?: boolean; lastInput?: unknown }>;
+}
+
+/** Every event the engine emits. The store turns them into stream blocks, graph node states, lanes and the trace. */
+export type EngineEvent = { at?: number; [k: string]: any } & (
+  | { type: 'graph'; strategy: Strategy | 'plan'; nodes: [id: string, label: string][] }
+  | { type: 'node'; id: string; state: NodeState; sub?: string }
+  | { type: 'node-wait'; agent: string; on: boolean }
+  | { type: 'phase'; agent: string; title: string; detail?: string }
+  | { type: 'thinking'; agent: string; on: boolean }
+  | { type: 'text'; agent: string; text: string; interim?: boolean }
+  | {
+      type: 'tool';
+      id: string;
+      agent: string;
+      name: string;
+      input: Record<string, unknown>;
+      state: 'running' | 'done' | 'failed' | 'rejected';
+      output?: string;
+      ms?: number;
+      diff?: { path: string; before: string | null; after: string | null };
+    }
+  | { type: 'todos'; agent: string; todos: { content: string; status: 'pending' | 'in_progress' | 'completed' }[] }
+  | { type: 'usage'; in: number; out: number; calls: number; tools: number; cost: number; estimated: boolean }
+  | { type: string }
+);
+
+/** What a permission gate asks the user. */
+export interface ApprovalRequest {
+  agent: string;
+  tool: string;
+  path?: string;
+  command?: string;
+  diff?: { before: string | null; after: string | null };
+  [k: string]: unknown;
+}
+export type ApprovalAnswer = 'yes' | 'all' | 'no';
+
+/** Thrown when the user stops a run; callers check `aborted` to tell a stop from a failure. */
+export type StoppedError = Error & { aborted?: boolean };
+
+/** The subset of the MCP client the engine relies on. */
+export interface McpClientLike {
+  connect(): Promise<Tool[]>;
+  call(name: string, args?: object): Promise<string>;
+}
+export interface McpServer {
+  name: string;
+  slug: string;
+  client: McpClientLike;
+  tools: Tool[];
+  [k: string]: unknown;
+}
+
+/** The two React functions the stores use; injected by the Design Component so the bundle has no React import. */
+export interface ReactLike {
+  createRef<T = any>(): { current: T | null };
+  createElement(type: any, props?: any, ...children: any[]): any;
+  [k: string]: any;
+}
+
+/* ───────────── OpenDevv harness ───────────── */
+
+export interface Provider {
+  id: string;
+  group: 'test' | 'key' | 'sub';
+  name: string;
+  vendor: string;
+  blurb: string;
+  mark: string;
+  color: string;
+  keyHint?: string;
+  keyUrl?: string;
+  models?: string[];
+  defaultModel?: string;
+  freeModel?: boolean;
+  desktop?: boolean;
+  [k: string]: unknown;
+}
+
+export interface Skill {
+  id: string;
+  name: string;
+  owner: string;
+  category: string;
+  desc: string;
+  url: string;
+  raw: string;
+  source: string;
+}
+export interface SkillMatch {
+  skill: Skill;
+  score: number;
+  category: string;
+  why: string[];
+}
+export interface SkillsCatalog {
+  version?: number;
+  generatedAt?: string;
+  total: number;
+  categories: { id: string; label: string; count: number }[];
+  skills: Skill[];
+  sources: { id: string; repo: string; url: string }[];
+}
+
+export type MemoryKind = 'goal' | 'decision' | 'convention' | 'file' | 'outcome' | 'note';
+export interface MemoryItem {
+  id: string;
+  kind: MemoryKind;
+  text: string;
+  at: number;
+  uses: number;
+  source: 'run' | 'you' | string;
+}
+
+/** The enhancer's output: the request rewritten as a brief with acceptance checks. */
+export interface Brief {
+  title: string;
+  goal: string;
+  enhanced: string;
+  acceptance: string[];
+  stack: string;
+  risks: string[];
+  keywords: string[];
+  fallback?: boolean;
+  error?: string;
+}
+
+export interface TurnStep {
+  state: NodeState | 'warn' | 'stopped';
+  sub?: string;
+  ms?: number;
+}
+
+/** One user request and everything OpenDevv did for it; the graph draws one lane per turn. */
+export interface Turn {
+  id: string;
+  cpId: string;
+  at: number;
+  text: string;
+  mode: Mode;
+  strategy: Strategy | 'plan';
+  steps: Partial<Record<'memory' | 'enhance' | 'skills', TurnStep>>;
+  brief: Brief | null;
+  skills: {
+    id: string;
+    name: string;
+    owner: string;
+    desc: string;
+    url: string;
+    category: string;
+    score: number;
+    why: string[];
+    loaded: boolean;
+  }[];
+  memories: Pick<MemoryItem, 'id' | 'kind' | 'text'>[];
+  learned?: string[];
+  /** OpenDevv-Graph lookup for this request (opendevv-graph/lookup.ts LookupResult), when the graph is on. */
+  graphLookup?: any;
+  status: string;
+  graph: { id: string; label: string; state: NodeState; sub: string }[] | null;
+  verdict?: string | null;
+  model?: string;
+  fallback?: string;
+  usage: Usage & { cost: number; estimated: boolean };
+  ms?: number;
+  /** Usage reported by the engine run itself (the brief and skills steps are counted in `usage`). */
+  runUsage?: (Usage & { cost: number; estimated: boolean }) | null;
+  provider?: string;
+}
+
+/* ───────────── desktop bridge (electron/preload.js → window.opendevvNative) ───────────── */
+
+export interface NativeBridge {
+  isElectron: boolean;
+  platform: string;
+  pickFolder(): Promise<string | null>;
+  scan(root: string): Promise<{ path: string; size: number }[]>;
+  readFile(root: string, rel: string): Promise<string>;
+  writeFile(root: string, rel: string, text: string): Promise<true>;
+  deleteFile(root: string, rel: string): Promise<true>;
+  exec(root: string, command: string, requestId?: string): Promise<{ code: number; stdout: string; stderr: string }>;
+  cancel?(requestId: string): Promise<boolean>;
+  fetch(
+    url: string,
+    init?: { method?: string; headers?: Record<string, string>; body?: string; requestId?: string },
+  ): Promise<{ status: number; headers: Record<string, string>; body: string }>;
+  opendevv: {
+    load(project: string, name: 'memory' | 'context' | 'sessions'): Promise<unknown>;
+    save(project: string, name: 'memory' | 'context' | 'sessions', data: unknown): Promise<true>;
+    secret: { set(key: string, value: string): Promise<true>; get(key: string): Promise<string> };
+  };
+  runtime: {
+    detect(): Promise<Record<'claude-code' | 'codex', boolean>>;
+    run(kind: 'claude-code' | 'codex', o: { prompt: string; root?: string; requestId?: string }): Promise<{ ok: boolean; text?: string; error?: string }>;
+  };
+}
+
+/** Request accepted by the built-in Claude helper (window.claude.complete). */
+export interface ClaudeHelperRequest {
+  model?: string;
+  system?: string;
+  max_tokens?: number;
+  messages: ChatMessage[];
+  tools?: (Tool & { run: (input: any) => Promise<string> })[];
+  tool_choice?: unknown;
+  thinking?: unknown;
+}
