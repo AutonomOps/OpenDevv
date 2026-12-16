@@ -51,6 +51,7 @@ const examples: Example[] = [
   ['swift', 'swift', 'recognizes SwiftUI view conformance', 'struct Cart: View { var body: some View { EmptyView() } }', f => assert.equal(symbol(f, 'Cart').kind, 'Component')],
   ['dart', 'dart', 'resolves both quote styles and Flutter widgets', 'import "cart.dart";\nimport \'package:flutter/widgets.dart\';\nclass Cart extends StatelessWidget {}', f => assert.deepEqual([f.imports.map(i => i.spec), symbol(f, 'Cart').kind], [['./cart.dart', 'package:flutter/widgets.dart'], 'Component'])],
   ['m', 'objc', 'tracks messages sent to self', '@implementation Cart\n- (void)close { [self save]; }\n@end', f => assert.deepEqual(symbol(f, 'Cart.close').calls, [{ name: 'save', recv: 'this', line: 2 }])],
+  ['mm', 'objc', 'preserves multi-part selectors', '@implementation Cart\n- (void)add:(int)n price:(int)p { total(n, p); }\n@end', f => assert.equal(symbol(f, 'Cart.add').sig, '- add:price:')],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
