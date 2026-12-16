@@ -29,6 +29,7 @@ const contracts: Contract[] = [
   { id: 'minimax', auth: 'bearer', base: 'https://api.minimax.io/v1', model: 'MiniMax-M3.1-Flash', source: 'default' },
   { id: 'qwen', auth: 'bearer', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', source: 'input' },
   { id: 'mistral', auth: 'bearer', base: 'https://api.mistral.ai/v1', model: 'codestral-latest', source: 'input' },
+  { id: 'azure', auth: 'bearer', base: 'https://dev-team.openai.azure.com/openai/v1', model: 'engineering-deployment', source: 'input', endpoint: 'configured' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
