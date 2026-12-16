@@ -1,0 +1,417 @@
+/**
+ * OpenDevv-v0/engine/toolbelt.ts
+ *
+ * The tool belt and its permission gates. Plan mode exposes read-only tools; Ask mode routes every write through an
+ * approval; Auto mode applies edits but still asks before shell commands and non-read-only MCP tools.
+ */
+import { tryJSON } from './json';
+import { diffStats } from '../../workspaces/src/diff';
+import { normPath } from '../../workspaces/src/paths';
+import { buildPreview } from '../../workspaces/src/preview';
+import type { Engine } from './Engine';
+import { graphAgentTools, graphConfig, graphFor, graphSearchHint } from '../../graph/src';
+import { applyRename, planRename, renameText } from '../../graph/src/refactor';
+import { knowledgeOf } from '../../graph/src/knowledge';
+
+/** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
+export const toolbeltMethods = {
+  /* ---------------- tools */
+  async runTool(this: Engine, agent?: any, tool?: any, input?: any) {
+    this.checkAbort();
+    const id = 't' + ++this.toolCount + '_' + Math.random().toString(36).slice(2, 6);
+    const t0 = Date.now();
+    this.usage.tools++;
+    if (this.toolCount > (this.s.stepBudget || 80)) {
+      this.budgetHit = true;
+      this.emit({ type: 'budget', agent, limit: this.s.stepBudget });
+      throw new Error('Step budget exhausted. Stop calling tools and write your final summary now.');
+    }
+    this.emit({ type: 'tool', id, agent, name: tool.name, input, state: 'running' });
+    try {
+      const res = await tool.run(input, agent);
+      const out =
+        res && typeof res === 'object' && 'output' in res
+          ? res
+          : { output: typeof res === 'string' ? res : JSON.stringify(res) };
+      this.readChars += String(out.output).length;
+      (this.observed = this.observed || []).push(
+        `${tool.name} ${JSON.stringify(input).slice(0, 200)} → ${String(out.output).slice(0, 1200)}`,
+      );
+      this.emit({
+        type: 'tool',
+        id,
+        agent,
+        name: tool.name,
+        input,
+        state: 'done',
+        output: String(out.output).slice(0, 4000),
+        diff: out.diff,
+        ms: Date.now() - t0,
+      });
+      return String(out.output).slice(0, 60000);
+    } catch (e) {
+      if (e.aborted || this.signal.aborted) throw e;
+      this.emit({
+        type: 'tool',
+        id,
+        agent,
+        name: tool.name,
+        input,
+        state: e.rejected ? 'rejected' : 'error',
+        output: String(e.message || e),
+        ms: Date.now() - t0,
+      });
+      throw e;
+    }
+  },
+  async gate(this: Engine, agent?: any, req?: any) {
+    if (this.mode === 'plan') throw new Error('Plan mode is read-only. Describe the change in your plan instead.');
+    const command = req.tool === 'run_command' || req.tool === 'mcp';
+    if (this.mode === 'auto' && !command) return;
+    if (this.approveAll && !command) return;
+    this.emit({ type: 'node-wait', agent, on: true });
+    this.checkAbort();
+    let onAbort: () => void;
+    const cancelled = new Promise<never>((_, reject) => {
+      onAbort = () => reject(Object.assign(new Error('Run stopped by user'), { aborted: true }));
+      this.signal.addEventListener('abort', onAbort, { once: true });
+    });
+    let ans;
+    try {
+      ans = await Promise.race([this.approve({ agent, ...req }), cancelled]);
+      this.checkAbort();
+    } finally {
+      this.signal.removeEventListener('abort', onAbort!);
+      this.emit({ type: 'node-wait', agent, on: false });
+    }
+    if (ans === 'all' && !command) this.approveAll = true;
+    if (ans !== 'yes' && ans !== 'all')
+      throw Object.assign(
+        new Error('The user rejected this change. Do not retry it as-is; adjust the approach or explain.'),
+        { rejected: true },
+      );
+  },
+  /** @param access 'read' | 'write'; @param owns optional file ownership list for swarm workers */
+  tools(this: Engine, access = 'write', { owns = null, qa = false }: any = {}) {
+    const ws = this.ws;
+    const self = this;
+    const guard = (p?: any) => {
+      if (!owns) return;
+      const ok = owns.some((o: any) => p === normPath(o) || p.startsWith(normPath(o) + '/'));
+      if (!ok) throw new Error(`Ownership violation: ${p} belongs to another worker. You own: ${owns.join(', ')}`);
+    };
+    const T = [];
+    T.push({
+      name: 'list_files',
+      description: 'List workspace files (optionally under a directory prefix). Returns one path per line with sizes.',
+      input_schema: {
+        type: 'object',
+        properties: { path: { type: 'string', description: 'Directory prefix, e.g. "src". Omit for all files.' } },
+      },
+      run: async ({ path }: any) => {
+        const pre = normPath(path || '');
+        const f = ws.list().filter((x) => !pre || x.path === pre || x.path.startsWith(pre + '/'));
+        return f.length
+          ? f
+              .slice(0, 500)
+              .map((x) => `${x.path}  ${x.size}b`)
+              .join('\n') + (f.length > 500 ? `\n… ${f.length - 500} more` : '')
+          : 'No files' + (pre ? ' under ' + pre : '');
+      },
+    });
+    T.push({
+      name: 'read_file',
+      description: 'Read a text file. Use offset/limit (line numbers, 1-based) for big files.',
+      input_schema: {
+        type: 'object',
+        properties: { path: { type: 'string' }, offset: { type: 'number' }, limit: { type: 'number' } },
+        required: ['path'],
+      },
+      run: async ({ path, offset, limit }: any) => {
+        // fresh: a live folder returns the version on disk, picking up edits made outside OpenDevv.
+        const text = await ws.read(path, { fresh: true });
+        const lines = text.split('\n');
+        const a = Math.max(1, offset || 1);
+        const b = Math.min(lines.length, a - 1 + (limit || 1500));
+        const body = lines.slice(a - 1, b).join('\n');
+        return b < lines.length || a > 1 ? `${body}\n\n[lines ${a}-${b} of ${lines.length}]` : body;
+      },
+    });
+    T.push({
+      name: 'search',
+      description:
+        'Search file contents with a JavaScript regular expression (case-insensitive). Returns path:line: text matches.',
+      input_schema: {
+        type: 'object',
+        properties: { pattern: { type: 'string' }, path: { type: 'string', description: 'Optional directory prefix' } },
+        required: ['pattern'],
+      },
+      run: async ({ pattern, path }: any) => {
+        let re;
+        try {
+          re = new RegExp(pattern, 'i');
+        } catch {
+          re = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        }
+        const pre = normPath(path || '');
+        const out = [];
+        let scanned = 0;
+        const files = ws.list().filter((x) => (!pre || x.path.startsWith(pre)) && x.size < 200000);
+        const limit = ws.kind === 'github' ? 60 : 400;
+        for (const f of files.slice(0, limit)) {
+          if (re.test(f.path)) out.push(`${f.path}: (path match)`);
+          let t;
+          try {
+            t = await ws.read(f.path);
+          } catch {
+            continue;
+          }
+          scanned++;
+          t.split('\n').forEach((l: any, i: any) => {
+            if (out.length < 120 && re.test(l)) out.push(`${f.path}:${i + 1}: ${l.trim().slice(0, 160)}`);
+          });
+          if (out.length >= 120) break;
+        }
+        return (
+          (out.join('\n') || 'No matches') +
+          (files.length > limit ? `\n[searched ${scanned} of ${files.length} files]` : '')
+        );
+      },
+    });
+    T.push({
+      name: 'update_todos',
+      description: 'Replace your todo list. Use for multi-step work and keep statuses current.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          todos: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                content: { type: 'string' },
+                status: { type: 'string', enum: ['pending', 'in_progress', 'completed'] },
+              },
+              required: ['content', 'status'],
+            },
+          },
+        },
+        required: ['todos'],
+      },
+      run: async ({ todos }: any, agent?: any) => {
+        self.todos[agent] = (todos || []).slice(0, 30);
+        self.emit({ type: 'todos', agent, todos: self.todos[agent] });
+        const open = self.todos[agent].filter((t: any) => t.status !== 'completed').length;
+        return `Todos updated · ${open} open`;
+      },
+    });
+
+    const web = ws.list().some((f) => /\.html?$/i.test(f.path)) || ws.kind === 'cloud';
+    if (web && this.preview) {
+      T.push({
+        name: 'check_preview',
+        description:
+          'Load an HTML page from the workspace in the live preview. Returns console errors/warnings and a DOM snapshot (title, headings, buttons, inputs, visible text).',
+        input_schema: {
+          type: 'object',
+          properties: { entry: { type: 'string', description: 'HTML file, default index.html' } },
+        },
+        run: async ({ entry }: any, agent?: any) => {
+          const built = await buildPreview(ws, entry);
+          if (!built.html) return 'No HTML entry point in this workspace. Review the code by reading files instead.';
+          self.emit({ type: 'preview', agent, entry: built.entry, html: built.html, driving: true });
+          const res = await self.preview.load(built.html);
+          let snap = null;
+          try {
+            snap = JSON.parse(String(await self.preview.evaluate('return window.__opendevv.snapshot()', 5000)));
+          } catch (e) {
+            snap = { error: e.message };
+          }
+          const errors = res.logs.filter((l) => l.level === 'error').map((l) => l.text);
+          self.emit({ type: 'verify', agent, errors: errors.length, entry: built.entry });
+          return JSON.stringify({
+            entry: built.entry,
+            loaded: res.ok,
+            errors,
+            warnings: res.logs
+              .filter((l) => l.level === 'warn')
+              .map((l) => l.text)
+              .slice(0, 8),
+            snapshot: snap,
+          });
+        },
+      });
+      T.push({
+        name: 'run_in_preview',
+        description:
+          'Run an async JavaScript function body inside the loaded preview page and return its result. Helpers: window.__opendevv.click(sel), .type(sel, text), .key(key, sel?), .text(sel?), .all(sel), .exists(sel), .wait(ms), .snapshot(). Use `return` to send a value back. Call check_preview first.',
+        input_schema: { type: 'object', properties: { script: { type: 'string' } }, required: ['script'] },
+        run: async ({ script }: any, agent?: any) => {
+          const n = self.preview.logs.length;
+          self.emit({ type: 'probe', agent, script });
+          const result = await self.preview.evaluate(script, 15000);
+          const logs = self.preview.logs
+            .slice(n)
+            .filter((l) => l.level === 'error' || l.level === 'warn')
+            .map((l) => `${l.level}: ${l.text}`);
+          return JSON.stringify({ result: tryJSON(result), console: logs });
+        },
+      });
+    }
+
+    if (access === 'write' && !qa) {
+      T.push({
+        name: 'write_file',
+        description: 'Create or overwrite a file with complete content.',
+        input_schema: {
+          type: 'object',
+          properties: { path: { type: 'string' }, content: { type: 'string' } },
+          required: ['path', 'content'],
+        },
+        run: async ({ path, content }: any, agent?: any) => {
+          const p = normPath(path);
+          guard(p);
+          const before = ws.has(p) ? await ws.read(p) : null;
+          await self.gate(agent, { tool: 'write_file', path: p, before, after: content });
+          await ws.write(p, content);
+          const st = diffStats(before, content);
+          return {
+            output: `${before == null ? 'Created' : 'Wrote'} ${p} (${content.split('\n').length} lines, +${st.add} −${st.del})`,
+            diff: { path: p, before, after: content },
+          };
+        },
+      });
+      T.push({
+        name: 'edit_file',
+        description: 'Replace an exact string in a file. old_string must be unique unless replace_all is true.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            path: { type: 'string' },
+            old_string: { type: 'string' },
+            new_string: { type: 'string' },
+            replace_all: { type: 'boolean' },
+          },
+          required: ['path', 'old_string', 'new_string'],
+        },
+        run: async ({ path, old_string, new_string, replace_all }: any, agent?: any) => {
+          const p = normPath(path);
+          guard(p);
+          const before = await ws.read(p);
+          if (!old_string) throw new Error('old_string is empty. Use write_file to create a file.');
+          const count = before.split(old_string).length - 1;
+          if (!count)
+            throw new Error(
+              `old_string not found in ${p}. Re-read the file and copy the exact text, whitespace included.`,
+            );
+          if (count > 1 && !replace_all)
+            throw new Error(
+              `old_string occurs ${count} times in ${p}. Include more surrounding context or set replace_all.`,
+            );
+          const after = replace_all
+            ? before.split(old_string).join(new_string)
+            : before.replace(old_string, () => new_string);
+          await self.gate(agent, { tool: 'edit_file', path: p, before, after });
+          await ws.write(p, after);
+          const st = diffStats(before, after);
+          return { output: `Edited ${p} (+${st.add} −${st.del})`, diff: { path: p, before, after } };
+        },
+      });
+      T.push({
+        name: 'delete_file',
+        description: 'Delete a file.',
+        input_schema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+        run: async ({ path }: any, agent?: any) => {
+          const p = normPath(path);
+          guard(p);
+          const before = await ws.read(p).catch(() => '');
+          await self.gate(agent, { tool: 'delete_file', path: p, before, after: null });
+          await ws.remove(p);
+          return { output: `Deleted ${p}`, diff: { path: p, before, after: null } };
+        },
+      });
+      if (this.native && (this.native.exec as any) && ws.meta && ws.meta.root) {
+        T.push({
+          name: 'run_command',
+          description:
+            "Run a shell command in the project folder (desktop app only). Always needs the user's approval. Returns exit code, stdout and stderr.",
+          input_schema: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] },
+          run: async ({ command }: any, agent?: any) => {
+            await self.gate(agent, { tool: 'run_command', command });
+            self.checkAbort();
+            const requestId = crypto.randomUUID();
+            const cancel = () => { void self.native!.cancel?.(requestId).catch(() => {}); };
+            self.signal.addEventListener('abort', cancel, { once: true });
+            let r;
+            try {
+              r = await self.native!.exec(ws.meta.root, command, requestId);
+              self.checkAbort();
+            } finally {
+              self.signal.removeEventListener('abort', cancel);
+              await ws.scan().catch(() => {});
+            }
+            return `exit ${r.code}\n${(r.stdout || '').slice(-12000)}${r.stderr ? '\n[stderr]\n' + r.stderr.slice(-6000) : ''}`;
+          },
+        });
+      }
+    }
+    for (const srv of this.mcp) {
+      for (const t of srv.tools || []) {
+        const ro = t.annotations && t.annotations.readOnlyHint;
+        if (access !== 'write' && !ro) continue;
+        T.push({
+          name: `mcp__${srv.slug}__${t.name}`.slice(0, 64),
+          description: `[MCP · ${srv.name}] ${t.description || t.name}`.slice(0, 1000),
+          input_schema: t.inputSchema || { type: 'object', properties: {} },
+          run: async (input?: any, agent?: any) => {
+            if (!ro)
+              await self.gate(agent, {
+                tool: 'mcp',
+                label: `${srv.name} · ${t.name}`,
+                command: JSON.stringify(input).slice(0, 400),
+              });
+            return srv.client.call(t.name, input);
+          },
+        });
+      }
+    }
+    // OpenDevv-Graph tools (Settings → OpenDevv-Graph → Give agents graph tools), once the repository is indexed
+    const graph = graphConfig.enabled && graphConfig.tools ? graphFor(ws.id) : null;
+    if (graph && graph.status === 'ready') {
+      T.push(...graphAgentTools(graph));
+      // graph_rename: plan by default; apply sends every file through the usual approval first, then writes them all
+      if (access === 'write' && !qa)
+        T.push({
+          name: 'graph_rename',
+          description:
+            'Rename a function, class, method or component everywhere OpenDevv-Graph sees it: the definition, calls, renders, heritage and imports, plus whole-word references in files that import it. Without apply it returns the plan (every edit as file:line). With apply: true every touched file goes through the usual approval, then all are written and the graph is refreshed. Strings and comments are never changed; refuses names that already exist.',
+          input_schema: { type: 'object', properties: { symbol: { type: 'string' }, new_name: { type: 'string' }, apply: { type: 'boolean' } }, required: ['symbol', 'new_name'] },
+          run: async ({ symbol, new_name, apply }: any, agent?: any) => {
+            const plan = await planRename(graph, (p) => ws.read(p), String(symbol || ''), String(new_name || ''), { texts: knowledgeOf(graph)?.texts });
+            if (!apply || !plan.ok) return { output: renameText(plan) + (plan.ok ? '\nCall graph_rename again with apply: true to write it.' : '') };
+            // approvals first (nothing is written if one is refused), file by file with the exact new text
+            for (const f of plan.files) {
+              guard(f);
+              const before = await ws.read(f);
+              const ls = before.split('\n');
+              for (const e of plan.edits) if (e.file === f && ls[e.line - 1] === e.before) ls[e.line - 1] = e.after;
+              await self.gate(agent, { tool: 'graph_rename', path: f, before, after: ls.join('\n') });
+            }
+            const r = await applyRename(plan, { read: (p) => ws.read(p), write: (p, t) => ws.write(p, t) });
+            if (r.status === 'applied') await graph.refresh(ws, r.written).catch(() => {});
+            return { output: renameText(plan, r) };
+          },
+        });
+      // code graph hook: plain-text searches also get the graph's answer for the same words
+      const s = T.find((t: any) => t.name === 'search');
+      if (s) {
+        const plain = s.run;
+        s.run = async (a: any) => (await plain(a)) + graphSearchHint(graph, String((a && a.pattern) || ''));
+      }
+    }
+    return T;
+  },
+};
+
+/** Signatures of these methods, merged into the Engine instance type. */
+export type ToolbeltMethods = typeof toolbeltMethods;
