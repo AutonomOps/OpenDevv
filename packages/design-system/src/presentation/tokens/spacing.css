@@ -1,0 +1,10 @@
+/* Space, radius, layout. 4-point space scale; large soft radii. */
+:root {
+  --ga-space-1: 4px; --ga-space-2: 8px; --ga-space-3: 12px; --ga-space-4: 16px; --ga-space-5: 20px; --ga-space-6: 24px;
+  --ga-space-8: 32px; --ga-space-10: 40px; --ga-space-12: 48px; --ga-space-16: 64px; --ga-space-20: 80px; --ga-space-30: 120px;
+  --ga-r-xs: 8px; --ga-r-sm: 12px; --ga-r-md: 16px; --ga-r-lg: 22px; --ga-r-xl: 28px; --ga-r-2xl: 36px; --ga-r-pill: 999px;
+  --ga-page-max: 1600px;
+  --ga-page-pad: clamp(14px, 3.6vw, 56px);
+  --ga-control-h: 44px;
+  --ga-button-h: 42px;
+}
