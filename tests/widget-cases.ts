@@ -34,4 +34,5 @@ export const cases: WidgetCase[] = [
   ['impact.tests-to-run', 'checklist', 'suggests the matching API test', d => assert.deepEqual(d.items, [{ text: 'src/api/orders.test.ts' }])],
   ['impact.affected-files', 'hbar', 'shows both payments and worker dependents', d => assert.deepEqual(d.items, [{ label: 'payments.ts', value: 2 }, { label: 'worker.ts', value: 2 }])],
   ['impact.depth-funnel', 'funnel', 'omits the empty third level', d => assert.deepEqual(d.items, [{ label: 'Depth 1', value: 2 }, { label: 'Depth 2', value: 2 }])],
+  ['impact.flows-hit', 'table', 'finds charge at step two in the query flow', d => assert.deepEqual(d.rows[0], ['chargeHandler → query', 'route', '2 of 4'])],
 ]
