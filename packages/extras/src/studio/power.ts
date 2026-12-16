@@ -23,7 +23,7 @@ import { docHealth, missingOf, type DocHealth } from './docHealth';
 import type { StudioController } from './controller';
 
 /** Doc health is recomputed only when the project or the attached files change. */
-const healthCache = new WeakMap<StudioController, { key: string; value: DocHealth }>();
+const healthCache = new WeakMap<StudioController, { files: { path: string; text: string }[]; value: DocHealth }>();
 
 const scoreColor = (pct: number, target: number) => (pct >= target ? 'var(--e-green)' : pct >= target / 2 ? 'var(--e-amber)' : 'var(--e-red)');
 
@@ -39,12 +39,16 @@ export function health(ctl: StudioController): DocHealth | null {
   if (!ctl.cfg.docHealth) return null;
   const p = ctl.proj.project;
   const files = p ? p.files : ctl.proj.files;
-  if (!files.length) return null;
-  const key = (p ? p.name : '') + ':' + files.length + ':' + files.reduce((n, f) => n + f.text.length, 0);
+  if (!files.length) {
+    healthCache.delete(ctl);
+    return null;
+  }
+  // Snapshot the strings so in-place edits and renames of equal length invalidate the scan.
   const hit = healthCache.get(ctl);
-  if (hit && hit.key === key) return hit.value;
+  if (hit && hit.files.length === files.length &&
+      files.every((file, i) => file.path === hit.files[i].path && file.text === hit.files[i].text)) return hit.value;
   const value = docHealth(files);
-  healthCache.set(ctl, { key, value });
+  healthCache.set(ctl, { files: files.map(({ path, text }) => ({ path, text })), value });
   return value;
 }
 
