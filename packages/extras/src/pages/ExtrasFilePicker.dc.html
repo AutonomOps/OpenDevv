@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--e-text-3)">Project</span>
+    <sc-if value="{{ p.hasProject }}" hint-placeholder-val="{{ false }}"><span style="font-size:12.5px;font-weight:600;color:var(--e-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px">{{ p.projectName }}</span><span style="font-size:11.5px;color:var(--e-text-3)">{{ p.projectMeta }}</span></sc-if>
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <button onClick="{{ p.onSample }}" style="height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px;transition:transform .12s" style-hover="background:var(--e-card-2)" style-active="transform:scale(.97)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path></svg>Sample project</button>
+    <sc-if value="{{ p.canFolder }}"><button onClick="{{ p.onFolder }}" style="height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px;transition:transform .12s" style-hover="background:var(--e-card-2)" style-active="transform:scale(.97)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h7l2 2h9v10H3z"></path></svg>Open folder</button></sc-if>
+    <button onClick="{{ p.onPickFiles }}" style="height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px;transition:transform .12s" style-hover="background:var(--e-card-2)" style-active="transform:scale(.97)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"></path></svg>Pick a folder</button>
+    <button onClick="{{ p.onSandbox }}" style="height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px;transition:transform .12s" style-hover="background:var(--e-card-2)" style-active="transform:scale(.97)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"></path></svg>OpenDevv sandbox</button>
+    <input ref="{{ p.fileInputRef }}" type="file" webkitdirectory="" multiple="" onChange="{{ p.onFilesInput }}" style="display:none">
+  </div>
+  <sc-if value="{{ p.hasReconnect }}"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--e-amber);border-radius:12px;padding:8px 10px"><span style="flex:1;min-width:180px;font-size:12px;color:var(--e-text-2)">This folder was opened before. The browser needs a click to read it again.</span><button onClick="{{ p.onReconnect }}" style="height:30px;padding:0 12px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">{{ p.reconnectLabel }}</button></div></sc-if>
+  <sc-if value="{{ p.pickBusy }}"><div style="font-size:12.5px;color:var(--e-text-3)">{{ p.pickBusyText }}</div></sc-if>
+  <sc-if value="{{ p.hasPickError }}"><div style="font-size:12.5px;color:var(--e-red-ink)">{{ p.pickError }}</div></sc-if>
+  <sc-if value="{{ p.hasProject }}" hint-placeholder-val="{{ false }}">
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <label style="flex:1 1 180px;min-width:0;display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--e-text-3)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input value="{{ p.fileFilter }}" onInput="{{ p.onFileFilter }}" placeholder="{{ p.filterPlaceholder }}" aria-label="Filter files" style="flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:12.5px;color:var(--e-text)"></label>
+      <button onClick="{{ p.onSearchContents }}" aria-pressed="{{ p.searchContents }}" title="Search inside files too" style="height:32px;padding:0 10px;border-radius:9px;border:1px solid {{ p.contentsChip.border }};background:{{ p.contentsChip.bg }};color:{{ p.contentsChip.fg }};cursor:pointer;font-size:12px">Contents</button>
+      <button onClick="{{ p.onRegex }}" aria-pressed="{{ p.regex }}" title="Read the filter as a regular expression" style="height:32px;padding:0 9px;border-radius:9px;border:1px solid {{ p.regexChip.border }};background:{{ p.regexChip.bg }};color:{{ p.regexChip.fg }};cursor:pointer;font-size:12px;font-family:var(--font-mono)">.*</button>
+      <button onClick="{{ p.onTreeMode }}" aria-pressed="{{ p.treeMode }}" title="Show folders as a tree" style="height:32px;padding:0 10px;border-radius:9px;border:1px solid {{ p.treeChip.border }};background:{{ p.treeChip.bg }};color:{{ p.treeChip.fg }};cursor:pointer;font-size:12px">Tree</button>
+      <button onClick="{{ p.onAllFiles }}" style="height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text-2);cursor:pointer;font-size:12px">All</button>
+      <button onClick="{{ p.onNoFiles }}" style="height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text-2);cursor:pointer;font-size:12px">None</button>
+    </div>
+    <sc-if value="{{ p.hasFilterError }}"><div role="alert" style="font-size:12px;color:var(--e-red-ink)">{{ p.filterError }}</div></sc-if>
+    <div onScroll="{{ p.onListScroll }}" style="max-height:{{ maxHeight }};overflow:auto;border:1px solid var(--e-line);border-radius:12px;background:var(--e-card);padding:4px">
+      <div style="height:{{ p.padTop }}"></div>
+      <sc-for list="{{ p.fileRows }}" as="f" hint-placeholder-count="6">
+        <sc-if value="{{ f.isDir }}"><div style="height:34px;display:flex;align-items:center;gap:2px;padding-left:{{ f.pad }}"><button onClick="{{ f.onCaret }}" aria-expanded="{{ f.expanded }}" aria-label="Open or close {{ f.name }}" style="width:20px;height:26px;border:0;border-radius:6px;background:transparent;cursor:pointer;color:var(--e-text-3);flex:none;display:grid;place-items:center"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate({{ f.caretRot }});transition:transform .15s"><path d="M9 5l7 7-7 7"></path></svg></button><button onClick="{{ f.onToggle }}" aria-label="{{ f.label }}" style="flex:1;min-width:0;height:30px;display:flex;align-items:center;gap:9px;padding:0 8px 0 2px;border:0;border-radius:8px;background:transparent;cursor:pointer;text-align:left" style-hover="background:var(--e-card-2)"><span style="width:16px;height:16px;flex:none;border-radius:5px;border:1.5px solid {{ f.checkBorder }};background:{{ f.checkBg }};display:grid;place-items:center"><sc-if value="{{ f.checked }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"></path></svg></sc-if><sc-if value="{{ f.mixed }}"><span style="width:8px;height:2px;border-radius:2px;background:#fff"></span></sc-if></span><span style="flex:1;min-width:0;font-size:12.5px;font-weight:600;color:var(--e-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ f.name }}</span><span style="font-family:var(--font-mono);font-size:10.5px;color:var(--e-text-4);flex:none">{{ f.tokens }}</span></button></div></sc-if>
+        <sc-if value="{{ f.isFile }}"><button onClick="{{ f.onToggle }}" aria-label="{{ f.label }}" aria-pressed="{{ f.checked }}" style="width:100%;height:34px;display:flex;align-items:center;gap:9px;padding:0 8px 0 {{ f.pad }};border:0;border-radius:8px;background:{{ f.rowBg }};cursor:pointer;text-align:left;transition:background .12s" style-hover="background:var(--e-card-2)">
+          <span style="width:16px;height:16px;flex:none;border-radius:5px;border:1.5px solid {{ f.checkBorder }};background:{{ f.checkBg }};display:grid;place-items:center"><sc-if value="{{ f.checked }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"></path></svg></sc-if></span>
+          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:12.5px;color:var(--e-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:var(--e-text-4)">{{ f.dir }}</span>{{ f.name }}<sc-if value="{{ f.hasHit }}"><span style="margin-left:8px;font-family:var(--font-mono);font-size:11px;color:var(--e-text-3)">{{ f.hit }}</span></sc-if></span><sc-if value="{{ f.hasRel }}"><span style="height:3px;border-radius:3px;background:var(--e-line);overflow:hidden"><span style="display:block;height:100%;width:{{ f.relW }};background:var(--e-accent);border-radius:3px"></span></span></sc-if></span>
+          <sc-if value="{{ f.hasFlags }}"><span title="Line endings and encoding as found on disk" style="font-size:10px;font-weight:650;padding:1px 6px;border-radius:6px;background:var(--e-amber-soft, var(--e-chip));color:var(--e-text-2);flex:none">{{ f.flags }}</span></sc-if>
+          <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--e-text-4);flex:none">{{ f.tokens }}</span>
+        </button></sc-if>
+      </sc-for>
+      <div style="height:{{ p.padBottom }}"></div>
+    </div>
+    <div style="display:flex;gap:10px;font-size:12px;color:var(--e-text-3)"><span>{{ p.selLabel }}</span><span style="margin-left:auto">{{ p.visibleLabel }}</span></div>
+  </sc-if>
+  <sc-if value="{{ p.noProject }}"><div style="padding:16px;border:1px dashed var(--e-line-2);border-radius:12px;font-size:12.5px;line-height:1.55;color:var(--e-text-3);text-align:center">Open a folder, pick one, or start with the sample project. Files are read in your browser and never uploaded.</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:420,&quot;height&quot;:520},&quot;p&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;ProjectView&quot;},&quot;maxHeight&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;320px&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+class Component extends DCLogic {
+  // Shared project picker for the Extras pages. Receives the ProjectState view values as the `p` prop.
+  renderVals() {
+    return { p: this.props.p || {}, maxHeight: this.props.maxHeight || '320px' };
+  }
+}
+</script>
+</body>
+</html>
