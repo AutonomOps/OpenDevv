@@ -143,7 +143,8 @@ export function normalCategory(c: unknown): string {
   const s = String(c || '').trim();
   const hit = WORKFLOW_CATEGORIES.find((x) => x.id.toLowerCase() === s.toLowerCase());
   if (hit) return hit.id;
-  return ALIASES[s.toLowerCase()] || (s ? 'Custom' : 'Feature');
+  const key = s.toLowerCase();
+  return Object.hasOwn(ALIASES, key) ? ALIASES[key] : s ? 'Custom' : 'Feature';
 }
 
 export const KEY = 'opendevv.extras.workflows';
@@ -153,6 +154,13 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 const FORMAT_IDS = WORKFLOW_FORMATS.map((f) => f.id) as string[];
 const str = (v: unknown, max = 100_000) => String(v == null ? '' : v).slice(0, max);
 const strs = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : []);
+
+// One unreadable history entry must not prevent loading an entire library.
+// Validate saved steps too, since restoring a version promotes them to active steps.
+const records = (v: unknown) => Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : [];
+const normalizeSteps = (v: unknown): WorkflowStep[] => records(v)
+  .filter(s => String(s.instructions || '').trim())
+  .map(s => ({ id: str(s.id, 40) || uid(), title: str(s.title, 120), instructions: str(s.instructions) }));
 
 /** A complete workflow from any stored or imported shape (v1 records, OpenDevv exports); null when unusable. */
 export function normalizeWorkflow(x: unknown, now = Date.now()): Workflow | null {
@@ -169,14 +177,14 @@ export function normalizeWorkflow(x: unknown, now = Date.now()): Workflow | null
     decorators: strs(o.decorators), format: (FORMAT_IDS.includes(o.format) ? o.format : 'xml') as WorkflowFormat,
     uses: Math.max(0, +o.uses || +o.usageCount || 0), createdAt: +o.createdAt || +new Date(o.createdAt) || now, updatedAt: +o.updatedAt || +new Date(o.updatedAt) || now, lastUsed: +o.lastUsed || null,
     tags: [...new Set(strs(o.tags).map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12),
-    steps: (Array.isArray(o.steps) ? o.steps : []).filter((s: any) => s && String(s.instructions || '').trim()).map((s: any) => ({ id: str(s.id, 40) || uid(), title: str(s.title, 120), instructions: str(s.instructions) })),
+    steps: normalizeSteps(o.steps),
     branches: (Array.isArray(o.branches) ? o.branches : []).filter((b: any) => b && String(b.stack || '').trim() && String(b.instructions || '').trim()).map((b: any) => ({ id: str(b.id, 40) || uid(), stack: str(b.stack, 80), instructions: str(b.instructions) })),
     graph: str(o.graph, 200), notes: str(o.notes, 4000), author: str(o.author, 120),
     automation: (auto === 'semi' || auto === 'semi-automatic' ? 'semi' : auto === 'full' || auto === 'automatic' || auto === 'fully-automatic' ? 'full' : 'manual') as Automation,
     trigger: { onOpen: !!trig.onOpen, project: str(trig.project, 120), schedule: (trig.schedule === 'daily' || trig.schedule === 'weekly' ? trig.schedule : '') as Schedule },
     budget: str(o.budget, 40),
-    versions: (Array.isArray(o.versions) ? o.versions : []).slice(0, 10).map((v: any) => ({ at: +v.at || now, name: str(v.name, 200), instructions: str(v.instructions), files: strs(v.files), steps: Array.isArray(v.steps) ? v.steps : [], note: str(v.note, 300) })),
-    runs: (Array.isArray(o.runs) ? o.runs : []).slice(0, 10).map((r: any) => ({ id: str(r.id, 40) || uid(), at: +r.at || now, project: str(r.project, 200), files: +r.files || 0, missing: strs(r.missing), tokens: +r.tokens || 0, vars: r.vars && typeof r.vars === 'object' ? r.vars : {}, prompt: str(r.prompt, 20_000), ok: r.ok === true ? true : r.ok === false ? false : null, note: str(r.note, 600) })),
+    versions: records(o.versions).slice(0, 10).map(v => ({ at: +v.at || now, name: str(v.name, 200), instructions: str(v.instructions), files: strs(v.files), steps: normalizeSteps(v.steps), note: str(v.note, 300) })),
+    runs: records(o.runs).slice(0, 10).map(r => ({ id: str(r.id, 40) || uid(), at: +r.at || now, project: str(r.project, 200), files: +r.files || 0, missing: strs(r.missing), tokens: +r.tokens || 0, vars: r.vars && typeof r.vars === 'object' ? r.vars : {}, prompt: str(r.prompt, 20_000), ok: r.ok === true ? true : r.ok === false ? false : null, note: str(r.note, 600) })),
   };
 }
 
@@ -288,12 +296,17 @@ export function matchFiles(paths: string[], wf: Pick<Workflow, 'files'>): string
   return paths.filter((p) => wf.files.some((w, i) => (res[i] ? res[i]!.test(p) : w.endsWith('/') ? p.startsWith(w) : p === w)));
 }
 
-export const isGlob = (s: string) => /[*?[]/.test(s);
+const alternatives = /\{[^{}]*,[^{}]*\}/;
+export const isGlob = (s: string) => /[*?[]/.test(s) || alternatives.test(s);
 
 /** A glob as a RegExp: `**` crosses folders, `*` and `?` stay inside one, `{a,b}` alternates. */
 export function globRe(g: string): RegExp {
-  let re = '';
   const s = g.trim().replace(/^\.\//, '');
+  return new RegExp('^' + globSource(s) + (s.endsWith('/') ? '.*' : '') + '$');
+}
+
+function globSource(s: string): string {
+  let re = '';
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (c === '*') {
@@ -304,13 +317,15 @@ export function globRe(g: string): RegExp {
     } else if (c === '?') re += '[^/]';
     else if (c === '{') {
       const end = s.indexOf('}', i);
-      if (end > i) {
-        re += '(?:' + s.slice(i + 1, end).split(',').map((x) => x.replace(/[.+^$()|[\]\\]/g, '\\$&')).join('|') + ')';
+      const body = end > i ? s.slice(i + 1, end) : '';
+      if (body.includes(',') && !body.includes('{')) {
+        // Each alternative follows the same wildcard and escaping rules as a path.
+        re += '(?:' + body.split(',').map(globSource).join('|') + ')';
         i = end;
       } else re += '\\{';
     } else re += /[.+^$()|[\]\\]/.test(c) ? '\\' + c : c;
   }
-  return new RegExp('^' + re + (s.endsWith('/') ? '.*' : '') + '$');
+  return re;
 }
 
 export function exportWorkflows(list: Workflow[], meta: { team?: string; author?: string } = {}): string {
