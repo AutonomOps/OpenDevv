@@ -1,0 +1,52 @@
+/**
+ * OpenDevv-v0/store/theme.ts
+ *
+ * Theme and accent: light, dark or system, applied with a view transition when the browser supports it.
+ */
+import type { Store } from './Store';
+/** Store methods in this group; mixed into Store.prototype by Store.ts. */
+export const themeMethods = {
+  /* ------------------------------------------------------------ theme */
+  resolvedTheme(this: Store) {
+    const p = this.settings.themePref || 'light';
+    return p === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : p;
+  },
+  applyTheme(this: Store, t?: any) {
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('opendevv-v0.theme', t);
+  },
+  applyAccent(this: Store) {
+    const a = this.settings.accent;
+    if (!a || a === 'aqua') document.documentElement.removeAttribute('data-accent');
+    else document.documentElement.setAttribute('data-accent', a);
+    document.documentElement.setAttribute('data-motion', this.settings.motion === 'reduced' ? 'reduced' : 'full');
+  },
+  setThemePref(this: Store, pref?: any, e?: any) {
+    this.settings.themePref = pref;
+    this.saveSettings();
+    const next = this.resolvedTheme();
+    const apply = () => this.applyTheme(next);
+    const reduced = this.settings.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (document.startViewTransition && !reduced && next !== document.documentElement.getAttribute('data-theme')) {
+      const x = e && e.clientX != null ? e.clientX : innerWidth / 2;
+      const y = e && e.clientY != null ? e.clientY : 40;
+      const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      const vt = document.startViewTransition(apply);
+      vt.ready
+        .then(() =>
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
+            { duration: 680, easing: 'cubic-bezier(0.65,0,0.35,1)', pseudoElement: '::view-transition-new(root)' },
+          ),
+        )
+        .catch(() => {});
+    } else apply();
+    this.changed();
+  },
+  toggleTheme(this: Store, e?: any) {
+    this.setThemePref(this.resolvedTheme() === 'dark' ? 'light' : 'dark', e);
+  },
+};
+
+/** Signatures of these methods, merged into the Store instance type. */
+export type ThemeMethods = typeof themeMethods;
