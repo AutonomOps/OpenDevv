@@ -34,6 +34,7 @@ const contracts: Contract[] = [
   { id: 'cloudflare', auth: 'bearer', base: 'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1', model: '@cf/meta/llama-3.1-8b-instruct', source: 'input', endpoint: 'configured' },
   { id: 'cerebras', auth: 'bearer', base: 'https://api.cerebras.ai/v1', model: 'llama-3.3-70b', source: 'input' },
   { id: 'openrouter', auth: 'bearer', base: 'https://openrouter.ai/api/v1', model: 'moonshotai/kimi-k3', source: 'input' },
+  { id: 'together', auth: 'bearer', base: 'https://api.together.xyz/v1', model: 'Qwen/Qwen3-32B', source: 'input' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
