@@ -68,4 +68,5 @@ export const cases: WidgetCase[] = [
   ['review.beyond-diff', 'table', 'finds the unchanged retry worker affected by payments', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'retryFailedCharges' && r[1] === 'src/jobs/worker.ts:20'))],
   ['review.stale-docs', 'checklist', 'flags the idempotency decision for review', d => assert.match(d.items[0].text, /ADR-0003.*0003-idempotent-payments\.md/)],
   ['review.lanes', 'board', 'places both critical findings in the security lane', d => assert.deepEqual(d.columns.find((c: { title: string }) => c.title === 'Security').cards.map((x: { tag: string }) => x.tag), ['critical', 'critical', 'major'])],
+  ['review.collisions', 'table', 'indicates low risk when areas are disjoint', d => assert.deepEqual(d.rows, [['Areas do not overlap', '', '', 'low']])],
 ]
