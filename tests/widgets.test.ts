@@ -36,3 +36,9 @@ for (const [id, type, behavior, check] of cases) {
     check(item.spec.data)
   })
 }
+
+test('each registered widget has exactly one gallery regression case', () => {
+  const ids = cases.map(([id]) => id)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.deepEqual(ids.sort(), WIDGETS.map(widget => widget.id).sort())
+})
