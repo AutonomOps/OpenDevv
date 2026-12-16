@@ -182,4 +182,5 @@ export const expectations = {
   'Features.dc.html': featureTour,
   'Glossy 3D Assets.dc.html': glossyGallery,
   'Graph Guide.dc.html': reveal(/Evidence and context/, 'Trace each answer back to the repository.', 'tab'),
+  'Icon Picker.dc.html': search('Search icons', 'airplane', 'airplane-landing'),
 }
