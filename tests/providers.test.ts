@@ -38,6 +38,7 @@ const contracts: Contract[] = [
   { id: 'fireworks', auth: 'bearer', base: 'https://api.fireworks.ai/inference/v1', model: 'accounts/fireworks/models/qwen3-8b', source: 'input' },
   { id: 'groq', auth: 'bearer', base: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', source: 'input' },
   { id: 'claude-code', auth: 'runtime', base: 'claude-code', model: 'claude-code (Claude plan)', source: 'runtime' },
+  { id: 'codex', auth: 'runtime', base: 'codex', model: 'codex (ChatGPT plan)', source: 'runtime' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
