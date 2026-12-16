@@ -65,6 +65,7 @@ const examples: Example[] = [
   ['css', 'other', 'custom property references', 'a { color: var(--ink) }'],
   ['scss', 'other', 'Sass mixins', '@mixin button() { padding: 0; }'],
   ['sass', 'other', 'indented Sass', '=button()\n  padding: 0'],
+  ['less', 'other', 'Less mixins', '.button() { padding: 0; }'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
