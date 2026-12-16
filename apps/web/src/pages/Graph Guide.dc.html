@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>Explore the OpenDevv code graph</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+  <style>
+    html,body{margin:0;background:#030407;color:#F2F4F8;font-family:'Geist',ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} a{color:#8FB0FF;text-decoration:none} a:hover{color:#B8CCFF}
+  </style>
+</helmet>
+<div data-screen-label="Code structure vs Evidence and context" style="min-height:100vh;background:#030407;padding:28px 0 80px">
+  <div style="max-width:1180px;margin:0 auto;padding:0 28px;display:flex;flex-direction:column;gap:26px">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <a href="OpenDevv Landing.dc.html" style="display:flex;align-items:center;gap:10px;color:#fff"><span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(160deg,#5B8CFF,#1F4FE0);display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><path d="M17 5H7v14h10M7 12h8"></path></svg></span><span style="font-size:16px;font-weight:600;letter-spacing:-.02em">OpenDevv</span></a>
+      <span style="flex:1"></span>
+      <a href="Features.dc.html" style="font-size:13.5px;color:#A4ABB8">Features</a>
+      <a href="docs/Docs.dc.html" style="font-size:13.5px;color:#A4ABB8">Docs</a>
+      <a href="OpenDevv.dc.html" style="display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:10px;background:linear-gradient(180deg,#5B8CFF,#2F6BFF);color:#fff;font-size:13px;font-weight:600">Open Ask Code</a>
+    </div>
+
+    <section style="position:relative;border-radius:26px;background:linear-gradient(180deg,#0A1024,#05070C);border:1px solid rgba(91,140,255,.25);padding:40px 40px 34px;overflow:hidden">
+      <div style="position:absolute;inset:0;background:radial-gradient(700px 300px at 85% 0%,rgba(47,107,255,.25),transparent 70%)"></div>
+      <div style="position:relative;max-width:820px">
+        <div style="font-family:'Geist Mono',monospace;font-size:12px;letter-spacing:.14em;color:#5B8CFF">OPENDEVV · GRAPH GUIDE</div>
+        <h1 style="margin:12px 0 0;font-size:clamp(34px,4.6vw,56px);line-height:1.04;letter-spacing:-.04em;font-weight:600;text-wrap:balance">Explore the OpenDevv code graph</h1>
+        <p style="margin:14px 0 0;font-size:16px;line-height:1.6;color:#9AA1AE;text-wrap:pretty">Follow a call, find the tests affected by a change or inspect how a result was inferred. Each entry links a capability to the module that implements it.</p>
+      </div>
+      <div style="position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:26px">
+        <sc-for list="{{ totals }}" as="t" hint-placeholder-count="4"><div style="padding:14px 16px;border-radius:16px;border:1px solid rgba(91,140,255,.3);background:rgba(10,16,36,.8)"><div style="font-size:28px;font-weight:650;letter-spacing:-.02em">{{ t.value }}</div><div style="font-size:12.5px;color:#9AA1AE;margin-top:2px">{{ t.label }}</div></div></sc-for>
+      </div>
+    </section>
+
+    <div role="tablist" aria-label="Project" style="display:flex;gap:4px;padding:4px;border-radius:14px;background:#0B0F1A;border:1px solid rgba(255,255,255,.08);align-self:flex-start">
+      <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="2"><button role="tab" aria-selected="{{ tb.selected }}" onClick="{{ tb.onClick }}" style="height:40px;padding:0 18px;border-radius:10px;border:0;background:{{ tb.bg }};color:{{ tb.fg }};font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px">{{ tb.label }}<span style="font-family:'Geist Mono',monospace;font-size:11px;opacity:.75">{{ tb.meta }}</span></button></sc-for>
+    </div>
+
+    <section style="display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:18px;align-items:start">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:22px;font-weight:600;letter-spacing:-.02em">{{ head.title }}</div>
+        <div style="font-size:14px;line-height:1.6;color:#9AA1AE;text-wrap:pretty">{{ head.text }}</div>
+      </div>
+      <div style="padding:14px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:#0B0F1A;display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'Geist Mono',monospace;font-size:11px;letter-spacing:.12em;color:#6E7891">FACTS</div>
+        <sc-for list="{{ head.facts }}" as="f" hint-placeholder-count="4"><div style="display:flex;gap:10px;font-size:13px"><span style="color:#6E7891;min-width:84px">{{ f.k }}</span><span style="color:#D7DCE6">{{ f.v }}</span></div></sc-for>
+      </div>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
+        <article style="display:grid;grid-template-columns:44px minmax(0,1.2fr) minmax(0,1fr);gap:16px;padding:18px 18px;border-radius:18px;background:#080C16;border:1px solid rgba(255,255,255,.07)">
+          <div style="font-family:'Geist Mono',monospace;font-size:13px;color:#5B8CFF;padding-top:2px">{{ r.n }}</div>
+          <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+            <div style="font-size:16.5px;font-weight:600;letter-spacing:-.01em">{{ r.name }}</div>
+            <div style="font-size:13.5px;line-height:1.6;color:#AEB5C2;text-wrap:pretty">{{ r.what }}</div>
+            <div style="font-family:'Geist Mono',monospace;font-size:11.5px;color:#6E7891">Source · {{ r.where }}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 14px;border-radius:14px;background:rgba(91,140,255,.06);border:1px solid rgba(91,140,255,.16)">
+            <div style="display:flex;align-items:center;gap:8px"><span style="padding:2px 9px;border-radius:999px;background:{{ r.badgeBg }};color:{{ r.badgeFg }};font-size:11.5px;font-weight:650">{{ r.status }}</span><span style="font-size:11.5px;color:#6E7891">in OpenDevv</span></div>
+            <div style="font-size:13px;line-height:1.55;color:#D7DCE6;text-wrap:pretty">{{ r.ours }}</div>
+            <div style="font-family:'Geist Mono',monospace;font-size:11px;color:#8FB0FF;word-break:break-word">{{ r.oursAt }}</div>
+          </div>
+        </article>
+      </sc-for>
+    </div>
+
+    <section style="padding:20px 22px;border-radius:18px;border:1px solid rgba(255,255,255,.08);background:#0B0F1A;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:16px;font-weight:600">What to check</div>
+      <sc-for list="{{ gaps }}" as="gp" hint-placeholder-count="4"><div style="font-size:13.5px;line-height:1.6;color:#AEB5C2">• {{ gp.t }}</div></sc-for>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = { tab: 'code' };
+
+  data() {
+    return { code: [["Code knowledge graph","Indexes in the browser and from the command line: JS/TS (with Vue and Svelte scripts), Python, Go, Java/Kotlin/Scala/C#, Rust, PHP, Ruby, C/C++, Objective-C, Swift, Dart, Zig, R and COBOL, incrementally on every write. Pattern-based rather than Tree-sitter.","packages/graph/src/indexer.ts · parse.ts · parseJs.ts · parseOther.ts · parseMore.ts · resolve.ts","Built"],["query: hybrid search","Reciprocal Rank Fusion of BM25, personalised PageRank, identifier and path matches and learned boosts. No embeddings: graph structure replaces the vector signal.","provenance.ts rrfQuery · api.ts query","Built"],["context: 360° symbol view","Same view, plus a Evidence and context-style node card with a provenance tag and file:line on every connection.","api.ts context · provenance.ts explain · agent tool graph_explain","Built"],["impact: blast radius","Depth 1 will break, 2 likely affected, 3 to test; flows, covering tests and a LOW / MEDIUM / HIGH risk.","api.ts impact · agent tool graph_impact","Built"],["trace: shortest path","trace over calls, plus proof paths over every relation in either direction with the weakest-hop confidence.","api.ts trace · provenance.ts proofPath · graph_path","Built"],["detect_changes","Runs after every harness build round (Graph impact node) and in CodeHawk, where changed lines map to symbol spans.","api.ts detectChanges · review/graphLane.ts","Built"],["check: structural checks","Import cycles (Tarjan), orphan files, unresolved and ambiguous calls, hotspots.","api.ts check · Ask Code code-health widgets","Built"],["rename","Preview with a confidence per edit (graph sites, then text references in files that import the symbol), then apply: never inside strings or comments, interpolations included, refusals for reserved or existing names, nothing written if a line changed since the preview, written files restored if a write fails, and Undo. From the Ask Code node card (writes to the open repository) and the MCP tool graph_rename with apply: true.","refactor.ts planRename / applyRename · Ask Code node card · MCP graph_rename","Built"],["cypher: raw graph queries","GQL: Cypher-shaped MATCH with multi-hop and variable-length relationships (*1..3), path variables, WHERE with AND / OR / NOT / IN / =~, count(*), DISTINCT, ORDER BY and LIMIT, with no database.","gql.ts · agent tool graph_gql","Built"],["route_map, api_impact, shape_check","Route map, API impact (route → handler → consumers → reach) and the response shape check: fields a client reads that the handler never sends.","api.ts routeMap · multi.ts apiImpact","Built"],["tool_map","MCP server tools, tool schemas, RPC procedures and IPC channels, with file:line.","multi.ts toolMap","Built"],["PDG and taint analysis","Statement-level data flow: a def-use table per function body (fields, destructuring, compound assignment, sanitizers, reassignment), taint passed into callee parameters and out through return values, every step kept as file:line. Sources: request, CLI, URL, DOM; sinks: eval, exec, HTML, SQL, files, fetch, redirects. Line-based, so statements split over lines are missed.","dataflow.ts dataFlow / traceVariable · agent tool graph_dataflow · CodeHawk data-flow findings","Built"],["Execution flows and clusters","Flows from routes, handlers, mains, exports and components; Louvain communities with labels and cohesion.","process.ts · community.ts","Built"],["Resources and prompts","Same resources as text, a pre-commit impact summary and a Mermaid architecture map.","api.ts resource* · promptDetectImpact · promptGenerateMap","Built"],["Agent skills and area skills","Ten graph tools in every agent toolbelt and a SKILL.md per subsystem.","lookup.ts graphAgentTools · analysis.ts areaSkills","Built"],["Multi-repo groups","Contract registry across every repository opened in OpenDevv: routes served (with the fields they send) and called, MCP tools defined and called, events emitted and listened to, packages published and used. Cross-repository links, and the consumers a removed route, tool, event or field would break (CodeHawk, pre-commit hook, MCP).","contracts.ts · Settings → Contract registry · agent tool graph_contracts · MCP opendevv://graph/contracts","Built"],["Budgets, read-only mode, staleness","Every tool takes a character budget; the graph is read-only by design and flags files changed since indexing.","api.ts budgets · indexer.ts dirty","Built"],["Web explorer and AI chat with citations","Ask Code: the repository graph on the left, a grounded chat on the right; citations and proof paths light nodes; 100 code widgets plus the AIMinds library.","src/askcode · views/askcode.ts · GraphCanvas.tsx","Built"],["Wiki generation","One page per subsystem: files, key symbols, entry points, flows and neighbours. Deterministic, no model.","analysis.ts wikiPages","Built"],["Editor hooks and PR review swarm","Search hook: the agents’ regex search returns the graph’s matches too. CodeHawk runs a graph lane next to the instant checks and the AI review.","toolbelt.ts graphSearchHint · review/graphLane.ts","Built"]], knowledge: [["Three extraction passes","Code parsing, Markdown docs, PDFs (text from content streams), caption files, and video frames (described by the model when asked) join the knowledge layer and link to the code they name. Speech is not transcribed in the browser: audio needs a caption file.","parse*.ts · knowledge.ts","Partial"],["Confidence tags","Every relation carries a tag, a rubric score and the source line it was read from; exports keep them.","provenance.ts tagOf / edgeLine","Built"],["query: scoped subgraph","Ranked seeds plus their neighbourhood; Ask Code lights it on the graph.","provenance.ts subgraph","Built"],["path: answers with proof","Prefers behaviour edges (calls, renders, heritage) and falls back to imports and definitions; each hop opens at file:line.","provenance.ts proofPath · graph_path · trace.proof-path widget","Built"],["explain","Same card in Ask Code when you click a node, and as an agent tool.","provenance.ts explain · graph_explain","Built"],["God nodes","Hubs by degree with plumbing names and test files excluded.","analysis.ts godNodes","Built"],["Surprising connections","Scored by how rare the subsystem pair is, the edge confidence and whether the ends sit in different top-level folders.","analysis.ts surprising","Built"],["Suggested questions","Written from hubs, surprising links, routes, flows and clusters; shown on Ask Code’s empty state.","analysis.ts suggestedQuestions","Built"],["Communities","Louvain communities labelled by their dominant folder, with cohesion.","community.ts","Built"],["Rationale and doc links","NOTE, WHY, HACK, TODO, FIXME, SAFETY and PERF comments and ADR/RFC references, linked to their symbol; Markdown sections with the code they mention.","knowledge.ts","Built"],["Manifests and schemas","package.json, requirements.txt, pyproject.toml, go.mod and Cargo.toml, with the files that import each package. SQL schemas live in Flow IQ, not in the graph.","knowledge.ts packages","Partial"],["affected and tests_for","Reverse walk over calls, imports, renders, heritage and tests, split into code files and tests to run.","knowledge.ts affected / testsFor · graph_affected","Built"],["Report, graph.html, graph.json, exports","Report in Markdown; node-link JSON with tags, GraphML, Mermaid and a Cypher script. The interactive view is Ask Code and the run overlay.","analysis.ts graphReport · exporters.ts","Built"],["Wiki and sections","Wiki pages per subsystem and Markdown sections indexed with their mentions.","analysis.ts wikiPages · knowledge.ts sections","Built"],["Terse lookups","path:line per match, for agents.","analysis.ts where · graph_where","Built"],["Query log and reflect","Ask Code logs every answer and its cited nodes; Useful, Dead end and Correct it feed lessons (14-day half-life, two useful answers to be preferred), which boost ranking.","memory.ts","Built"],["Token benchmark","Graph answer tokens against the tokens of the files it summarises, per question and on average.","analysis.ts tokenBenchmark · agent.token-kpi widget","Built"],["Cache, watch and git hooks","Content-hash parse cache, incremental re-index on every workspace write, and git hooks installed by the Node launcher: pre-commit reviews the staged change (warn, or block with --strict), post-commit, post-merge, post-checkout and post-rewrite re-index in the background with an on-disk parse cache. Works with core.hooksPath and Husky, keeps your own hook lines.","indexer.ts watchWorkspace · tools/opendevv-graph-mcp.mjs --install-hooks","Built"],["PR tooling","CodeHawk reviews one PR against the graph, and the pull request dashboard shows every open PR with risk, CI, reviews, overlapping files and a merge order.","review/graphLane.ts · multi.ts collisions","Built"],["Cross-repo graph, MCP server, hosted review","Cross-repository links, queries and contracts; reviews take Good / Wrong feedback; an MCP server (19 tools) over stdio and over postMessage; and a hosted review you run yourself: a GitHub Action (fork-safe, two workflows) or a webhook service: one summary comment updated per push, line comments for new findings only, the OpenDevv / CodeHawk status, and learning from replies.","multi.ts · contracts.ts · tools/codehawk-ci.mjs · tools/codehawk-server.mjs","Built"]] };
+  }
+  renderVals() {
+    const { code, knowledge } = this.data();
+    const tab = this.state.tab;
+    const list = tab === 'code' ? code : knowledge;
+    const count = (l, s) => l.filter((r) => r[3] === s).length;
+    const badge = (s) => (s === 'Built' ? { bg: 'rgba(34,197,94,.16)', fg: '#4ADE80' } : { bg: 'rgba(245,158,11,.16)', fg: '#FBBF24' });
+    const heads = {
+      code: { title: "Code structure", text: "Inspect dependencies before making a change.", facts: [{k:"Index", v:"Local"}, {k:"Runtime", v:"TypeScript"}] },
+      knowledge: { title: "Evidence and context", text: "Trace each answer back to the repository.", facts: [{k:"Sources", v:"Symbols, tests and documentation"}, {k:"Evidence", v:"Extracted, inferred or ambiguous"}] },
+    };
+    const all = [...code, ...knowledge];
+    return {
+      totals: [
+        { value: '40', label: 'capabilities' },
+        { value: String(count(all, 'Built')), label: 'built in OpenDevv' },
+        { value: String(count(all, 'Partial')), label: 'partly built' },
+        { value: '2', label: 'areas' },
+      ],
+      tabs: [
+        { key: 'code', label: 'Code structure', meta: `${count(code, 'Built')}/20 built` },
+        { key: 'knowledge', label: 'Evidence and context', meta: `${count(knowledge, 'Built')}/20 built` },
+      ].map((t) => ({ ...t, selected: tab === t.key ? 'true' : 'false', bg: tab === t.key ? '#F2F4F8' : 'transparent', fg: tab === t.key ? '#05070C' : '#A4ABB8', onClick: () => this.setState({ tab: t.key }) })),
+      head: heads[tab],
+      rows: list.map(([name, what, where, status], i) => ({ key: tab + i, n: String(i + 1).padStart(2, '0'), name, what, where, status, badgeBg: badge(status).bg, badgeFg: badge(status).fg, ours: status === 'Built' ? 'Available in the local graph runtime.' : 'Check the limitations before relying on this result.', oursAt: '' })),
+      gaps: [{ t: "Pattern matching can miss dynamic calls. Inspect the source before applying a rename." }, { t: "Transcripts and text are supported. Audio and video transcription require external processing." }],
+    };
+  }
+}
+</script>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0A1024"/><circle cx="34" cy="36" r="8" fill="#5B8CFF"/><circle cx="66" cy="38" r="8" fill="#22C55E"/><circle cx="50" cy="68" r="8" fill="#F59E0B"/><path d="M40 38l20 1M38 42l9 20M62 44l-8 18" stroke="#8CB6FF" stroke-width="3" stroke-linecap="round"/></svg></template>
+</body>
+</html>
