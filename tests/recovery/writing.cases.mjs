@@ -76,6 +76,12 @@ export async function run() {
       const fields = new URL(mailtoUrl(text)).searchParams
       return [fields.get('subject'), fields.get('body')]
     }, options, 'Hi team.', ['Release & QA', 'Hi team.'], ['', 'Hi team.']],
+    ['Writing retains a greeting after compact subject choices', text => {
+      const fields = new URL(mailtoUrl(text)).searchParams
+      return [fields.get('subject'), fields.get('body')]
+    }, '## Subject options\n1.Launch\n2.Next\n\n**Hi team,**\nDetails',
+    '**Subject options:**\r\n- Status\r\n- News\r\n**Hi,**\r\n- Update',
+    ['Launch', 'Hi team,\nDetails'], ['Status', 'Hi,\n- Update']],
     ['Writing social limits exclude edit notes', n => {
       const ctl = writing('A'.repeat(n) + '\n## What I changed\nUpdated the draft.', { format: 'post' })
       const line = studioExtra(ctl).statsLine

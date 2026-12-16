@@ -127,15 +127,37 @@ export function codeMetrics(code: string): { lines: number; branches: number } {
 
 /** mailto: link for an email answer: the first subject line found, and the body without the subject block. */
 export function mailtoUrl(md: string): string {
-  const text = String(md || '');
-  // Prefer the first choice in the generated list. The singular form
-  // would otherwise treat the heading itself as the subject "options:".
-  const subj = text.match(/^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?Subject options\b[^\n]*\n\s*(?:[-*]|\d+[.)])[ \t]+([^\n]+)/im)
-    || text.match(/^[ \t]*(?:[-*][ \t]*|\d+[.)][ \t]*)?(?:\*\*)?Subject\b(?![ \t]+options\b)(?:[ \t]+line)?(?:\*\*)?[ \t]*:?[ \t]*(?:\*\*)?[ \t]*(.+)$/im);
-  const subject = subj ? subj[1].replace(/\*\*/g, '').replace(/^["“]|["”]$/g, '').trim() : '';
-  const body = text
-    .replace(/^[^\n]*Subject options[^\n]*\n(?:\s*(?:[-*]|\d+[.)])[^\n]*\n?)*/im, '')
-    .replace(/^\s*(?:\*\*)?Subject(?:\s+line)?(?:\*\*)?\s*:[^\n]*\n?/gim, '')
+  const lines = String(md || '').split(/\r?\n/);
+  const heading = lines.findIndex(line => /^\s*(?:#{1,6}\s+)?(?:\*\*)?Subject options\b/i.test(line));
+  let choice = '';
+  if (heading >= 0) {
+    let end = heading + 1;
+    while (end < lines.length && !lines[end].trim()) end++;
+    // Use the same contiguous list for selection and removal. A blank
+    // line ends it, and a bold greeting is never a Markdown bullet.
+    while (end < lines.length) {
+      const item = lines[end].match(/^\s*(?:[-*]\s+|\d+[.)]\s*)(\S.*)$/);
+      if (!item) break;
+      choice ||= item[1];
+      end++;
+    }
+    if (choice) lines.splice(heading, end - heading);
+  }
+  if (!choice) {
+    const single = /^\s*(?:[-*]\s*|\d+[.)]\s*)?(?:\*\*)?Subject(?:\s+line)?(?:\*\*)?\s*:\s*(?:\*\*)?\s*(\S.*)$/i;
+    for (const [index, line] of lines.entries()) {
+      const match = line.match(single);
+      if (!match) continue;
+      choice = match[1];
+      lines.splice(index, 1);
+      break;
+    }
+    // Keep the previous unlabelled suggestion in the body when there is
+    // no colon. It could also be ordinary prose beginning with "Subject".
+    choice ||= lines.join('\n').match(/^[ \t]*(?:[-*][ \t]*|\d+[.)][ \t]*)?(?:\*\*)?Subject\b(?![ \t]+options\b)(?:[ \t]+line)?(?:\*\*)?[ \t]+(.+)$/im)?.[1] || '';
+  }
+  const subject = choice.replace(/\*\*/g, '').trim().replace(/^["“]|["”]$/g, '');
+  const body = lines.join('\n')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .trim()
