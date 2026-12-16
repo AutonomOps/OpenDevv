@@ -1,0 +1,14 @@
+{
+  "name": "@opendevv/template-compiler",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./index.mjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "esbuild": "^0.27.0",
+    "parse5": "^8.0.0"
+  }
+}
