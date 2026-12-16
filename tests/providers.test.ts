@@ -24,6 +24,7 @@ const contracts: Contract[] = [
   { id: 'gemini', auth: 'bearer', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.8-flash', source: 'default' },
   { id: 'xai', auth: 'bearer', base: 'https://api.x.ai/v1', model: 'grok-3-mini', source: 'input' },
   { id: 'deepseek', auth: 'bearer', base: 'https://api.deepseek.com/v1', model: 'deepseek-flash', source: 'default' },
+  { id: 'moonshot', auth: 'bearer', base: 'https://api.moonshot.ai/v1', model: 'kimi-k3.1-pro', source: 'default' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
