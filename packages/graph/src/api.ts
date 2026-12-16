@@ -364,8 +364,8 @@ const segEq = (a: string[], b: string[]): boolean => a.length === b.length && a.
  *  may carry up to two extra leading segments ("/api/orders/:id" requests the router's "/orders/:id"). */
 const routeMatch = (a: string[], b: string[]): boolean => {
   if (segEq(a, b)) return true;
-  for (let k = 1; k <= 2 && b.length - k === a.length; k++) if (a.length && segEq(a, b.slice(k))) return true;
-  return false;
+  const prefix = b.length - a.length;
+  return a.length > 0 && prefix >= 1 && prefix <= 2 && segEq(a, b.slice(prefix));
 };
 
 export function routeMap(g: CodeGraph): ToolResult<{ routes: { id: string; name: string; handler: string; consumers: string[] }[] }> {
