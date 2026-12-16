@@ -175,4 +175,5 @@ export const expectations = {
   "Extras - What's on Your Mind.dc.html": compose("What's on Your Mind", "What's on your mind?", 'Plan the release'),
   'Extras - Workflows.dc.html': search('Search workflows', 'Refactor', 'Accessibility fixes for components'),
   'Extras - Workspaces.dc.html': reveal('Start with the sample', 'React 1'),
+  'ExtrasDiagram.dc.html': reveal(/Sequence Diagram/, 'Your Sequence Diagram appears here'),
 }
