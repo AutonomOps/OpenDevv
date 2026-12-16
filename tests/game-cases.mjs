@@ -132,4 +132,13 @@ export const games = [
       await stat('Bricks', 39)
     },
   },
+  {
+    id: 'block-blitz', label: 'Block Blitz',
+    async play({ page, stat }) {
+      await stat('Score', 0)
+      await page.keyboard.press('1')
+      await page.keyboard.press('Enter')
+      await stat('Score', 3)
+    },
+  },
 ]
