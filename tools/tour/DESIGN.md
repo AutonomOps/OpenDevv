@@ -1,4 +1,15 @@
-# One sign-in. Two profile requests.
+# Product tours
+
+## Overview
+
+Show the working release search first. Let viewers follow a local model
+configuration, a question about sorting and the resulting source citation.
+Keep all four preparation panels in the same position. Leave time to read
+the one-line change, then show the same three dates in reverse order.
+Close on a review question about equal dates. The rehearsal checks that
+two matching dates retain their original order.
+
+## One sign-in. Two profile requests.
 
 Begin on a running example. Show the request count before explaining the
 harness, return to the same screen after approval, then check a failed sign-in.
@@ -21,7 +32,7 @@ dark glossy graph.
 
 ## Motion and timing
 
-The harness occupies the first 20 seconds. Give the repository map and
+In the investigation, the harness occupies the first 20 seconds. Give the repository map and
 Ask Code the next ten. Finish with ten seconds of review and retry.
 Drive the camera and pointer from the frame index at 60 fps. A short
 crossfade connects each decision to its result. The captured textarea

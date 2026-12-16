@@ -1,10 +1,16 @@
 # Reproduce the OpenDevv tour
 
 Open [the player](../../docs/tour/index.html) from a local copy in Chrome.
-The repository includes the finished film. The tools below are for changing
-it. They stay separate from the web and Electron applications.
+The repository includes both finished films. The tools below are for changing
+the films. They stay separate from the web and Electron applications.
 
-## Capture the investigation
+Use `#intro` for the overview or `#sign-in` for the investigation. The player
+starts muted unless you prefer reduced motion. **Watch with sound** restarts
+the narration. Use the native volume control to unmute without restarting.
+Select a chapter to play it or use the arrow keys outside the native video
+controls to pause on a step.
+
+## Capture the workspace
 
 Install the root dependencies with `pnpm install --frozen-lockfile`. Use a
 local Chrome installation and run `pnpm web` on port 3001. Reuse an existing
@@ -15,16 +21,24 @@ FFmpeg needs libx264 and FFprobe.
 
 ```sh
 pnpm test:scenario
+node tools/tour/intro.mjs
 node tools/tour/capture.mjs
 node tools/tour/gallery.mjs
+node tools/tour/features.mjs
 ```
 
-The rehearsal checks the same sign-in, edit, review and recovery path at
-normal resolution. The full pass captures a 1440 × 900 CSS viewport at
+The rehearsal checks both projects at normal resolution. The full pass captures a 1440 × 900 CSS viewport at
 four device pixels per CSS pixel, including intermediate input states
 and the bounds of clicked controls. Keep the original PNGs and coordinates
-under the ignored `.opendevv/tour/capture` directory. The gallery command
-writes nine 2880 × 1800 images into `docs/tour/frames`.
+under `.opendevv/tour/intro` and `.opendevv/tour/capture`. The gallery command
+writes six full views and four inspector details into `docs/tour/frames`.
+The feature command captures ten tools at double density. Add `--check`
+to that command to verify the interactions without replacing the PNGs.
+
+[Release search](intro/search/index.html) starts oldest first. The
+[rehearsal](intro.mjs) checks filtering, equal dates, workflow trust,
+the approved edit and the diff sent to review. An intercepted loopback
+request stands in for a local model.
 
 [The sample](sign-in/index.html) counts invocations of an in-memory API.
 [The browser fixture](scenario.mjs) intercepts model and repository traffic,
@@ -40,21 +54,23 @@ Run these commands from the repository root.
 
 ```sh
 (cd tools/tour && pnpm install --ignore-workspace --frozen-lockfile)
+node tools/tour/render.mjs --intro --proof
 node tools/tour/render.mjs --proof
+node tools/tour/render.mjs --intro
 node tools/tour/render.mjs
 pnpm verify:tour
 pnpm test:tour
 ```
 
-Review the full-size PNGs in `.opendevv/tour/proofs` against the
+Review the full-size PNGs in `.opendevv/tour/intro-proofs` and `.opendevv/tour/sign-in-proofs` against the
 [framing guide](DESIGN.md). Change the camera, labels and pointer targets in
-[timeline.mjs](timeline.mjs). Adjust the transcript, score, player and tests
+[intro-timeline.mjs](intro-timeline.mjs) or [timeline.mjs](timeline.mjs). Adjust the transcript, score, player and tests
 together when changing a chapter boundary. The renderer uses the shared
 transcript at each frame and pipes lossless PNGs to FFmpeg. It verifies the
-encoded streams before replacing the MP4 and the single-play preview.
+encoded streams before replacing the MP4 and the looping preview.
 
-The preview starts at the approval and ends on the corrected request count.
+The overview preview follows a question into the graph. The investigation preview follows approval into the corrected request count.
 The player checks require the server and exercise direct file playback too.
 Browser timing, font rasterization and codec versions may change exact pixels
-and output size. Keep the final film below the
+and output size. Keep each film under 50 MiB, well within the
 [GitHub file limit](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github).

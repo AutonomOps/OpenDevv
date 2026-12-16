@@ -1,46 +1,64 @@
 # OpenDevv — Your personal AI software engineer
 
-Find the code behind a bug, approve a patch and check the result in **Chrome or Electron**. OpenDevv brings the coding agent, repository graph, live preview and pull request review into one workspace. You choose the model and decide which edits reach your files.
+**AI coding, graph context and code review. One source-available coding harness.**
 
-[Quick start](#quick-start) · [Connect a model](#connect-a-model) · [CLI & MCP](#cli--mcp) · [Contributing](#contributing) · [License](#license)
+Ask where a feature lives. Follow the answer into your code, approve a change and try it in Preview. Review the same diff before you merge, in **Chrome or Electron**.
 
-[![Play the 40-second OpenDevv tour. Approve a sign-in fix and watch the request count drop to one.](docs/tour/watch.gif)](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)
+**Code offline with no per-token API bill.** Download a compatible model once and run it on your own hardware. OpenDevv puts no daily quota on local inference.
 
-**[Download the 4K film](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)** · [Interactive player on your local server](http://127.0.0.1:3001/tour/) · [Reproduce the demo](tools/tour/README.md)
+[Set up local inference](#work-offline-with-a-local-model) · [Quick start](#quick-start) · [CLI & MCP](#cli--mcp) · [More tools](#beyond-coding-graph-context-and-code-review) · [License](#license)
 
-`00:00` Coding harness & model setup　 `00:20` Graph & Ask Code　 `00:30` CodeHawk AI
+[![Watch OpenDevv in 60 seconds. Follow a search result from its sort function to a reviewed change.](docs/tour/intro.gif)](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/intro.mp4)
 
-For offline playback, open `docs/tour/index.html` in Chrome. Pause on any of 15 steps or select a line of the English transcript to jump there.
+**[OpenDevv in 60 seconds · 4K with sound](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/intro.mp4)** · [Interactive tour on your local server](http://127.0.0.1:3001/tour/#intro)
 
-## One sign-in. Two profile requests.
-
-The header shows your name. The dashboard welcomes you back. Each calls `GET /api/me` for the same profile. **Can we load it once per sign-in and still recover if the first request fails?**
-
-| **01 · Approve the edit** | **02 · Verify the result** |
-| --- | --- |
-| [![An approval prompt shows the proposed edit to login.js](docs/tour/frames/diff.png)](docs/tour/frames/diff.png) | [![Preview reports one successful profile request and the same name in both views](docs/tour/frames/verified.png)](docs/tour/frames/verified.png) |
-| Read the diff. The sign-in handler now loads the profile once and passes it to both views. | Sign in again. The counter drops from **two requests to one**. Check that the header and dashboard still agree. |
-| **03 · Trace the callers** | **04 · Catch a missing test** |
-| [![Ask Code links signIn to loadProfile, renderHeader and renderDashboard in the repository graph](docs/tour/frames/ask.png)](docs/tour/frames/ask.png) | [![CodeHawk AI asks for a retry test after a 503 response from the profile endpoint](docs/tour/frames/findings.png)](docs/tour/frames/findings.png) |
-| Ask Code who uses the result. Follow the citation to `login.js` and inspect the connections. | CodeHawk AI flags a gap. Make the first request fail, sign in again and verify that a fresh request succeeds. |
-
-The [sample project](tools/tour/sign-in) runs in Preview and counts calls to an in-memory API. The edit, checks and repository graph run in OpenDevv. Model and GitHub responses are simulated so you can reproduce the example without credentials.
+`00:06` Choose a local model　 `00:14` Find the sort function　 `00:25` Prepare the task　 `00:37` Approve the edit　 `00:50` Review it
 
 ## What happens before your model starts coding?
 
-**Give a smaller model better context. Give a larger model less preparation work.** Choose which steps run, then open a step in the execution graph to inspect the result.
+**Give a smaller model better context. Give a larger model less preparation work.**
 
-| **05 · Enhance the prompt** | **06 · Attach skills** |
+Try a short request like *“Show the newest search results first.”* OpenDevv can prepare the task in four steps. Open each step in the execution graph to see what reached the model.
+
+| **01 · Sharpen the request** | **02 · Attach relevant skills** |
 | --- | --- |
-| [![A short task becomes an objective and two acceptance checks](docs/tour/frames/enhance.png)](docs/tour/frames/enhance.png) | [![The skills inspector shows selected local playbooks and matching terms](docs/tour/frames/skills.png)](docs/tour/frames/skills.png) |
-| Turn “fix slow sign-in” into two checks. Count the requests and confirm both views show the right account. | See why OpenDevv picked debugging guidance. Automatic selection uses bundled instructions and skips remote downloads. |
-| **07 · Look up graph context** | **08 · Match a workflow** |
-| [![Graph lookup locates signIn, loadProfile and the two render functions](docs/tour/frames/graph.png)](docs/tour/frames/graph.png) | [![The workflow inspector shows a performance guide and why it matched](docs/tour/frames/workflow.png)](docs/tour/frames/workflow.png) |
-| Give the agent relevant files and symbols. Inspect the exact text included and see where the context budget shortened it. | Enable **Automatic workflow lookup** in Settings to include one relevant guide. A match supplies instructions only. It cannot run actions or grant permissions. |
+| [![Prompt enhancement turns the requested ordering into acceptance checks](docs/tour/frames/enhance.png)](docs/tour/frames/enhance.png) | [![The skills inspector shows which local guides matched and why](docs/tour/frames/skills.png)](docs/tour/frames/skills.png) |
+| Confirm that newer releases appear first and filtering still works. | See why OpenDevv picked each skill. Automatic selection skips remote downloads. |
+| **03 · Look up graph context** | **04 · Match a workflow** |
+| [![The graph inspector shows relevant search files and symbols](docs/tour/frames/graph.png)](docs/tour/frames/graph.png) | [![The workflow inspector shows a reviewed search results checklist](docs/tour/frames/workflow.png)](docs/tour/frames/workflow.png) |
+| Inspect the files and symbols selected for the task, including anything shortened to fit. | Use a checklist you trust. A match provides guidance and can’t run commands or grant permissions. |
 
-Workflow lookup starts off. Built-in guides are eligible when enabled. To add a saved workflow, review its instructions and choose **Trust in this workspace**. Trust lasts while that workspace stays open. Changed definitions need a new review.
+**Automatic workflow lookup** starts off. Enable it in Settings for built-in guides. For a saved workflow, inspect its instructions and choose **Trust in this workspace**. Trust ends when the workspace closes or the instructions change.
 
-Compare models using the same task and acceptance checks. Enhancement can make an additional model request, and extra context consumes input tokens. Use reported usage and estimated prices to evaluate a run. An unpriced run has no reliable cost comparison.
+Prompt enhancement can make an extra model request. Context costs tokens, too. Compare models on the same task and acceptance checks using the reported usage and estimated prices.
+
+## One sign-in. Two profile requests.
+
+The header and dashboard both fetch `GET /api/me`. Can they share one response and still recover if the request fails?
+
+[![Watch the sign-in investigation. Approve the edit, sign in and check the request counter.](docs/tour/watch.gif)](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)
+
+**[Watch the 40-second investigation · 4K with sound](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)** · [Inspect each step locally](http://127.0.0.1:3001/tour/#sign-in)
+
+`00:00` Reproduce and fix　 `00:20` Trace the callers　 `00:30` Review the failure path
+
+| **01 · Reproduce** | **02 · Approve** |
+| --- | --- |
+| [![Two profile requests from one sign-in](docs/tour/frames/before.png)](docs/tour/frames/before.png) | [![Proposed change to login.js waiting for approval](docs/tour/frames/diff.png)](docs/tour/frames/diff.png) |
+| Sign in once. The trace records two successful requests for the same account. | Check that the handler loads the profile once and passes it to both views. |
+| **03 · Verify** | **04 · Review** |
+| [![One successful request updates both views](docs/tour/frames/verified.png)](docs/tour/frames/verified.png) | [![CodeHawk AI flags missing coverage for retrying a failed request](docs/tour/frames/findings.png)](docs/tour/frames/findings.png) |
+| Repeat the same sign-in. Both views agree, and the counter now reads **1 request**. | Force a 503 response. Sign in again and confirm that a fresh request succeeds. |
+
+### Ask Code · What else depends on this function?
+
+Ask a question in plain English, follow a connection and open the cited file. Here, the graph connects a sign-in handler to the header and dashboard that use its result.
+
+[![Glossy Ask Code graph showing signIn, loadProfile, the two rendering functions and cited source](docs/tour/frames/ask.png)](docs/tour/frames/ask.png)
+
+Both films use real OpenDevv screens, sample projects and simulated model responses. The sign-in sample counts calls to an in-memory API and uses a simulated pull request. [Reproduce the walkthroughs](tools/tour/README.md).
+
+After cloning, open `docs/tour/index.html#intro` in Chrome for offline playback. Choose a film, select **Watch with sound**, or pause on any of its 15 steps. Each transcript line jumps to the corresponding scene.
 
 ## Quick start
 
@@ -82,6 +100,14 @@ Choose **Connect a model** in the workspace. Pick a connection method, select yo
 
 Model capabilities vary. Choose a model with tool calling for edits. Prompts, code and tool output can reach the selected provider. Check access and pricing before running a task.
 
+### Work offline with a local model
+
+1. Install a local inference server such as Ollama, llama.cpp or LM Studio. Download a model that fits your machine and supports tool calls.
+2. Choose **Hosted** in **Connect a model**. Pick your local server, check the loopback address and select the installed model ID.
+3. Start the server, connect and try the heading change above in a sandbox. If Chrome blocks the connection, allow the exact OpenDevv origin in your server’s CORS settings.
+
+Keep the app, project, model and required dependencies on the same machine. Local inference uses your hardware. Model context limits and agent budgets still apply. GitHub, cloud providers and external tools can require internet access.
+
 ## Work on your own repository
 
 - **AI Coding** — Choose Plan to investigate, Ask to review proposed edits or Auto for work you are comfortable delegating. Solo handles direct tasks. Harness separates planning, generation and evaluation.
@@ -121,8 +147,8 @@ node /path/to/OpenDevv/tools/opendevv-graph-mcp.mjs --repo /path/to/project
 | `pnpm start` or `pnpm desktop` | Run an existing build in the browser or Electron |
 | `pnpm check` | Type-check, build and run unit, integration and CLI tests |
 | `pnpm test:web` | Exercise the running web app in Chrome, including the tour |
-| `pnpm test:scenario` | Rehearse the sign-in investigation in Chrome with simulated services |
-| `pnpm verify:tour` | Check the distributed movie, preview and gallery with FFprobe |
+| `pnpm test:scenario` | Rehearse both walkthroughs in Chrome with simulated services |
+| `pnpm verify:tour` | Check both films, audio, looping previews and screenshot galleries |
 | `pnpm test:desktop` | Test the built app using an isolated profile |
 | `pnpm package:desktop` | Produce an unpacked development app for the current platform |
 | `pnpm verify:release` | Inventory installed packages and hash the renderer under `test-results/` |
@@ -176,3 +202,67 @@ AutonomOps' commercial offerings, including devv.here.
 
 AutonomOps maintains the official repository and decides which
 contributions are included in official releases.
+
+## Beyond coding, graph context and code review
+
+Explore ten more tools from the workspace. These examples use sample projects. Blueprint, DocForge, CodeInsights and Experts Chat show illustrative model responses.
+
+### CodeViz AI
+
+Before changing a shared client, select it in the dependency graph to see which files import it.
+
+[![Fan-in heat view with the client module and four importers](docs/tour/features/codeviz.png)](docs/tour/features/codeviz.png)
+
+### Flow IQ
+
+Inspect the relationships between users, orders and products, then compare the diagram with the PostgreSQL schema.
+
+[![Database schema designer with the orders table selected](docs/tour/features/flow-iq.png)](docs/tour/features/flow-iq.png)
+
+### TestPilot AI
+
+Choose a module or scan the whole project. Start with the uncovered targets that carry the most risk, then import coverage to check the estimates.
+
+[![Project overview with 12 test targets across 11 files](docs/tour/features/testpilot.png)](docs/tour/features/testpilot.png)
+
+### Blueprint AI
+
+Turn an idea for an asynchronous standup bot into a technical design. Check scheduling, delivery and the signals that would reveal a missed digest.
+
+[![Technical design for a standup bot with observability requirements](docs/tour/features/blueprint.png)](docs/tour/features/blueprint.png)
+
+### DocForge AI
+
+Find public symbols that lack documentation and draft an API reference from the files you select.
+
+[![Products API documentation and documentation health](docs/tour/features/docforge.png)](docs/tour/features/docforge.png)
+
+### CodeInsights AI
+
+Find candidates for a smaller initial bundle. Inspect which imports could wait until a user opens a specific view.
+
+[![Bundle analysis with suggested import changes](docs/tour/features/codeinsights.png)](docs/tour/features/codeinsights.png)
+
+### File Compare
+
+Follow a change through five diff hunks, compare lines side by side and inspect the SQL before accepting it.
+
+[![Split view of the orders module with a highlighted SQL change](docs/tour/features/file-compare.png)](docs/tour/features/file-compare.png)
+
+### Amplify Prompt
+
+Carry a file and its neighbors over from CodeViz. Add the test command and keep the prompt inside your model’s context window.
+
+[![A prompt with five selected files and a local model budget](docs/tour/features/amplify.png)](docs/tour/features/amplify.png)
+
+### Prompt Lab
+
+Build a reusable brief for a changelog. Specify the audience, migration steps and example request before sharing it.
+
+[![A complete six-part CO-STAR prompt in Framework Builder](docs/tour/features/prompt-lab.png)](docs/tour/features/prompt-lab.png)
+
+### Experts Chat
+
+Ask a backend architect how to handle duplicate webhooks. Follow the proposed database constraint through to a concurrency test.
+
+[![A webhook deduplication example and a test for simultaneous deliveries](docs/tour/features/experts.png)](docs/tour/features/experts.png)
