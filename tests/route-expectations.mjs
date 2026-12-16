@@ -169,4 +169,5 @@ export const expectations = {
   'Extras - File Compare.dc.html': reveal('Three-way', 'Three-way merge', 'tab'),
   'Extras - Flow IQ.dc.html': reveal(/UML Diagrams/, 'Your UML Diagrams appears here'),
   'Extras - PR Dashboard.dc.html': compose('Pull request dashboard', 'Repository', 'example/project'),
+  'Extras - Prompt Lab.dc.html': reveal('Framework Builder', 'CO-STAR'),
 }
