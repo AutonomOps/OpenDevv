@@ -75,3 +75,9 @@ test('GitHub workspace credentials and mutations disallow redirects, anonymous r
   assert.equal(calls[2].headers.has('authorization'), false)
   assert.equal(calls[2].redirect, 'follow')
 })
+
+test('Amplify protects default branch discovery and the subsequent file requests', async () => {
+  const project = await loadGitHubProject(repo, token)
+  assert.equal(project.files.length, 1)
+  checkGitHub('GET', 'GET', 'GET')
+})
