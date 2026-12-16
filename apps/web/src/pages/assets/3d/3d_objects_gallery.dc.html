@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+<template id="__bundler_thumbnail" data-bg-color="#F2EBDD"><svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg"><rect width="1200" height="800" fill="#F2EBDD"/><circle cx="430" cy="400" r="190" fill="#D93A2B"/><rect x="620" y="250" width="260" height="260" fill="#1F4FA3" transform="rotate(12 750 380)"/><polygon points="760,620 900,380 1040,620" fill="#F2B705"/><text x="430" y="455" font-family="Arial Black, sans-serif" font-size="150" font-weight="900" fill="#FBF7EF" text-anchor="middle">3D</text></svg></template>
+</head>
+<body>
+<x-dc>
+<helmet>
+
+
+
+  <style>html,body{margin:0;background:#F2EBDD}body{font-synthesis:none}a{color:#7A5200}a:hover{color:#C23324}</style>
+  <script src="./explainer-gl-catalog.js"></script>
+</helmet>
+<div data-screen-label="3D objects gallery" style="min-height:100vh; background:{{ bg }}; color:{{ ink }}; padding:44px clamp(16px, 4vw, 60px) 72px; box-sizing:border-box; font-family:'Red Hat Display', sans-serif;">
+  <header style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:20px; margin-bottom:22px;">
+    <div style="display:flex; flex-direction:column; gap:12px; max-width:780px;">
+      <span style="font:600 12px/1 'Red Hat Mono', monospace; letter-spacing:0.2em; color:{{ kicker }};">EXPLAINER-GL.JS · REVIEW</span>
+      <h1 style="margin:0; font:800 clamp(32px, 4.4vw, 54px)/1.04 'Unbounded', sans-serif; letter-spacing:-0.02em;">{{ heading }}</h1>
+      <p style="margin:0; font:500 16px/1.55 'Red Hat Display', sans-serif; color:{{ muted }}; text-wrap:pretty;">Hover a tile (or tap it) to play its emotion. Every object is real WebGL, lit by a studio environment, and plays the same way inside a video. Where each one goes: docs/how_to_use_3d_objects_in_coding_explainer_videos.md.</p>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px;">
+      <div role="radiogroup" aria-label="Background" style="display:flex; gap:4px; padding:4px; border-radius:999px; border:1px solid {{ line }}; background:{{ card }};">
+        <button role="radio" aria-checked="{{ isLight }}" onClick="{{ setLight }}" style="height:40px; padding:0 20px; border:0; border-radius:999px; background:{{ lightBg }}; color:{{ lightInk }}; font:700 14px/1 'Red Hat Display', sans-serif; cursor:pointer;">Light</button>
+        <button role="radio" aria-checked="{{ isDark }}" onClick="{{ setDark }}" style="height:40px; padding:0 20px; border:0; border-radius:999px; background:{{ darkBg }}; color:{{ darkInk }}; font:700 14px/1 'Red Hat Display', sans-serif; cursor:pointer;">Dark</button>
+      </div>
+      <button onClick="{{ toggleTour }}" style="display:inline-flex; align-items:center; gap:10px; height:48px; padding:0 22px; border-radius:999px; border:1px solid rgba(242,183,5,0.55); background:{{ tourBg }}; color:{{ tourInk }}; font:700 15px/1 'Red Hat Display', sans-serif; cursor:pointer;" style-hover="border-color:#F2B705;">
+        <span style="width:10px; height:10px; border-radius:50%; background:#F2B705;"></span>{{ tourLabel }}
+      </button>
+    </div>
+  </header>
+  <div style="position:sticky; top:0; z-index:5; display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 0 14px; margin-bottom:26px; background:{{ bg }}; border-bottom:1px solid {{ line }};">
+    <sc-for list="{{ chips }}" as="c" hint-placeholder-count="4">
+      <button onClick="{{ c.pick }}" style="display:flex; align-items:center; gap:8px; height:40px; padding:0 16px; border-radius:999px; border:1px solid {{ line }}; background:{{ c.bg }}; color:{{ c.ink }}; font:700 14px/1 'Red Hat Display', sans-serif; cursor:pointer;">
+        <span style="width:8px; height:8px; border-radius:50%; background:{{ c.dot }};"></span>{{ c.label }}<span style="font:600 12px/1 'Red Hat Mono', monospace; opacity:0.75;">{{ c.n }}</span>
+      </button>
+    </sc-for>
+    <input value="{{ q }}" onChange="{{ onQ }}" placeholder="Search names, emotions, uses" aria-label="Search objects" style="flex:1; min-width:200px; max-width:360px; height:40px; padding:0 16px; border-radius:999px; border:1px solid {{ line }}; background:{{ card }}; color:{{ ink }}; font:500 14px/1 'Red Hat Display', sans-serif; outline:none; box-sizing:border-box;">
+  </div>
+  <sc-if value="{{ none }}" hint-placeholder-val="{{ false }}">
+    <p style="margin:40px 0; font:500 18px/1.5 'Red Hat Display', sans-serif; color:{{ muted }};">No object matches that search.</p>
+  </sc-if>
+  <sc-for list="{{ sections }}" as="sec" hint-placeholder-count="3">
+    <section style="display:flex; flex-direction:column; gap:18px; margin-bottom:52px;">
+      <div style="display:flex; flex-wrap:wrap; align-items:baseline; gap:14px;">
+        <h2 style="margin:0; font:700 22px/1.2 'Unbounded', sans-serif; letter-spacing:-0.01em;">{{ sec.title }}</h2>
+        <span style="font:500 15px/1.4 'Red Hat Display', sans-serif; color:{{ muted }};">{{ sec.sub }}</span>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax({{ tileMin }}, 1fr)); gap:16px;">
+        <sc-for list="{{ sec.items }}" as="o" hint-placeholder-count="10">
+          <div onMouseEnter="{{ o.enter }}" onMouseLeave="{{ o.leave }}" onClick="{{ o.tap }}" style="display:flex; flex-direction:column; gap:12px; padding:12px 12px 16px; border-radius:22px; background:{{ card }}; border:1px solid {{ line }}; cursor:pointer; transition:transform .25s ease, border-color .25s ease;" style-hover="transform:translateY(-3px); border-color:rgba(242,183,5,0.6);">
+            <div style="position:relative; aspect-ratio:1 / 1; border-radius:16px; overflow:hidden; background:{{ stage }};">
+              <x-import component-from-global-scope="X3G.Tile" from="./explainer-gl.js ./explainer-gl-sections.js ./explainer-gl-sections-2.js ./explainer-gl-structures.js ./explainer-gl-ideas.js ./explainer-gl-ideas-2.js ./explainer-gl-sections-3.js ./explainer-gl-sections-4.js ./explainer-gl-sections-5.js ./explainer-gl-sections-6.js ./explainer-gl-sections-7.js ./explainer-gl-sections-8.js ./explainer-gl-sections-9.js ./explainer-gl-sections-10.js ./explainer-gl-sections-11.js ./explainer-gl-structures-2.js ./explainer-gl-structures-3.js ./explainer-gl-structures-4.js ./explainer-gl-structures-5.js ./explainer-gl-structures-6.js ./explainer-gl-structures-7.js ./explainer-gl-structures-8.js ./explainer-gl-structures-9.js ./explainer-gl-structures-10.js ./explainer-gl-ideas-3.js ./explainer-gl-ideas-4.js ./explainer-gl-ideas-5.js ./explainer-gl-ideas-6.js ./explainer-gl-ideas-7.js ./explainer-gl-ideas-8.js ./explainer-gl-ideas-9.js ./explainer-gl-ideas-10.js" obj="{{ o.id }}" play="{{ o.play }}" style="position:absolute; inset:0;" hint-size="100%,100%"></x-import>
+              <span style="position:absolute; top:12px; left:12px; font:600 12px/1 'Red Hat Mono', monospace; letter-spacing:0.08em; color:{{ muted }};">{{ o.num }}</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:5px; padding:0 4px;">
+              <span style="font:700 16px/1.2 'Red Hat Display', sans-serif;">{{ o.name }}</span>
+              <span style="display:flex; align-items:center; gap:8px; font:500 13px/1.3 'Red Hat Display', sans-serif; color:{{ muted }};"><span style="width:8px; height:8px; flex:none; border-radius:50%; background:{{ o.dot }};"></span>{{ o.emo }}</span>
+              <span style="font:500 12px/1.3 'Red Hat Mono', monospace; color:{{ muted }}; opacity:0.85;">{{ o.use }}</span>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;tile&quot;: {&quot;editor&quot;: &quot;range&quot;, &quot;min&quot;: 180, &quot;max&quot;: 380, &quot;step&quot;: 10, &quot;unit&quot;: &quot;px&quot;, &quot;default&quot;: 240, &quot;tsType&quot;: &quot;number&quot;}}">
+class Component extends DCLogic {
+  state = { hover: null, tour: false, ti: 0, g: 'all', q: '', ready: !!window.X3G_CATALOG, mode: (() => { try { return localStorage.getItem('wincode-3d/theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; } })() };
+  componentDidMount() {
+    this.iv = setInterval(() => { if (this.state.tour) this.setState((s) => ({ ti: s.ti + 1 })); }, 3400);
+    if (!window.X3G_CATALOG) this.poll = setInterval(() => { if (window.X3G_CATALOG) { clearInterval(this.poll); this.setState({ ready: true }); } }, 120);
+  }
+  componentWillUnmount() { clearInterval(this.iv); clearInterval(this.poll); }
+  renderVals() {
+    // Files whose objects are built and loaded (keep in step with the x-import from-list in the template).
+    const FILES = new Set(['explainer-gl-sections.js', 'explainer-gl-sections-2.js', 'explainer-gl-structures.js', 'explainer-gl-ideas.js', 'explainer-gl-ideas-2.js']
+      .concat([3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => 'explainer-gl-sections-' + n + '.js'), [2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => 'explainer-gl-structures-' + n + '.js'), [3, 4, 5, 6, 7, 8, 9, 10].map((n) => 'explainer-gl-ideas-' + n + '.js')));
+    const CAT = (window.X3G_CATALOG || []).map((r, i) => ({ id: r[0], name: r[1], group: r[2], emo: r[3], use: r[4], file: r[5], n: i + 1 }));
+    const live = CAT.filter((o) => FILES.has(o.file));
+    const dark = this.state.mode === 'dark';
+    const setMode = (m) => () => { try { localStorage.setItem('wincode-3d/theme', m); } catch (e) {} window.dispatchEvent(new CustomEvent('wincode-3d-theme', { detail: m })); this.setState({ mode: m }); };
+    const seg = (on) => ({ bg: on ? (dark ? '#F4ECDF' : '#161412') : 'transparent', ink: on ? (dark ? '#161412' : '#FBF7EF') : (dark ? '#B8AA97' : '#5A5248') });
+    const sl = seg(!dark), sd = seg(dark);
+    const q = this.state.q.trim().toLowerCase();
+    const shown = live.filter((o) => (this.state.g === 'all' || o.group === this.state.g) && (!q || (o.name + ' ' + o.emo + ' ' + o.use + ' ' + o.id).toLowerCase().includes(q)));
+    const tourId = this.state.tour && shown.length ? shown[this.state.ti % shown.length].id : null;
+    const DOT = { section: '#D93A2B', structure: dark ? '#6f9bff' : '#1F4FA3', idea: '#F2B705' };
+    const tile = (o) => Object.assign({}, o, {
+      num: String(o.n).padStart(3, '0'), dot: DOT[o.group], play: this.state.hover === o.id || tourId === o.id,
+      enter: () => this.setState({ hover: o.id }),
+      leave: () => this.setState((s) => (s.hover === o.id ? { hover: null } : null)),
+      tap: () => this.setState((s) => ({ hover: s.hover === o.id ? null : o.id })),
+    });
+    const G = [['section', 'section starters', 'Open a chapter: big, centred, then the camera dives in.'], ['structure', 'structures', 'Stand in for the data structure the scene is about.'], ['idea', 'ideas', 'Accents next to what is being said: a result, a warning, a rule.']];
+    const sections = G.map(([g, title, sub]) => { const items = shown.filter((o) => o.group === g).map(tile); return { title: items.length + ' ' + title, sub, items }; }).filter((s) => s.items.length);
+    const count = (g) => live.filter((o) => g === 'all' || o.group === g).length;
+    const chips = [['all', 'All', dark ? '#F4ECDF' : '#161412'], ['section', 'Section starters', DOT.section], ['structure', 'Structures', DOT.structure], ['idea', 'Ideas', DOT.idea]].map(([key, label, dot]) => {
+      const on = this.state.g === key;
+      return { label, dot, n: count(key), bg: on ? (dark ? '#F4ECDF' : '#161412') : (dark ? '#17120e' : '#FBF7EF'), ink: on ? (dark ? '#161412' : '#FBF7EF') : (dark ? '#F4ECDF' : '#161412'), pick: () => this.setState({ g: key, ti: 0 }) };
+    });
+    return {
+      heading: live.length + ' glossy 3D objects', chips, q: this.state.q, onQ: (e) => this.setState({ q: e.target.value, ti: 0 }), none: this.state.ready && shown.length === 0,
+      kicker: dark ? '#F2B705' : '#7A5200', isLight: !dark, isDark: dark, setLight: setMode('light'), setDark: setMode('dark'),
+      lightBg: sl.bg, lightInk: sl.ink, darkBg: sd.bg, darkInk: sd.ink,
+      bg: dark ? '#0d0a08' : '#F2EBDD', ink: dark ? '#F4ECDF' : '#161412', muted: dark ? '#B8AA97' : '#5A5248',
+      card: dark ? '#17120e' : '#FBF7EF', line: dark ? 'rgba(244,236,223,0.08)' : 'rgba(22,20,18,0.1)',
+      stage: dark ? 'radial-gradient(circle at 50% 40%, #3b2b1f 0%, #1c1510 52%, #110d0a 100%)' : 'radial-gradient(circle at 50% 40%, #ffffff 0%, #f6efe2 55%, #ebe1cf 100%)',
+      tileMin: (this.props.tile ?? 240) + 'px',
+      tourLabel: this.state.tour ? 'Stop the tour' : 'Play all, one by one',
+      tourBg: this.state.tour ? '#F2B705' : 'transparent', tourInk: this.state.tour ? '#161412' : (dark ? '#F4ECDF' : '#161412'),
+      toggleTour: () => this.setState((s) => ({ tour: !s.tour, ti: 0 })),
+      sections,
+    };
+  }
+}
+</script>
+</body>
+</html>
