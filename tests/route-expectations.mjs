@@ -211,4 +211,5 @@ export const expectations = {
   'docs/Providers.dc.html': guide('Connect a model', 'API key', 'Desktop'),
   'docs/Sandbox.dc.html': guide('Browser sandbox and preview', 'Preview', 'GitHub'),
   'docs/Skills.dc.html': guide('Skills', 'Rank', 'MCP'),
+  'docs/Tools.dc.html': guide('Tool calling', 'Gate', 'Planning'),
 }
