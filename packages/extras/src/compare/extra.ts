@@ -163,7 +163,7 @@ export class CompareExtra {
     try {
       await askStream({ system: 'Explain this single change in 2 to 4 sentences: what it does and why it was probably made. Then add one line starting with "Watch out:" if it carries a risk. Plain Markdown, no headings.', prompt: this.hunkText(m, id), maxTokens: 500, onDelta: (t) => { this.notes.set(id, t); this.changed(); } });
     } catch (e) {
-      this.notes.set(id, e instanceof NotConnectedError ? 'No model is connected. Connect one in OpenDevv, or use test mode.' : 'Could not explain: ' + String((e as Error).message || e));
+      this.notes.set(id, e instanceof NotConnectedError ? 'Connect a model in OpenDevv to explain this change.' : 'Could not explain: ' + String((e as Error).message || e));
     } finally {
       this.noteBusy = null;
       this.changed();
@@ -199,7 +199,7 @@ export class CompareExtra {
       this.groups = parseIntents(r.data, m.hunks.length);
       if (!this.groups.length) this.c.toast('The model returned no groups. Try again.');
     } catch (e) {
-      this.c.toast(e instanceof NotConnectedError ? 'Connect a model (or test mode) to group by intent.' : 'Grouping failed: ' + String((e as Error).message || e));
+      this.c.toast(e instanceof NotConnectedError ? 'Connect a model to group changes by intent.' : 'Grouping failed: ' + String((e as Error).message || e));
     } finally {
       this.groupBusy = false;
       this.changed();

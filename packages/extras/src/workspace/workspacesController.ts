@@ -301,7 +301,7 @@ export class WorkspacesController {
       });
       this.update(key, { aiLine: r.text.trim().replace(/^["']|["']$/g, '') });
     } catch (e) {
-      this.toast(e instanceof NotConnectedError ? 'Connect a model (or turn on test mode) to write descriptions.' : String((e && (e as Error).message) || e), 5000);
+      this.toast(e instanceof NotConnectedError ? 'Connect a model to write workspace descriptions.' : String((e && (e as Error).message) || e), 5000);
     } finally {
       const b = { ...this.busy };
       delete b[key];

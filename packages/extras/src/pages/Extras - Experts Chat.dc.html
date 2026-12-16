@@ -319,7 +319,7 @@ class Component extends DCLogic {
       styles: style ? style.choices.map((c) => ({ key: c.key, label: c.label, onClick: c.onClick, bg: c.on ? 'var(--e-card)' : 'transparent', fg: c.on ? 'var(--e-text)' : 'var(--e-text-3)', shadow: c.on ? 'var(--shadow-card)' : 'none' })) : [],
       onSend: () => { this.stick = true; if (v.actions[0]) v.actions[0].onClick(); },
       onRetry: () => { const u = [...v.turns].reverse().find((t) => t.isUser); if (u && !this.ctl.input) this.ctl.input = u.text.replace(/\n\n_Attached:[\s\S]*$/, ''); this.ctl.run('send'); },
-      errorText: /no data for|timed? ?out/i.test(v.error) ? 'The model took too long to answer. Try again; long questions can take a moment in test mode.' : v.error,
+      errorText: /no data for|timed? ?out/i.test(v.error) ? 'The model took too long to answer. Try again or break the question into smaller parts.' : v.error,
       filesOpen: this.filesOpen,
       onToggleFiles: () => { this.filesOpen = !this.filesOpen; if (this.filesOpen && !this.ctl.proj.project) this.ctl.proj.load('sample'); this.forceUpdate(); },
       filesLabel: sel ? `${sel} file${sel > 1 ? 's' : ''} attached` : 'Attach files',

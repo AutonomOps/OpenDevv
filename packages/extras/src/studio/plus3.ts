@@ -126,7 +126,7 @@ export function studioPlus3(c: StudioController, prev: Record<string, AnyObj> = 
     p3HasSuite: isBlue && !!so, p3SuiteOn: suiteOn,
     p3Docs: steps.map((x) => ({ key: x.id, label: x.label, ...chip(pick.includes(x.id)), onClick: () => { const p = pick.includes(x.id) ? pick.filter((y) => y !== x.id) : steps.map((y) => y.id).filter((y) => y === x.id || pick.includes(y)); c.suitePick = p.length ? p : null; ch(); } })),
     p3Parallel: c.suiteParallel, ...pre('p3Par', chip(c.suiteParallel)), p3ParLabel: c.suiteParallel ? 'Two at a time' : 'One at a time',
-    p3ParNote: testMode ? 'Test mode writes one document at a time (shared helper); two at a time needs your own key, subscription or engine.' : 'The first document is always written alone; the others follow two at a time.',
+    p3ParNote: testMode ? 'Documents are written one at a time. Connect your own provider to write two at a time.' : 'The first document is always written alone; the others follow two at a time.',
     onP3Parallel: () => { c.suiteParallel = !c.suiteParallel && !testMode; ch(); },
     p3Estimate: `${pick.length} documents · about ${Math.round(est.tokensIn / 1000)}k tokens in and ${Math.round(est.tokensOut / 1000)}k out · about ${mins(est.seconds)}`,
     p3HasResume: !!s.snapshot && !suite.running, p3ResumeText: s.snapshot ? `An unfinished suite from ${new Date(s.snapshot.at).toLocaleString()}: ${s.snapshot.docs.filter((d) => d.status === 'done').length} of ${s.snapshot.docs.length} written.` : '',

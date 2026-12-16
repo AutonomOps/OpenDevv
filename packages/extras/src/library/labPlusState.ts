@@ -95,7 +95,7 @@ export class LabPlus {
       this.update(p.id, { runs: runs.slice(0, 20) });
       this.progress = '';
     } catch (e) {
-      this.progress = e instanceof L.NotConnectedError ? 'Connect a model (or test mode) to run tests.' : 'Stopped: ' + String((e as Error).message || e);
+      this.progress = e instanceof L.NotConnectedError ? 'Connect a model to run tests.' : 'Stopped: ' + String((e as Error).message || e);
     } finally {
       this.running = false;
       this.abort = null;

@@ -443,7 +443,7 @@ Return ONLY JSON: {"summary": "2-4 sentences on what the PR does and its main ri
         onDelta: (t) => { msg.text = t; this.changed(); },
       });
     } catch (e) {
-      msg.text = (e as { notConnected?: boolean }).notConnected ? 'Connect a model first (test mode or an API key).' : 'Error: ' + String((e as Error).message || e);
+      msg.text = (e as { notConnected?: boolean }).notConnected ? 'Connect a model before starting the review.' : 'Error: ' + String((e as Error).message || e);
     } finally {
       this.busy = '';
       this.changed();
