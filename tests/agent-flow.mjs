@@ -103,7 +103,8 @@ function completion({ messages, tools }, steps, original) {
 
 async function exercise(browser, strategy) {
   const page = await browser.newPage({ viewport: { width: 1500, height: 970 }, serviceWorkers: 'block' })
-  page.setDefaultTimeout(10000)
+  // A software compositor can take several frames to mount the provider map.
+  page.setDefaultTimeout(process.env.CI ? 30_000 : 10_000)
   const steps = []
   const errors = []
   let before
@@ -161,7 +162,9 @@ async function exercise(browser, strategy) {
     await page.getByTitle('Model and provider').click()
     await page.getByText('Bring your API key', { exact: true }).first().click()
     const card = page.locator('[data-connect-card="openai"]')
-    await card.locator('input[type=password]').fill(key)
+    const keyField = card.locator('input[type=password]')
+    await keyField.waitFor({ state: 'visible', timeout: 45_000 })
+    await keyField.fill(key)
     await card.locator('input[list]').fill(model)
     await card.getByRole('button', { name: 'Connect', exact: true }).click()
     await card.waitFor({ state: 'detached' })
@@ -200,6 +203,7 @@ async function exercise(browser, strategy) {
       // The generated receipt needs separate permission even after the edit was approved.
       // Preview, the DOM check and evaluation all precede this second prompt.
       await page.getByText(/^(Create|Change) RECEIPT\.md$/).waitFor({ timeout: 45_000 })
+      await page.getByText('**Estimated token cost:** Unpriced').waitFor()
       assert.deepEqual(await snapshot(), edited, 'Receipt was written without approval')
       await button('Reject').click()
     }

@@ -20,7 +20,7 @@ function record(message) {
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(30_000)
   page.on('pageerror', record)
   page.on('console', line => { if (line.type() === 'error') record(line.text()) })
   page.on('response', response => { if (response.status() >= 400) record(response.status() + ' ' + response.url()) })
@@ -38,6 +38,10 @@ try {
 
   const shelf = page.getByRole('dialog', { name: 'All games', exact: true })
   await page.goto(new URL('games', base).href, { timeout: 20000 })
+  // Loading the icon pack updates the shelf. Let that render finish before
+  // exercising the real pointer path, especially on software-only displays.
+  await page.waitForFunction(() => window.OpenDevvGames?.hub().iconsReady)
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await page.getByRole('button', { name: 'All games', exact: true }).click()
   await shelf.waitFor()
   if (!selected.length) {

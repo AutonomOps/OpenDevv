@@ -17,7 +17,7 @@ async function inspect() {
   while (work.length) {
     const route = work.shift()
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-    page.setDefaultTimeout(6000)
+    page.setDefaultTimeout(process.env.CI ? 30_000 : 6000)
     const errors = new Set()
     const external = new Set()
     const record = error => errors.add(String(error).slice(0, 250))
@@ -45,7 +45,7 @@ async function inspect() {
       await page.evaluate(() => document.fonts.ready)
       // Rendered wrappers can be empty while a child loads. The games suggestion
       // also deliberately waits several seconds before showing its first text.
-      await page.waitForFunction(() => document.querySelector('#dc-root')?.innerText.trim(), null, { timeout: 12000 })
+      await page.waitForFunction(() => document.querySelector('#dc-root')?.innerText.trim(), null, { timeout: process.env.CI ? 30_000 : 12000 })
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       body = (await page.locator('body').innerText()).trim()
       readyMs = Math.round(performance.now() - started)
@@ -64,9 +64,9 @@ async function inspect() {
   }
 }
 try {
-  // Captures of concurrent animated WebGL pages share a compositor. Avoid
-  // racing frame capture against navigation in neighboring browser contexts.
-  await Promise.all(Array.from({ length: capture ? 1 : 3 }, inspect))
+  // Animated WebGL pages share a compositor. Keep software rendering in
+  // CI and frame capture isolated from work in neighboring contexts.
+  await Promise.all(Array.from({ length: capture || process.env.CI ? 1 : 3 }, inspect))
 } finally {
   await browser.close()
   await writeFile(output + '/report.json', JSON.stringify(findings.sort((a,b) => a.route.localeCompare(b.route)), null, 2))
