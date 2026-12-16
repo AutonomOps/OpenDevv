@@ -89,3 +89,8 @@ test('file comparison protects private repository metadata and both sides of a c
   checkGitHub('GET', 'GET', 'GET')
   assert.deepEqual(calls.slice(1).map(call => call.url.searchParams.get('ref')).sort(), ['branch', 'main'])
 })
+
+test('the pull request dashboard keeps private repository reads on GitHub', async () => {
+  await loadDashboard(repo, token)
+  checkGitHub('GET')
+})
