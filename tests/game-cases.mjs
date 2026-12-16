@@ -60,4 +60,15 @@ export const games = [
       await stat('Lights on', 4)
     },
   },
+  {
+    id: 'color-flood', label: 'Color Flood',
+    async play({ board, stat }) {
+      await stat('Flooded', 3)
+      await board.getByRole('button', { name: 'Colour 1' }).click()
+      await stat('Moves', 1)
+      await board.getByRole('button', { name: 'Colour 2' }).click()
+      await stat('Moves', 2)
+      await stat('Flooded', 6)
+    },
+  },
 ]
