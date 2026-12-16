@@ -201,4 +201,5 @@ export const expectations = {
   'docs/DocPage.dc.html': guide('Prompt enhancement', 'Brief', 'Context'),
   'docs/Docs.dc.html': overview,
   'docs/Extras.dc.html': guide('Extras', 'Create', 'Prompts'),
+  'docs/GitHub.dc.html': guide('GitHub repositories', 'Commit & PR', 'Local'),
 }
