@@ -1,0 +1,180 @@
+/**
+ * OpenDevv-v0/engine/loop.ts
+ *
+ * The agent loop: one model call with tools, JSON calls for structured steps, wrap-up when a pass runs out of turns,
+ * and the structured handoff that starts the next pass with a fresh context.
+ */
+import { parseJSON } from './json';
+import { est, priceFor } from './models';
+import type { Engine } from './Engine';
+import type { StoppedError } from '../../protocol/src/domain';
+
+/** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
+export const loopMethods = {
+  /* ---------------- model call with retry/backoff (rate limits are real: 15 calls/min on the built-in helper) */
+  async call(this: Engine, { agent, system, messages, tools, max_tokens }: any) {
+    const delays = [12, 25, 40, 60];
+    for (let attempt = 0; ; attempt++) {
+      this.checkAbort();
+      const parts = {
+        system: est(system) - est(this.agentsMd),
+        instructions: est(this.agentsMd),
+        tools: est(JSON.stringify((tools || []).map((t: any) => [t.name, t.description, t.input_schema]))),
+        history: est(JSON.stringify(messages)),
+        files: 0,
+      };
+      this.readChars = 0;
+      this.observed = [];
+      this.emit({ type: 'context', agent, parts });
+      this.emit({ type: 'thinking', agent, on: true });
+      try {
+        const r = await this.client.complete({
+          system,
+          messages,
+          tools,
+          max_tokens,
+          signal: this.signal,
+          onTool: (t?, input?) => this.runTool(agent, t, input),
+          onText: (t?) => this.emit({ type: 'text', agent, text: t, interim: true }),
+        });
+        this.emit({ type: 'thinking', agent, on: false });
+        if (this.client.fallbackFrom && !this._fallbackNoted) {
+          this._fallbackNoted = true;
+          this.emit({
+            type: 'text',
+            agent: 'harness',
+            text: `Model note: ${this.client.fallbackFrom} could not finish tool calls on this helper, so this run continues on ${this.client.model}. Cost meters use ${this.client.model} prices.`,
+          });
+        }
+        this.usage.calls++;
+        const in0 = this.usage.in;
+        const out0 = this.usage.out;
+        if (r.usage) {
+          this.usage.in += r.usage.in;
+          this.usage.out += r.usage.out;
+        } else {
+          this.usage.in +=
+            parts.system + parts.instructions + parts.tools + parts.history + Math.ceil(this.readChars / 4);
+          this.usage.out += est(r.text) + 120;
+        }
+        // Price this call's tokens at this call's model and provider: the router can switch models between rounds,
+        // and hosted engines and flat-fee plans cost nothing per token. Unknown prices are flagged, never guessed.
+        const price = priceFor(this.client.model, this.client.kind);
+        if (price) this.usage.cost += ((this.usage.in - in0) * price[0] + (this.usage.out - out0) * price[1]) / 1e6;
+        else this.usage.unpriced = true;
+        this.emit({ type: 'usage', ...this.usage });
+        this.emit({
+          type: 'context',
+          agent,
+          parts: { ...parts, files: Math.ceil(this.readChars / 4) },
+          actual: r.lastInput || null,
+        });
+        return r;
+      } catch (e) {
+        this.emit({ type: 'thinking', agent, on: false });
+        if (this.signal.aborted || e.aborted) {
+          const err: StoppedError = new Error('Run stopped by user');
+          err.aborted = true;
+          throw err;
+        }
+        const msg = String((e && e.message) || e);
+        if (
+          attempt < delays.length &&
+          /rate|429|too many|overload|529|503|502|timeout|network|failed to fetch/i.test(msg)
+        ) {
+          this.emit({
+            type: 'wait',
+            agent,
+            seconds: delays[attempt],
+            reason: /rate|429|too many/i.test(msg) ? 'Rate limited by the model API' : msg.slice(0, 140),
+          });
+          await this.sleep(delays[attempt] * 1000);
+          continue;
+        }
+        throw e;
+      }
+    }
+  },
+  /** Ask for JSON; one repair attempt if the reply doesn't parse. */
+  async json(this: Engine, agent?: any, system?: any, prompt?: any, { tools, max_tokens = 4000 }: any = {}) {
+    const r = await this.call({ agent, system, messages: [{ role: 'user', content: prompt }], tools, max_tokens });
+    try {
+      return parseJSON(r.text);
+    } catch {}
+    // Second attempt without tools: hand back the evidence gathered so far and ask for the JSON only.
+    const evidence = (this.observed || []).slice(-8).join('\n\n');
+    const r2 = await this.call({
+      agent,
+      system,
+      messages: [
+        {
+          role: 'user',
+          content: `${prompt}${evidence ? `\n\nEvidence you already gathered with tools:\n${evidence.slice(0, 14000)}` : ''}\n\n${r.text ? `Your previous reply (not valid JSON):\n${r.text.slice(0, 3000)}\n\n` : ''}Do not call tools. Reply with ONLY the JSON object, no prose, no code fences. Escape double quotes inside strings and keep every string on one line.`,
+        },
+      ],
+      // Long contracts and reviews can hit the limit; the repair attempt gets more room.
+      max_tokens: Math.max(max_tokens, 6000),
+    });
+    try {
+      return parseJSON(r2.text);
+    } catch (e) {
+      throw new Error(`${agent} did not return valid JSON: ${e.message}`);
+    }
+  },
+  /** Tool turns ran out without a final message: one tool-less call so the user still gets a summary. */
+  async wrapUp(this: Engine, agent?: any, system?: any, prompt?: any, last?: any) {
+    const w = await this.call({
+      agent,
+      system,
+      messages: [
+        {
+          role: 'user',
+          content: `${prompt}\n\n${this.handoff(agent, last)}\n\nYour tool turns for this pass are used up. Do not call tools. In under 120 words, summarise what was built or changed and anything left to do.`,
+        },
+      ],
+      max_tokens: 900,
+    });
+    const t = (w.text || '').replace(/\n?STATUS:\s*(DONE|CONTINUE)\s*$/i, '').trim();
+    if (t) this.emit({ type: 'text', agent, text: t });
+    return t || last;
+  },
+  /**
+   * Agent loop with context resets: each pass is a fresh conversation. When a pass ends without "STATUS: DONE"
+   * while todos are still open, the next pass starts from a structured handoff (todos, changed files, last note).
+   */
+  async loop(this: Engine, { agent, system, prompt, history = [], tools, max_tokens = 12000, passes = 3 }: any) {
+    let messages = [...history, { role: 'user', content: prompt }];
+    let text = '';
+    for (let pass = 0; pass < passes; pass++) {
+      const before = this.toolCount;
+      const r = await this.call({ agent, system, messages, tools, max_tokens });
+      text = r.text || '';
+      const clean = text.replace(/\n?STATUS:\s*(DONE|CONTINUE)\s*$/i, '').trim();
+      if (clean) this.emit({ type: 'text', agent, text: clean });
+      const open = (this.todos[agent] || []).filter((t: any) => t.status !== 'completed').length;
+      const said = /STATUS:\s*DONE/i.test(text) ? 'done' : /STATUS:\s*CONTINUE/i.test(text) ? 'continue' : null;
+      const worked = this.toolCount > before;
+      if (r.exhausted && !said && (!open || pass === passes - 1 || this.budgetHit))
+        return this.wrapUp(agent, system, prompt, clean);
+      if (said === 'done' || (!said && !r.exhausted && (!open || !worked)) || pass === passes - 1 || this.budgetHit)
+        return clean || text;
+      const handoff = this.handoff(agent, clean);
+      this.emit({ type: 'handoff', agent, n: pass + 1, note: handoff });
+      messages = [{ role: 'user', content: `${prompt}\n\n${handoff}` }];
+    }
+    return text;
+  },
+  handoff(this: Engine, agent?: any, last?: any) {
+    const todos = (this.todos[agent] || [])
+      .map((t: any) => `- [${t.status === 'completed' ? 'x' : t.status === 'in_progress' ? '~' : ' '}] ${t.content}`)
+      .join('\n');
+    const changed = this.ws
+      .changes()
+      .map((c) => `- ${c.status} ${c.path} (+${c.stats.add} −${c.stats.del})`)
+      .join('\n');
+    return `HANDOFF — context was reset; you are continuing the same task.\nTodo state:\n${todos || '(none)'}\nFiles changed so far:\n${changed || '(none)'}\nLast note from the previous pass:\n${(last || '(none)').slice(0, 1500)}\nRe-read files before editing them. Continue with the first unfinished todo.`;
+  },
+};
+
+/** Signatures of these methods, merged into the Engine instance type. */
+export type LoopMethods = typeof loopMethods;
