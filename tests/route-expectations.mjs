@@ -161,4 +161,5 @@ export const expectations = {
   'Extras - Blueprint AI.dc.html': compose('Blueprint AI', 'Describe the product or feature', 'A shared inbox'),
   'Extras - CodeHawk AI.dc.html': reveal('Paste a diff', 'Use this diff'),
   'Extras - CodeInsights AI.dc.html': reveal(/Bundle analysis/, /P1 · Bundle analysis/i),
+  'Extras - CodeViz AI.dc.html': reveal('Call Trees', 'What a function calls, down to the I/O'),
 }
