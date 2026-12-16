@@ -83,14 +83,14 @@ export function parseJs(path: string, src: string): LangFacts {
   const starts = lineStarts(src);
   const lines = src.split('\n');
   const L = (off: number): number => lineOf(starts, off);
-  const jsxFile = /\.(jsx|tsx)$/.test(path);
+  const jsxFile = /\.m?[jt]sx$/i.test(path);
   const real = (i: number): boolean => c[i] === src[i]; // code, not a comment or string
   const ranged: Ranged[] = [];
   const defAt = new Set<number>(); // offsets of defined names, so definitions are not read as calls
 
   const fnKind = (name: string, a: number, b: number): NodeKind => {
     if (/^use[A-Z0-9]/.test(name)) return 'Hook';
-    if (/^[A-Z]/.test(name) && (jsxFile || /<\/?[A-Za-z][\w.]*[\s>/]|createElement\(/.test(src.slice(a, b)))) return 'Component';
+    if (/^[A-Z]/.test(name) && (jsxFile || /<\/?[A-Za-z][\w.]*[\s>/]|createElement\(/.test(c.slice(a, b)))) return 'Component';
     return 'Function';
   };
   const push = (name: string, kind: NodeKind, at: number, nameAt: number, a: number, b: number, exported: boolean, extra: Partial<SymbolFact> = {}): Ranged => {
@@ -107,7 +107,8 @@ export function parseJs(path: string, src: string): LangFacts {
     let i = arrow + 2;
     while (i < c.length && /\s/.test(c[i])) i++;
     if (c[i] === '{') return [i, matchClose(c, i)];
-    return [i, exprEnd(c, i)];
+    // Ranges exclude their opening delimiter. A concise body can begin with the callee itself.
+    return [i - 1, exprEnd(c, i)];
   };
 
   /* function declarations */
@@ -244,7 +245,7 @@ export function parseJs(path: string, src: string): LangFacts {
   /* components rendered */
   for (const r of ranged) {
     if (r.kind !== 'Component' && !(r.kind === 'Function' && jsxFile)) continue;
-    const body = src.slice(r.a, r.b);
+    const body = c.slice(r.a, r.b);
     const names = new Set<string>();
     for (const m of body.matchAll(/<([A-Z][\w$]*(?:\.[A-Z][\w$]*)?)(?=[\s/>])/g)) names.add(m[1]);
     for (const m of body.matchAll(/(?:createElement|\bh)\(\s*([A-Z][\w$]*)/g)) names.add(m[1]);
