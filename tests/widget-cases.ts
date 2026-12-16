@@ -113,4 +113,5 @@ export const cases: WidgetCase[] = [
   ['agent.questions', 'checklist', 'suggests a question about a real handler and service', d => assert.ok(d.items.some((x: { text: string }) => x.text.includes('createOrderHandler call createOrder')))],
   ['agent.routes', 'table', 'links payment submission to the storefront form', d => assert.deepEqual(d.rows.find((r: string[]) => r[0] === 'POST /payments/charge'), ['POST /payments/charge', 'chargeHandler', 'PaymentForm.tsx'])],
   ['agent.tools', 'table', 'locates both registered MCP tools', d => assert.deepEqual(d.rows, [['lookup_order', 'MCP server tool', 'tools.ts:9'], ['refund_payment', 'MCP server tool', 'tools.ts:10']])],
+  ['agent.repos', 'table', 'identifies the indexed repository independently of build time', d => assert.deepEqual(d.rows[0].slice(0, 3), ['helios-commerce', '38', '70'])],
 ]
