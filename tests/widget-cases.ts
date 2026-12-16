@@ -59,4 +59,5 @@ export const cases: WidgetCase[] = [
   ['tests.coverage-heat', 'heatmap', 'aligns the services row with function reach', d => assert.deepEqual([d.rows[1], d.cols[0], d.values[1][0]], ['src/services', 'Function', 0.9])],
   ['tests.test-gaps', 'callout', 'reports five untested routes', d => assert.match(d.items[1].t, /^5 untested routes/)],
   ['tests.test-kpi', 'kpi', 'reports the share of files identified as tests', d => assert.deepEqual([d.value, d.delta], ['4', '12% of files'])],
+  ['tests.risk-untested', 'matrix', 'separates untested query from tested transaction', d => assert.deepEqual(d.items.slice(0, 2), [{ label: 'query', x: 0.2, y: 0.95 }, { label: 'transaction', x: 0.8, y: 0.625 }])],
 ]
