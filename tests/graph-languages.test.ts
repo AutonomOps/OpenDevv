@@ -40,6 +40,7 @@ const examples: Example[] = [
   ['rake', 'ruby', 'normalizes relative Ruby imports', "require_relative 'tasks/build'", f => assert.equal(f.imports[0].spec, './tasks/build.rb')],
 
   ['c', 'cpp', 'keeps static helper functions private', 'static int value(void) { return read(); }', f => assert.equal(symbol(f, 'value').exported, false)],
+  ['cc', 'cpp', 'attaches out-of-line methods to their owner', 'void Cache::reset() { clear(); }', f => assert.equal(symbol(f, 'Cache.reset').owner, 'Cache')],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
