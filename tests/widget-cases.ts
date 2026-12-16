@@ -46,4 +46,5 @@ export const cases: WidgetCase[] = [
   ['quality.provenance', 'donut', 'counts all relation sources', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [255, 15, 0])],
   ['quality.size-vs-callers', 'scatter', 'highlights the service with five importers', d => assert.deepEqual(d.points[0], { x: 38, y: 5, label: 'orders.ts', highlight: true })],
   ['quality.largest-files', 'ranking', 'disambiguates the payment service from its API namesake', d => assert.deepEqual(d.items[0], { label: 'payments.ts', note: 'src/services/payments.ts', score: 41 })],
+  ['quality.fan-matrix', 'matrix', 'places query on the high fan-in axis', d => assert.deepEqual(d.items[0], { label: 'query', x: 0, y: 0.95 })],
 ]
