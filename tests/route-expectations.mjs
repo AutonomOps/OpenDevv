@@ -207,4 +207,5 @@ export const expectations = {
   'docs/Memory.dc.html': guide('Project memory', 'Recall', 'Skills'),
   'docs/Modes.dc.html': guide('Plan, Ask and Auto', 'Ask', 'Checkpoints'),
   'docs/Planning.dc.html': guide('Plan mode', 'Your approval', 'Agents'),
+  'docs/Prompts.dc.html': guide('Prompt enhancement', 'Enhancer call', 'Context'),
 }
