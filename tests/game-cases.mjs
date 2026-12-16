@@ -11,4 +11,15 @@ export const games = [
       await stat('Floors', 1)
     },
   },
+  {
+    id: 'brainvita', label: 'Brainvita',
+    async play({ board, stat }) {
+      await stat('Marbles left', 4)
+      // Jump the outermost marble over its neighbour into the vacant centre-row hole.
+      await board.locator('[data-col]').last().click()
+      await board.locator('[data-rc="3,4"]').click()
+      await stat('Marbles left', 3)
+      await stat('Moves', 1)
+    },
+  },
 ]
