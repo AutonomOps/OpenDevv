@@ -72,6 +72,7 @@ const examples: Example[] = [
   ['yaml', 'other', 'deployment configuration', 'command: run()'],
   ['yml', 'other', 'workflow commands', 'run: build()'],
   ['toml', 'other', 'tool configuration', '[scripts]\nbuild = "run()"'],
+  ['sql', 'other', 'migration statements', 'SELECT count(*) FROM orders;'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
