@@ -220,13 +220,25 @@ export function fastModelFor(model: string, provider?: string): string {
 
 export interface ReceiptInput {
   title: string; prompt: string; verdict: string; model: string; routed: string[]; rounds: number;
-  usage: { in: number; out: number; calls: number; tools: number; cost: number }; ms: number;
+  usage: { in: number; out: number; calls: number; tools: number; cost: number; estimated?: boolean; unpriced?: boolean }; ms: number;
   criteria: any[]; findings: any[]; scores: Record<string, number>; threshold: number;
   gates: { issues: GateIssue[]; checked: number } | null; checks: CheckResult[]; risk: ReturnType<typeof riskOf> | null;
   rules: string[]; violated: string[]; fidelity: { present: number; total: number; missing: string[] } | null; changes: string[];
 }
 
+// One engine turn can span several provider requests. Count completed
+// turns here and never display a partially priced run as a total.
+function receiptCost(usage: ReceiptInput['usage']): string {
+  if (usage.unpriced || !Number.isFinite(usage.cost) || usage.cost < 0) return 'Unpriced';
+  if (usage.cost > 0 && usage.cost < 0.0001) return '< $0.0001';
+  return `$${usage.cost.toFixed(4)}`;
+}
+
 export function buildReceipt(r: ReceiptInput): string {
+  const usage = r.usage;
+  const hasUsage = usage.calls > 0 && usage.in + usage.out > 0;
+  const tokens = hasUsage ? `${usage.in.toLocaleString()} in / ${usage.out.toLocaleString()} out` : 'Unavailable';
+  const cost = hasUsage ? receiptCost(usage) : 'Unavailable';
   const mark = (s: string | boolean | null) => (s === true || s === 'PASS' ? '✅' : s === false || s === 'FAIL' ? '❌' : '—');
   const rows = r.criteria.map((c) => {
     const f = r.findings.find((x: any) => x.criterion === c.id);
@@ -239,7 +251,7 @@ export function buildReceipt(r: ReceiptInput): string {
     `# Receipt: ${r.title}`,
     '',
     `**Verdict:** ${r.verdict} · **Rounds:** ${r.rounds} · **Model:** ${r.model}${r.routed.length ? ` (fix rounds routed to ${[...new Set(r.routed)].join(', ')})` : ''}`,
-    `**Tokens:** ${r.usage.in.toLocaleString()} in / ${r.usage.out.toLocaleString()} out · **Calls:** ${r.usage.calls} · **Tool calls:** ${r.usage.tools} · **Cost:** $${(r.usage.cost || 0).toFixed(4)} · **Time:** ${min}m ${sec}s`,
+    `**${usage.estimated ? 'Estimated tokens' : 'Tokens'}:** ${tokens} · **Agent turns:** ${usage.calls} · **Tool calls:** ${usage.tools} · **Estimated token cost:** ${cost} · **Time:** ${min}m ${sec}s`,
     '',
     `> ${r.prompt.slice(0, 400)}`,
     '',
