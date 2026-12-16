@@ -3,7 +3,7 @@
  * Dark theme keeps OpenDevv-v0's dark tokens exactly (tokens/colors.css) and only maps OpenDevv's --e-* names onto them.
  * The OpenDevv-v0 tokens are re-pointed in light mode so the reused activity stream and dock panels follow the new palette. */
 
-html[data-design="opendevv"][data-theme="light"] {
+html[data-design="opendevv"][data-theme="light"], [data-ask-skin="light"], [data-gx-skin="light"] {
   --atmo-base: #EEF1F6; --atmo-1: #EEF1F6; --atmo-2: #F5F7FA;
   --surface-glass: #FFFFFF; --surface-glass-flat: #FFFFFF; --surface-ink-panel: #FFFFFF;
   --surface-card: #FFFFFF; --surface-card-2: #F8FAFC; --surface-pill: #FFFFFF; --surface-pill-hover: #F5F7FB;
@@ -57,6 +57,24 @@ html[data-design="opendevv"][data-theme="dark"], html[data-design="opendevv"]:no
   --e-hot: #FF4D7A; --e-grid: radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1.2px);
   --e-node-line: var(--line-2); --e-node-shadow: var(--shadow-card); --e-node-hover: 0 16px 34px -14px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--line-3); --e-edge: rgba(255, 255, 255, 0.2); --e-edge-soft: rgba(255, 255, 255, 0.12);
   --e-float-shadow: var(--shadow-pop); --e-canvas: rgba(0, 0, 0, 0.28); --e-input: var(--surface-sunken);
+}
+
+/* Graph chrome follows the chosen graph style independently of the app theme.
+   Other styles retain their original, local colours through var() fallbacks. */
+[data-ask-skin="light"], [data-gx-skin="light"] {
+  color-scheme: light;
+  --gx-surface: var(--e-card); --gx-canvas: #F8FAFD;
+  --gx-ink: var(--e-text); --gx-secondary: var(--e-text-2); --gx-muted: #526680;
+  --gx-border: var(--e-line-2); --gx-tile: var(--e-chip); --gx-hover: var(--e-blue-soft);
+  --gx-blue: var(--e-blue-ink); --gx-green: var(--e-green-ink); --gx-amber: #95540D;
+  --gx-shadow: var(--shadow-pop); --gx-action: #1D52DB; --gx-on-action: #FFFFFF;
+  --gx-dot-shadow: none;
+}
+[data-ask-skin="light"] [aria-label="Node details"] {
+  right: 54px !important;
+  width: min(330px, calc(100% - 64px)) !important;
+  max-height: calc(100% - 84px);
+  overflow: auto !important;
 }
 
 /* Ask Code in the glossy graph style (opendevv-graph/skin.ts): the dark teal control room, scoped to the page. */

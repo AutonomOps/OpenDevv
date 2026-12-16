@@ -2,7 +2,7 @@
  * opendevv-graph/skin.ts
  *
  * The one switch for how code graphs look everywhere (the AI Coding lookup window, Ask Code, Experts Chat, Settings
- * previews): "regular" or "glossy". Stored in localStorage (`opendevv.graph.skin`), announced on the window
+ * previews): "regular", "glossy" or "light". Stored in localStorage (`opendevv.graph.skin`), announced on the window
  * (`opendevv:graph-skin`) and to the parent frame, so the Extras pages inside OpenDevv's frame follow the app's choice.
  * Ask Code also switches its whole page to the glossy theme when the graph is glossy.
  */
@@ -11,9 +11,12 @@ import type { GraphSkin } from './paint';
 const KEY = 'opendevv.graph.skin';
 const EVT = 'opendevv:graph-skin';
 
+const isSkin = (value: unknown): value is GraphSkin => value === 'light' || value === 'glossy' || value === 'regular';
+
 export function graphSkin(): GraphSkin {
   try {
-    return localStorage.getItem(KEY) === 'glossy' ? 'glossy' : 'regular';
+    const stored = localStorage.getItem(KEY);
+    return isSkin(stored) ? stored : 'regular';
   } catch {
     return 'regular';
   }
@@ -42,11 +45,14 @@ export function setGraphSkin(skin: GraphSkin, broadcast = true): void {
 
 /** Calls fn whenever the skin changes (this page, another tab, or a parent / child frame). Returns the unsubscribe. */
 export function onGraphSkin(fn: (skin: GraphSkin) => void): () => void {
-  const local = (e: Event) => fn(((e as CustomEvent).detail as GraphSkin) || graphSkin());
+  const local = (e: Event) => {
+    const skin = (e as CustomEvent).detail;
+    fn(isSkin(skin) ? skin : graphSkin());
+  };
   const store = (e: StorageEvent) => e.key === KEY && fn(graphSkin());
   const msg = (e: MessageEvent) => {
     const d = e.data;
-    if (d && d.type === EVT && (d.skin === 'glossy' || d.skin === 'regular') && d.skin !== graphSkin()) setGraphSkin(d.skin, false);
+    if (d && d.type === EVT && isSkin(d.skin) && d.skin !== graphSkin()) setGraphSkin(d.skin, false);
   };
   window.addEventListener(EVT, local);
   window.addEventListener('storage', store);

@@ -1,7 +1,8 @@
 /**
  * opendevv-graph/paint.ts
  *
- * Drawing for the OpenDevv-Graph canvas (GraphCanvas.tsx), in two skins:
+ * Drawing for the OpenDevv-Graph canvas (GraphCanvas.tsx), in three skins:
+ *   light    high-contrast nodes on paper, graphite labels and blue call paths, with no glow
  *   regular  ink-blue night sky: matte lit discs coloured by cluster, hairline curved threads, cluster names at their
  *            centroids when zoomed out, label pills for the lit nodes
  *   glossy   the teal control room: glossy spheres coloured by kind (gold hubs with sunburst rings, pink files,
@@ -13,7 +14,17 @@
 import type { Scene } from './layout';
 import type { NodeKind } from './types';
 
-export type GraphSkin = 'regular' | 'glossy';
+export type GraphSkin = 'regular' | 'glossy' | 'light';
+
+// Remap the cached scene colours at paint time so a style change preserves the
+// cluster layout, current selection and the legend's correspondence to nodes.
+const PAPER: Record<string, string> = {
+  '#5B8CFF': '#1D52DB', '#22C55E': '#067855', '#F59E0B': '#A4550A', '#A78BFA': '#255B82',
+  '#06B6D4': '#067487', '#F472B6': '#4F622B', '#F97316': '#AD441F', '#84CC16': '#55771E',
+  '#E879F9': '#41678B', '#38BDF8': '#12648C', '#FB7185': '#943421', '#FACC15': '#90660A',
+  '#2DD4BF': '#13665F', '#C084FC': '#465476', '#94A3B8': '#526680',
+};
+export const paperColor = (color: string): string => PAPER[color] || '#526680';
 
 export interface View {
   s: number;
@@ -180,13 +191,14 @@ export function glow(color: string, r: number): HTMLCanvasElement {
 export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintState, dpr: number): boolean {
   const m = metaOf(scene);
   const G = ps.skin === 'glossy';
+  const light = ps.skin === 'light';
   const { s: k, tx, ty } = ps.view;
   const X = (x: number): number => x * k + tx;
   const Y = (y: number): number => y * k + ty;
   const lit = new Set(ps.lit);
   const any = lit.size > 0;
   const zr = Math.max(0.55, Math.min(2.2, k * 1.1));
-  const colorOf = (i: number): string => (G ? (m.hubs.has(i) ? '#E9C27B' : GLOSS[scene.nodes[i].kind] || '#47DCCB') : scene.nodes[i].color);
+  const colorOf = (i: number): string => light ? paperColor(scene.nodes[i].color) : (G ? (m.hubs.has(i) ? '#E9C27B' : GLOSS[scene.nodes[i].kind] || '#47DCCB') : scene.nodes[i].color);
   let animating = false;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, ps.w, ps.h);
@@ -199,8 +211,8 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
     const sgn = (e >> 1) % 2 ? 1 : -1;
     return [(ax + bx) / 2 - dy * bend * sgn, (ay + by) / 2 + dx * bend * sgn];
   };
-  ctx.lineWidth = G ? 0.7 : 0.6;
-  ctx.strokeStyle = G ? (any ? 'rgba(110,220,205,.035)' : 'rgba(110,220,205,.16)') : any ? 'rgba(150,175,230,.05)' : 'rgba(150,175,230,.14)';
+  ctx.lineWidth = light ? 1.15 : G ? 0.7 : 0.6;
+  ctx.strokeStyle = light ? (any ? '#DFE5EF' : '#A8B8CD') : G ? (any ? 'rgba(110,220,205,.035)' : 'rgba(110,220,205,.16)') : any ? 'rgba(150,175,230,.05)' : 'rgba(150,175,230,.14)';
   ctx.beginPath();
   const hot: number[] = [];
   const reach: number[] = [];
@@ -227,7 +239,7 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
   // relations that leave the lit set: the reach of the answer, drawn as soft light
   if (reach.length) {
     ctx.lineWidth = G ? 1 : 0.9;
-    ctx.strokeStyle = G ? 'rgba(71,220,203,.24)' : 'rgba(150,190,255,.22)';
+    ctx.strokeStyle = light ? '#9DB6DA' : G ? 'rgba(71,220,203,.24)' : 'rgba(150,190,255,.22)';
     ctx.beginPath();
     for (const e of reach) {
       const a = scene.nodes[scene.edges[e]];
@@ -243,8 +255,8 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
     ctx.stroke();
   }
   if (hot.length) {
-    ctx.lineWidth = G ? 1.5 : 1.3;
-    ctx.shadowBlur = G ? 10 : 6;
+    ctx.lineWidth = light ? 1.8 : G ? 1.5 : 1.3;
+    ctx.shadowBlur = light ? 0 : G ? 10 : 6;
     for (const e of hot) {
       const a = scene.nodes[scene.edges[e]];
       const b = scene.nodes[scene.edges[e + 1]];
@@ -253,11 +265,14 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
       const bx = X(b.x);
       const by = Y(b.y);
       const [cx, cy] = ctl(ax, ay, bx, by, e);
-      const gr = ctx.createLinearGradient(ax, ay, bx, by);
-      gr.addColorStop(0, G ? 'rgba(233,194,123,.95)' : 'rgba(150,190,255,.95)');
-      gr.addColorStop(1, G ? 'rgba(71,220,203,.75)' : 'rgba(150,190,255,.55)');
-      ctx.strokeStyle = gr;
-      ctx.shadowColor = G ? 'rgba(233,194,123,.7)' : 'rgba(120,160,255,.6)';
+      if (light) ctx.strokeStyle = '#386CCA';
+      else {
+        const gr = ctx.createLinearGradient(ax, ay, bx, by);
+        gr.addColorStop(0, G ? 'rgba(233,194,123,.95)' : 'rgba(150,190,255,.95)');
+        gr.addColorStop(1, G ? 'rgba(71,220,203,.75)' : 'rgba(150,190,255,.55)');
+        ctx.strokeStyle = gr;
+        ctx.shadowColor = G ? 'rgba(233,194,123,.7)' : 'rgba(120,160,255,.6)';
+      }
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.quadraticCurveTo(cx, cy, bx, by);
@@ -265,7 +280,7 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
     }
     ctx.shadowBlur = 0;
     // light pulses travelling along the lit relations
-    if (!ps.reduced) {
+    if (!light && !ps.reduced) {
       animating = true;
       const spr = glow(G ? '#FFE3A3' : '#A9C6FF', 9);
       for (let j = 0; j < Math.min(hot.length, 160); j++) {
@@ -289,7 +304,7 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
   }
 
   // regular skin: cluster names at their centroids when zoomed out
-  if (!G && k < 1.1 && !any) {
+  if (!G && k < 1.1 && !any && (!light || scene.nodes.length > 40)) {
     ctx.font = '600 11px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -300,14 +315,14 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
       const t = c.label.length > 26 ? c.label.slice(0, 25) + '…' : c.label;
       const w = ctx.measureText(t).width + 16;
       ctx.globalAlpha = Math.max(0, Math.min(1, (1.1 - k) * 2.2));
-      ctx.fillStyle = 'rgba(9,13,30,.72)';
+      ctx.fillStyle = light ? '#FFFFFF' : 'rgba(9,13,30,.72)';
       ctx.beginPath();
       ctx.roundRect ? ctx.roundRect(x - w / 2, y - 10, w, 20, 10) : ctx.rect(x - w / 2, y - 10, w, 20);
       ctx.fill();
-      ctx.strokeStyle = rgba(c.color.startsWith('#') ? c.color : '#8CB6FF', 0.7);
+      ctx.strokeStyle = light ? paperColor(c.color) : rgba(c.color.startsWith('#') ? c.color : '#8CB6FF', 0.7);
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = '#E4EBFF';
+      ctx.fillStyle = light ? '#17253A' : '#E4EBFF';
       ctx.fillText(t, x, y + 0.5);
     }
     ctx.globalAlpha = 1;
@@ -323,6 +338,13 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
     const r = n.r * zr * (G ? (m.hubs.has(i) ? 2.4 : n.kind === 'Class' || n.kind === 'Component' || n.kind === 'Interface' ? 1.6 : n.kind === 'File' || n.kind === 'Folder' ? 1.5 : 1.3) : 1) * (G && any ? 0.78 : 1);
     // unlit nodes recede while something is lit: faint in both skins, smaller in the glossy one
     ctx.globalAlpha = any ? (G ? 0.13 : 0.22) : G ? 0.95 : 0.82;
+    if (light) {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(X(n.x), Y(n.y), r, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
     const spr = G ? glossy(c, r * dpr) : matte(c, r * dpr);
     const sw = spr.width / dpr;
     ctx.drawImage(spr, X(n.x) - sw / 2, Y(n.y) - sw / 2, sw, sw);
@@ -351,7 +373,7 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
       if (m.hubs.has(i) || id === ps.lit[0]) sun(ctx, x, y, r, i, ps.now, ps.reduced);
     } else {
       ctx.shadowColor = c;
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = light ? 0 : 14;
       ctx.fillStyle = c;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -363,7 +385,7 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
     }
     const t0 = ps.since.get(id);
     if (t0 != null && !ps.reduced) {
-      const t = (ps.now - t0) / 1400;
+      const t = (ps.now - t0) / (light ? 280 : 1400);
       if (t < 1) {
         animating = true;
         ctx.globalAlpha = 1 - t;
@@ -383,7 +405,7 @@ export function paint(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintStat
   const sel = ps.selected;
   if (sel && m.idx.has(sel)) {
     const n = scene.nodes[m.idx.get(sel)!];
-    ctx.strokeStyle = G ? '#FFE3A3' : '#FFFFFF';
+    ctx.strokeStyle = light ? '#102D60' : G ? '#FFE3A3' : '#FFFFFF';
     ctx.lineWidth = 2;
     ctx.setLineDash(G ? [4, 4] : []);
     ctx.beginPath();
@@ -424,22 +446,64 @@ export function sun(ctx: CanvasRenderingContext2D, x: number, y: number, r: numb
 
 function labelsOf(ctx: CanvasRenderingContext2D, scene: Scene, ps: PaintState, m: SceneMeta, X: (x: number) => number, Y: (y: number) => number, zr: number, colorOf: (i: number) => string): void {
   const G = ps.skin === 'glossy';
+  const light = ps.skin === 'light';
   const ids = ps.lit.slice(0, ps.labels);
   if (G && !ps.lit.length) for (const i of m.hubs) ids.push(scene.nodes[i].id);
   if (ps.labelAll) for (const i of topByDegree(scene, m, 40)) if (!ids.includes(scene.nodes[i].id)) ids.push(scene.nodes[i].id);
   const sel = ps.selected;
   if (sel && m.idx.has(sel) && !ids.includes(sel)) ids.push(sel);
-  if (ps.hover >= 0 && !ids.includes(scene.nodes[ps.hover].id)) ids.push(scene.nodes[ps.hover].id);
+  if (ps.hover >= 0 && scene.nodes[ps.hover] && !ids.includes(scene.nodes[ps.hover].id)) ids.push(scene.nodes[ps.hover].id);
+  if (light) {
+    // Place the most relevant labels first. A small repository needs recognisable
+    // entry points even before a question or a selection lights the graph.
+    if (!ps.lit.length && !ps.labelAll && (scene.nodes.length <= 40 || ps.view.s >= 1.1)) {
+      for (const i of topByDegree(scene, m, Math.min(12, ps.labels))) {
+        if (!ids.includes(scene.nodes[i].id)) ids.push(scene.nodes[i].id);
+      }
+    }
+    for (const id of [sel, scene.nodes[ps.hover]?.id]) {
+      if (id && ids.includes(id)) ids.unshift(...ids.splice(ids.indexOf(id), 1));
+    }
+  }
   ctx.textBaseline = 'middle';
   const placed: [number, number, number, number][] = [];
   const free = (x: number, y: number, w: number): boolean => !placed.some(([a, b, c, d]) => x < c && x + w > a && y - 9 < d && y + 9 > b);
+  // A readable label must clear the other nodes as well as earlier labels.
+  // Bound this extra collision check to small scenes to keep drag latency low.
+  const clearNodes = (x: number, y: number, w: number) => scene.nodes.length > 100 || !scene.nodes.some(n => {
+    const radius = n.r * zr * 1.35 + 4;
+    return X(n.x) > x - radius && X(n.x) < x + w + radius && Math.abs(Y(n.y) - y) < radius + 11;
+  });
   for (const id of ids) {
     const i = m.idx.get(id);
     if (i == null) continue;
     const n = scene.nodes[i];
-    const must = id === sel || (ps.hover >= 0 && scene.nodes[ps.hover].id === id);
+    const must = id === sel || scene.nodes[ps.hover]?.id === id;
     const text = n.label.length > 34 ? n.label.slice(0, 33) + '…' : n.label;
-    if (G) {
+    if (light) {
+      ctx.font = '600 12px "Geist Mono", ui-monospace, Menlo, monospace';
+      const w = ctx.measureText(text).width + 16;
+      const r = n.r * zr * 1.35 + 8;
+      const x = X(n.x), y = Y(n.y);
+      const anchors = [
+        [x + r, y], [x - r - w, y], [x - w / 2, y - r - 11], [x - w / 2, y + r + 11],
+        [x + r, y - 16], [x - r - w, y - 16], [x + r, y + 16], [x - r - w, y + 16],
+      ];
+      const at = anchors.find(([a, b]) => a >= 4 && a + w < ps.w - 4 && b >= 14 && b + 14 < ps.h
+        && (a + w < ps.w - 50 || b < ps.h - 310) && free(a, b, w) && clearNodes(a, b, w));
+      if (!at && !must) continue;
+      const [a, b] = at || [Math.max(4, Math.min(x + r, ps.w - w - 4)), y];
+      placed.push([a - 4, b - 16, a + w + 4, b + 16]);
+      ctx.fillStyle = must ? '#1D52DB' : '#FFFFFF';
+      ctx.strokeStyle = must ? '#1D52DB' : '#BAC9DC';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(a, b - 11, w, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = must ? '#FFFFFF' : '#17253A';
+      ctx.fillText(text, a + 8, b + 0.5);
+    } else if (G) {
       const hub = m.hubs.has(i);
       ctx.font = `${hub ? 500 : 500} ${hub ? 14 : 12}px "Barlow Semi Condensed", "Barlow", ui-sans-serif, system-ui, sans-serif`;
       const w = ctx.measureText(text).width;

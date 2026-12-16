@@ -3,7 +3,7 @@
  * opendevv-graph/GraphCanvas.tsx
  *
  * Canvas renderer for OpenDevv-Graph scenes (layout.ts), mounted from templates as the global `OpenDevvGraphCanvas`.
- * Two skins (paint.ts): "regular" (ink-blue night sky) and "glossy" (teal control room with glossy spheres and
+ * Three skins (paint.ts): "light" (paper), "regular" (ink-blue night sky) and "glossy" (teal control room with glossy spheres and
  * travelling light). The skin follows the app-wide switch (skin.ts) unless the host passes one.
  *
  * Toolbar (every host): zoom in / out, fit, Fan (only while nodes are lit or one is selected: fan.ts), an Expand split
@@ -17,10 +17,10 @@
  */
 import { h, react } from '../../runtime/src/shared/react';
 import type { FanHit } from './fan';
-import { BATTERY, fanSpec, paintFan } from './fan';
+import { BATTERY, PAPER_BATTERY, fanSpec, paintFan } from './fan';
 import type { Scene } from './layout';
 import type { GraphSkin, PaintState, View } from './paint';
-import { FAMILIES, metaOf, paint } from './paint';
+import { FAMILIES, metaOf, paint, paperColor } from './paint';
 import { graphSkin, onGraphSkin, setGraphSkin } from './skin';
 
 export type GraphSplit = 'half' | 'wide' | 'graph';
@@ -48,10 +48,23 @@ function ensureCss(): void {
   const s = document.createElement('style');
   s.id = 'eg-graph-css';
   s.textContent = '@keyframes eg-pop{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:none}}.eg-menu-item:not(:disabled):hover{background:rgba(255,255,255,.08)!important}.eg-menu-item:not(:disabled):active{scale:.98}.eg-tool:not(:disabled):hover{filter:brightness(1.18)}.eg-tool:not(:disabled):active{scale:.92}.eg-tool{transition:scale .16s cubic-bezier(.2,.8,.2,1),filter .2s,box-shadow .2s,background .2s}@media (prefers-reduced-motion:reduce){.eg-tool,.eg-menu-item{transition:none}}';
+  s.textContent += `
+    [data-graph-skin="light"] :is(.eg-menu-item,.eg-tool):not(:disabled):hover {
+      background:#EAF1FF !important; box-shadow:inset 0 0 0 1px #A9C3F8 !important; filter:none;
+    }
+    [data-graph-skin="light"] button:focus-visible { outline:2px solid #1D52DB; outline-offset:2px }
+  `;
   document.head.appendChild(s);
 }
 
 const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Keep small Light plots sharp on high-density displays. Bound the bitmap
+// to 16 megapixels (64 MB RGBA) even when the panel is expanded.
+function pixelRatio(s: CanvasState): number {
+  const limit = s.skin === 'light' ? Math.min(4, 4096 / Math.sqrt(Math.max(1, s.w * s.h))) : 2;
+  return Math.min(window.devicePixelRatio || 1, limit);
+}
 
 /** Mutable renderer state kept in a ref (redraws never go through React). */
 interface CanvasState {
@@ -73,6 +86,7 @@ interface CanvasState {
 }
 
 const BG: Record<GraphSkin, string> = {
+  light: '#F8FAFD',
   regular: 'radial-gradient(rgba(170,190,255,.07) 1px, transparent 1.2px) 0 0 / 22px 22px, radial-gradient(1200px 800px at 50% 40%, #141C38 0%, #0B1022 58%, #070A15 100%)',
   glossy: 'radial-gradient(rgba(170,255,240,.05) 1px, transparent 1.3px) 0 0 / 28px 28px, radial-gradient(900px 640px at 50% 45%, #174B4C 0%, #0C2D2F 46%, #051416 100%)',
 };
@@ -93,6 +107,7 @@ const ICON = {
   target: 'M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   labels: 'M20 13.2l-6.8 6.8a1.8 1.8 0 0 1-2.6 0L3.5 13V3.5H13l7 7a1.9 1.9 0 0 1 0 2.7zM8 8h.01',
   png: 'M4 5h16v14H4zM4 15.5l4.5-4.5 5 5M13.5 14l2.5-2.5 4 4M15.5 7.8a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z',
+  sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10 M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l1.5 1.5 M17.5 17.5L19 19 M5 19l1.5-1.5 M17.5 6.5L19 5',
   skin: 'M12 3l1.9 4.9L18.8 9.8l-4.9 1.9L12 16.6l-1.9-4.9L5.2 9.8l4.9-1.9zM18.5 15l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
 };
@@ -131,16 +146,20 @@ export function GraphCanvas(p: GraphCanvasProps): any {
     const ctx = c.getContext('2d');
     if (!ctx) return;
     const now = performance.now();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    // A style change can alter the rendering scale without a resize.
+    const dpr = pixelRatio(s);
+    const width = Math.round(s.w * dpr), height = Math.round(s.h * dpr);
+    if (c.width !== width) c.width = width;
+    if (c.height !== height) c.height = height;
     const ps: PaintState = { view: s.view, w: s.w, h: s.h, hover: s.hover, selected: s.props.selected || null, lit: s.props.lit || [], since: s.since, labels: s.props.labels ?? 28, skin: s.skin, now, reduced: reduced(), labelAll: s.labelAll };
     const spec = s.fan ? fanSpec(scene, s.props.selected || null, s.props.lit || []) : null;
     const more = spec ? paintFan(ctx, scene, ps, dpr, spec, s.hits) : paint(ctx, scene, ps, dpr);
     cancelAnimationFrame(s.raf);
     s.raf = 0;
-    // animate at ~40 fps while something moves, never in a hidden tab
+    // Use a full refresh for short Light selection pulses. Cap ambient motion on the dark styles, never in a hidden tab
     if (more && !document.hidden) {
       const tick = (): void => {
-        if (performance.now() - s.last < 24) {
+        if (performance.now() - s.last < (s.skin === 'light' ? 15 : 24)) {
           s.raf = requestAnimationFrame(tick);
           return;
         }
@@ -169,8 +188,8 @@ export function GraphCanvas(p: GraphCanvasProps): any {
       minY = Math.min(minY, n.y);
       maxY = Math.max(maxY, n.y);
     }
-    const pad = s.skin === 'glossy' ? 80 : 60;
-    const k = Math.min(only && use.length < 3 ? 2.2 : 3, Math.max(0.15, Math.min((s.w - pad * 2) / Math.max(1, maxX - minX), (s.h - pad * 2) / Math.max(1, maxY - minY))));
+    const pad = s.skin === 'glossy' ? 80 : s.skin === 'light' ? Math.min(114, s.w * .21, s.h * .21) : 60;
+    const k = Math.min(only && use.length < 3 ? 2.2 : s.skin === 'light' ? 6 : 3, Math.max(0.15, Math.min((s.w - pad * 2) / Math.max(1, maxX - minX), (s.h - pad * 2) / Math.max(1, maxY - minY))));
     s.view = { s: k, tx: s.w / 2 - ((minX + maxX) / 2) * k, ty: s.h / 2 - ((minY + maxY) / 2) * k };
   };
   const fit = (): void => fitTo();
@@ -182,12 +201,9 @@ export function GraphCanvas(p: GraphCanvasProps): any {
     const size = (): void => {
       const s = st.current;
       const r = el.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
       const grew = Math.abs(r.width - s.w) > 40 || Math.abs(r.height - s.h) > 40;
       s.w = Math.max(1, r.width);
       s.h = Math.max(1, r.height);
-      c.width = Math.round(s.w * dpr);
-      c.height = Math.round(s.h * dpr);
       // first paint, or the panel changed size a lot (expand, split, full screen): frame the graph again
       if (!s.fit || grew) {
         fit();
@@ -381,7 +397,7 @@ export function GraphCanvas(p: GraphCanvasProps): any {
     g.addColorStop(0, skin === 'glossy' ? '#174B4C' : '#141C38');
     g.addColorStop(0.5, skin === 'glossy' ? '#0C2D2F' : '#0B1022');
     g.addColorStop(1, skin === 'glossy' ? '#051416' : '#070A15');
-    x.fillStyle = g;
+    x.fillStyle = skin === 'light' ? BG.light : g;
     x.fillRect(0, 0, out.width, out.height);
     x.drawImage(c, 0, 0);
     const a = document.createElement('a');
@@ -393,6 +409,12 @@ export function GraphCanvas(p: GraphCanvasProps): any {
   };
 
   const G = skin === 'glossy';
+  const light = skin === 'light';
+  const battery = light ? PAPER_BATTERY : BATTERY;
+  const paper = light ? {
+    background: '#FFFFFF', color: '#17253A', border: '1px solid #D2D9E4',
+    boxShadow: '0 4px 12px rgba(18,37,65,.08)',
+  } : {};
   const small = p.compact || st.current.w < 520;
   const B = small ? 28 : 32;
   const btn = (on = false, extra: Record<string, any> = {}): Record<string, any> => ({
@@ -408,6 +430,7 @@ export function GraphCanvas(p: GraphCanvasProps): any {
     placeItems: 'center',
     padding: '0',
     flex: 'none',
+    ...(light && { ...paper, ...(on && { background: '#EAF1FF', border: '1px solid #A9C3F8', color: '#1D52DB' }) }),
     ...extra,
   });
   const scene = p.scene;
@@ -438,24 +461,24 @@ export function GraphCanvas(p: GraphCanvasProps): any {
   };
   const menuPos: Record<string, string> = vertical ? { right: `${B + 12}px`, bottom: '0' } : p.toolbar === 'bottom' ? { bottom: `${B + 16}px`, right: '0' } : { top: `${B + 16}px`, right: '0' };
   const menu = ui.menu ? (
-    <div role="menu" aria-label="Graph view options" style={{ position: 'absolute', ...menuPos, zIndex: 5, width: '250px', padding: '6px', borderRadius: G ? '16px' : '12px', background: G ? 'linear-gradient(162deg, rgba(30,64,66,.97), rgba(8,24,26,.98))' : 'rgba(10,15,32,.97)', boxShadow: G ? 'inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(140,240,225,.2), 0 24px 50px -20px rgba(0,0,0,.9)' : '0 0 0 1px rgba(255,255,255,.12), 0 22px 46px -18px rgba(0,0,0,.85)', backdropFilter: 'blur(12px)', animation: 'eg-pop .16s ease-out both' }}>
+    <div role="menu" aria-label="Graph view options" style={{ position: 'absolute', ...menuPos, zIndex: 5, width: '250px', padding: '6px', borderRadius: G ? '16px' : '12px', background: G ? 'linear-gradient(162deg, rgba(30,64,66,.97), rgba(8,24,26,.98))' : 'rgba(10,15,32,.97)', boxShadow: G ? 'inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(140,240,225,.2), 0 24px 50px -20px rgba(0,0,0,.9)' : '0 0 0 1px rgba(255,255,255,.12), 0 22px 46px -18px rgba(0,0,0,.85)', backdropFilter: 'blur(12px)', animation: reduced() ? 'none' : 'eg-pop .16s ease-out both', maxHeight: Math.max(60, st.current.h - 120) + 'px', maxWidth: Math.max(120, st.current.w - 64) + 'px', overflowY: 'auto', ...paper }}>
       {menuItems.map((it) => (
         <div key={it.id}>
-          {it.sep ? <div style={{ height: '1px', margin: '5px 6px', background: G ? 'rgba(140,240,225,.14)' : 'rgba(255,255,255,.1)' }} /> : null}
+          {it.sep ? <div style={{ height: '1px', margin: '5px 6px', background: light ? '#E3E8F0' : G ? 'rgba(140,240,225,.14)' : 'rgba(255,255,255,.1)' }} /> : null}
           <button
             type="button"
             role="menuitem"
             disabled={!!it.off}
             onClick={() => run(it)}
             className="eg-menu-item"
-            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', height: '34px', padding: '0 10px', border: '0', borderRadius: G ? '10px' : '8px', background: 'transparent', color: it.off ? (G ? 'rgba(207,247,241,.35)' : 'rgba(220,230,255,.35)') : G ? '#E3F4F1' : '#E4EBFF', font: G ? '500 13px/1 "Barlow", ui-sans-serif, system-ui, sans-serif' : '500 12.5px/1 ui-sans-serif, system-ui, sans-serif', cursor: it.off ? 'default' : 'pointer', textAlign: 'left' }}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '10px', height: '34px', padding: '0 10px', border: '0', borderRadius: G ? '10px' : '8px', background: 'transparent', color: light ? it.off ? '#7A8394' : '#17253A' : it.off ? (G ? 'rgba(207,247,241,.35)' : 'rgba(220,230,255,.35)') : G ? '#E3F4F1' : '#E4EBFF', font: G ? '500 13px/1 "Barlow", ui-sans-serif, system-ui, sans-serif' : '500 12.5px/1 ui-sans-serif, system-ui, sans-serif', cursor: it.off ? 'default' : 'pointer', textAlign: 'left' }}
           >
-            <span style={{ color: it.on ? (G ? '#F3D58E' : '#8CB6FF') : G ? '#8FD9CF' : '#9FB6EA', flex: 'none' }}>
+            <span style={{ color: light ? it.on ? '#1D52DB' : '#455064' : it.on ? (G ? '#F3D58E' : '#8CB6FF') : G ? '#8FD9CF' : '#9FB6EA', flex: 'none' }}>
               <Icon d={it.icon} size={16} />
             </span>
             <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.label}</span>
             {it.on ? (
-              <span style={{ color: G ? '#F3D58E' : '#8CB6FF', flex: 'none' }}>
+              <span style={{ color: light ? '#1D52DB' : G ? '#F3D58E' : '#8CB6FF', flex: 'none' }}>
                 <Icon d={ICON.check} size={14} />
               </span>
             ) : null}
@@ -488,13 +511,16 @@ export function GraphCanvas(p: GraphCanvasProps): any {
       </button>
       {menu}
     </div>,
-    <button key="skin" className="eg-tool" type="button" aria-label={G ? 'Switch to the regular graph' : 'Switch to the glossy graph'} title={G ? 'Graph style: glossy (switch to regular)' : 'Graph style: regular (switch to glossy)'} style={btn(G, G ? {} : { color: '#F3D58E' })} onClick={() => setGraphSkin(G ? 'regular' : 'glossy')}>
-      <Icon d={ICON.skin} size={16} color={G ? '#FFE3A3' : '#F3D58E'} />
+    <button key="skin" className="eg-tool" type="button" aria-label={G ? 'Switch to the regular graph' : 'Switch to the glossy graph'} title={G ? 'Graph style: glossy (switch to regular)' : `Graph style: ${skin} (switch to glossy)`} style={btn(G)} onClick={() => setGraphSkin(G ? 'regular' : 'glossy')}>
+      <Icon d={ICON.skin} size={16} color={light ? '#455064' : G ? '#FFE3A3' : '#F3D58E'} />
+    </button>,
+    <button key="light" className="eg-tool" type="button" aria-label={light ? 'Switch to the regular graph' : 'Switch to the light graph'} title={light ? 'Graph style: light (switch to regular)' : 'Switch to the light graph'} style={btn(light)} onClick={() => setGraphSkin(light ? 'regular' : 'light')}>
+      <Icon d={ICON.sun} size={16} />
     </button>,
   ];
   const rootStyle: Record<string, any> = ui.max ? { position: 'fixed', inset: '0', zIndex: 2147483000 } : { position: 'absolute', inset: '0' };
   return (
-    <div ref={wrap} style={{ ...rootStyle, overflow: 'hidden', background: BG[skin], transition: 'background .4s ease' }}>
+    <div ref={wrap} data-graph-skin={skin} style={{ ...rootStyle, overflow: 'hidden', background: BG[skin], transition: 'background .4s ease' }}>
       {G ? <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: 'radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(0,0,0,.55) 100%)' }} /> : null}
       <canvas
         ref={cv}
@@ -516,9 +542,9 @@ export function GraphCanvas(p: GraphCanvasProps): any {
       />
       {ui.menu ? <div aria-hidden="true" onPointerDown={() => setUi((u: typeof ui) => ({ ...u, menu: false }))} style={{ position: 'absolute', inset: 0, zIndex: 4 }} /> : null}
       {tip ? (
-        <div style={{ position: 'absolute', left: Math.max(6, Math.min(tip.x + 14, (st.current.w || 400) - 250)) + 'px', top: tip.y + 14 + 'px', maxWidth: '240px', pointerEvents: 'none', padding: '8px 10px', borderRadius: G ? '12px' : '9px', background: G ? 'linear-gradient(160deg, rgba(30,64,66,.97), rgba(10,28,30,.97))' : 'rgba(8,12,28,.94)', border: G ? '1px solid rgba(110,230,215,.28)' : '1px solid rgba(255,255,255,.14)', color: G ? '#EAF5F3' : '#E8EEFF', font: G ? '500 12px/1.35 "Barlow", ui-sans-serif, system-ui, sans-serif' : '500 11.5px/1.35 ui-sans-serif, system-ui, sans-serif', boxShadow: '0 14px 34px -14px rgba(0,0,0,.7)', zIndex: 3 }}>
+        <div style={{ position: 'absolute', left: Math.max(6, Math.min(tip.x + 14, (st.current.w || 400) - 250)) + 'px', top: Math.max(6, Math.min(tip.y + 14, st.current.h - 86)) + 'px', maxWidth: '240px', pointerEvents: 'none', padding: '8px 10px', borderRadius: G ? '12px' : '9px', background: G ? 'linear-gradient(160deg, rgba(30,64,66,.97), rgba(10,28,30,.97))' : 'rgba(8,12,28,.94)', border: G ? '1px solid rgba(110,230,215,.28)' : '1px solid rgba(255,255,255,.14)', color: G ? '#EAF5F3' : '#E8EEFF', font: G ? '500 12px/1.35 "Barlow", ui-sans-serif, system-ui, sans-serif' : '500 11.5px/1.35 ui-sans-serif, system-ui, sans-serif', boxShadow: '0 14px 34px -14px rgba(0,0,0,.7)', zIndex: 3, ...paper }}>
           <div style={{ fontWeight: 650, wordBreak: 'break-all' }}>{tip.title}</div>
-          <div style={{ color: G ? '#8DA9A5' : '#9FB0D8', marginTop: '2px', wordBreak: 'break-all' }}>{tip.sub}</div>
+          <div style={{ color: light ? '#455064' : G ? '#8DA9A5' : '#9FB0D8', marginTop: '2px', wordBreak: 'break-all' }}>{tip.sub}</div>
         </div>
       ) : null}
       {G ? (
@@ -527,12 +553,12 @@ export function GraphCanvas(p: GraphCanvasProps): any {
         <div style={{ position: 'absolute', right: '10px', bottom: '10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', zIndex: 5 }}>{controls}</div>
       )}
       {showLegend && fanOn ? (
-        <div style={{ position: 'absolute', left: '14px', bottom: '14px', padding: '10px 12px', borderRadius: G ? '14px' : '10px', background: G ? 'linear-gradient(160deg, rgba(28,60,62,.82), rgba(8,24,26,.86))' : 'rgba(8,12,28,.82)', boxShadow: G ? 'inset 0 0 0 1px rgba(110,230,215,.16)' : '0 0 0 1px rgba(255,255,255,.1)', color: G ? '#D9ECE9' : '#C9D5F5', font: G ? '500 12px/1 "Barlow", ui-sans-serif, sans-serif' : '500 11.5px/1 ui-sans-serif, system-ui, sans-serif', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+        <div style={{ position: 'absolute', left: '14px', bottom: '14px', padding: '10px 12px', borderRadius: G ? '14px' : '10px', background: G ? 'linear-gradient(160deg, rgba(28,60,62,.82), rgba(8,24,26,.86))' : 'rgba(8,12,28,.82)', boxShadow: G ? 'inset 0 0 0 1px rgba(110,230,215,.16)' : '0 0 0 1px rgba(255,255,255,.1)', color: G ? '#D9ECE9' : '#C9D5F5', font: G ? '500 12px/1 "Barlow", ui-sans-serif, sans-serif' : '500 11.5px/1 ui-sans-serif, system-ui, sans-serif', display: 'flex', flexDirection: 'column', gap: '7px', ...paper }}>
           {([3, 2, 1] as const).map((lv) => (
             <div key={lv} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ display: 'inline-flex', gap: '2px', padding: '2px', borderRadius: '4px', background: 'rgba(0,0,0,.35)', boxShadow: `inset 0 0 0 1px ${BATTERY[lv]}` }}>
+              <span style={{ display: 'inline-flex', gap: '2px', padding: '2px', borderRadius: '4px', background: light ? '#FFFFFF' : 'rgba(0,0,0,.35)', boxShadow: `inset 0 0 0 1px ${battery[lv]}` }}>
                 {[1, 2, 3].map((k) => (
-                  <span key={k} style={{ width: '6px', height: '6px', borderRadius: '1.5px', background: k <= lv ? BATTERY[lv] : 'rgba(255,255,255,.07)' }} />
+                  <span key={k} style={{ width: '6px', height: '6px', borderRadius: '1.5px', background: k <= lv ? battery[lv] : light ? '#DBE3EC' : 'rgba(255,255,255,.07)' }} />
                 ))}
               </span>
               {lv === 3 ? 'Read from the source' : lv === 2 ? 'Inferred' : 'A guess, or ranked low'}
@@ -563,8 +589,8 @@ export function GraphCanvas(p: GraphCanvasProps): any {
         ) : scene!.legend.length ? (
           <div style={{ position: 'absolute', left: '10px', bottom: '10px', maxWidth: 'calc(100% - 70px)', display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
             {scene!.legend.slice(0, 6).map((l) => (
-              <span key={l.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '22px', padding: '0 8px', borderRadius: '999px', background: 'rgba(8,12,28,.78)', border: '1px solid rgba(255,255,255,.1)', color: '#C9D5F5', font: '500 11px/1 ui-sans-serif, system-ui, sans-serif', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: l.color, flex: 'none' }} />
+              <span key={l.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', height: '22px', padding: '0 8px', borderRadius: '999px', background: 'rgba(8,12,28,.78)', border: '1px solid rgba(255,255,255,.1)', color: '#C9D5F5', font: '500 11px/1 ui-sans-serif, system-ui, sans-serif', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...paper }}>
+                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: light ? paperColor(l.color) : l.color, flex: 'none' }} />
                 {l.label}
               </span>
             ))}

@@ -55,6 +55,31 @@ try {
   await nav('Ask Code')
   await page.getByText('Index this repository', { exact: true }).click()
   await visible(/3 files · \d+ symbols · \d+ relations/)
+  const graphStyle = async style => {
+    await page.getByRole('button', { name: 'Switch to the ' + style + ' graph' }).click()
+    const canvas = page.locator('[data-ask-skin="' + style + '"] [data-graph-skin="' + style + '"] canvas')
+    await canvas.waitFor()
+    assert.equal(await page.evaluate(() => localStorage.getItem('opendevv.graph.skin')), style)
+    return canvas
+  }
+  const light = await graphStyle('light')
+  await page.waitForFunction(() => {
+    const graph = document.querySelector('[data-graph-skin="light"]')
+    return graph && getComputedStyle(graph).backgroundColor === 'rgb(248, 250, 253)'
+  })
+  assert.ok(await light.evaluate(c => c.width >= c.clientWidth && c.height >= c.clientHeight))
+  await page.getByRole('button', { name: 'More view options' }).click()
+  const menu = page.getByRole('menu', { name: 'Graph view options' })
+  assert.equal(await menu.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(255, 255, 255)')
+  await page.keyboard.press('Escape')
+  await menu.waitFor({ state: 'detached' })
+  await graphStyle('glossy')
+  await graphStyle('regular')
+  await graphStyle('light')
+  await nav('AI Coding')
+  await page.getByTitle(/^OpenDevv-Graph:/).click()
+  await page.locator('[data-gx-skin="light"] [data-graph-skin="light"] canvas').waitFor()
+  await page.getByRole('button', { name: 'Close the graph (Esc)' }).click()
   for (const [name, text] of [
     ['Skills', /skills your agents can pull in/], ['Memory', /remembers about My sandbox/],
     ['MCP', 'Give agents more tools'], ['Settings', /New design · OpenDevv/],
@@ -62,6 +87,10 @@ try {
     await nav(name)
     await visible(text)
   }
+  const styles = page.getByRole('radiogroup', { name: 'Graph style' })
+  assert.equal(await styles.getByRole('radio', { name: 'Light' }).getAttribute('aria-checked'), 'true')
+  await styles.getByRole('radio', { name: 'Regular' }).click()
+  assert.equal(await page.evaluate(() => localStorage.getItem('opendevv.graph.skin')), 'regular')
   await nav('Home')
   await nav('Switch to dark theme')
   await page.reload()

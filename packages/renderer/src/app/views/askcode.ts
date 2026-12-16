@@ -68,22 +68,24 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
   out.askStats = ready ? `${g!.stats.files} files · ${g!.stats.symbols} symbols · ${g!.stats.edges} relations · ${g!.communities.length} subsystems` : '';
   out.askConn = a.connection;
   // the graph style (Settings → OpenDevv-Graph, or any graph toolbar): glossy turns the whole page dark teal
-  const glossy = graphSkin() === 'glossy';
+  const skin = graphSkin();
+  const glossy = skin === 'glossy';
+  const light = skin === 'light';
   out.askGlossy = glossy;
   out.askRegular = !glossy;
-  out.askSkin = glossy ? 'glossy' : 'regular';
+  out.askSkin = skin;
   out.askAnswerSkin = glossy ? 'glossy' : 'light';
-  out.askPageBg = glossy ? 'radial-gradient(1100px 700px at 28% -4%, #14423F 0%, rgba(20,66,63,0) 62%), radial-gradient(900px 620px at 104% 104%, #0C3436 0%, rgba(12,52,54,0) 60%), #061416' : 'transparent';
+  out.askPageBg = light ? 'var(--e-sheet)' : glossy ? 'radial-gradient(1100px 700px at 28% -4%, #14423F 0%, rgba(20,66,63,0) 62%), radial-gradient(900px 620px at 104% 104%, #0C3436 0%, rgba(12,52,54,0) 60%), #061416' : 'transparent';
   out.askFont = glossy ? '"Barlow", var(--font-sans)' : 'inherit';
-  out.askHeadFade = glossy ? 'linear-gradient(180deg, rgba(5,20,22,.92), rgba(5,20,22,0))' : 'linear-gradient(180deg, rgba(7,11,23,.94), rgba(7,11,23,0))';
+  out.askHeadFade = light ? 'rgba(248,250,253,.95)' : glossy ? 'linear-gradient(180deg, rgba(5,20,22,.92), rgba(5,20,22,0))' : 'linear-gradient(180deg, rgba(7,11,23,.94), rgba(7,11,23,0))';
   out.askToolbar = 'bottom';
-  out.askLitTop = glossy ? '64px' : 'auto';
-  out.askLitBottom = glossy ? 'auto' : '14px';
-  out.askLitBg = glossy ? 'rgba(6,24,26,.82)' : 'rgba(11,18,40,.82)';
-  out.askUserBg = glossy ? 'linear-gradient(180deg,#FFFFFF,#DDEBEA)' : '#0B1220';
-  out.askUserFg = glossy ? '#0B2224' : '#fff';
+  out.askLitTop = glossy || light ? '64px' : 'auto';
+  out.askLitBottom = glossy || light ? 'auto' : '14px';
+  out.askLitBg = light ? '#EAF1FF' : glossy ? 'rgba(6,24,26,.82)' : 'rgba(11,18,40,.82)';
+  out.askUserBg = light ? '#EAF1FF' : glossy ? 'linear-gradient(180deg,#FFFFFF,#DDEBEA)' : '#0B1220';
+  out.askUserFg = light ? '#102E64' : glossy ? '#0B2224' : '#fff';
   out.askUserSh = glossy ? '0 10px 24px -14px rgba(71,220,203,.6)' : 'none';
-  out.askAvatarBg = glossy ? 'radial-gradient(circle at 34% 28%, #FFF6DD, #E9C27B 45%, #6B4C18)' : 'linear-gradient(160deg,#4C84FF,#1F4FE0)';
+  out.askAvatarBg = light ? '#1D52DB' : glossy ? 'radial-gradient(circle at 34% 28%, #FFF6DD, #E9C27B 45%, #6B4C18)' : 'linear-gradient(160deg,#4C84FF,#1F4FE0)';
   out.askAvatarRadius = glossy ? '50%' : '10px';
   out.askAvatarSh = glossy ? '0 0 16px rgba(233,194,123,.45)' : 'none';
   out.askConnShort = a.connection;
@@ -111,7 +113,7 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
   out.askSel = a.sel;
   out.onAskPick = (id: string | null) => a.pick(id);
   out.askLitLabel = a.lit.length ? `${a.lit.length} node${a.lit.length === 1 ? '' : 's'} lit by the ${a.litFrom}` : 'Ask a question to light the code it is about';
-  const seg = (on: boolean) => ({ bg: on ? 'rgba(255,255,255,.95)' : 'transparent', fg: on ? '#0B1220' : 'rgba(255,255,255,.78)' });
+  const seg = (on: boolean) => ({ bg: on ? 'rgba(255,255,255,.95)' : 'transparent', fg: on ? '#0B1220' : light ? '#455064' : 'rgba(255,255,255,.78)' });
   out.askModeA = seg(a.mode === 'answer');
   out.askModeR = seg(a.mode === 'repo');
   out.onAskModeAnswer = () => ((a.mode = 'answer'), a.changed());
@@ -148,7 +150,7 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
     after: e.after.trim().slice(0, 96),
     tag: e.source === 'graph' ? 'graph' : 'text',
     tagBg: e.source === 'graph' ? 'rgba(71,220,203,.2)' : 'rgba(233,194,123,.22)',
-    tagFg: e.source === 'graph' ? '#7FE3D8' : '#F3D58E',
+    tagFg: light ? (e.source === 'graph' ? '#14564D' : '#85490E') : e.source === 'graph' ? '#7FE3D8' : '#F3D58E',
   }));
   out.askRenMore = a.ren.plan && a.ren.plan.edits.length > 8 ? `+ ${a.ren.plan.edits.length - 8} more edits` : '';
   out.askRenUndo = !!a.lastRename && !a.ren.plan;
@@ -230,7 +232,7 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
       .filter(Boolean)
       .map((w: any) => {
         const cat = CATEGORIES.find((c) => c.id === w.cat);
-        return { key: m.id + w.id, name: w.name, blurb: w.blurb, dot: glossy ? 'radial-gradient(circle at 34% 28%, #fff, #47DCCB 45%, #0B6F66)' : `radial-gradient(circle at 34% 28%, #fff, ${VOICE_DOT[(cat && cat.voice) || 'azure'] || '#3F7EF6'} 55%)`, onClick: () => a.pin(w.id) };
+        return { key: m.id + w.id, name: w.name, blurb: w.blurb, dot: light ? '#1D52DB' : glossy ? 'radial-gradient(circle at 34% 28%, #fff, #47DCCB 45%, #0B6F66)' : `radial-gradient(circle at 34% 28%, #fff, ${VOICE_DOT[(cat && cat.voice) || 'azure'] || '#3F7EF6'} 55%)`, onClick: () => a.pin(w.id) };
       });
     return { hasRelated: related.length > 0, related };
   };

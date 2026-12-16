@@ -7,6 +7,7 @@
  *   gchip*   the header chip that shows the index state and opens the full graph
  * Data comes from the CodeGraph of the open workspace (opendevv-graph) and the turn's stored lookup.
  */
+import { paperColor } from '../../../../graph/src/paint';
 import { knowledgeOf } from '../../../../graph/src/knowledge';
 import { dataFlow, dataFlowText } from '../../../../graph/src/dataflow';
 import { forgetRepo, loadRegistry, registerRepo, registryLinks, registrySummary } from '../../../../graph/src/contracts';
@@ -66,14 +67,18 @@ export function graphOverlaySection(ctx: ViewCtx): void {
             : `${st.ws.name}: ${g.stats.files.toLocaleString()} files, ${g.stats.symbols.toLocaleString()} symbols, ${g.stats.edges.toLocaleString()} relations, ${g.stats.communities} clusters, ${g.stats.processes} flows · ${(g.stats.ms / 1000).toFixed(1)} s${g.stats.cached ? ` (${g.stats.cached} from cache)` : ''}${g.stats.truncated ? ' · capped at 4,000 files' : ''}${g.dirty.size ? ` · ${g.dirty.size} changed since` : ''}`;
   // the app-wide graph style (opendevv-graph/skin.ts); Ask Code follows it too
   const skin = graphSkin();
-  out.gsSkins = (['regular', 'glossy'] as const).map((k) => ({
+  const light = skin === 'light';
+  const color = (c: string) => light ? paperColor(c) : c;
+  out.gxSkin = skin;
+  out.gxCanvasLegend = !light;
+  out.gsSkins = (['regular', 'glossy', 'light'] as const).map((k) => ({
     key: k,
-    label: k === 'regular' ? 'Regular' : 'Glossy',
+    label: k === 'light' ? 'Light' : k === 'regular' ? 'Regular' : 'Glossy',
     on: String(skin === k),
     onClick: () => setGraphSkin(k),
     bg: skin === k ? 'var(--e-card)' : 'transparent',
     sh: skin === k ? '0 1px 2px rgba(0,0,0,.12), inset 0 0 0 1px var(--e-line)' : 'none',
-    dot: k === 'regular' ? 'radial-gradient(circle at 35% 30%, #FFFFFF, #8CB6FF 50%, #1C3E9E)' : 'radial-gradient(circle at 35% 30%, #FFF3D6, #E9C27B 45%, #6B4C18)',
+    dot: k === 'light' ? '#1D52DB' : k === 'regular' ? 'radial-gradient(circle at 35% 30%, #FFFFFF, #8CB6FF 50%, #1C3E9E)' : 'radial-gradient(circle at 35% 30%, #FFF3D6, #E9C27B 45%, #6B4C18)',
   }));
   out.gsMediaStatus = graphMediaStatus();
   out.gsHasMedia = !!out.gsMediaStatus;
@@ -192,8 +197,8 @@ export function graphOverlaySection(ctx: ViewCtx): void {
   ].map(([id, label, ok]: any) => ({
     key: id,
     label,
-    bg: (id === 'lookup') === lookup ? 'rgba(255,255,255,.16)' : 'transparent',
-    fg: (id === 'lookup') === lookup ? '#FFFFFF' : '#9FB0D8',
+    bg: (id === 'lookup') === lookup ? (light ? '#FFFFFF' : 'rgba(255,255,255,.16)') : 'transparent',
+    fg: light ? '#17253A' : (id === 'lookup') === lookup ? '#FFFFFF' : '#9FB0D8',
     shadow: 'none',
     dim: ok ? 1 : 0.45,
     onClick: () => ok && st.gxOpen({ mode: id, sel: null, pinned: true, litN: id === 'lookup' && look ? look.lit.length : 0 }),
@@ -230,16 +235,16 @@ export function graphOverlaySection(ctx: ViewCtx): void {
     return {
       key: k,
       label: KIND_LABEL[k] || k,
-      color: KIND_COLOR[k],
-      bg: onK ? 'rgba(255,255,255,.12)' : 'transparent',
-      fg: onK ? '#E6ECFF' : '#6F7DA6',
+      color: color(KIND_COLOR[k]),
+      bg: onK ? (light ? '#EAF1FF' : 'rgba(255,255,255,.12)') : 'transparent',
+      fg: light ? (onK ? '#173D84' : '#55637A') : onK ? '#E6ECFF' : '#6F7DA6',
       onClick: () => {
         const next = onK ? kinds.filter((x) => x !== k) : [...kinds, k];
         st.gxOpen({ kinds: next.length ? next : GX_KINDS });
       },
     };
   });
-  out.gxLegend = scene.legend.map((c) => ({ key: c.id, label: c.label, color: c.color, count: String(c.count) }));
+  out.gxLegend = scene.legend.map((c) => ({ key: c.id, label: c.label, color: color(c.color), count: String(c.count) }));
   out.gxHasLegend = gx.colorBy !== 'kind' && scene.legend.length > 0;
   const litFiles = lookup ? look.files.map((f: any) => f.path) : [];
   const fanIn = (p: string): number => g.incoming(p, ['IMPORTS']).length;
@@ -251,7 +256,7 @@ export function graphOverlaySection(ctx: ViewCtx): void {
       key: p,
       name: p.split('/').pop(),
       dir: p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '',
-      dot: lit ? (n && n.community != null ? PALETTE[n.community % PALETTE.length] : '#5B8CFF') : 'rgba(255,255,255,.18)',
+      dot: lit ? color(n && n.community != null ? PALETTE[n.community % PALETTE.length] : '#5B8CFF') : light ? '#A3B2C7' : 'rgba(255,255,255,.18)',
       weight: lit ? 600 : 450,
       bg: gx.sel === p ? 'rgba(91,140,255,.18)' : 'transparent',
       onClick: () => st.gxOpen({ sel: p, pinned: true }),
@@ -304,7 +309,7 @@ export function graphOverlaySection(ctx: ViewCtx): void {
       ['Clusters', g.stats.communities],
       ['Flows', g.stats.processes],
     ].map(([k, v]: any) => ({ key: k, k, v: Number(v).toLocaleString() }));
-    out.gxClusters = g.communities.slice(0, 8).map((c) => ({ key: c.id, label: c.label, color: PALETTE[c.id % PALETTE.length], text: `${c.members.length} symbols · cohesion ${c.cohesion}` }));
+    out.gxClusters = g.communities.slice(0, 8).map((c) => ({ key: c.id, label: c.label, color: color(PALETTE[c.id % PALETTE.length]), text: `${c.members.length} symbols · cohesion ${c.cohesion}` }));
     out.gxEntry = g.processes.slice(0, 6).map((p) => ({ key: p.id, text: p.name, kind: p.kind, onClick: () => st.gxOpen({ sel: p.entry, pinned: true }) }));
     out.gxLastLit = g.lit.ids.length ? `Last used by ${g.lit.source.replace('_', ' ')} · ${g.lit.ids.length} nodes` : 'Agents have not queried the graph in this session yet.';
   }
