@@ -35,6 +35,7 @@ const contracts: Contract[] = [
   { id: 'cerebras', auth: 'bearer', base: 'https://api.cerebras.ai/v1', model: 'llama-3.3-70b', source: 'input' },
   { id: 'openrouter', auth: 'bearer', base: 'https://openrouter.ai/api/v1', model: 'moonshotai/kimi-k3', source: 'input' },
   { id: 'together', auth: 'bearer', base: 'https://api.together.xyz/v1', model: 'Qwen/Qwen3-32B', source: 'input' },
+  { id: 'fireworks', auth: 'bearer', base: 'https://api.fireworks.ai/inference/v1', model: 'accounts/fireworks/models/qwen3-8b', source: 'input' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
