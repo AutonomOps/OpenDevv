@@ -14,4 +14,5 @@ export const cases: WidgetCase[] = [
   ['arch.languages', 'donut', 'distinguishes TypeScript from TSX', d => assert.deepEqual(d.items, [{ label: '.ts', value: 28 }, { label: '.tsx', value: 5 }])],
   ['arch.folders', 'hbar', 'counts the eight service files together', d => assert.deepEqual(d.items[0], { label: 'src/services', value: 8 })],
   ['arch.cluster-mindmap', 'mindmap', 'groups both order operations under their repository', d => assert.ok(d.branches.some((b: { label: string, items: string[] }) => b.label === 'orders.repo.ts' && b.items.join() === 'findOrder,updateStatus'))],
+  ['arch.hubs', 'ranking', 'ranks the database query as the most connected hub', d => assert.deepEqual(d.items[0], { label: 'query', note: 'src/db/client.ts:6 · 8 incoming', score: 8 })],
 ]
