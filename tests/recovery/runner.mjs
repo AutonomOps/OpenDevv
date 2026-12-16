@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir, platform, arch } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
+import { checkPages } from './pages.mjs'
 
 const host = process.argv[2]
 assert.ok(['web', 'desktop'].includes(host), 'Choose web or desktop')
@@ -47,6 +48,11 @@ try {
       rows.push({ ...row, test, host, environment })
       if (row.result !== 'pass') errors.push(row)
     }
+  }
+  page.setDefaultTimeout(process.env.CI ? 30_000 : 8000)
+  for (const row of await checkPages(page)) {
+    rows.push({ ...row, test: 'tests/recovery/pages.mjs', host, environment })
+    if (row.result !== 'pass') errors.push(row)
   }
 } finally {
   await driver?.close()

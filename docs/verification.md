@@ -45,6 +45,14 @@ node tests/desktop-lifecycle.mjs apps/desktop/dist/mac-arm64/OpenDevv.app/Conten
 
 Both launches use disposable profiles. The smoke test checks renderer isolation, folder access, conflicting file changes, grant invalidation on reload, preview and worker behavior. It logs the time to display the home screen. The lifecycle test also opens same-named projects in separate windows, cancels a request and restarts with damaged preferences. It uses a simulated chooser, service and keychain inside the disposable profile.
 
+## Recovery checks
+
+Run `pnpm test:recovery` after building the app and installing Electron with `pnpm test:desktop`. Keep the browser server running on port 3001. CI runs the web and desktop halves on their respective hosts.
+
+The runner exercises the same domain modules in both renderers. Each case checks a known result, changes or removes its input, and restores the original input. It compares the final inputs and browser storage with their starting state. These cases test calculations and controller behavior. The standalone checks navigate the built pages, interact with the controls, repeat with browser storage disabled and revisit the pages with storage restored.
+
+Inspect `test-results/recovery-web.json` and `test-results/recovery-desktop.json` for the expected and observed values from each stage.
+
 ## What still requires a release check
 
 The workflow requests read-only repository contents, keeps checkout credentials out of Git configuration and [pins actions to full commit hashes](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions). It uses no provider keys or signing certificates. Reports and bundles stay on the runner. Test live provider connections, Windows and Linux desktop builds, signed installers and macOS notarization separately before distributing a release.

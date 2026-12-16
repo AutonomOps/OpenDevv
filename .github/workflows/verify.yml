@@ -96,7 +96,7 @@ jobs:
           case "$SUITE" in
             agents) pnpm test:agent && pnpm test:diagnostics ;;
             workspace) node tests/web.mjs && pnpm test:tour && pnpm test:scenario ;;
-            routes) pnpm test:routes ;;
+            routes) pnpm test:routes && node tests/recovery/runner.mjs web ;;
             gallery) pnpm test:gallery && pnpm test:games ;;
             *) echo "Unknown browser suite" >&2; exit 1 ;;
           esac
@@ -108,7 +108,7 @@ jobs:
         run: pnpm package:desktop
       - name: Launch Electron from source
         if: runner.os == 'macOS'
-        run: pnpm test:desktop
+        run: pnpm test:desktop && node tests/recovery/runner.mjs desktop
       - name: Launch the packaged Apple silicon app
         if: runner.os == 'macOS'
         run: |
