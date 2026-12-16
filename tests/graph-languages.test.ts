@@ -20,6 +20,7 @@ const examples: Example[] = [
   ['tsx', 'js', 'balances JSX tags around a nested callback', 'export function History() { return <ul>{rows.map(row => <li>{row.id}</li>)}</ul> }', f => assert.equal(symbol(f, 'History').kind, 'Component')],
   ['mjs', 'js', 'captures the default function export', 'export default function parse() { return read() }', f => assert.equal(f.defaultName, 'parse')],
   ['mjsx', 'js', 'identifies a component with a null render', 'export function Empty() { return null }', f => assert.equal(symbol(f, 'Empty').kind, 'Component')],
+  ['mts', 'js', 'tracks type-only imports under aliases', "import type { Row as Record } from './schema'", f => assert.deepEqual(f.imports[0].names, [{ name: 'Row', alias: 'Record' }])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
