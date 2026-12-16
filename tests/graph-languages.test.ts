@@ -43,6 +43,7 @@ const examples: Example[] = [
   ['cc', 'cpp', 'attaches out-of-line methods to their owner', 'void Cache::reset() { clear(); }', f => assert.equal(symbol(f, 'Cache.reset').owner, 'Cache')],
   ['cpp', 'cpp', 'identifies public base classes', 'class Cache : public Store { };', f => assert.deepEqual(symbol(f, 'Cache').ext, ['Store'])],
   ['cxx', 'cpp', 'attributes pointer calls to their receiver', 'void run(Job* job) { job->start(); }', f => assert.deepEqual(symbol(f, 'run').calls, [{ name: 'start', recv: 'job', line: 1 }])],
+  ['h', 'cpp', 'recognizes Objective-C protocol adoption in shared headers', '@interface Cart : NSObject <NSCopying>\n@end', f => assert.deepEqual(symbol(f, 'Cart').impl, ['NSCopying'])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
