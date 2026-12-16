@@ -40,6 +40,7 @@ const contracts: Contract[] = [
   { id: 'claude-code', auth: 'runtime', base: 'claude-code', model: 'claude-code (Claude plan)', source: 'runtime' },
   { id: 'codex', auth: 'runtime', base: 'codex', model: 'codex (ChatGPT plan)', source: 'runtime' },
   { id: 'zai-plan', auth: 'bearer', base: 'https://api.z.ai/api/coding/paas/v4', model: 'glm-5.3', source: 'default' },
+  { id: 'ollama', auth: 'optional', base: 'http://localhost:11434/v1', model: 'qwen3:8b', source: 'input' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
