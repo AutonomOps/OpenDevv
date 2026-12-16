@@ -102,7 +102,21 @@ for (const file of pages) {
 await copyFile('apps/web/src/preview.html', join(root, 'preview.html'))
 await copyFile(join(root, 'OpenDevv.dc.html'), join(root, 'index.html'))
 await write('routes.json', JSON.stringify(pages, null, 2))
-// A failed compile leaves the previous build available to an active server.
-await rm(dist, { recursive: true, force: true })
-await rename(root, dist)
+// Removing thousands of fonts and icons in place leaves an active tab with
+// a partially deleted site. Move the old tree aside before retiring it.
+const previous = 'apps/web/build.previous-' + process.pid
+let moved = false
+try {
+  await rename(dist, previous)
+  moved = true
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error
+}
+try {
+  await rename(root, dist)
+} catch (error) {
+  if (moved) await rename(previous, dist)
+  throw error
+}
+if (moved) await rm(previous, { recursive: true })
 console.log('Built %d pages with %d game resources.', pages.length, Object.keys(resources).length)

@@ -6,6 +6,7 @@ node_modules/
 dist/
 /build/
 /apps/*/build/
+/apps/web/build.previous-*/
 /packages/*/build/
 .turbo/
 .vite/
