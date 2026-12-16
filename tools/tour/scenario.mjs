@@ -21,8 +21,8 @@ const source = 'login.js:1'
 const criterion = { id: 'C1', text: 'One profile request per sign-in', verify: 'Sign in and inspect the network trace.' }
 const check = `await document.querySelector('button').onclick()
 return document.querySelector('output').textContent === '1 request' &&
-  document.querySelector('#account').textContent === 'Maya Chen' &&
-  document.querySelector('#welcome').textContent.includes('Maya Chen')`
+  document.querySelector('#account').textContent === 'Account A' &&
+  document.querySelector('#welcome').textContent.includes('Account A')`
 const title = 'One profile request per sign-in'
 const review = {
   summary: 'The header and dashboard now share the same profile. Add coverage for a retry after a failed request.',
@@ -120,7 +120,7 @@ export async function isolate(page, audit) {
       if (url.origin === 'https://api.github.com') {
         const root = '/repos/northline/sign-in'
         if (url.pathname === root + '/pulls/42') return route.fulfill({ json: {
-          title: 'Reuse the profile across both views on sign-in', body: task, state: 'open', user: { login: 'maya' },
+          title: 'Reuse the profile across both views on sign-in', body: task, state: 'open', user: { login: 'northline-dev' },
           changed_files: 1, base: { ref: 'main', sha: createHash('sha1').update(JSON.stringify(original)).digest('hex') },
           head: { ref: 'fix/sign-in', sha: head }, html_url: pull, ...totals, commits: 1,
         } })
