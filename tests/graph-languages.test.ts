@@ -75,6 +75,7 @@ const examples: Example[] = [
   ['sql', 'other', 'migration statements', 'SELECT count(*) FROM orders;'],
   ['prisma', 'other', 'schema defaults', 'model User {\n id Int @id @default(autoincrement())\n}'],
   ['graphql', 'other', 'GraphQL schema', 'type Query { item(id: ID!): Item }'],
+  ['gql', 'other', 'GraphQL query', 'query { item(id: 1) { id } }'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
