@@ -1,0 +1,65 @@
+/* AIMinds theme for TurboStarter (shadcn-style CSS variables used by @workspace/ui-web and Uniwind on mobile).
+   Import after the TurboStarter base theme, or paste into the theme file your app already loads.
+   Light is the glass ground; `.dark` is the night set. Radii follow the glass language (cards 28, controls 12). */
+:root {
+  --background: #EEF3F8;
+  --foreground: #0F1522;
+  --card: #FFFFFF;
+  --card-foreground: #0F1522;
+  --popover: #FFFFFF;
+  --popover-foreground: #0F1522;
+  --primary: #2F6FEB;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EEF1F5;
+  --secondary-foreground: #0F1522;
+  --muted: #EEF1F5;
+  --muted-foreground: #5D6778;
+  --accent: #E7EEFE;
+  --accent-foreground: #1D3B8F;
+  --destructive: #EF5B6B;
+  --border: rgba(15, 21, 34, 0.08);
+  --input: rgba(15, 21, 34, 0.12);
+  --ring: #3F7EF6;
+  --radius: 16px;
+  --chart-1: #8E6CF6;
+  --chart-2: #F2557F;
+  --chart-3: #4C74F5;
+  --chart-4: #3D8DF0;
+  --chart-5: #2FD25F;
+  --sidebar: rgba(255, 255, 255, 0.72);
+  --sidebar-foreground: #0F1522;
+  --sidebar-primary: #2F6FEB;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #FFFFFF;
+  --sidebar-accent-foreground: #0F1522;
+  --sidebar-border: rgba(15, 21, 34, 0.06);
+  --sidebar-ring: #3F7EF6;
+}
+.dark {
+  --background: #0B111D;
+  --foreground: #EEF2F9;
+  --card: #161E30;
+  --card-foreground: #EEF2F9;
+  --popover: #161E30;
+  --popover-foreground: #EEF2F9;
+  --primary: #5A97FA;
+  --primary-foreground: #08101E;
+  --secondary: #1E283C;
+  --secondary-foreground: #EEF2F9;
+  --muted: #1E283C;
+  --muted-foreground: #9AA6BA;
+  --accent: #1D2A48;
+  --accent-foreground: #C9D8FF;
+  --destructive: #F07482;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #5A97FA;
+  --sidebar: rgba(18, 25, 40, 0.86);
+  --sidebar-foreground: #EEF2F9;
+  --sidebar-primary: #5A97FA;
+  --sidebar-primary-foreground: #08101E;
+  --sidebar-accent: #1E283C;
+  --sidebar-accent-foreground: #EEF2F9;
+  --sidebar-border: rgba(255, 255, 255, 0.06);
+  --sidebar-ring: #5A97FA;
+}
