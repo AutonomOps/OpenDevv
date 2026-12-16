@@ -34,6 +34,7 @@ const examples: Example[] = [
   ['kts', 'java', 'finds top-level Kotlin script functions', 'fun start() { dispatch() }\nstart()', f => assert.deepEqual([symbol(f, 'start').kind, f.fileCalls[0].name], ['Function', 'start'])],
   ['scala', 'java', 'attributes expression bodies to singleton methods', 'object Clock {\n  def now(): Time = read()\n}', f => assert.deepEqual([symbol(f, 'Clock.now').owner, symbol(f, 'Clock.now').calls[0].name], ['Clock', 'read'])],
   ['cs', 'cs', 'resolves expression-bodied methods in a namespace', 'namespace Shop;\nclass Reader {\n  public int Read() => Load();\n}', f => assert.deepEqual([f.pkg, symbol(f, 'Reader.Read').calls[0].name], ['Shop', 'Load'])],
+  ['rs', 'rust', 'preserves the declaration line below Rust documentation', '/// Read the current state.\npub fn snapshot() { load(); }', f => assert.deepEqual([symbol(f, 'snapshot').line, symbol(f, 'snapshot').doc], [2, 'Read the current state.'])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
