@@ -16,4 +16,6 @@ export const cases: WidgetCase[] = [
   ['arch.cluster-mindmap', 'mindmap', 'groups both order operations under their repository', d => assert.ok(d.branches.some((b: { label: string, items: string[] }) => b.label === 'orders.repo.ts' && b.items.join() === 'findOrder,updateStatus'))],
   ['arch.hubs', 'ranking', 'ranks the database query as the most connected hub', d => assert.deepEqual(d.items[0], { label: 'query', note: 'src/db/client.ts:6 · 8 incoming', score: 8 })],
   ['arch.cluster-compare', 'compare', 'compares symbol counts for the three largest clusters', d => assert.deepEqual(d.rows[0], ['Symbols', '13', '11', '10'])],
+
+  ['trace.proof-path', 'flow', 'follows the shared transaction edge back to order creation', d => assert.deepEqual(d.nodes.slice(1), [{ label: 'transaction', note: 'calls · extracted' }, { label: 'createOrder', note: '← calls · extracted' }])],
 ]
