@@ -54,6 +54,11 @@ try {
     rows.push({ ...row, test: 'tests/recovery/pages.mjs', host, environment })
     if (row.result !== 'pass') errors.push(row)
   }
+} catch (error) {
+  // A failed navigation or bundle can interrupt the suite before a row exists.
+  // Keep the failure in the report as well as the process exit status.
+  errors.push(error instanceof Error ? error.message : String(error))
+  throw error
 } finally {
   await driver?.close()
   await rm(profile, { recursive: true, force: true })
