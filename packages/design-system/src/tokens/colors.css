@@ -1,0 +1,255 @@
+/* ==========================================================================
+   Vigil Lantern · color tokens
+   Dark ("Night") is the default theme; Light ("Day") overrides on [data-theme="light"].
+   Base values were pixel-sampled from the reference shots (see design-system/research.md):
+   backdrop #04080B → #13222A → #3E4F5E with a warm fog bloom (#B0B3AB), glass panels
+   #25363E → #102330 → #071419, ink cards #000000, aqua mark #1ABEB8 / #20AFB1,
+   status liquids #F36D01 (orange) #38813D (green) #9D2C0D (red drum) #8A8E91 (graphite).
+   ========================================================================== */
+
+:root {
+  /* ---------- Base palette (theme-independent) ---------- */
+  --aqua-200: #B5F3EE; --aqua-300: #7BE8E0; --aqua-400: #45D8D2; --aqua-500: #1FBFC0; --aqua-600: #14A2A6; --aqua-700: #0E7F86; --aqua-800: #0B5E64; --aqua-900: #073B40;
+  --slate-950: #04080B; --slate-900: #081117; --slate-850: #0C171D; --slate-800: #13222A; --slate-700: #1C2E37; --slate-600: #2B3E48; --slate-500: #3E4F5E;
+  --slate-400: #5E747F; --slate-300: #8FA0A8; --slate-200: #B9C4C9; --slate-100: #DCE3E6; --slate-50: #EEF2F3;
+  --fog-warm: #B0B3AB;
+  --vermilion-300: #FF9C77; --vermilion-400: #F4733F; --vermilion-500: #E8551F; --vermilion-600: #C2401A; --vermilion-700: #9D2C0D; --vermilion-900: #551A0C;
+  --orange-300: #FFB777; --orange-400: #FF8A2A; --orange-500: #F36D01; --orange-600: #C85A06; --orange-900: #71330A;
+  --amber-300: #FFD58F; --amber-400: #F9B44F; --amber-500: #F29A2E; --amber-600: #D97A12; --amber-900: #5C3A0B;
+  --green-300: #A3E2AA; --green-400: #62C26F; --green-500: #3E9A4A; --green-600: #2D6E34; --green-900: #1B3C21;
+  --graphite-200: #CDD0D2; --graphite-300: #B4B8BA; --graphite-400: #8A8E91; --graphite-500: #5F666B; --graphite-700: #3A3F43; --graphite-800: #2B3135; --graphite-900: #1C1F21;
+  --glacier-400: #7AB4E6; --glacier-600: #3D7FBF;
+  --lilac-400: #B7A4F4; --lilac-600: #7A63D6;
+  --sun-400: #F4D24A;
+  --black: #000000; --white: #FFFFFF;
+}
+
+/* ============================== DARK (default) ============================== */
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Atmosphere: the blurred, foggy backdrop every glass surface sits on */
+  --atmo-base: #050B0F;
+  --atmo-1: #13232B;
+  --atmo-2: #2E434E;
+  --atmo-fog: rgba(176, 179, 171, 0.46);
+  --atmo-fog-2: rgba(120, 146, 158, 0.26);
+  --atmo-vignette: rgba(2, 5, 7, 0.88);
+  --atmo-grain: 0.06;
+
+  /* Surfaces */
+  --surface-glass: linear-gradient(180deg, rgba(40, 58, 66, 0.62) 0%, rgba(17, 32, 41, 0.58) 34%, rgba(8, 19, 25, 0.66) 100%);
+  --surface-glass-flat: rgba(15, 27, 33, 0.62);
+  --surface-ink-panel: rgba(3, 7, 9, 0.84);
+  --surface-card: #000000;
+  --surface-card-2: #080C0E;
+  --surface-pill: rgba(36, 49, 56, 0.56);
+  --surface-pill-hover: rgba(52, 67, 75, 0.7);
+  --surface-control: rgba(255, 255, 255, 0.06);
+  --surface-control-hover: rgba(255, 255, 255, 0.1);
+  --surface-sunken: rgba(0, 0, 0, 0.36);
+  --surface-raised: rgba(14, 22, 27, 0.94);
+  --surface-inverse: #FFFFFF;
+  --on-inverse: #05080A;
+  --surface-device: linear-gradient(180deg, #445866 0%, #2A3F4A 14%, #15232B 40%, #0A1419 70%, #04080C 100%);
+  --tab-quiet: #1A1F22;
+  --nav-pill: rgba(27, 31, 36, 0.86);
+  --nav-pill-on: #2B3138;
+  --more-btn: rgba(255, 255, 255, 0.11);
+  --check-fill: #1A1A1A;
+
+  /* Lines */
+  --line-1: rgba(255, 255, 255, 0.06);
+  --line-2: rgba(255, 255, 255, 0.1);
+  --line-3: rgba(255, 255, 255, 0.2);
+  --edge-light: rgba(255, 255, 255, 0.09);
+
+  /* Text */
+  --text-1: #F4F7F8;
+  --text-2: #A9B3B8;
+  --text-3: #7C878D;
+  --text-4: #4C575D;
+  --text-on-accent: #032423;
+  --text-on-status: #170803;
+
+  /* Accent — aqua */
+  --accent: #22C3C4;
+  --accent-strong: #4AD9D4;
+  --accent-ink: #5FE0DA;
+  --accent-soft: rgba(34, 195, 196, 0.14);
+  --accent-glow: rgba(34, 195, 196, 0.46);
+  --accent-grad: linear-gradient(135deg, #4FE3DA 0%, #1FBDBE 52%, #12979D 100%);
+
+  /* Status */
+  --crit: #E8551F;  --crit-ink: #FF8C5F; --crit-soft: rgba(232, 85, 31, 0.16);
+  --hot: #F36D01;   --hot-ink: #FF9C4A;  --hot-soft: rgba(243, 109, 1, 0.16);
+  --warn: #F29A2E;  --warn-ink: #FFC26C; --warn-soft: rgba(242, 154, 46, 0.16);
+  --ok: #3E9A4A;    --ok-ink: #79D485;  --ok-soft: rgba(62, 154, 74, 0.2);
+  --idle: #8A8E91;  --idle-ink: #B9BDBF; --idle-soft: rgba(138, 142, 145, 0.16);
+  --info: #7AB4E6;  --info-ink: #A2CDF3; --info-soft: rgba(122, 180, 230, 0.16);
+  --sun: #F4D24A;
+
+  /* Status tiles: dark at the top, the status hue glowing up from the bottom */
+  --tile-ink: linear-gradient(180deg, #0B1116 0%, #090E11 100%);
+  --tile-crit: linear-gradient(180deg, #080E13 0%, #170E0B 40%, #3F160C 72%, #631E0E 100%);
+  --tile-hot: linear-gradient(180deg, #091117 0%, #1A1209 40%, #4E2709 72%, #7A370A 100%);
+  --tile-warn: linear-gradient(180deg, #0A1116 0%, #1A160C 42%, #4A340F 74%, #6E4A13 100%);
+  --tile-ok: linear-gradient(180deg, #091117 0%, #0D1B14 42%, #163420 74%, #20482A 100%);
+  --tile-idle: linear-gradient(180deg, #1C1F1F 0%, #252827 42%, #333635 74%, #464847 100%);
+  --tile-accent: linear-gradient(180deg, #08121A 0%, #0A1C21 42%, #0E383B 74%, #145459 100%);
+  --tile-glow-crit: rgba(232, 85, 31, 0.5); --tile-glow-hot: rgba(243, 109, 1, 0.5); --tile-glow-warn: rgba(242, 154, 46, 0.42);
+  --tile-glow-ok: rgba(62, 154, 74, 0.5); --tile-glow-idle: rgba(200, 204, 206, 0.22); --tile-glow-accent: rgba(34, 195, 196, 0.5);
+
+  /* Vessel materials */
+  --glass-body: linear-gradient(90deg, #020403 0%, #0A1310 16%, #15211B 38%, #0D1612 64%, #030605 100%);
+  --metal-body: linear-gradient(90deg, #3E4245 0%, #74797C 18%, #A9AEB1 40%, #7E8386 66%, #44484B 100%);
+  --cap: radial-gradient(ellipse at 50% 40%, #222628 0%, #0B0D0E 60%, #050606 100%);
+  --vessel-shadow: rgba(0, 0, 0, 0.6);
+
+  /* Chat */
+  --bubble-ai: linear-gradient(125deg, rgba(31, 54, 64, 0.94) 0%, rgba(32, 57, 62, 0.92) 52%, rgba(47, 82, 69, 0.9) 100%);
+  --bubble-user: rgba(27, 38, 43, 0.92);
+  --bubble-user-text: #F4F7F8;
+  --composer: rgba(31, 43, 50, 0.72);
+
+  /* Code */
+  --code-bg: #04080A; --code-fg: #D8E2E5; --code-dim: #6E7B82; --code-key: #6FE3DB; --code-str: #F2C67E;
+  --code-add-bg: rgba(62, 154, 74, 0.16); --code-add-fg: #9EE0A6; --code-del-bg: rgba(232, 85, 31, 0.14); --code-del-fg: #FFA584;
+
+  /* Memory tiers + context sections */
+  --tier-episodic: #45D8D2; --tier-semantic: #7AB4E6; --tier-procedural: #F2A33A; --tier-tribal: #B7A4F4;
+  --ctx-system: #7AB4E6; --ctx-skills: #B7A4F4; --ctx-incident: #F2A33A; --ctx-request: #FF8C5F;
+  --ctx-history: #8A8E91; --ctx-memory: #62C26F; --ctx-recall: #7BE8E0; --ctx-tools: #E8551F;
+
+  /* Effects */
+  --shadow-panel: 0 40px 90px -30px rgba(0, 0, 0, 0.65);
+  --shadow-pop: 0 28px 70px -14px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  --shadow-lift: 0 22px 44px -18px rgba(0, 0, 0, 0.8);
+  --scrim: rgba(2, 6, 8, 0.58);
+  --focus-ring: 0 0 0 2px #050B0F, 0 0 0 4px var(--accent);
+  --scroll-thumb: #424647; --scroll-thumb-hover: #5B6165;
+  --selection: rgba(34, 195, 196, 0.32);
+}
+
+/* ============================== LIGHT ("Day") ============================== */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --atmo-base: #C7D1D5;
+  --atmo-1: #DCE4E7;
+  --atmo-2: #F1F4F4;
+  --atmo-fog: rgba(255, 255, 255, 0.9);
+  --atmo-fog-2: rgba(190, 210, 216, 0.55);
+  --atmo-vignette: rgba(104, 128, 138, 0.34);
+  --atmo-grain: 0.04;
+
+  --surface-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(248, 251, 251, 0.6) 36%, rgba(238, 243, 245, 0.64) 100%);
+  --surface-glass-flat: rgba(255, 255, 255, 0.6);
+  --surface-ink-panel: rgba(250, 252, 252, 0.8);
+  --surface-card: #FFFFFF;
+  --surface-card-2: #F8FBFB;
+  --surface-pill: rgba(255, 255, 255, 0.64);
+  --surface-pill-hover: rgba(255, 255, 255, 0.9);
+  --surface-control: rgba(12, 28, 34, 0.05);
+  --surface-control-hover: rgba(12, 28, 34, 0.085);
+  --surface-sunken: rgba(12, 28, 34, 0.04);
+  --surface-raised: rgba(255, 255, 255, 0.96);
+  --surface-inverse: #0A1216;
+  --on-inverse: #FFFFFF;
+  --surface-device: linear-gradient(180deg, #FFFFFF 0%, #F4F7F8 30%, #E7EDEF 100%);
+  --tab-quiet: #E8EEF0;
+  --nav-pill: rgba(255, 255, 255, 0.84);
+  --nav-pill-on: #E6ECEE;
+  --more-btn: rgba(12, 28, 34, 0.06);
+  --check-fill: #EEF2F3;
+
+  --line-1: rgba(12, 28, 34, 0.07);
+  --line-2: rgba(12, 28, 34, 0.11);
+  --line-3: rgba(12, 28, 34, 0.2);
+  --edge-light: rgba(255, 255, 255, 0.95);
+
+  --text-1: #0A1216;
+  --text-2: #46535A;
+  --text-3: #6B787F;
+  --text-4: #A3AEB3;
+  --text-on-accent: #032423;
+  --text-on-status: #170803;
+
+  --accent: #0FA6A8;
+  --accent-strong: #0B8F93;
+  --accent-ink: #087A7F;
+  --accent-soft: rgba(15, 166, 168, 0.12);
+  --accent-glow: rgba(15, 166, 168, 0.32);
+  --accent-grad: linear-gradient(135deg, #43DCD3 0%, #16B2B5 52%, #0D9096 100%);
+
+  --crit: #E0521D;  --crit-ink: #B23A0D; --crit-soft: rgba(224, 82, 29, 0.12);
+  --hot: #F07000;   --hot-ink: #A84B00;  --hot-soft: rgba(240, 112, 0, 0.12);
+  --warn: #F09A2C;  --warn-ink: #925705; --warn-soft: rgba(240, 154, 44, 0.14);
+  --ok: #3B9A48;    --ok-ink: #1F6E2C;  --ok-soft: rgba(59, 154, 72, 0.13);
+  --idle: #8A8E91;  --idle-ink: #555C61; --idle-soft: rgba(138, 142, 145, 0.14);
+  --info: #3D7FBF;  --info-ink: #2B64A0; --info-soft: rgba(61, 127, 191, 0.12);
+  --sun: #B98A06;
+
+  --tile-ink: linear-gradient(180deg, #FFFFFF 0%, #F7FAFA 100%);
+  --tile-crit: linear-gradient(180deg, #FFFFFF 0%, #FFF6F2 40%, #FFE2D5 74%, #FFC8B1 100%);
+  --tile-hot: linear-gradient(180deg, #FFFFFF 0%, #FFF8F0 40%, #FFE6CB 74%, #FFCF9F 100%);
+  --tile-warn: linear-gradient(180deg, #FFFFFF 0%, #FFFAF1 40%, #FDEBCB 74%, #F9D9A0 100%);
+  --tile-ok: linear-gradient(180deg, #FFFFFF 0%, #F5FAF5 40%, #DEF0DF 74%, #C4E5C8 100%);
+  --tile-idle: linear-gradient(180deg, #FFFFFF 0%, #F5F7F8 40%, #E6EAEC 74%, #D4DADD 100%);
+  --tile-accent: linear-gradient(180deg, #FFFFFF 0%, #F2FBFB 40%, #D6F2F1 74%, #B5E8E6 100%);
+  --tile-glow-crit: rgba(224, 82, 29, 0.28); --tile-glow-hot: rgba(240, 112, 0, 0.28); --tile-glow-warn: rgba(240, 154, 44, 0.3);
+  --tile-glow-ok: rgba(59, 154, 72, 0.26); --tile-glow-idle: rgba(90, 100, 106, 0.16); --tile-glow-accent: rgba(15, 166, 168, 0.28);
+
+  --glass-body: linear-gradient(90deg, #AEB9BD 0%, #DCE3E5 16%, #FAFCFC 40%, #E2E8EA 66%, #A9B4B8 100%);
+  --metal-body: linear-gradient(90deg, #8D9295 0%, #BFC4C6 18%, #EEF1F2 40%, #C6CBCD 66%, #8E9396 100%);
+  --cap: radial-gradient(ellipse at 50% 40%, #F7F9FA 0%, #C9D1D4 64%, #9EA9AE 100%);
+  --vessel-shadow: rgba(40, 64, 74, 0.28);
+
+  --bubble-ai: linear-gradient(125deg, rgba(255, 255, 255, 0.94) 0%, rgba(238, 249, 248, 0.94) 55%, rgba(222, 243, 231, 0.94) 100%);
+  --bubble-user: #0E171B;
+  --bubble-user-text: #F4F7F8;
+  --composer: rgba(255, 255, 255, 0.8);
+
+  --code-bg: #F3F6F7; --code-fg: #18252B; --code-dim: #7A878D; --code-key: #087A7F; --code-str: #925705;
+  --code-add-bg: rgba(59, 154, 72, 0.12); --code-add-fg: #1F6E2C; --code-del-bg: rgba(224, 82, 29, 0.1); --code-del-fg: #B23A0D;
+
+  --tier-episodic: #0FA6A8; --tier-semantic: #3D7FBF; --tier-procedural: #D2800E; --tier-tribal: #7A63D6;
+  --ctx-system: #3D7FBF; --ctx-skills: #7A63D6; --ctx-incident: #D2800E; --ctx-request: #E0521D;
+  --ctx-history: #8A8E91; --ctx-memory: #3B9A48; --ctx-recall: #0FA6A8; --ctx-tools: #B23A0D;
+
+  --shadow-panel: 0 36px 80px -34px rgba(36, 60, 70, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-pop: 0 28px 70px -18px rgba(30, 52, 62, 0.34), 0 0 0 1px rgba(12, 28, 34, 0.06);
+  --shadow-card: 0 1px 2px rgba(20, 40, 50, 0.05), 0 10px 26px -16px rgba(20, 40, 50, 0.16);
+  --shadow-lift: 0 26px 46px -22px rgba(20, 40, 50, 0.34);
+  --scrim: rgba(206, 216, 220, 0.5);
+  --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--accent);
+  --scroll-thumb: #B5C0C4; --scroll-thumb-hover: #93A0A6;
+  --selection: rgba(15, 166, 168, 0.22);
+}
+
+/* ---------- Accent presets (Tweaks / Settings → Appearance) ---------- */
+[data-accent="ember"] { --accent: #FF8A3D; --accent-strong: #FFA466; --accent-ink: #FFAE7A; --accent-soft: rgba(255, 138, 61, 0.14); --accent-glow: rgba(255, 138, 61, 0.45); --accent-grad: linear-gradient(135deg, #FFB27A 0%, #FF8A3D 52%, #E5641A 100%); --text-on-accent: #2A1004; }
+[data-accent="lime"] { --accent: #9EDB4C; --accent-strong: #B5EA6E; --accent-ink: #BDEB7E; --accent-soft: rgba(158, 219, 76, 0.14); --accent-glow: rgba(158, 219, 76, 0.42); --accent-grad: linear-gradient(135deg, #C9F28A 0%, #9EDB4C 52%, #74B52A 100%); --text-on-accent: #142405; }
+[data-accent="violet"] { --accent: #A99BF0; --accent-strong: #C0B5F6; --accent-ink: #C4BAF7; --accent-soft: rgba(169, 155, 240, 0.15); --accent-glow: rgba(169, 155, 240, 0.45); --accent-grad: linear-gradient(135deg, #CFC6FA 0%, #A99BF0 52%, #7F6EDB 100%); --text-on-accent: #160F33; }
+[data-theme="light"][data-accent="ember"] { --accent: #EE7425; --accent-ink: #B0510E; --accent-soft: rgba(238, 116, 37, 0.12); --accent-glow: rgba(238, 116, 37, 0.3); }
+[data-theme="light"][data-accent="lime"] { --accent: #6FAE24; --accent-ink: #4A7D10; --accent-soft: rgba(111, 174, 36, 0.13); --accent-glow: rgba(111, 174, 36, 0.3); }
+[data-theme="light"][data-accent="violet"] { --accent: #7A63D6; --accent-ink: #5B45B8; --accent-soft: rgba(122, 99, 214, 0.12); --accent-glow: rgba(122, 99, 214, 0.3); --text-on-accent: #FFFFFF; }
+
+/* ---------- Status tiles v2: neutral body, a soft pool of light rising from the bottom edge ---------- */
+:root, [data-theme="dark"] {
+  --tile-crit: radial-gradient(130% 62% at 50% 112%, rgba(232, 85, 31, 0.62) 0%, rgba(232, 85, 31, 0.16) 42%, rgba(232, 85, 31, 0) 74%), linear-gradient(180deg, #0C1215 0%, #0A0E11 100%);
+  --tile-hot: radial-gradient(130% 62% at 50% 112%, rgba(243, 120, 22, 0.58) 0%, rgba(243, 120, 22, 0.15) 42%, rgba(243, 120, 22, 0) 74%), linear-gradient(180deg, #0C1215 0%, #0A0E11 100%);
+  --tile-warn: radial-gradient(130% 62% at 50% 112%, rgba(242, 176, 64, 0.5) 0%, rgba(242, 176, 64, 0.13) 42%, rgba(242, 176, 64, 0) 74%), linear-gradient(180deg, #0C1215 0%, #0A0E11 100%);
+  --tile-ok: radial-gradient(130% 62% at 50% 112%, rgba(70, 170, 86, 0.52) 0%, rgba(70, 170, 86, 0.14) 42%, rgba(70, 170, 86, 0) 74%), linear-gradient(180deg, #0C1215 0%, #0A0E11 100%);
+  --tile-idle: radial-gradient(130% 62% at 50% 112%, rgba(170, 178, 182, 0.26) 0%, rgba(170, 178, 182, 0.08) 42%, rgba(170, 178, 182, 0) 74%), linear-gradient(180deg, #13181B 0%, #101417 100%);
+  --tile-accent: radial-gradient(130% 62% at 50% 112%, rgba(34, 195, 196, 0.5) 0%, rgba(34, 195, 196, 0.14) 42%, rgba(34, 195, 196, 0) 74%), linear-gradient(180deg, #0C1215 0%, #0A0E11 100%);
+}
+[data-theme="light"] {
+  --tile-crit: radial-gradient(130% 62% at 50% 112%, rgba(232, 85, 31, 0.3) 0%, rgba(232, 85, 31, 0.08) 42%, rgba(232, 85, 31, 0) 74%), linear-gradient(180deg, #FFFFFF 0%, #FBFCFC 100%);
+  --tile-hot: radial-gradient(130% 62% at 50% 112%, rgba(243, 120, 22, 0.28) 0%, rgba(243, 120, 22, 0.08) 42%, rgba(243, 120, 22, 0) 74%), linear-gradient(180deg, #FFFFFF 0%, #FBFCFC 100%);
+  --tile-warn: radial-gradient(130% 62% at 50% 112%, rgba(236, 160, 40, 0.3) 0%, rgba(236, 160, 40, 0.08) 42%, rgba(236, 160, 40, 0) 74%), linear-gradient(180deg, #FFFFFF 0%, #FBFCFC 100%);
+  --tile-ok: radial-gradient(130% 62% at 50% 112%, rgba(59, 154, 72, 0.26) 0%, rgba(59, 154, 72, 0.07) 42%, rgba(59, 154, 72, 0) 74%), linear-gradient(180deg, #FFFFFF 0%, #FBFCFC 100%);
+  --tile-idle: radial-gradient(130% 62% at 50% 112%, rgba(120, 132, 138, 0.18) 0%, rgba(120, 132, 138, 0.05) 42%, rgba(120, 132, 138, 0) 74%), linear-gradient(180deg, #FFFFFF 0%, #FBFCFC 100%);
+  --tile-accent: radial-gradient(130% 62% at 50% 112%, rgba(15, 166, 168, 0.26) 0%, rgba(15, 166, 168, 0.07) 42%, rgba(15, 166, 168, 0) 74%), linear-gradient(180deg, #FFFFFF 0%, #FBFCFC 100%);
+}
