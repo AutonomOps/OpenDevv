@@ -110,4 +110,5 @@ export const cases: WidgetCase[] = [
   ['agent.token-bars', 'bar', 'labels the five question estimates in thousands', d => assert.deepEqual([d.labels.length, d.values, d.unit], [5, [2.1, 2.3, 1.9, 2, 2.1], 'k'])],
   ['agent.lessons', 'callout', 'explains how to earn a preference on first use', d => assert.match(d.items[0].t, /two useful answers/)],
   ['agent.memory', 'stats', 'starts with no questions or feedback', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['0', '0', '0', '0'])],
+  ['agent.questions', 'checklist', 'suggests a question about a real handler and service', d => assert.ok(d.items.some((x: { text: string }) => x.text.includes('createOrderHandler call createOrder')))],
 ]
