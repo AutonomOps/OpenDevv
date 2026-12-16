@@ -188,4 +188,5 @@ export const expectations = {
   'OpenDevv Landing.dc.html': landing,
   'OpenDevv-v0.dc.html': reveal('MCP servers', 'Add server'),
   'OpenDevv.dc.html': reveal('AI Coding', 'Execution graph'),
+  'PresentPanel.dc.html': reveal('PDF summary', 'Quick PDF summary', 'tab'),
 }
