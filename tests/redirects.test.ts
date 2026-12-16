@@ -94,3 +94,10 @@ test('the pull request dashboard keeps private repository reads on GitHub', asyn
   await loadDashboard(repo, token)
   checkGitHub('GET')
 })
+
+test('the graph review protects both tree and file requests at a specific commit', async () => {
+  const result = await loadCommitFiles('team', 'project', 'head-sha', token)
+  assert.equal(result.files.length, 1)
+  checkGitHub('GET', 'GET')
+  assert.equal(calls[1].url.searchParams.get('ref'), 'head-sha')
+})
