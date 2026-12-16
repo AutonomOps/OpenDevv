@@ -49,4 +49,6 @@ export const cases: WidgetCase[] = [
   ['quality.fan-matrix', 'matrix', 'places query on the high fan-in axis', d => assert.deepEqual(d.items[0], { label: 'query', x: 0, y: 0.95 })],
   ['quality.unused-exports', 'table', 'locates the webhook registration in its API file', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'POST /webhooks/stripe' && r[1] === 'src/api/payments.ts:26'))],
   ['quality.health', 'scorecard', 'scores test reach separately from cohesion', d => assert.deepEqual(d.items[2], { label: 'Test reach', score: 4 })],
+
+  ['tests.test-reach', 'progress', 'distinguishes static reach from executed tests', d => assert.deepEqual([d.value, d.target, d.label.includes('static estimate')], [29, 70, true])],
 ]
