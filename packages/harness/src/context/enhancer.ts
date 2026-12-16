@@ -51,17 +51,24 @@ export async function enhancePrompt(client?: any, prompt?: any, { wsKind, files 
   ]
     .filter(Boolean)
     .join('\n');
+  const usage = { in: 0, out: 0, estimated: false };
   try {
     // one model call; rate limits and overloads are retried twice (8 s, then 16 s), a reply that is not JSON once
-    let r, brief, lastErr;
+    let brief, lastErr;
     for (let attempt = 0; attempt < 3 && !brief; attempt++) {
+      signal?.throwIfAborted();
       try {
-        r = await client.complete({
+        const r = await client.complete({
           system: ENHANCER,
           messages: [{ role: 'user', content: `${ctx}\n\nRequest:\n${prompt}` }],
           max_tokens: 1400,
           signal,
         });
+        // A reply that fails validation still consumed tokens. Keep its usage
+        // even when a retry succeeds or we eventually use a template brief.
+        usage.in += r.usage?.in ?? Math.ceil((ENHANCER.length + ctx.length + prompt.length) / 4);
+        usage.out += r.usage?.out ?? Math.ceil(String(r.text || '').length / 4);
+        usage.estimated ||= r.usage?.in == null || r.usage?.out == null;
         brief = parseBrief(r.text);
       } catch (e) {
         if (e && (e.name === 'AbortError' || e.aborted)) throw e;
@@ -70,36 +77,28 @@ export async function enhancePrompt(client?: any, prompt?: any, { wsKind, files 
         const busy = /rate|429|limit|overload|busy|529|quota/i.test(msg);
         const bad = e instanceof SyntaxError || /enhanced|JSON/i.test(msg);
         if (!busy && !(bad && attempt === 0)) break;
-        if (busy)
+        if (busy && attempt < 2)
           await new Promise((res, rej) => {
-            const tm = setTimeout(res, 8000 * (attempt + 1));
-            if (signal)
-              signal.addEventListener(
-                'abort',
-                () => {
-                  clearTimeout(tm);
-                  rej(Object.assign(new Error('Run stopped by user'), { aborted: true }));
-                },
-                { once: true },
-              );
+            signal?.throwIfAborted();
+            const stop = () => {
+              clearTimeout(tm);
+              rej(Object.assign(new Error('Run stopped by user'), { aborted: true }));
+            };
+            const tm = setTimeout(() => {
+              signal?.removeEventListener('abort', stop);
+              res(undefined);
+            }, 8000 * (attempt + 1));
+            signal?.addEventListener('abort', stop, { once: true });
           });
       }
     }
     if (!brief) throw lastErr || new Error('no brief');
-    const est = !r.usage;
-    const usage = r.usage
-      ? { in: r.usage.in, out: r.usage.out, estimated: false }
-      : {
-          in: Math.ceil((ENHANCER.length + ctx.length + prompt.length) / 4),
-          out: Math.ceil(String(r.text || '').length / 4),
-          estimated: est,
-        };
     return { brief, usage, ms: Date.now() - t0 };
   } catch (e) {
-    if (e && (e.name === 'AbortError' || e.aborted)) throw e;
+    if (signal?.aborted || (e && (e.name === 'AbortError' || e.aborted))) throw e;
     return {
       brief: { ...templateBrief(prompt, wsKind), error: String((e && e.message) || e).slice(0, 160) },
-      usage: { in: 0, out: 0, estimated: true },
+      usage,
       ms: Date.now() - t0,
     };
   }
