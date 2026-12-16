@@ -79,6 +79,7 @@ const examples: Example[] = [
   ['sh', 'other', 'shell snippets', 'build() { echo ok; }'],
   ['ex', 'other', 'Elixir modules', 'defmodule Billing do\n  def tax(), do: 0\nend'],
   ['exs', 'other', 'Elixir scripts', 'IO.puts("done")'],
+  ['lua', 'other', 'Lua functions', 'function run() return read() end'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
