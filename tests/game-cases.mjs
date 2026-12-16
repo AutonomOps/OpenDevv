@@ -99,4 +99,13 @@ export const games = [
         .getBoundingClientRect().y < y, before.y - before.height / 2)
     },
   },
+  {
+    id: 'code-breaker', label: 'Code Breaker',
+    async play({ page, board, stat }) {
+      await stat('Try', 1)
+      for (const key of ['1', '2', '3']) await page.keyboard.press(key)
+      await board.getByRole('button', { name: 'Check' }).click()
+      await stat('Try', 2)
+    },
+  },
 ]
