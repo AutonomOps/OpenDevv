@@ -41,6 +41,7 @@ const examples: Example[] = [
 
   ['c', 'cpp', 'keeps static helper functions private', 'static int value(void) { return read(); }', f => assert.equal(symbol(f, 'value').exported, false)],
   ['cc', 'cpp', 'attaches out-of-line methods to their owner', 'void Cache::reset() { clear(); }', f => assert.equal(symbol(f, 'Cache.reset').owner, 'Cache')],
+  ['cpp', 'cpp', 'identifies public base classes', 'class Cache : public Store { };', f => assert.deepEqual(symbol(f, 'Cache').ext, ['Store'])],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
