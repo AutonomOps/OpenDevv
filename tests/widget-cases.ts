@@ -33,4 +33,5 @@ export const cases: WidgetCase[] = [
   ['impact.risk-gauge', 'gauge', 'explains the risk score with file and test counts', d => assert.deepEqual([d.value, d.display, d.label], [29, 'MEDIUM', '2 files · 0 tests'])],
   ['impact.tests-to-run', 'checklist', 'suggests the matching API test', d => assert.deepEqual(d.items, [{ text: 'src/api/orders.test.ts' }])],
   ['impact.affected-files', 'hbar', 'shows both payments and worker dependents', d => assert.deepEqual(d.items, [{ label: 'payments.ts', value: 2 }, { label: 'worker.ts', value: 2 }])],
+  ['impact.depth-funnel', 'funnel', 'omits the empty third level', d => assert.deepEqual(d.items, [{ label: 'Depth 1', value: 2 }, { label: 'Depth 2', value: 2 }])],
 ]
