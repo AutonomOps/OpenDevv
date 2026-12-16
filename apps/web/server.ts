@@ -3,6 +3,7 @@ import { readFile, realpath } from 'node:fs/promises'
 import { extname, join, sep } from 'node:path'
 import { createCompanion } from '../companion/index.mjs'
 import { createTrialHandler } from '../trial/src/index.js'
+import { serveTour } from './tour.js'
 
 const root = await realpath(join(import.meta.dirname, 'dist'))
 const port = 3001
@@ -51,6 +52,10 @@ const server = createServer(async (req, res) => {
     // The filesystem collapses empty segments and may ignore case. Require
     // the preview URL and its iframe policy to identify the same resource.
     if (!url.startsWith('/') || url.includes('//') || /[\\\x00-\x1f]|\/\./.test(url)) return error(400)
+    if (url === '/tour' || url.startsWith('/tour/')) {
+      res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'")
+      return await serveTour(url, req, res)
+    }
     // A canonical document URL keeps sibling scripts and topic links under /docs/.
     if (url === '/docs' || url === '/docs/') {
       const search = new URL(req.url ?? '/', 'http://127.0.0.1:3001').search
