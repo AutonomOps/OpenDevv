@@ -207,7 +207,7 @@ export function connectModal(ctx: ViewCtx) {
       isKey: keyField && expanded,
       keyLabel: p.keyOptional ? 'API key (optional)' : 'API key',
       // A saved key never goes back into the field (no partial key in the DOM); the placeholder says it is there.
-      keyHint: saved ? `Saved, ends in ${String(es.keys[p.id]).slice(-4)} · paste a new key to replace it` : p.keyOptional ? 'only if the server was started with a key' : p.keyHint || '',
+      keyHint: saved ? 'Key saved · paste a new key to replace it' : p.keyOptional ? 'only if the server was started with a key' : p.keyHint || '',
       keyUrl: p.keyUrl || '#',
       hasKeyUrl: !!p.keyUrl && !p.keyOptional,
       keyValue: draft != null ? draft : '',
@@ -335,12 +335,38 @@ export function connectModal(ctx: ViewCtx) {
   const nowModel = active ? (active.group === 'test' ? es.models.test : (MODEL_LABEL as Record<string, string>)[es.models[active.id]] || es.models[active.id] || active.vendor) : '';
   const routeNow = ROUTES.find((r) => r.id === mode)!;
   const seg = (on: boolean) => ({ bg: on ? 'var(--e-card)' : 'transparent', fg: on ? 'var(--e-text)' : 'var(--e-text-3)', shadow: on ? 'var(--e-node-shadow)' : 'none' });
+  // Keep the ref stable across model discovery and input changes. Focus
+  // belongs to the dialog for its lifetime, then returns to the opener.
+  if (!e.connect.dialogRef) {
+    let opener: HTMLElement | null = null;
+    e.connect.dialogRef = (node: HTMLElement | null) => {
+      if (!node) {
+        opener?.focus({ preventScroll: true });
+        return;
+      }
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      node.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.focus({ preventScroll: true });
+    };
+  }
   return {
+    dialogRef: e.connect.dialogRef,
     stop: (ev?: any) => ev && ev.stopPropagation && ev.stopPropagation(),
     onClose: () => st.closeConnect(),
     // Escape closes the window; on the rail, arrow keys move between the four routes.
     onKey: (ev?: any) => {
       if (!ev) return;
+      if (ev.key === 'Tab') {
+        const dialog: HTMLElement = ev.currentTarget;
+        const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]'))
+          .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (first && last && ev.target === (ev.shiftKey ? first : last)) {
+          ev.preventDefault();
+          (ev.shiftKey ? last : first).focus();
+        }
+        return;
+      }
       if (ev.key === 'Escape') {
         ev.stopPropagation();
         st.closeConnect();

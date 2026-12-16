@@ -18,7 +18,7 @@
   </style>
 </helmet>
 <div data-cm="1" onClick="{{ c.onClose }}" style="position:fixed;inset:0;z-index:95;background:var(--scrim);display:grid;place-items:center;padding:20px;animation:cm-fade .18s both">
-  <div onClick="{{ c.stop }}" onKeyDown="{{ c.onKey }}" role="dialog" aria-modal="true" aria-label="Connect a model" style="width:min(1280px,100%);height:min(920px,calc(100vh - 40px));border-radius:24px;background:var(--e-sheet);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);display:flex;flex-direction:column;overflow:hidden;animation:cm-rise .22s both">
+  <div onClick="{{ c.stop }}" onKeyDown="{{ c.onKey }}" ref="{{ c.dialogRef }}" role="dialog" aria-modal="true" aria-label="Connect a model" style="width:min(1280px,100%);height:min(920px,calc(100vh - 40px));border-radius:24px;background:var(--e-sheet);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);display:flex;flex-direction:column;overflow:hidden;animation:cm-rise .22s both">
 
     <div style="display:flex;align-items:center;gap:14px;padding:16px 20px 14px;border-bottom:1px solid var(--e-line);flex-wrap:wrap">
       <div style="width:52px;height:52px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="u-model-dial" play="{{ true }}" hint-size="52px,52px" style="width:52px;height:52px;display:block"></x-import></div>

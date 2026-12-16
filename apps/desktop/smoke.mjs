@@ -45,6 +45,7 @@ try {
   await page.getByText('Connect a model', { exact: true }).first().click()
   await page.getByText('Bring your API key', { exact: false }).first().waitFor({ timeout: 7000 })
   await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: 'Connect a model' }).waitFor({ state: 'detached', timeout: 3000 })
   await page.reload()
   await page.getByText('What should we build', { exact: false }).first().waitFor({ timeout: 15_000 })
   assert.equal(await page.evaluate(() => window.opendevvNative.isElectron), true)
