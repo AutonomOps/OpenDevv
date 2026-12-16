@@ -326,16 +326,17 @@ export function validateImport(text: string): ImportCheck {
     out.errors.push(data && data.kind === 'opendevv.prompts' ? 'This is a Prompt Lab export. Import it in Prompt Lab.' : 'No "workflows" list in the file. Export from the Workflows page or OpenDevv.');
     return out;
   }
+  const field = (v: unknown) => typeof v === 'string' ? v : '';
   if (data && data.kind === 'opendevv.workflows.bundle') {
     out.kind = 'bundle';
-    out.team = String(data.team || '');
-    out.author = String(data.author || '');
+    out.team = field(data.team);
+    out.author = field(data.author);
   }
   const now = Date.now();
   items.forEach((x, i) => {
     const o = (x || {}) as Record<string, unknown>;
-    const name = String(o.name || o.title || '').trim();
-    const instr = String(o.instructions ?? o.prompt ?? o.customInstructions ?? '').trim();
+    const name = field(o.name || o.title).trim();
+    const instr = field(o.instructions ?? o.prompt ?? o.customInstructions).trim();
     if (!x || typeof x !== 'object') return out.errors.push(`Item ${i + 1}: not an object.`);
     if (!name) return out.errors.push(`Item ${i + 1}: no name.`);
     if (!instr) return out.errors.push(`Item ${i + 1} (“${name}”): no instructions.`);

@@ -140,7 +140,7 @@ const ALIASES: Record<string, string> = { 'feature implementation': 'Feature', '
 
 /** A known category id for any imported value (case-insensitive, OpenDevv names included); unknown values become Custom. */
 export function normalCategory(c: unknown): string {
-  const s = String(c || '').trim();
+  const s = str(c || '').trim();
   const hit = WORKFLOW_CATEGORIES.find((x) => x.id.toLowerCase() === s.toLowerCase());
   if (hit) return hit.id;
   const key = s.toLowerCase();
@@ -152,15 +152,32 @@ export const WHERE_KEY = KEY + '.where';
 export const BROKEN_KEY = KEY + '.broken';
 export const uid = () => Math.random().toString(36).slice(2, 10);
 const FORMAT_IDS = WORKFLOW_FORMATS.map((f) => f.id) as string[];
-const str = (v: unknown, max = 100_000) => String(v == null ? '' : v).slice(0, max);
-const strs = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : []);
+// Coercing imported objects can throw when a JSON field shadows toString.
+const str = (v: unknown, max = 100_000) => v == null || typeof v === 'object' ? '' : String(v).slice(0, max);
+const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x) : []);
+const numberOf = (v: unknown) => (typeof v === 'number' || typeof v === 'string') && Number.isFinite(+v) ? +v : 0;
 
 // One unreadable history entry must not prevent loading an entire library.
 // Validate saved steps too, since restoring a version promotes them to active steps.
-const records = (v: unknown) => Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : [];
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const records = (v: unknown) => Array.isArray(v) ? v.filter(isRecord) : [];
 const normalizeSteps = (v: unknown): WorkflowStep[] => records(v)
-  .filter(s => String(s.instructions || '').trim())
+  .filter(s => typeof s.instructions === 'string' && str(s.instructions).trim())
   .map(s => ({ id: str(s.id, 40) || uid(), title: str(s.title, 120), instructions: str(s.instructions) }));
+
+function normalizeVersions(value: unknown, now: number): WorkflowVersion[] {
+  const versions: WorkflowVersion[] = [];
+  for (const v of records(value)) {
+    if (typeof v.name !== 'string' || typeof v.instructions !== 'string') continue;
+    const name = str(v.name, 200).trim();
+    const instructions = str(v.instructions);
+    // Restore promotes these fields to the active workflow. They must pass the same checks on reload.
+    if (!name || !instructions.trim()) continue;
+    versions.push({ at: numberOf(v.at) || now, name, instructions, files: strs(v.files), steps: normalizeSteps(v.steps), note: str(v.note, 300) });
+    if (versions.length === 10) break;
+  }
+  return versions;
+}
 
 /** A complete workflow from any stored or imported shape (v1 records, OpenDevv exports); null when unusable. */
 export function normalizeWorkflow(x: unknown, now = Date.now()): Workflow | null {
@@ -171,20 +188,26 @@ export function normalizeWorkflow(x: unknown, now = Date.now()): Workflow | null
   if (!name || !instructions.trim()) return null;
   const files = strs(o.files ?? o.filePaths ?? o.selectedFiles);
   const trig = (o.trigger && typeof o.trigger === 'object' ? o.trigger : {}) as Record<string, unknown>;
-  const auto = String(o.automation ?? o.automationLevel ?? 'manual').toLowerCase();
+  const timestamp = (v: unknown) => numberOf(v) || (typeof v === 'string' && Date.parse(v)) || now;
+  const auto = str(o.automation ?? o.automationLevel ?? 'manual').toLowerCase();
   return {
     id: str(o.id, 40) || uid(), name, category: normalCategory(o.category), description: str(o.description, 600), instructions, files,
     decorators: strs(o.decorators), format: (FORMAT_IDS.includes(o.format) ? o.format : 'xml') as WorkflowFormat,
-    uses: Math.max(0, +o.uses || +o.usageCount || 0), createdAt: +o.createdAt || +new Date(o.createdAt) || now, updatedAt: +o.updatedAt || +new Date(o.updatedAt) || now, lastUsed: +o.lastUsed || null,
+    uses: Math.max(0, numberOf(o.uses) || numberOf(o.usageCount)), createdAt: timestamp(o.createdAt), updatedAt: timestamp(o.updatedAt), lastUsed: numberOf(o.lastUsed) || null,
     tags: [...new Set(strs(o.tags).map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 12),
     steps: normalizeSteps(o.steps),
-    branches: (Array.isArray(o.branches) ? o.branches : []).filter((b: any) => b && String(b.stack || '').trim() && String(b.instructions || '').trim()).map((b: any) => ({ id: str(b.id, 40) || uid(), stack: str(b.stack, 80), instructions: str(b.instructions) })),
+    branches: records(o.branches).filter(b => str(b.stack, 80).trim() && str(b.instructions).trim()).map(b => ({ id: str(b.id, 40) || uid(), stack: str(b.stack, 80), instructions: str(b.instructions) })),
     graph: str(o.graph, 200), notes: str(o.notes, 4000), author: str(o.author, 120),
     automation: (auto === 'semi' || auto === 'semi-automatic' ? 'semi' : auto === 'full' || auto === 'automatic' || auto === 'fully-automatic' ? 'full' : 'manual') as Automation,
     trigger: { onOpen: !!trig.onOpen, project: str(trig.project, 120), schedule: (trig.schedule === 'daily' || trig.schedule === 'weekly' ? trig.schedule : '') as Schedule },
     budget: str(o.budget, 40),
-    versions: records(o.versions).slice(0, 10).map(v => ({ at: +v.at || now, name: str(v.name, 200), instructions: str(v.instructions), files: strs(v.files), steps: normalizeSteps(v.steps), note: str(v.note, 300) })),
-    runs: records(o.runs).slice(0, 10).map(r => ({ id: str(r.id, 40) || uid(), at: +r.at || now, project: str(r.project, 200), files: +r.files || 0, missing: strs(r.missing), tokens: +r.tokens || 0, vars: r.vars && typeof r.vars === 'object' ? r.vars : {}, prompt: str(r.prompt, 20_000), ok: r.ok === true ? true : r.ok === false ? false : null, note: str(r.note, 600) })),
+    versions: normalizeVersions(o.versions, now),
+    runs: records(o.runs).slice(0, 10).map(r => ({
+      id: str(r.id, 40) || uid(), at: numberOf(r.at) || now, project: str(r.project, 200),
+      files: numberOf(r.files), missing: strs(r.missing), tokens: numberOf(r.tokens),
+      vars: isRecord(r.vars) ? Object.fromEntries(Object.entries(r.vars).filter((pair): pair is [string, string] => typeof pair[1] === 'string')) : {},
+      prompt: str(r.prompt, 20_000), ok: typeof r.ok === 'boolean' ? r.ok : null, note: str(r.note, 600),
+    })),
   };
 }
 
@@ -220,7 +243,7 @@ export function parseStore(raw: string): { list: Workflow[]; version: number } {
   const data = JSON.parse(raw);
   const items: unknown[] | null = Array.isArray(data) ? data : data && Array.isArray(data.workflows) ? data.workflows : null;
   if (!items) throw new Error('not a workflow store');
-  const version = Array.isArray(data) ? 1 : +data.v || +data.version || 1;
+  const version = Array.isArray(data) ? 1 : numberOf(data.v) || numberOf(data.version) || 1;
   const now = Date.now();
   return { list: items.map((x) => normalizeWorkflow(x, now)).filter((w): w is Workflow => !!w), version };
 }
