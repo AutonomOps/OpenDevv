@@ -10,7 +10,10 @@ import { attribute, emptyFacts, normUrl, strip, type LangFacts, type Ranged } fr
 import { blankC, blankPy, bodyOpen, docAbove, lineAt, lineOf, lineStarts, matchClose, sigOf, topLevelLines } from './scan';
 
 const PY_KW = new Set('if elif else for while with def class return lambda not and or in is assert yield except raise del global nonlocal import from as print try finally pass await async super'.split(' '));
-export const C_KW = new Set('if for while switch catch return new throw else case do try finally sizeof typeof await yield func go defer select fn match loop impl where unsafe move ref as in synchronized using lock foreach base this super when'.split(' '));
+export const C_KW = new Set('if for while switch catch return new throw else case do try finally sizeof typeof await yield func go defer select fn match impl where unsafe move ref as in synchronized using lock foreach base this super when'.split(' '));
+// Arduino defines loop() as a normal function. Only Rust treats loop as a control keyword.
+const RUST_KW = new Set([...C_KW, 'loop']);
+const GO_KW = new Set([...C_KW, 'import']);
 
 /** Collects `recv.name(` call sites from blanked text. `sep` splits receiver chains ('.' or '.' and '::'). */
 export function scanCalls(c: string, starts: number[], defAt: Set<number>, kw: Set<string>, rust = false): (CallFact & { at: number })[] {
@@ -41,19 +44,30 @@ export function parsePy(path: string, src: string): LangFacts {
   const lines = src.split('\n');
   const starts = lineStarts(src);
   const indent = (s: string): number => s.length - s.trimStart().length;
-  interface Head { i: number; ind: number; kind: 'def' | 'class'; name: string; bases: string; decos: string[]; end: number }
+  interface Head { i: number; ind: number; kind: 'def' | 'class'; name: string; bases: string; decos: string[]; colon: number; end: number }
   const heads: Head[] = [];
   for (let i = 0; i < cl.length; i++) {
     const m = /^(\s*)(?:async\s+)?(def|class)\s+([A-Za-z_]\w*)\s*(?:\(([^)]*)\)?)?/.exec(cl[i]);
     if (!m) continue;
+    // Find the suite delimiter outside parameter annotations, defaults and generic bounds.
+    let colon = starts[i] + m[1].length;
+    while (colon < c.length && c[colon] !== ':' && c[colon] !== '\n') {
+      if ('([{'.includes(c[colon])) {
+        const close = matchClose(c, colon);
+        if (close < 0) break;
+        colon = close;
+      }
+      colon++;
+    }
+    if (c[colon] !== ':') continue;
     const decos: string[] = [];
     for (let k = i - 1; k >= 0 && /^\s*@/.test(lines[k]); k--) decos.push(lines[k].trim());
-    heads.push({ i, ind: m[1].length, kind: m[2] as 'def' | 'class', name: m[3], bases: m[4] || '', decos, end: i });
+    heads.push({ i, ind: m[1].length, kind: m[2] as 'def' | 'class', name: m[3], bases: m[4] || '', decos, colon, end: lineOf(starts, colon) - 1 });
   }
   // a block ends before the next non-empty line indented at or above its header (after the header's own colon line)
   for (const h of heads) {
-    let k = h.i;
-    while (k < cl.length - 1 && !/:\s*$/.test(cl[k].replace(/\s+$/, ''))) k++;
+    const k = h.end;
+    if (lineAt(c, h.colon + 1).trim()) continue; // A one-line suite ends on its header line.
     let end = k;
     for (let j = k + 1; j < cl.length; j++) {
       if (!cl[j].trim()) continue;
@@ -70,10 +84,11 @@ export function parsePy(path: string, src: string): LangFacts {
     const isMethod = h.kind === 'def' && !!owner && (!parentDef || parentDef.ind < owner.ind);
     const kind: NodeKind = h.kind === 'class' ? 'Class' : isMethod ? 'Method' : 'Function';
     const name = isMethod ? `${owner!.name}.${h.name}` : h.name;
-    const nameAt = starts[h.i] + cl[h.i].indexOf(h.name, h.ind);
+    const nameAt = starts[h.i] + cl[h.i].indexOf(h.name, cl[h.i].indexOf(h.kind, h.ind) + h.kind.length);
     defAt.add(nameAt);
     const doc = (() => {
-      const nx = (lines[h.i + 1] || '').trim();
+      const next = lineOf(starts, h.colon);
+      const nx = next <= h.end ? lines[next].trim() : '';
       const m = /^[rRbBuU]?("""|''')\s*(.*?)\s*("""|''')?$/.exec(nx);
       return m && m[2] ? m[2].slice(0, 120) : docAbove(lines, h.i + 1);
     })();
@@ -88,7 +103,7 @@ export function parsePy(path: string, src: string): LangFacts {
       sig: sigOf(lines, h.i + 1).replace(/:\s*$/, ''),
       doc,
       calls: [],
-      a: starts[h.i] + cl[h.i].length,
+      a: h.colon,
       b: h.end + 1 < starts.length ? starts[h.end + 1] - 1 : c.length,
     });
     for (const d of h.decos) {
@@ -169,24 +184,27 @@ export function parseGo(path: string, src: string): LangFacts {
     defAt.add(at + m[0].indexOf(m[1]));
     ranged.push({ name: m[1], kind: m[2] === 'struct' ? 'Class' : 'Interface', line: L(at), end: L(end), exported: /^[A-Z]/.test(m[1]), ext: embeds, sig: sigOf(lines, L(at)), doc: docAbove(lines, L(at)), calls: [], a: open, b: end });
   }
-  attribute(ranged, scanCalls(c, starts, defAt, C_KW), f.fileCalls);
+  attribute(ranged, scanCalls(c, starts, defAt, GO_KW), f.fileCalls);
   const imp = (alias: string, spec: string, off: number): void => {
     f.imports.push({ spec, names: [], ns: alias && alias !== '_' && alias !== '.' ? alias : spec.split('/').pop() || spec, line: L(off) });
   };
-  for (const m of src.matchAll(/^\s*import\s+(?:(\w+|\.|_)\s+)?"([^"]+)"/gm)) if (c[(m.index ?? 0) + m[0].indexOf('import')] === 'i') imp(m[1] || '', m[2], m.index ?? 0);
-  for (const m of src.matchAll(/^\s*import\s*\(([\s\S]*?)\)/gm)) {
-    let off = (m.index ?? 0) + m[0].indexOf('(');
+  for (const m of src.matchAll(/^[ \t]*import\s+(?:(\w+|\.|_)\s+)?"([^"]+)"/gm)) if (c[(m.index ?? 0) + m[0].indexOf('import')] === 'i') imp(m[1] || '', m[2], m.index ?? 0);
+  for (const m of src.matchAll(/^[ \t]*import\s*\(([\s\S]*?)\)/gm)) {
+    if (c[(m.index ?? 0) + m[0].indexOf('import')] !== 'i') continue;
+    let off = (m.index ?? 0) + m[0].indexOf('(') + 1;
     for (const ln of m[1].split('\n')) {
       const x = /^\s*(?:(\w+|\.|_)\s+)?"([^"]+)"/.exec(ln);
-      if (x) imp(x[1] || '', x[2], off);
+      if (x && c[off + ln.indexOf('"')] === '"') imp(x[1] || '', x[2], off);
       off += ln.length + 1;
     }
   }
   for (const m of src.matchAll(/\.\s*(HandleFunc|Handle|GET|POST|PUT|DELETE|PATCH|Get|Post|Put|Delete|Patch)\s*\(\s*"([^"]+)"\s*,\s*([\w.]+)/g)) {
+    if (c[m.index] !== '.') continue;
     const verb = /^(HandleFunc|Handle)$/.test(m[1]) ? 'ALL' : m[1].toUpperCase();
     f.routes.push({ method: verb, path: m[2], line: L(m.index ?? 0), handler: m[3] });
   }
-  for (const m of src.matchAll(/http\.(?:Get|Post|NewRequest)\s*\([^"]*"([^"]*\/[^"]*)"/g)) f.urls.push({ path: normUrl(m[1]), line: L(m.index ?? 0) });
+  for (const m of src.matchAll(/http\.(?:Get|Post|NewRequest)\s*\([^"]*"([^"]*\/[^"]*)"/g))
+    if (c[m.index] === 'h') f.urls.push({ path: normUrl(m[1]), line: L(m.index) });
   f.symbols = ranged.map(strip);
   return f;
 }
@@ -195,8 +213,9 @@ export function parseGo(path: string, src: string): LangFacts {
 
 export function parseJvm(path: string, src: string): LangFacts {
   const f = emptyFacts();
-  const kt = /\.(kt|kts)$/.test(path);
-  const cs = /\.cs$/.test(path);
+  const kt = /\.(kt|kts)$/i.test(path);
+  const scala = /\.scala$/i.test(path);
+  const cs = /\.cs$/i.test(path);
   const c = blankC(src, { backtick: false });
   const starts = lineStarts(src);
   const lines = src.split('\n');
@@ -204,13 +223,15 @@ export function parseJvm(path: string, src: string): LangFacts {
   const ranged: Ranged[] = [];
   const defAt = new Set<number>();
   f.pkg = ((cs ? /\bnamespace\s+([\w.]+)/ : /^\s*package\s+([\w.]+)/m).exec(c) || [])[1] || '';
-  const methodRe = kt
+  const methodRe = scala
+    ? /^\s*(?:(?:private|protected|override|final|implicit|inline)\s+)*def\s+([A-Za-z_]\w*)(?:\[[^\]]+\])?\s*\(/
+    : kt
     ? /^\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|private|protected|internal|override|open|suspend|inline|operator|abstract|final|tailrec|infix)\s+)*fun\s+(?:<[^>]+>\s*)?(?:[\w.]+\.)?([A-Za-z_]\w*)\s*\(/
     : /^\s*(?:@[\w.]+(?:\([^)]*\))?\s*|\[[^\]]*\]\s*)*(?:(?:public|private|protected|internal|static|final|abstract|override|virtual|async|synchronized|native|sealed|partial|new|extern|unsafe|default|readonly)\s+)*(?:<[^>]+>\s+)?([\w.<>[\],?]+)\s+([A-Za-z_]\w*)\s*\(/;
   const classes: { name: string; open: number; end: number }[] = [];
   for (const m of c.matchAll(/(^|[^\w.])(class|interface|enum|record|object|struct|trait)\s+([A-Za-z_]\w*)(?:\s*<[^{(]*?>)?([^{;]*)\{/g)) {
-    if (m[2] === 'object' && !kt) continue;
-    if (m[2] === 'trait' && !/\.scala$/.test(path)) continue;
+    if (m[2] === 'object' && !kt && !scala) continue;
+    if (m[2] === 'trait' && !scala) continue;
     const at = (m.index ?? 0) + m[1].length;
     const open = (m.index ?? 0) + m[0].length - 1;
     const end = matchClose(c, open);
@@ -240,19 +261,30 @@ export function parseJvm(path: string, src: string): LangFacts {
     classes.push({ name: m[3], open, end });
   }
   const addMethod = (owner: string, s: number, text: string, name: string): void => {
-    const idx = text.search(new RegExp('\\b' + name + '\\s*\\('));
+    const idx = text.search(new RegExp('\\b' + name + '(?:\\[[^\\]]+\\])?\\s*\\('));
     const nameAt = s + Math.max(0, idx);
     const paren = c.indexOf('(', nameAt);
     const close = matchClose(c, paren);
     if (close < 0) return;
+    defAt.add(nameAt);
     let open = bodyOpen(c, close + 1);
+    // A bodyless declaration must not borrow a later method's block or become a call.
+    if (open >= 0 && (kt || scala) && /\b(?:fun|def)\s+|}/.test(c.slice(close + 1, open))) return;
     let end = open < 0 ? -1 : matchClose(c, open);
-    if (open < 0 && kt) {
-      const eq = c.indexOf('=', close);
-      if (eq > 0 && eq - close < 200) [open, end] = [eq, c.indexOf('\n', eq) < 0 ? c.length : c.indexOf('\n', eq)];
+    if (open < 0 && (kt || scala || cs)) {
+      // Scope the expression marker to this signature, never to an assignment in the next method.
+      const tail = lineAt(c, close + 1);
+      const expression = (cs ? /^\s*=>/ : /^\s*(?::[^;={}]*)?=(?![=>])/).exec(tail);
+      if (expression) {
+        open = close + expression[0].length;
+        const block = /^\s*\{/.exec(c.slice(open + 1, open + 401));
+        if (block) {
+          open += block[0].length;
+          end = matchClose(c, open);
+        } else end = close + 1 + tail.length;
+      }
     }
     if (open < 0 || end < 0) return;
-    defAt.add(nameAt);
     ranged.push({ name: owner ? `${owner}.${name}` : name, kind: owner ? 'Method' : 'Function', line: L(s), end: L(end), exported: !/\bprivate\b/.test(text), owner: owner || undefined, sig: sigOf(lines, L(s)), doc: docAbove(lines, L(s)), calls: [], a: open, b: end });
   };
   for (const k of classes)
@@ -260,12 +292,12 @@ export function parseJvm(path: string, src: string): LangFacts {
       const text = lineAt(c, s);
       const m = methodRe.exec(text);
       if (!m) continue;
-      const name = kt ? m[1] : m[2];
-      if (!kt && /^(return|new|throw|else|case|await|yield|using|var|val)$/.test(m[1])) continue;
+      const name = kt || scala ? m[1] : m[2];
+      if (!kt && !scala && /^(return|new|throw|else|case|await|yield|using|var|val)$/.test(m[1])) continue;
       if (C_KW.has(name)) continue;
       addMethod(k.name, s, text, name);
     }
-  if (kt)
+  if (kt || scala)
     for (const s of [0, ...[...c.matchAll(/\n/g)].map((m) => (m.index ?? 0) + 1)]) {
       if (classes.some((k) => s > k.open && s < k.end)) continue;
       const text = lineAt(c, s);
@@ -273,7 +305,7 @@ export function parseJvm(path: string, src: string): LangFacts {
       if (m) addMethod('', s, text, m[1]);
     }
   attribute(ranged, scanCalls(c, starts, defAt, C_KW), f.fileCalls);
-  const impRe = cs ? /^\s*using\s+(?:static\s+)?([\w.]+)\s*;/gm : kt ? /^\s*import\s+([\w.]+)(\.\*)?/gm : /^\s*import\s+(?:static\s+)?([\w.]+?)(\.\*)?\s*;/gm;
+  const impRe = cs ? /^[ \t]*using\s+(?:static\s+)?([\w.]+)\s*;/gm : kt || scala ? /^[ \t]*import\s+(\w+(?:\.(?!_\b)\w+)*)(\.[*_])?/gm : /^[ \t]*import\s+(?:static\s+)?([\w.]+?)(\.\*)?\s*;/gm;
   for (const m of c.matchAll(impRe)) {
     const spec = m[1];
     const star = !!m[2] || cs;
@@ -282,6 +314,7 @@ export function parseJvm(path: string, src: string): LangFacts {
   }
   // Spring / ASP.NET routes: the annotation sits right above the handler method
   for (const m of src.matchAll(/@(Get|Post|Put|Delete|Patch|Request)Mapping\s*\(\s*(?:value\s*=\s*|path\s*=\s*)?"([^"]*)"|\[Http(Get|Post|Put|Delete|Patch)\(\s*"([^"]*)"\s*\)\]/g)) {
+    if (c[m.index] !== m[0][0]) continue;
     const line = L(m.index ?? 0);
     const handler = ranged.find((r) => r.kind === 'Method' && r.line > line && r.line <= line + 4);
     f.routes.push({ method: (m[1] || m[3] || 'ALL').replace('Request', 'ALL').toUpperCase(), path: m[2] ?? m[4] ?? '', line, handler: handler ? handler.name.split('.').pop() || '' : '' });
@@ -301,11 +334,11 @@ export function parseRust(path: string, src: string): LangFacts {
   const ranged: Ranged[] = [];
   const defAt = new Set<number>();
   const impls: { type: string; trait: string; open: number; end: number }[] = [];
-  for (const m of c.matchAll(/^\s*impl(?:\s*<[^{]*?>)?\s+(?:([\w:]+)(?:\s*<[^{]*?>)?\s+for\s+)?([\w:]+)(?:\s*<[^{]*?>)?[^{;]*\{/gm)) {
+  for (const m of c.matchAll(/^[ \t]*impl(?:\s*<[^{]*?>)?\s+(?:([\w:]+)(?:\s*<[^{]*?>)?\s+for\s+)?([\w:]+)(?:\s*<[^{]*?>)?[^{;]*\{/gm)) {
     const open = (m.index ?? 0) + m[0].length - 1;
     impls.push({ type: m[2].split('::').pop() || m[2], trait: m[1] ? m[1].split('::').pop() || '' : '', open, end: matchClose(c, open) });
   }
-  for (const m of c.matchAll(/^\s*(?:pub(?:\([^)]*\))?\s+)?(struct|enum|trait|union)\s+([A-Za-z_]\w*)/gm)) {
+  for (const m of c.matchAll(/^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(struct|enum|trait|union)\s+([A-Za-z_]\w*)/gm)) {
     const at = m.index ?? 0;
     const open = bodyOpen(c, at + m[0].length);
     const end = open < 0 ? at + m[0].length : matchClose(c, open);
@@ -313,7 +346,7 @@ export function parseRust(path: string, src: string): LangFacts {
     const traitsFor = impls.filter((i) => i.type === m[2] && i.trait).map((i) => i.trait);
     ranged.push({ name: m[2], kind: m[1] === 'trait' ? 'Interface' : 'Class', line: L(at), end: L(end), exported: /\bpub\b/.test(m[0]), impl: traitsFor, sig: sigOf(lines, L(at)), doc: docAbove(lines, L(at)), calls: [], a: open < 0 ? at : open, b: end });
   }
-  for (const m of c.matchAll(/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?(?:extern\s+"[^"]*"\s+)?fn\s+([A-Za-z_]\w*)/gm)) {
+  for (const m of c.matchAll(/^[ \t]*(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?(?:extern\s+"[^"]*"\s+)?fn\s+([A-Za-z_]\w*)/gm)) {
     const at = m.index ?? 0;
     const paren = c.indexOf('(', at + m[0].length);
     const close = paren < 0 ? -1 : matchClose(c, paren);
@@ -324,8 +357,8 @@ export function parseRust(path: string, src: string): LangFacts {
     defAt.add(at + m[0].lastIndexOf(m[1]));
     ranged.push({ name: im ? `${im.type}.${m[1]}` : m[1], kind: im ? 'Method' : 'Function', line: L(at), end: L(end), exported: /\bpub\b/.test(m[0]), owner: im ? im.type : undefined, sig: sigOf(lines, L(at)), doc: docAbove(lines, L(at)), calls: [], a: open, b: end });
   }
-  attribute(ranged, scanCalls(c, starts, defAt, C_KW, true), f.fileCalls);
-  for (const m of c.matchAll(/^\s*(?:pub\s+)?use\s+([^;]+);/gm)) {
+  attribute(ranged, scanCalls(c, starts, defAt, RUST_KW, true), f.fileCalls);
+  for (const m of c.matchAll(/^[ \t]*(?:pub\s+)?use\s+([^;]+);/gm)) {
     const u = m[1].replace(/\s*::\s*/g, '::').replace(/\s+/g, ' ').trim();
     const alias = (n: string): { name: string; alias: string } => {
       const [a, b] = n.trim().split(/\s+as\s+/);
@@ -340,7 +373,7 @@ export function parseRust(path: string, src: string): LangFacts {
       f.imports.push({ spec: parts.join('::'), names: last === '*' ? [] : [alias(last)], ns: '', line: L(m.index ?? 0) });
     }
   }
-  for (const m of c.matchAll(/^\s*(?:pub\s+)?mod\s+(\w+)\s*;/gm)) f.imports.push({ spec: 'self::' + m[1], names: [], ns: m[1], line: L(m.index ?? 0) });
+  for (const m of c.matchAll(/^[ \t]*(?:pub\s+)?mod\s+(\w+)\s*;/gm)) f.imports.push({ spec: 'self::' + m[1], names: [], ns: m[1], line: L(m.index ?? 0) });
   f.symbols = ranged.map(strip);
   return f;
 }
