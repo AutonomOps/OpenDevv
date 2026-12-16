@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>OpenDevv · The checkout walkthrough</title>
+  <link rel="stylesheet" href="tour.css">
+  <script defer src="tour.js"></script>
+</head>
+<body>
+<main>
+  <header><h1><span>OpenDevv</span> The checkout walkthrough</h1>
+    <a href="opendevv.mp4" download>Download MP4 ↓</a></header>
+  <video aria-label="OpenDevv product tour" aria-describedby="summary"
+    controls playsinline preload="metadata" width="1920" height="1080" src="opendevv.mp4">
+    <a href="opendevv.mp4">Watch the 40-second tour</a>
+  </video>
+  <nav aria-label="Play a chapter">
+    <button data-start="0"><time>00:00</time> Coding harness</button>
+    <button data-start="20"><time>00:20</time> Graph &amp; Ask Code</button>
+    <button data-start="30"><time>00:30</time> CodeHawk AI</button>
+  </nav>
+  <p id="summary">A $5 coupon works on a $10 order. What happens on a $3 order?
+    Follow the edit, trace its callers and inspect the proposed fix.</p>
+  <details>
+    <summary>Step through the demo</summary>
+    <p>Choose a moment to pause on it. Use the video controls to resume.</p>
+    <ol>
+      <li><button data-pause="2.8">00:02</button> The WELCOME coupon leaves a $10 notebook at full price.</li>
+      <li><button data-pause="4.6">00:04</button> Choose an API provider, a supported subscription or a server you run.</li>
+      <li><button data-pause="10.9">00:10</button> Ask the harness to fix the discount and check the total in preview.</li>
+      <li><button data-pause="15.9">00:15</button> Review the change to the cart calculation before approving it.</li>
+      <li><button data-pause="19">00:19</button> The preview now shows a $5 discount and a $5 total.</li>
+      <li><button data-pause="21.8">00:21</button> Inspect the storefront graph and its connections.</li>
+      <li><button data-pause="27.4">00:27</button> Ask Code identifies cartTotal as the caller of applyDiscount and cites the files.</li>
+      <li><button data-pause="31.9">00:31</button> Open the checkout pull request in CodeHawk AI.</li>
+      <li><button data-pause="35.3">00:35</button> Subtracting $5 from $3 leaves a negative total.</li>
+      <li><button data-pause="38.9">00:38</button> Inspect the suggested fix that limits the total to a minimum of zero.</li>
+    </ol>
+  </details>
+  <footer>Recorded UI with sample projects and simulated model and pull request responses. Instrumental audio.</footer>
+</main>
+</body>
+</html>
