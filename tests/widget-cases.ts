@@ -95,4 +95,5 @@ export const cases: WidgetCase[] = [
   ['sec.sec-callout', 'callout', 'discloses the limits of static analysis', d => assert.match(d.items.find((x: { k: string }) => x.k === 'Limits').t, /dynamic flows/)],
 
   ['docs.rationale', 'callout', 'retains the reason for charge idempotency', d => assert.match(d.items.find((x: { k: string }) => x.k === 'WHY').t, /idempotency key is the order id/)],
+  ['docs.todos', 'board', 'groups partial refunds under FIXME', d => assert.deepEqual(d.columns.find((c: { title: string }) => c.title === 'FIXME').cards, [{ title: 'partial refunds are not supported yet', tag: 'payments.ts:24' }])],
 ]
