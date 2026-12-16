@@ -32,4 +32,20 @@ export const games = [
       assert.equal(await tiles.count(), 3, 'A valid slide should spawn a tile')
     },
   },
+  {
+    id: 'memory-match', label: 'Memory Match',
+    async play({ page, board, stat }) {
+      const cards = board.locator('div[style*="perspective"]')
+      assert.equal(await cards.count(), 12)
+      // The deck peeks in a wave, then closes. Its input lock lasts through the flip.
+      await page.waitForFunction(() => [...document.querySelectorAll('[data-bb-host] div[style*="perspective"]')]
+        .every(card => card.firstElementChild.style.transform === 'rotateY(0deg)'))
+      await page.waitForTimeout(500)
+      await cards.nth(0).click()
+      await stat('Flips', 1)
+      await cards.nth(5).click()
+      await stat('Pairs', 1)
+      await stat('Flips', 2)
+    },
+  },
 ]
