@@ -17,6 +17,7 @@ import { makeClient } from '../../providers/src/clients/makeClient';
 import { DEFAULT_SETTINGS } from '../../renderer/src/store/constants';
 import { parseJSON } from '../../harness/src/json';
 import { providerById, routeFor, type RouteState } from '../../providers/src/providers';
+import { readProviderKey, readTabProviderKey } from '../../providers/src/secrets';
 import { trialApproved } from '../../providers/src/trial';
 import { MODEL_LABEL, costOf } from '../../providers/src/pricing';
 import type { ChatMessage, Settings } from '../../protocol/src/domain';
@@ -32,7 +33,7 @@ export class NotConnectedError extends Error {
   }
 }
 
-/** The part of OpenDevv's persisted settings the gateway reads (keys, models, hosted base URLs, tool modes). */
+/** Shared connection preferences. Persisted key entries are presence markers only. */
 interface OpenDevvSettings extends RouteState {
   toolModes?: Record<string, 'native' | 'json'>;
 }
@@ -45,19 +46,34 @@ const read = <T>(key: string, fallback: T): T => {
   }
 };
 
-/** The model settings a run would use right now, or null when nothing is connected. */
-export function resolveSettings(e = read<OpenDevvSettings>(KEYS.openDevv, {})): Settings | null {
-  const base = read<Settings>(KEYS.v0, DEFAULT_SETTINGS);
+/** Never spread a legacy settings object into the public tool API. It can include unrelated credentials. */
+function settingsFor(e: OpenDevvSettings, key: string, purpose: 'summary' | 'request'): Settings | null {
+  const { customModel, maxRounds, threshold, stepBudget, accent, themePref, motion } = read<Settings>(KEYS.v0, DEFAULT_SETTINGS);
+  const base = { ...DEFAULT_SETTINGS, customModel, maxRounds, threshold, stepBudget, accent, themePref, motion };
   if (e.testMode) {
     const model = e.models?.test;
     return model && trialApproved(model) ? { ...base, provider: 'builtin', model, apiKey: '', baseUrl: undefined } : null;
   }
-  const p = providerById(e.provider || '');
-  const native = window.opendevvNative;
-  const r = routeFor(p, e, !!(native && native.runtime));
+  const p = providerById(e.provider);
+  if (!p || p.group === 'test') return null;
+  // A frame or desktop view can show model and cost hints without retrieving the host's secret.
+  const marked = Object.hasOwn(e.keys || {}, p.id);
+  const hostSummary = purpose === 'summary' && marked && (embedded() || !!window.opendevvNative);
+  // A protected server must not silently become a keyless route when its URL or tab changes.
+  if (p.keyOptional && !key && marked && !hostSummary) return null;
+  const r = routeFor(hostSummary ? { ...p, keyOptional: true } : p, { ...e, keys: { [p.id]: key } }, !!window.opendevvNative?.runtime);
   if (!r) return null;
   const toolMode = (e.toolModes || {})[r.provider] === 'json' ? 'json' : undefined;
-  return { ...base, provider: r.provider as Settings['provider'], apiKey: r.apiKey, model: r.model, baseUrl: r.baseUrl, toolMode };
+  const apiKey = purpose === 'request' ? r.apiKey : '';
+  return { ...base, provider: r.provider as Settings['provider'], apiKey, model: r.model, baseUrl: r.baseUrl, toolMode };
+}
+
+/** Tool views need the model and pricing, never the credential used to make a request. */
+export function resolveSettings(e = read<OpenDevvSettings>(KEYS.openDevv, {})): Settings | null {
+  const p = providerById(e.provider);
+  const key = window.parent === window && !window.opendevvNative && !e.testMode && p &&
+    (p.api === 'anthropic' || p.api === 'openai') ? readTabProviderKey(p.id, e.bases?.[p.id]) : '';
+  return settingsFor(e, key, 'summary');
 }
 
 /** A short label for the connected model, or '' when not connected. */
@@ -77,7 +93,7 @@ export function connectionLabel(): string {
 /** A tool can ask to open Connect. Only the user can approve a trial. */
 export function enableTestMode(): void {
   if (embedded()) window.parent.postMessage({ type: 'opendevv:connect' }, location.origin);
-  else window.open('OpenDevv.dc.html?connect=trial', '_blank', 'noopener,noreferrer');
+  else location.assign('OpenDevv.dc.html?connect=trial');
 }
 
 export interface AskOptions {
@@ -110,14 +126,16 @@ export function embedded() {
 /** Only top-level callers may retrieve stored provider keys. Credentials live
  * in the request settings and are never written back into localStorage. */
 export async function requestSettings(): Promise<Settings> {
+  if (window.parent !== window) throw new NotConnectedError();
   const saved = read<OpenDevvSettings>(KEYS.openDevv, {});
   const provider = providerById(saved.provider);
-  const vault = window.opendevvNative?.opendevv.secret;
-  if (vault && !saved.testMode && provider && Object.hasOwn(saved.keys || {}, provider.id)) {
-    const key = await vault.get('key:' + provider.id);
-    saved.keys = { ...saved.keys, [provider.id]: key };
+  let key = '';
+  if (!saved.testMode && provider && (provider.api === 'anthropic' || provider.api === 'openai')) {
+    const vault = window.opendevvNative?.opendevv?.secret;
+    if (window.opendevvNative && !vault) throw new NotConnectedError();
+    key = await readProviderKey(provider.id, saved.bases?.[provider.id], vault);
   }
-  const settings = resolveSettings(saved);
+  const settings = settingsFor(saved, key, 'request');
   if (!settings) throw new NotConnectedError();
   return settings;
 }
