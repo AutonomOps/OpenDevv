@@ -8,7 +8,7 @@
   "scripts": {
     "start": "install-electron && electron .",
     "dist": "install-electron && electron-builder",
-    "dist:dir": "install-electron && electron-builder --dir",
+    "dist:dir": "install-electron && electron-builder --dir --publish never",
     "dist:mac": "install-electron && electron-builder --mac",
     "dist:win": "install-electron && electron-builder --win",
     "dist:linux": "install-electron && electron-builder --linux",
