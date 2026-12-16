@@ -51,6 +51,7 @@ export function blankC(src: string, o: BlankOpts = {}): string {
     return n;
   };
   let prev = ''; // last significant character outside comments and strings: tells a regex from a division
+  const closingTag = /\/(?:[A-Za-z][\w.:-]*)?\s*>/y;
   let i = 0;
   while (i < n) {
     const c = src[i];
@@ -97,6 +98,15 @@ export function blankC(src: string, o: BlankOpts = {}): string {
       i = j + 1;
       prev = c;
       continue;
+    }
+    if (o.regex && c === '/' && src[i - 1] === '<') {
+      // A closing JSX element or fragment must not hide code up to the next slash.
+      closingTag.lastIndex = i;
+      if (closingTag.test(src)) {
+        prev = '/';
+        i++;
+        continue;
+      }
     }
     if (o.regex && c === '/' && (prev === '' || '(,=:[!&|?{};+-*%<>~^'.includes(prev) || /\b(return|typeof|case|in|of|yield|await)\s*$/.test(src.slice(Math.max(0, i - 8), i)))) {
       let j = i + 1;

@@ -6,7 +6,7 @@ import type { VisualSpec } from '../packages/ask-code/src/widgets'
 type WidgetCase = [id: string, type: string, behavior: string, check: (data: VisualSpec['data']) => void]
 
 export const cases: WidgetCase[] = [
-  ['arch.subsystems', 'treemap', 'partitions all 70 symbols across subsystems', d => assert.equal(d.items.reduce((sum: number, x: { value: number }) => sum + x.value, 0), 70)],
+  ['arch.subsystems', 'treemap', 'partitions all 71 symbols across subsystems', d => assert.equal(d.items.reduce((sum: number, x: { value: number }) => sum + x.value, 0), 71)],
   ['arch.subsystem-tree', 'tree', 'roots the tree at the indexed repository', d => assert.deepEqual(d.root, { label: 'helios-commerce', sub: '38 files' })],
   ['arch.layers', 'pyramid', 'orders the layers from the interface to storage', d => assert.deepEqual(d.levels.map((x: { label: string }) => x.label), ['Interface', 'Application', 'Domain', 'Data'])],
   ['arch.cohesion', 'ranking', 'ranks cohesion on a ten point scale', d => assert.deepEqual(d.items.map((x: { score: number }) => x.score), [10, 10, 9, 8.4, 7.9, 7.8])],
@@ -43,14 +43,14 @@ export const cases: WidgetCase[] = [
   ['quality.cycles', 'checklist', 'marks the acyclic import graph complete', d => assert.deepEqual(d.items, [{ text: 'No import cycles', done: true }])],
   ['quality.orphans', 'table', 'lists only the detached tool module', d => assert.deepEqual(d.rows, [['src/mcp/tools.ts', '14']])],
   ['quality.unresolved', 'kpi', 'separates unresolved calls from ambiguous ones', d => assert.deepEqual([d.value, d.delta], ['145', '0 ambiguous'])],
-  ['quality.provenance', 'donut', 'counts all relation sources', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [255, 15, 0])],
+  ['quality.provenance', 'donut', 'counts all relation sources', d => assert.deepEqual(d.items.map((x: { value: number }) => x.value), [257, 15, 0])],
   ['quality.size-vs-callers', 'scatter', 'highlights the service with five importers', d => assert.deepEqual(d.points[0], { x: 38, y: 5, label: 'orders.ts', highlight: true })],
   ['quality.largest-files', 'ranking', 'disambiguates the payment service from its API namesake', d => assert.deepEqual(d.items[0], { label: 'payments.ts', note: 'src/services/payments.ts', score: 41 })],
   ['quality.fan-matrix', 'matrix', 'places query on the high fan-in axis', d => assert.deepEqual(d.items[0], { label: 'query', x: 0, y: 0.95 })],
   ['quality.unused-exports', 'table', 'locates the webhook registration in its API file', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'POST /webhooks/stripe' && r[1] === 'src/api/payments.ts:26'))],
   ['quality.health', 'scorecard', 'scores test reach separately from cohesion', d => assert.deepEqual(d.items[2], { label: 'Test reach', score: 4 })],
 
-  ['tests.test-reach', 'progress', 'distinguishes static reach from executed tests', d => assert.deepEqual([d.value, d.target, d.label.includes('static estimate')], [29, 70, true])],
+  ['tests.test-reach', 'progress', 'distinguishes static reach from executed tests', d => assert.deepEqual([d.value, d.target, d.label.includes('static estimate')], [29, 71, true])],
   ['tests.untested-hotspots', 'ranking', 'prioritizes untested queries with eight callers', d => assert.deepEqual(d.items[0], { label: 'query', note: 'src/db/client.ts:6', score: 8 })],
   ['tests.tests-for', 'checklist', 'checks off the linked orders test', d => assert.deepEqual(d.items, [{ text: 'src/api/orders.test.ts', done: true }])],
   ['tests.test-files', 'hbar', 'retains both files named orders.test.ts', d => assert.deepEqual(d.items.filter((x: { label: string }) => x.label === 'orders.test.ts').map((x: { value: number }) => x.value), [2, 1])],
@@ -96,7 +96,7 @@ export const cases: WidgetCase[] = [
 
   ['docs.rationale', 'callout', 'retains the reason for charge idempotency', d => assert.match(d.items.find((x: { k: string }) => x.k === 'WHY').t, /idempotency key is the order id/)],
   ['docs.todos', 'board', 'groups partial refunds under FIXME', d => assert.deepEqual(d.columns.find((c: { title: string }) => c.title === 'FIXME').cards, [{ title: 'partial refunds are not supported yet', tag: 'payments.ts:24' }])],
-  ['docs.doc-coverage', 'progress', 'measures documentation against exported symbols', d => assert.deepEqual([d.value, d.target], [57, 67])],
+  ['docs.doc-coverage', 'progress', 'measures documentation against exported symbols', d => assert.deepEqual([d.value, d.target], [58, 68])],
   ['docs.definition', 'definition', 'identifies the method and both callers', d => assert.deepEqual([d.term, d.related], ['PaymentService.charge', ['chargeHandler', 'retryFailedCharges']])],
   ['docs.code', 'code', 'pairs the payment method source with its location', d => assert.deepEqual([d.lang, d.file, d.code.includes('async charge(')], ['ts', 'src/services/payments.ts:13', true])],
   ['docs.doc-mentions', 'table', 'links the checkout section in the README', d => assert.ok(d.rows.some((r: string[]) => r[0] === 'Checkout' && r[1] === 'README.md:8'))],
@@ -105,7 +105,7 @@ export const cases: WidgetCase[] = [
   ['docs.wiki-map', 'mindmap', 'links the catalog branch to its repository', d => assert.deepEqual([d.center, d.branches[0].label, d.branches[0].items[0]], ['helios-commerce', 'src/api', 'catalog.ts'])],
   ['docs.packages', 'hbar', 'counts files importing Express', d => assert.deepEqual(d.items[0], { label: 'express', value: 5 })],
 
-  ['agent.graph-stats', 'stats', 'reports files, symbols, relations and flows', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['38', '70', '270', '21'])],
+  ['agent.graph-stats', 'stats', 'reports files, symbols, relations and flows', d => assert.deepEqual(d.items.map((x: { value: string }) => x.value), ['38', '71', '272', '21'])],
   ['agent.token-kpi', 'kpi', 'compares graph answer tokens with repository tokens', d => assert.deepEqual([d.value, d.delta], ['3.6×', '6k tokens in the repo'])],
   ['agent.token-bars', 'bar', 'labels the five question estimates in thousands', d => assert.deepEqual([d.labels.length, d.values, d.unit], [5, [2.1, 2.3, 1.9, 2, 2.1], 'k'])],
   ['agent.lessons', 'callout', 'explains how to earn a preference on first use', d => assert.match(d.items[0].t, /two useful answers/)],
@@ -113,6 +113,6 @@ export const cases: WidgetCase[] = [
   ['agent.questions', 'checklist', 'suggests a question about a real handler and service', d => assert.ok(d.items.some((x: { text: string }) => x.text.includes('createOrderHandler call createOrder')))],
   ['agent.routes', 'table', 'links payment submission to the storefront form', d => assert.deepEqual(d.rows.find((r: string[]) => r[0] === 'POST /payments/charge'), ['POST /payments/charge', 'chargeHandler', 'PaymentForm.tsx'])],
   ['agent.tools', 'table', 'locates both registered MCP tools', d => assert.deepEqual(d.rows, [['lookup_order', 'MCP server tool', 'tools.ts:9'], ['refund_payment', 'MCP server tool', 'tools.ts:10']])],
-  ['agent.repos', 'table', 'identifies the indexed repository independently of build time', d => assert.deepEqual(d.rows[0].slice(0, 3), ['helios-commerce', '38', '70'])],
+  ['agent.repos', 'table', 'identifies the indexed repository independently of build time', d => assert.deepEqual(d.rows[0].slice(0, 3), ['helios-commerce', '38', '71'])],
   ['agent.freshness', 'gauge', 'reports a clean graph immediately after indexing', d => assert.deepEqual([d.value, d.display, d.label], [100, '100%', 'Up to date'])],
 ]
