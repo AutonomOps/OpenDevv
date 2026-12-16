@@ -61,7 +61,7 @@ export const workspacesMethods = {
     this.fileRequest = undefined;
     this.fileCache = { path: null, text: '' };
     this.preview = { html: null, entry: null, entryPref: null, logs: [], driving: false, probe: null, engineLoadAt: 0, error: '', checks: 0, showUntil: 0 };
-    this.refreshPreview();
+    if (this.frameRef.current) this.refreshPreview();
     if (!silent) this.notify(`Opened ${ws.name}`);
     this.changed();
   },
@@ -102,11 +102,19 @@ export const workspacesMethods = {
       this.preview.logs = [];
       if (!built.html) this.previewHost?.reset();
       if (built.html && this.frameRef.current) {
-        this.previewHost.load(built.html).catch(() => {});
+        this.changed();
+        const result = await this.previewHost.load(built.html);
+        // A newer preview owns its own UI. A timeout on this one should
+        // surface the failed stage instead of leaving a blank frame.
+        if (stale() || !result.error) return;
+        throw new Error(result.error);
       }
     } catch (e) {
       if (stale()) return;
       this.previewHost?.reset();
+      // If the selected file disappeared, there may be only one HTML file
+      // left and no entry picker. The next Reload must rediscover that page.
+      if (this.preview.entryPref && !ws.has(this.preview.entryPref)) this.preview.entryPref = null;
       this.preview.entry = this.preview.html = null;
       this.preview.logs = [];
       this.preview.error = e.message;

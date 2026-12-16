@@ -2,8 +2,50 @@ import { build } from 'esbuild'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 
+/** Verify the mounted panel on the initial render, before a reload can hide a missing navigation. */
+async function verifyPreviewPane(page) {
+  const snapshot = () => page.evaluate(() => {
+    const { ws } = window.__opendevv
+    return { revision: ws.revision, files: [...ws.snapshot()] }
+  })
+  const before = await snapshot()
+  const panel = page.locator('iframe[title="Preview"]')
+  const heading = panel.contentFrame().getByRole('heading', { name: 'Ready when you are', exact: true })
+  const reload = page.getByTitle('Reload', { exact: true })
+  const toggle = page.locator('button[aria-label="Preview"]')
+  await page.getByTitle('AI Coding', { exact: true }).click()
+  await toggle.click()
+  await heading.waitFor({ timeout: 30_000 })
+  const initial = await panel.getAttribute('src')
+  assert.match(initial, /^preview\.html\?load=/)
+  const normal = await heading.innerText()
+
+  // Simulate the selected entry disappearing. With one HTML file left,
+  // the entry picker is hidden and Reload is the only way to recover.
+  await page.evaluate(() => { window.__opendevv.preview.entryPref = 'missing-preview.html' })
+  await reload.click()
+  const missing = page.getByText('File not found: missing-preview.html', { exact: true })
+  await missing.waitFor()
+  const unavailable = await missing.innerText()
+  assert.equal(await panel.getAttribute('src'), 'about:blank')
+  await reload.click()
+  await heading.waitFor({ timeout: 30_000 })
+  await missing.waitFor({ state: 'hidden' })
+  assert.notEqual(await panel.getAttribute('src'), initial)
+  const recovery = await heading.innerText()
+  const after = await snapshot()
+  assert.deepEqual(after, before)
+  console.info(JSON.stringify({
+    name: 'Preview pane recovery', normal, unavailable, recovery,
+    files: after.files.length, unchanged: true, runtime: await page.evaluate(() => navigator.userAgent),
+  }))
+  await toggle.click()
+  await page.getByTitle('Home', { exact: true }).click()
+}
+
 /** Exercise the real workspace preview over the app's own frame protocol. */
 export async function verifyPreview(page) {
+  await verifyPreviewPane(page)
   const { outputFiles } = await build({
     entryPoints: [path.resolve(import.meta.dirname, '../../packages/workspaces/src/preview.ts')],
     write: false, bundle: true, format: 'iife', globalName: 'OpenDevvPreviewTest',

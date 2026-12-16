@@ -354,7 +354,7 @@ export function buildView(st?: any): Record<string, any> {
     tTrace: T === 'trace',
     previewOpacity: T === 'preview' ? 1 : 0,
     previewEvents: T === 'preview' ? 'auto' : 'none',
-    frameRef: st.frameRef,
+    frameRef: st.bindPreviewFrame,
     frameW: ({ desktop: '100%', tablet: '820px', mobile: '390px' } as any)[st.ui.device],
     frameRadius: st.ui.device === 'desktop' ? '0px' : '18px',
     ...workspaceValues(bc),

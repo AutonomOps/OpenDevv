@@ -78,6 +78,14 @@ export class Store {
   declare _toastT: number;
   declare _saveT: number;
   declare previewHost: PreviewHost;
+  // Selecting the initial workspace precedes the first ready render. A stable
+  // callback loads the page on mount, without reloading on every store update.
+  readonly bindPreviewFrame = (frame: HTMLIFrameElement | null) => {
+    if (this.frameRef.current === frame) return;
+    this.frameRef.current = frame;
+    if (!frame) this.previewHost?.reset(false);
+    else if (!this.preview.checks && !this.preview.driving) void this.refreshPreview();
+  };
   declare _onResize: () => void;
   declare _onKey: (e: any) => void;
   declare _tick: number;
