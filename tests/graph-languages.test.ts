@@ -23,6 +23,7 @@ const examples: Example[] = [
   ['mts', 'js', 'tracks type-only imports under aliases', "import type { Row as Record } from './schema'", f => assert.deepEqual(f.imports[0].names, [{ name: 'Row', alias: 'Record' }])],
   ['mtsx', 'js', 'associates nested components with a typed view', 'export function Panel(title: string) { return <UI.Title text={title}/> }', f => assert.deepEqual(symbol(f, 'Panel').renders, ['UI.Title'])],
   ['cjs', 'js', 'marks named CommonJS exports', 'function start() {}\nmodule.exports = { start }', f => assert.equal(symbol(f, 'start').exported, true)],
+  ['cts', 'js', 'preserves the CommonJS namespace binding', "const clock = require('./time')", f => assert.equal(f.imports[0].ns, 'clock')],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
