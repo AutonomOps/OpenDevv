@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>OpenDevv-v0 · coding harness</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+
+  <link rel="stylesheet" href="tokens/colors.css">
+  <link rel="stylesheet" href="tokens/typography.css">
+  <link rel="stylesheet" href="tokens/spacing.css">
+  <link rel="stylesheet" href="tokens/elevation.css">
+  <link rel="stylesheet" href="tokens/motion.css">
+  <script>(function(){try{var s=JSON.parse(localStorage.getItem('opendevv-v0.settings')||'{}');var p=s.themePref||'light';var t=p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p;document.documentElement.setAttribute('data-theme',t);if(s.accent&&s.accent!=='aqua')document.documentElement.setAttribute('data-accent',s.accent);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <script src="dist/opendevv.js"></script>
+  <style>
+    html,body{margin:0;height:100%;background:var(--atmo-base);color:var(--text-1);font-family:var(--font-sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+    *{box-sizing:border-box}
+    a{color:var(--accent-ink)}a:hover{color:var(--text-1)}
+    ::selection{background:var(--selection)}
+    ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:10px;border:3px solid transparent;background-clip:content-box}::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hover);background-clip:content-box;border:3px solid transparent}::-webkit-scrollbar-track{background:transparent}
+    button,input,textarea,select{font:inherit;color:inherit}
+    button:focus-visible,input:focus-visible,textarea:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+    ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+    @keyframes v0-spin{to{transform:rotate(360deg)}}
+    @keyframes v0-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.18);opacity:.75}}
+    @keyframes v0-ping{0%{transform:scale(1);opacity:.55}100%{transform:scale(2.6);opacity:0}}
+    @keyframes v0-flow{to{background-position:24px 0}}
+    @keyframes v0-stripe{to{background-position:28px 0}}
+    @keyframes v0-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes v0-shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(200%)}}
+    @keyframes v0-orb{to{transform:rotate(360deg)}}
+    html[data-motion="reduced"] *{animation-duration:0s!important;animation-iteration-count:1!important;transition-duration:0s!important}
+    @media (prefers-reduced-motion: reduce){*{animation-duration:0s!important;animation-iteration-count:1!important;transition-duration:0s!important}}
+  </style>
+</helmet>
+<div style="position:fixed;inset:0;display:grid;grid-template-columns:{{ gridCols }};grid-template-rows:minmax(0,1fr);background:radial-gradient(1100px 520px at 48% -12%, var(--atmo-fog), transparent 62%), radial-gradient(800px 700px at 105% 40%, var(--atmo-fog-2), transparent 60%), linear-gradient(180deg, var(--atmo-2) 0%, var(--atmo-1) 46%, var(--atmo-base) 100%);color:var(--text-1);font-family:var(--font-sans);font-size:14px;overflow:hidden">
+
+  <sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;display:grid;place-items:center;z-index:200">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:14px">
+        <div style="width:52px;height:52px;border-radius:50%;background:var(--accent-grad);display:grid;place-items:center;box-shadow:0 0 0 8px var(--accent-soft), 0 18px 40px -12px var(--accent-glow);animation:v0-pulse 1.8s var(--ease-inout) infinite">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--text-on-accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h14 M8.5 9l3.5 9 3.5-9 M12 5v4"></path></svg>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3)">Starting OpenDevv-v0</div>
+        <div style="font-size:13px;color:var(--crit-ink);max-width:420px;text-align:center">{{ loadError }}</div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+    <nav style="grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 0 14px;z-index:60">
+      <div title="OpenDevv-v0" style="width:40px;height:40px;border-radius:50%;background:var(--accent-grad);display:grid;place-items:center;box-shadow:0 10px 24px -10px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,.35);margin-bottom:10px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-on-accent)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h14 M8.5 9l3.5 9 3.5-9 M12 5v4"></path></svg>
+      </div>
+      <button onClick="{{ goCode }}" title="Sessions" style="width:42px;height:42px;border-radius:999px;border:0;cursor:pointer;display:grid;place-items:center;background:{{ navCodeBg }};color:{{ navCodeFg }};transition:background var(--dur-hover) var(--ease-snap)" style-hover="background:var(--surface-control-hover)">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>
+      </button>
+      <button onClick="{{ goMcp }}" title="MCP servers" style="width:42px;height:42px;border-radius:999px;border:0;cursor:pointer;display:grid;place-items:center;background:{{ navMcpBg }};color:{{ navMcpFg }}" style-hover="background:var(--surface-control-hover)">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5 M15 3v5 M6 8h12v3a6 6 0 0 1-12 0z M12 17v4"></path></svg>
+      </button>
+      <button onClick="{{ goSettings }}" title="Settings" style="width:42px;height:42px;border-radius:999px;border:0;cursor:pointer;display:grid;place-items:center;background:{{ navSetBg }};color:{{ navSetFg }}" style-hover="background:var(--surface-control-hover)">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 5v4 M9 15v4"></path></svg>
+      </button>
+      <div style="flex:1"></div>
+      <button onClick="{{ openHelp }}" title="Shortcuts and commands" style="width:38px;height:38px;border-radius:999px;border:0;cursor:pointer;display:grid;place-items:center;background:transparent;color:var(--text-3)" style-hover="background:var(--surface-control);color:var(--text-1)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7 M12 17h.01"></path></svg>
+      </button>
+      <button onClick="{{ onTheme }}" title="{{ themeTitle }}" style="width:38px;height:38px;border-radius:999px;border:1px solid var(--line-2);cursor:pointer;display:grid;place-items:center;background:var(--surface-pill);color:var(--text-2);backdrop-filter:var(--pill-filter)" style-hover="color:var(--text-1);background:var(--surface-pill-hover)">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ themeIcon }}"></path></svg>
+      </button>
+    </nav>
+
+    <sc-if value="{{ scrim }}">
+      <div onClick="{{ closeOverlays }}" style="position:fixed;inset:0;background:var(--scrim);z-index:39;backdrop-filter:blur(2px)"></div>
+    </sc-if>
+
+    <sc-if value="{{ showSidebar }}">
+      <aside style="grid-column:2;grid-row:1;position:{{ workPos }};left:{{ sbLeft }};top:0;bottom:0;width:{{ sbW }};z-index:40;display:flex;flex-direction:column;min-height:0;padding:12px 0 12px 4px">
+        <div style="flex:1;display:flex;flex-direction:column;min-height:0;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);overflow:hidden">
+          <button onClick="{{ openWsModal }}" style="all:unset;box-sizing:border-box;cursor:pointer;margin:12px;padding:12px 14px;border-radius:18px;background:var(--surface-card);box-shadow:var(--shadow-card);display:flex;gap:12px;align-items:center" style-hover="box-shadow:var(--shadow-lift)">
+            <span style="width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink);flex:none">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ ws.icon }}"></path></svg>
+            </span>
+            <span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px">
+              <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3)">{{ ws.kind }}</span>
+              <span style="font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ ws.name }}</span>
+              <span style="font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ ws.sub }}</span>
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l4-4 4 4 M8 15l4 4 4-4"></path></svg>
+          </button>
+          <div style="display:flex;gap:8px;padding:0 12px 8px">
+            <button onClick="{{ newSession }}" style="flex:1;height:38px;border-radius:999px;border:0;cursor:pointer;background:var(--surface-inverse);color:var(--on-inverse);font-size:13px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px" style-active="transform:scale(.97)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14 M5 12h14"></path></svg>
+              New session
+            </button>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);padding:10px 22px 6px">Sessions</div>
+          <div style="flex:1;overflow:auto;padding:0 8px 8px;display:flex;flex-direction:column;gap:2px">
+            <sc-for list="{{ sessions }}" as="x" hint-placeholder-count="3">
+              <div onClick="{{ x.onClick }}" style="position:relative;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;cursor:pointer;background:{{ x.bg }}" style-hover="background:var(--surface-control)">
+                <span style="position:relative;width:8px;height:8px;margin-top:6px;flex:none">
+                  <span style="position:absolute;inset:0;border-radius:50%;background:{{ x.dot }}"></span>
+                  <span style="position:absolute;inset:0;border-radius:50%;background:{{ x.dot }};opacity:{{ x.pulse }};animation:v0-ping 1.6s ease-out infinite"></span>
+                </span>
+                <span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px">
+                  <span style="font-size:13px;line-height:1.35;color:var(--text-1);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ x.title }}</span>
+                  <span style="font-size:11.5px;color:var(--text-3)">{{ x.sub }}</span>
+                </span>
+                <button onClick="{{ x.onDelete }}" title="Delete session" style="border:0;background:transparent;color:var(--text-4);cursor:pointer;width:22px;height:22px;border-radius:8px;display:grid;place-items:center;flex:none" style-hover="color:var(--crit-ink);background:var(--crit-soft)">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12 M18 6L6 18"></path></svg>
+                </button>
+              </div>
+            </sc-for>
+          </div>
+          <button onClick="{{ openSettings }}" style="all:unset;box-sizing:border-box;cursor:pointer;margin:8px 12px 12px;padding:10px 12px;border-radius:14px;border:1px solid var(--line-2);display:flex;align-items:center;gap:10px" style-hover="background:var(--surface-control)">
+            <span style="width:24px;height:24px;border-radius:50%;background:var(--accent-grad);display:grid;place-items:center;flex:none">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="var(--text-on-accent)"><path d="M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-2.1z"></path></svg>
+            </span>
+            <span style="min-width:0;flex:1;display:flex;flex-direction:column">
+              <span style="font-size:13px;font-weight:500">{{ modelLabel }}</span>
+              <span style="font-size:11.5px;color:var(--text-3)">{{ providerLabel }}</span>
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" stroke-width="1.8" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg>
+          </button>
+        </div>
+      </aside>
+    </sc-if>
+
+    <sc-if value="{{ pgCode }}">
+      <main style="grid-column:{{ mainCol }};grid-row:1;display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px">
+        <div style="flex:1;display:flex;flex-direction:column;min-height:0;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);overflow:hidden">
+          <header style="display:flex;align-items:center;gap:12px;padding:14px 16px 10px 20px;border-bottom:1px solid var(--line-1)">
+            <div style="min-width:0;flex:1">
+              <div style="display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3)">
+                <span style="width:7px;height:7px;border-radius:50%;background:{{ statusColor }}"></span>
+                <span>{{ statusLabel }}</span>
+                <sc-if value="{{ hasRun }}"><span style="color:var(--text-4)">·</span><span>{{ stratLabel }}</span></sc-if>
+              </div>
+              <div style="font-size:17px;letter-spacing:-.018em;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ title }}</div>
+            </div>
+            <div title="{{ ctx.label }} context" style="display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;background:var(--surface-pill);border:1px solid var(--line-1)">
+              <span style="width:26px;height:26px;border-radius:50%;background:{{ ctx.ring }};display:grid;place-items:center">
+                <span style="width:18px;height:18px;border-radius:50%;background:var(--surface-card)"></span>
+              </span>
+              <span style="display:flex;flex-direction:column;line-height:1.15">
+                <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-1)">{{ ctx.pct }}</span>
+                <span style="font-size:10.5px;color:var(--text-3)">context</span>
+              </span>
+            </div>
+            <div title="{{ usageTitle }}" style="display:flex;flex-direction:column;line-height:1.15;padding:5px 12px;border-radius:999px;background:var(--surface-pill);border:1px solid var(--line-1)">
+              <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-1);white-space:nowrap">{{ costPrefix }}{{ cost }}</span>
+              <span style="font-size:10.5px;color:var(--text-3)">{{ tokens }} tok</span>
+            </div>
+            <div style="display:flex;gap:4px">
+              <button onClick="{{ onUndo }}" title="Undo last request (/undo)" style="width:34px;height:34px;border-radius:999px;border:0;background:transparent;color:var(--text-2);cursor:pointer;display:grid;place-items:center" style-hover="background:var(--surface-control);color:var(--text-1)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3"></path></svg>
+              </button>
+              <button onClick="{{ onFork }}" title="Fork session (/fork)" style="width:34px;height:34px;border-radius:999px;border:0;background:transparent;color:var(--text-2);cursor:pointer;display:grid;place-items:center" style-hover="background:var(--surface-control);color:var(--text-1)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12 M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 9a9 9 0 0 1-9 9"></path></svg>
+              </button>
+              <button onClick="{{ onExport }}" title="Download workspace (/export)" style="width:34px;height:34px;border-radius:999px;border:0;background:transparent;color:var(--text-2);cursor:pointer;display:grid;place-items:center" style-hover="background:var(--surface-control);color:var(--text-1)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11 M7 10l5 5 5-5 M5 20h14"></path></svg>
+              </button>
+              <sc-if value="{{ narrow }}">
+                <button onClick="{{ toggleWork }}" style="height:34px;padding:0 14px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:12.5px;font-weight:500">{{ workToggleLabel }}</button>
+              </sc-if>
+            </div>
+          </header>
+
+          <sc-if value="{{ hasRun }}">
+            <div style="display:flex;align-items:center;gap:0;padding:10px 20px;border-bottom:1px solid var(--line-1);overflow-x:auto;background:var(--surface-sunken)">
+              <sc-for list="{{ runNodes }}" as="n" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;flex:none">
+                  <div style="display:flex;align-items:center;gap:8px;padding:4px 10px 4px 5px;border-radius:999px;border:1px solid {{ n.border }};background:var(--surface-card)">
+                    <span style="position:relative;width:16px;height:16px;border-radius:50%;background:{{ n.orb }};box-shadow:{{ n.ring }};flex:none"></span>
+                    <span style="display:flex;flex-direction:column;line-height:1.1">
+                      <span style="font-size:12px;font-weight:500;color:{{ n.fg }}">{{ n.label }}</span>
+                      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-3)">{{ n.sub }}</span>
+                    </span>
+                  </div>
+                  <sc-if value="{{ n.hasNext }}">
+                    <div style="position:relative;width:34px;height:2px;margin:0 2px;background:{{ n.line }};border-radius:2px;overflow:hidden">
+                      <div style="position:absolute;inset:0;background:repeating-linear-gradient(90deg, var(--surface-card) 0 6px, transparent 6px 12px);opacity:{{ n.flow }};animation:v0-flow .7s linear infinite"></div>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-for>
+              <div style="flex:1"></div>
+              <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-3);padding-left:12px">{{ elapsed }}</span>
+            </div>
+          </sc-if>
+
+          <div ref="{{ streamRef }}" style="flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 22px 28px">
+            <sc-if value="{{ isEmpty }}">
+              <div style="max-width:780px;margin:7vh auto 0;animation:v0-rise .5s var(--ease-glide) both">
+                <div style="font-family:var(--font-mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-ink)">{{ wsKindLine }}</div>
+                <h1 style="font-size:42px;font-weight:400;letter-spacing:-.035em;line-height:1.06;margin:12px 0 12px">What should we build?</h1>
+                <p style="color:var(--text-2);font-size:15px;line-height:1.55;max-width:580px;margin:0 0 26px;text-wrap:pretty">Describe it in a sentence. OpenDevv-v0 plans, writes and tests the code while you watch — in this sandbox, in a folder on your machine, or in a GitHub repository.</p>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">
+                  <sc-for list="{{ examples }}" as="e" hint-placeholder-count="4">
+                    <button onClick="{{ e.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:16px 16px 14px;border-radius:20px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);display:flex;flex-direction:column;gap:8px;transition:transform var(--dur-hover) var(--ease-glide), box-shadow var(--dur-hover)" style-hover="transform:translateY(-2px);box-shadow:var(--shadow-lift)">
+                      <span style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                        <span style="font-size:15px;font-weight:500">{{ e.title }}</span>
+                        <span style="display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-ink);background:var(--accent-soft);padding:3px 8px;border-radius:999px">
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ e.stratIcon }}"></path></svg>{{ e.strat }}
+                        </span>
+                      </span>
+                      <span style="font-size:13px;line-height:1.5;color:var(--text-2);text-wrap:pretty">{{ e.desc }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px">
+                  <span style="font-size:13px;color:var(--text-3)">Work somewhere else:</span>
+                  <button onClick="{{ onOpenLocal }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px" style-hover="background:var(--surface-pill-hover)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>Open a local folder
+                  </button>
+                  <button onClick="{{ onOpenGithub }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px" style-hover="background:var(--surface-pill-hover)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12 M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 9a9 9 0 0 1-9 9"></path></svg>Connect a GitHub repo
+                  </button>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-for list="{{ blocks }}" as="b" hint-placeholder-count="0">
+              <div style="opacity:{{ b.opacity }};animation:v0-rise .32s var(--ease-glide) both">
+                <sc-if value="{{ b.isUser }}">
+                  <div style="display:flex;justify-content:flex-end;margin:20px 0 8px">
+                    <div style="max-width:min(580px,88%);display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+                      <div style="background:var(--bubble-user);color:var(--bubble-user-text);padding:12px 16px;border-radius:20px 20px 6px 20px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word;box-shadow:var(--shadow-card)">{{ b.text }}</div>
+                      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;align-items:center;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.04em;color:var(--text-3)">
+                        <span>{{ b.modeLabel }}</span>
+                        <sc-for list="{{ b.mentions }}" as="mn"><button onClick="{{ mn.onClick }}" style="border:0;background:var(--accent-soft);color:var(--accent-ink);border-radius:999px;padding:2px 8px;cursor:pointer;font:inherit">@{{ mn.path }}</button></sc-for>
+                        <sc-if value="{{ b.canRestore }}">
+                          <button onClick="{{ b.onRestore }}" title="Restore files to before this request" style="border:0;background:transparent;color:var(--text-3);cursor:pointer;font:inherit;padding:2px 6px;border-radius:6px" style-hover="color:var(--text-1);background:var(--surface-control)">Restore</button>
+                          <button onClick="{{ b.onFork }}" title="Branch a new session from here" style="border:0;background:transparent;color:var(--text-3);cursor:pointer;font:inherit;padding:2px 6px;border-radius:6px" style-hover="color:var(--text-1);background:var(--surface-control)">Fork</button>
+                        </sc-if>
+                      </div>
+                    </div>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isText }}">
+                  <div style="display:flex;gap:12px;margin:12px 0 6px">
+                    <span style="width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--surface-card);box-shadow:inset 0 0 0 1.5px {{ b.agentColor }};color:{{ b.agentColor }};margin-top:1px">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.1 6.4 6.4 2.1-6.4 2.1L12 19.5l-2.1-6.4L3.5 11l6.4-2.1z"></path></svg>
+                    </span>
+                    <div style="flex:1;min-width:0">
+                      <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:{{ b.agentColor }};margin:4px 0 2px">{{ b.agentLabel }}</div>
+                      <sc-for list="{{ b.paras }}" as="p">
+                        <sc-if value="{{ p.isP }}"><p style="margin:6px 0;font-size:14px;line-height:1.62;color:var(--text-1);text-wrap:pretty;word-break:break-word">{{ p.text }}</p></sc-if>
+                        <sc-if value="{{ p.isH }}"><div style="margin:14px 0 4px;font-size:15px;font-weight:500;letter-spacing:-.01em">{{ p.text }}</div></sc-if>
+                        <sc-if value="{{ p.isLi }}"><div style="display:flex;gap:10px;margin:4px 0;font-size:14px;line-height:1.55"><span style="width:5px;height:5px;border-radius:50%;background:var(--text-3);margin-top:9px;flex:none"></span><span style="min-width:0;word-break:break-word">{{ p.text }}</span></div></sc-if>
+                        <sc-if value="{{ p.isCode }}"><pre style="margin:8px 0;padding:12px 14px;border-radius:14px;background:var(--code-bg);color:var(--code-fg);font-family:var(--font-mono);font-size:12px;line-height:1.6;overflow:auto;border:1px solid var(--line-1)">{{ p.text }}</pre></sc-if>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isTool }}">
+                  <div style="margin:1px 0 1px 36px">
+                    <button onClick="{{ b.onToggle }}" style="all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:12px;cursor:pointer;min-width:0" style-hover="background:var(--surface-control)">
+                      <span style="width:24px;height:24px;border-radius:8px;flex:none;display:grid;place-items:center;background:var(--surface-card);box-shadow:var(--shadow-card);color:{{ b.agentColor }}">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{ b.icon }}"></path></svg>
+                      </span>
+                      <span style="font-size:13px;font-weight:500;color:var(--text-1);white-space:nowrap">{{ b.verb }}</span>
+                      <span style="font-family:var(--font-mono);font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1">{{ b.detail }}</span>
+                      <sc-if value="{{ b.hasStats }}"><span style="font-family:var(--font-mono);font-size:11.5px;color:var(--ok-ink)">{{ b.add }}</span><span style="font-family:var(--font-mono);font-size:11.5px;color:var(--crit-ink)">{{ b.del }}</span></sc-if>
+                      <sc-if value="{{ b.hasNote }}"><span style="font-size:11.5px;color:{{ b.noteColor }};white-space:nowrap">{{ b.note }}</span></sc-if>
+                      <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-4);white-space:nowrap">{{ b.ms }}</span>
+                      <sc-if value="{{ b.running }}"><span style="width:13px;height:13px;border-radius:50%;border:2px solid var(--accent-soft);border-top-color:var(--accent);animation:v0-spin .8s linear infinite;flex:none"></span></sc-if>
+                      <sc-if value="{{ b.ok }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{ b.stateColor }}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+                      <sc-if value="{{ b.failed }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--crit)" stroke-width="2.4" stroke-linecap="round" style="flex:none"><path d="M6 6l12 12 M18 6L6 18"></path></svg></sc-if>
+                      <sc-if value="{{ b.rejected }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--idle)" stroke-width="2.4" stroke-linecap="round" style="flex:none"><path d="M5 12h14"></path></svg></sc-if>
+                    </button>
+                    <sc-if value="{{ b.expanded }}">
+                      <div style="margin:4px 0 10px 34px;border-radius:14px;overflow:hidden;border:1px solid var(--line-2);background:var(--code-bg)">
+                        <sc-if value="{{ b.hasScript }}"><pre style="margin:0;padding:10px 12px;font-family:var(--font-mono);font-size:11.5px;line-height:1.55;color:var(--code-key);white-space:pre-wrap;border-bottom:1px solid var(--line-1)">{{ b.script }}</pre></sc-if>
+                        <sc-if value="{{ b.hasDiff }}">
+                          <div style="max-height:360px;overflow:auto;font-family:var(--font-mono);font-size:11.5px;line-height:1.6">
+                            <sc-for list="{{ b.diffRows }}" as="d">
+                              <div style="display:grid;grid-template-columns:36px 36px 14px minmax(0,1fr);background:{{ d.bg }};color:{{ d.fg }}">
+                                <span style="color:var(--code-dim);text-align:right;padding-right:6px;user-select:none">{{ d.a }}</span>
+                                <span style="color:var(--code-dim);text-align:right;padding-right:6px;user-select:none">{{ d.b }}</span>
+                                <span style="user-select:none">{{ d.sign }}</span>
+                                <span style="white-space:pre-wrap;word-break:break-all;padding-right:10px">{{ d.s }}</span>
+                              </div>
+                            </sc-for>
+                          </div>
+                        </sc-if>
+                        <sc-if value="{{ b.hasOutput }}"><pre style="margin:0;padding:10px 12px;max-height:300px;overflow:auto;font-family:var(--font-mono);font-size:11.5px;line-height:1.55;color:var(--code-fg);white-space:pre-wrap;word-break:break-word">{{ b.output }}</pre></sc-if>
+                      </div>
+                    </sc-if>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isApproval }}">
+                  <div style="margin:12px 0 12px 36px;border-radius:20px;border:1px solid {{ b.cardBorder }};background:var(--surface-card);box-shadow:{{ b.cardHalo }};overflow:hidden;transition:border-color var(--dur-ui), box-shadow var(--dur-ui)">
+                    <div style="display:flex;align-items:center;gap:10px;padding:12px 14px 10px">
+                      <span style="width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--warn-soft);color:var(--warn-ink);flex:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4"></path></svg></span>
+                      <div style="min-width:0;flex:1">
+                        <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:{{ b.headColor }}">{{ b.headerLabel }}</div>
+                        <div style="font-size:14px;font-weight:500;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ b.title }}</div>
+                      </div>
+                    </div>
+                    <sc-if value="{{ b.isCmd }}"><pre style="margin:0 14px 12px;padding:10px 12px;border-radius:12px;background:var(--code-bg);color:var(--code-fg);font-family:var(--font-mono);font-size:12px;white-space:pre-wrap;word-break:break-all">$ {{ b.command }}</pre></sc-if>
+                    <sc-if value="{{ b.hasDiff }}">
+                      <div style="margin:0 14px 12px;border-radius:12px;overflow:hidden;border:1px solid var(--line-2);background:var(--code-bg);max-height:280px;overflow-y:auto;font-family:var(--font-mono);font-size:11.5px;line-height:1.6">
+                        <sc-for list="{{ b.diffRows }}" as="d">
+                          <div style="display:grid;grid-template-columns:36px 36px 14px minmax(0,1fr);background:{{ d.bg }};color:{{ d.fg }}">
+                            <span style="color:var(--code-dim);text-align:right;padding-right:6px">{{ d.a }}</span>
+                            <span style="color:var(--code-dim);text-align:right;padding-right:6px">{{ d.b }}</span>
+                            <span>{{ d.sign }}</span>
+                            <span style="white-space:pre-wrap;word-break:break-all;padding-right:10px">{{ d.s }}</span>
+                          </div>
+                        </sc-for>
+                      </div>
+                    </sc-if>
+                    <sc-if value="{{ b.pending }}">
+                      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--line-1)">
+                        <button onClick="{{ b.onNo }}" style="height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--line-3);background:transparent;cursor:pointer;font-size:13px" style-hover="background:var(--crit-soft);border-color:var(--crit);color:var(--crit-ink)">Reject</button>
+                        <div style="flex:1"></div>
+                        <sc-if value="{{ b.noHold }}">
+                          <button onClick="{{ b.onAll }}" title="Approve this and every later change in this run" style="height:36px;padding:0 14px;border-radius:999px;border:0;background:transparent;cursor:pointer;font-size:13px;color:var(--text-2)" style-hover="background:var(--surface-control);color:var(--text-1)">Approve all this run</button>
+                          <button onClick="{{ b.onYes }}" style="height:36px;padding:0 18px;border-radius:999px;border:0;background:var(--accent-grad);color:var(--text-on-accent);cursor:pointer;font-size:13px;font-weight:600;box-shadow:0 8px 18px -8px var(--accent-glow)" style-active="transform:scale(.96)">Approve</button>
+                        </sc-if>
+                        <sc-if value="{{ b.needsHold }}">
+                          <button onPointerDown="{{ b.onHoldStart }}" onPointerUp="{{ b.onHoldEnd }}" onPointerLeave="{{ b.onHoldEnd }}" style="position:relative;overflow:hidden;height:36px;padding:0 18px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:13px;font-weight:600;user-select:none;touch-action:none">
+                            <span style="position:absolute;left:0;top:0;bottom:0;width:{{ b.holdPct }};background:var(--accent-grad)"></span>
+                            <span style="position:relative">{{ b.holdLabel }}</span>
+                          </button>
+                        </sc-if>
+                      </div>
+                    </sc-if>
+                    <sc-if value="{{ b.resolved }}">
+                      <div style="padding:8px 14px 12px;font-size:12.5px;color:{{ b.resolvedColor }};border-top:1px solid var(--line-1)">{{ b.resolvedLabel }}</div>
+                    </sc-if>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isPhase }}">
+                  <div style="display:flex;align-items:center;gap:10px;margin:24px 0 8px">
+                    <span style="width:9px;height:9px;border-radius:50%;background:{{ b.agentColor }};box-shadow:0 0 0 4px var(--surface-control);flex:none"></span>
+                    <span style="font-size:13.5px;font-weight:500;white-space:nowrap">{{ b.title }}</span>
+                    <span style="font-size:12.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{ b.detail }}</span>
+                    <span style="flex:1;min-width:20px;height:1px;background:var(--line-2)"></span>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isSpec }}">
+                  <div style="margin:10px 0 10px 36px;padding:18px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1)">
+                    <div style="display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--info-ink)">Product spec · {{ b.featureCount }}</div>
+                    <div style="font-size:22px;letter-spacing:-.018em;margin:6px 0 6px">{{ b.title }}</div>
+                    <div style="font-size:13.5px;line-height:1.6;color:var(--text-2);text-wrap:pretty">{{ b.overview }}</div>
+                    <div style="font-size:12.5px;line-height:1.5;color:var(--text-3);margin-top:8px"><span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-4)">Design · </span>{{ b.design }}</div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:14px">
+                      <sc-for list="{{ b.features }}" as="f">
+                        <div style="padding:10px 12px;border-radius:14px;background:var(--surface-sunken);border:1px solid var(--line-1)">
+                          <div style="display:flex;gap:8px;align-items:baseline"><span style="font-family:var(--font-mono);font-size:11px;color:var(--info-ink)">{{ f.n }}</span><span style="font-size:13px;font-weight:500">{{ f.name }}</span></div>
+                          <div style="font-size:11.5px;color:var(--text-3);margin-top:2px">{{ f.storyCount }}</div>
+                          <sc-for list="{{ f.stories }}" as="sy"><div style="font-size:12px;line-height:1.45;color:var(--text-2);margin-top:6px">{{ sy.text }}</div></sc-for>
+                        </div>
+                      </sc-for>
+                    </div>
+                    <button onClick="{{ b.onToggle }}" style="margin-top:10px;border:0;background:transparent;color:var(--accent-ink);cursor:pointer;font-size:12.5px;padding:4px 0">Toggle user stories</button>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isContract }}">
+                  <div style="margin:10px 0 10px 36px;padding:16px 18px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1)">
+                    <div style="display:flex;align-items:center;gap:10px">
+                      <span style="font-size:15px;font-weight:500">Sprint contract</span>
+                      <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink)">{{ b.stateLabel }}</span>
+                    </div>
+                    <sc-if value="{{ b.hasNotes }}"><div style="font-size:12.5px;color:var(--text-3);margin-top:6px;line-height:1.5">Evaluator: {{ b.notes }}</div></sc-if>
+                    <div style="display:flex;flex-direction:column;margin-top:10px">
+                      <sc-for list="{{ b.criteria }}" as="c">
+                        <div style="display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line-1)">
+                          <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-3);padding-top:2px">{{ c.id }}</span>
+                          <span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;line-height:1.5">{{ c.text }}</span><span style="font-size:11.5px;color:var(--text-3);line-height:1.45">{{ c.verify }}</span></span>
+                          <span style="font-family:var(--font-mono);font-size:10.5px;padding:3px 8px;border-radius:999px;background:{{ c.statusBg }};color:{{ c.statusColor }}">{{ c.status }}</span>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isScore }}">
+                  <div style="margin:10px 0 10px 36px;padding:16px 18px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1)">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                      <span style="font-size:15px;font-weight:500">Evaluator · {{ b.round }}</span>
+                      <span style="font-family:var(--font-mono);font-size:11px;font-weight:600;padding:3px 10px;border-radius:999px;background:{{ b.verdictBg }};color:var(--text-on-status)">{{ b.verdict }}</span>
+                      <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-3)">{{ b.threshold }} · {{ b.passCount }}</span>
+                    </div>
+                    <div style="font-size:13px;line-height:1.55;color:var(--text-2);margin-top:8px;text-wrap:pretty">{{ b.summary }}</div>
+                    <div style="display:flex;flex-direction:column;gap:9px;margin-top:14px">
+                      <sc-for list="{{ b.scores }}" as="sc">
+                        <div style="display:grid;grid-template-columns:110px minmax(0,1fr) 26px;gap:12px;align-items:center">
+                          <span style="font-size:12.5px;color:var(--text-2)">{{ sc.label }}</span>
+                          <span style="position:relative;height:10px;border-radius:999px;background:var(--surface-control);overflow:visible">
+                            <span style="position:absolute;left:0;top:0;bottom:0;width:{{ sc.pct }};border-radius:999px;background:{{ sc.color }};transition:width var(--dur-liquid) var(--ease-glide)"></span>
+                            <span style="position:absolute;top:-3px;bottom:-3px;left:{{ b.thresholdPct }};width:2px;border-radius:2px;background:var(--text-1);opacity:.55"></span>
+                          </span>
+                          <span style="font-family:var(--font-mono);font-size:12.5px;text-align:right;color:{{ sc.ink }}">{{ sc.value }}</span>
+                        </div>
+                      </sc-for>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:6px;margin-top:14px">
+                      <sc-for list="{{ b.findings }}" as="fd">
+                        <div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:8px 10px;border-radius:12px;background:var(--surface-sunken)">
+                          <span style="font-family:var(--font-mono);font-size:10.5px;padding:2px 7px;border-radius:999px;background:{{ fd.bg }};color:{{ fd.color }};white-space:nowrap">{{ fd.criterion }} {{ fd.status }}</span>
+                          <span style="font-size:12.5px;line-height:1.5;color:var(--text-1);word-break:break-word">{{ fd.detail }}</span>
+                        </div>
+                      </sc-for>
+                    </div>
+                    <button onClick="{{ b.onToggle }}" style="margin-top:8px;border:0;background:transparent;color:var(--accent-ink);cursor:pointer;font-size:12.5px;padding:4px 0">Toggle passing checks</button>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isTodos }}">
+                  <div style="margin:8px 0 8px 36px;padding:14px 16px;border-radius:20px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1)">
+                    <div style="display:flex;align-items:center;gap:10px">
+                      <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:{{ b.agentColor }}">{{ b.agentLabel }} · todo</span>
+                      <span style="flex:1;height:4px;border-radius:999px;background:var(--surface-control);overflow:hidden"><span style="display:block;height:100%;width:{{ b.progress }};background:var(--accent-grad);transition:width var(--dur-chart) var(--ease-glide)"></span></span>
+                      <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-3)">{{ b.count }}</span>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">
+                      <sc-for list="{{ b.items }}" as="it">
+                        <div style="display:flex;gap:10px;align-items:flex-start">
+                          <span style="width:16px;height:16px;border-radius:50%;flex:none;margin-top:1px;background:{{ it.dot }};box-shadow:{{ it.ring }};display:grid;place-items:center">
+                            <sc-if value="{{ it.done }}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--text-on-status)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+                            <sc-if value="{{ it.active }}"><span style="width:6px;height:6px;border-radius:50%;background:var(--text-on-accent);animation:v0-pulse 1.2s infinite"></span></sc-if>
+                          </span>
+                          <span style="font-size:13px;line-height:1.45;color:{{ it.color }};text-decoration:{{ it.deco }}">{{ it.text }}</span>
+                        </div>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isHandoff }}">
+                  <div style="margin:10px 0 10px 36px">
+                    <button onClick="{{ b.onToggle }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;border:1px dashed var(--line-3);font-size:12.5px;color:var(--text-2)" style-hover="background:var(--surface-control)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--tier-tribal)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4 M3 11V9a3 3 0 0 1 3-3h15 M7 22l-4-4 4-4 M21 13v2a3 3 0 0 1-3 3H3"></path></svg>
+                      <span style="font-weight:500;color:var(--text-1)">{{ b.n }}</span>
+                      <span>{{ b.agentLabel }} continues in a fresh context with a structured handoff</span>
+                    </button>
+                    <sc-if value="{{ b.expanded }}"><pre style="margin:6px 0 0;padding:10px 12px;border-radius:12px;background:var(--code-bg);color:var(--code-fg);font-family:var(--font-mono);font-size:11.5px;line-height:1.55;white-space:pre-wrap">{{ b.note }}</pre></sc-if>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isWait }}">
+                  <div style="margin:8px 0 8px 36px;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:var(--warn-soft);font-size:12.5px;color:var(--warn-ink)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2"></path></svg>
+                    <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ b.reason }}</span>
+                    <span style="font-family:var(--font-mono);font-size:11px">{{ b.left }}</span>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isError }}">
+                  <div style="margin:10px 0 10px 36px;padding:12px 14px;border-radius:16px;background:var(--crit-soft);border:1px solid var(--crit);display:flex;gap:12px;align-items:flex-start">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--crit-ink)" stroke-width="2" stroke-linecap="round" style="flex:none;margin-top:2px"><path d="M12 8v5 M12 16.5h.01 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"></path></svg>
+                    <span style="flex:1;font-size:13px;line-height:1.5;color:var(--text-1);word-break:break-word">{{ b.message }}</span>
+                    <sc-if value="{{ b.canRetry }}"><button onClick="{{ b.onRetry }}" style="height:30px;padding:0 14px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:12.5px">Retry</button></sc-if>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isSummary }}">
+                  <div style="margin:14px 0 10px 36px;padding:16px 18px;border-radius:22px;background:var(--tile-accent);box-shadow:var(--shadow-card);border:1px solid var(--line-1)">
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+                      <span style="font-size:15px;font-weight:500">Run complete</span>
+                      <sc-if value="{{ b.hasVerdict }}"><span style="font-family:var(--font-mono);font-size:11px;font-weight:600;padding:3px 10px;border-radius:999px;background:{{ b.verdictBg }};color:var(--text-on-status)">{{ b.verdict }}</span></sc-if>
+                      <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-3)">{{ b.time }} · {{ b.tokens }} · {{ b.cost }} · {{ b.calls }}</span>
+                    </div>
+                    <sc-if value="{{ b.hasFiles }}">
+                      <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);margin:12px 0 6px">{{ b.fileCount }}</div>
+                      <div style="display:flex;flex-direction:column;gap:2px">
+                        <sc-for list="{{ b.files }}" as="sf">
+                          <button onClick="{{ sf.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:10px;font-family:var(--font-mono);font-size:12px" style-hover="background:var(--surface-control)">
+                            <span style="width:16px;color:{{ sf.statusColor }};font-weight:600">{{ sf.status }}</span>
+                            <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ sf.path }}</span>
+                            <span style="color:var(--ok-ink)">{{ sf.add }}</span><span style="color:var(--crit-ink)">{{ sf.del }}</span>
+                          </button>
+                        </sc-for>
+                      </div>
+                    </sc-if>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+                      <button onClick="{{ b.onPreview }}" style="height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;font-size:12.5px" style-hover="background:var(--surface-pill-hover)">Open preview</button>
+                      <button onClick="{{ b.onChanges }}" style="height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;font-size:12.5px" style-hover="background:var(--surface-pill-hover)">Review changes</button>
+                      <sc-if value="{{ b.isGithub }}"><button onClick="{{ b.onShip }}" style="height:32px;padding:0 14px;border-radius:999px;border:0;background:var(--accent-grad);color:var(--text-on-accent);cursor:pointer;font-size:12.5px;font-weight:600">Commit &amp; open PR</button></sc-if>
+                      <button onClick="{{ b.onZip }}" style="height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;font-size:12.5px" style-hover="background:var(--surface-pill-hover)">Download zip</button>
+                    </div>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isPackages }}">
+                  <div style="margin:10px 0 10px 36px;padding:16px 18px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1)">
+                    <div style="display:flex;align-items:center;gap:8px"><span style="font-size:15px;font-weight:500">{{ b.title }}</span><span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--tier-tribal)">parallel · file ownership enforced</span></div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:12px">
+                      <sc-for list="{{ b.packages }}" as="pk">
+                        <div style="padding:12px;border-radius:16px;background:var(--surface-sunken);border:1px solid var(--line-1);display:flex;flex-direction:column;gap:6px">
+                          <div style="display:flex;align-items:center;gap:8px">
+                            <span style="width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:{{ pk.color }};color:var(--text-on-status);font-family:var(--font-mono);font-size:11px;font-weight:600">{{ pk.id }}</span>
+                            <span style="font-size:13px;font-weight:500;flex:1;min-width:0">{{ pk.title }}</span>
+                            <span style="width:9px;height:9px;border-radius:50%;background:{{ pk.orb }};box-shadow:{{ pk.ring }}"></span>
+                          </div>
+                          <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-2);word-break:break-all">{{ pk.owns }}</div>
+                          <div style="font-size:11.5px;color:{{ pk.stateColor }}">{{ pk.state }}</div>
+                        </div>
+                      </sc-for>
+                    </div>
+                    <sc-if value="{{ b.hasInterfaces }}">
+                      <button onClick="{{ b.onToggle }}" style="margin-top:10px;border:0;background:transparent;color:var(--accent-ink);cursor:pointer;font-size:12.5px;padding:4px 0">Shared interfaces</button>
+                      <sc-if value="{{ b.expanded }}"><pre style="margin:6px 0 0;padding:10px 12px;border-radius:12px;background:var(--code-bg);color:var(--code-fg);font-family:var(--font-mono);font-size:11.5px;line-height:1.55;white-space:pre-wrap">{{ b.interfaces }}</pre></sc-if>
+                    </sc-if>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isPlan }}">
+                  <div style="margin:12px 0 10px 36px;padding:14px 16px;border-radius:20px;background:var(--tile-warn);border:1px solid var(--line-2);display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--warn-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14"></path></svg>
+                    <span style="display:flex;flex-direction:column;flex:1;min-width:160px"><span style="font-size:14px;font-weight:500">{{ b.title }}</span><span style="font-size:12px;color:var(--text-2)">{{ b.count }} · nothing has been written yet</span></span>
+                    <sc-if value="{{ b.pending }}">
+                      <button onClick="{{ b.onRevise }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line-3);background:transparent;cursor:pointer;font-size:13px">Revise</button>
+                      <button onClick="{{ b.onBuild }}" style="height:34px;padding:0 16px;border-radius:999px;border:0;background:var(--accent-grad);color:var(--text-on-accent);cursor:pointer;font-size:13px;font-weight:600">{{ b.cta }}</button>
+                    </sc-if>
+                    <sc-if value="{{ b.approved }}"><span style="font-size:12.5px;color:var(--ok-ink)">Approved</span></sc-if>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ b.isStopped }}"><div style="margin:12px 0 8px 36px;font-size:12.5px;color:var(--text-3);padding:8px 12px;border-radius:12px;background:var(--surface-control)">{{ b.text }}</div></sc-if>
+                <sc-if value="{{ b.isNote }}"><div style="margin:10px 0 8px 36px;font-size:12.5px;color:var(--text-3);display:flex;align-items:center;gap:8px"><span style="width:14px;height:1px;background:var(--line-3)"></span>{{ b.text }}</div></sc-if>
+                <sc-if value="{{ b.isShipped }}">
+                  <div style="margin:10px 0 10px 36px;padding:12px 14px;border-radius:16px;background:var(--ok-soft);display:flex;align-items:center;gap:10px;font-size:13px">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ok-ink)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12 M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 9a9 9 0 0 1-9 9"></path></svg>
+                    <span style="flex:1">{{ b.label }} · <span style="font-family:var(--font-mono);font-size:12px">{{ b.branch }}</span></span>
+                    <a href="{{ b.url }}" target="_blank" rel="noopener" style="font-size:12.5px">Open on GitHub</a>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="padding:0 16px 16px;position:relative">
+            <sc-if value="{{ hasQueue }}">
+              <div style="display:flex;flex-wrap:wrap;gap:6px;padding:0 4px 8px">
+                <sc-for list="{{ queue }}" as="q">
+                  <span style="display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 6px 5px 12px;border-radius:999px;background:var(--surface-card);border:1px dashed var(--line-3);font-size:12px;color:var(--text-2)">
+                    <span style="font-family:var(--font-mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent-ink)">queued</span>
+                    <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px">{{ q.text }}</span>
+                    <button onClick="{{ q.onRemove }}" style="border:0;background:transparent;cursor:pointer;color:var(--text-3);width:18px;height:18px;display:grid;place-items:center;border-radius:50%" style-hover="background:var(--surface-control)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12 M18 6L6 18"></path></svg></button>
+                  </span>
+                </sc-for>
+              </div>
+            </sc-if>
+            <div style="position:relative;border-radius:22px;background:var(--composer);border:1px solid var(--line-2);box-shadow:var(--shadow-card);backdrop-filter:var(--pill-filter)" style-focus-within="border-color:var(--accent)">
+              <sc-if value="{{ menuOpen }}">
+                <div style="position:absolute;left:0;right:0;bottom:calc(100% + 8px);border-radius:18px;background:var(--surface-raised);box-shadow:var(--shadow-pop);padding:6px;z-index:30;max-height:320px;overflow:auto">
+                  <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);padding:6px 10px">{{ menuTitle }}</div>
+                  <sc-for list="{{ menuItems }}" as="m">
+                    <div onMouseDown="{{ m.onClick }}" style="display:flex;gap:12px;align-items:baseline;padding:8px 10px;border-radius:12px;cursor:pointer;background:{{ m.bg }}" style-hover="background:var(--surface-control)">
+                      <span style="font-family:var(--font-mono);font-size:12.5px;color:var(--accent-ink);white-space:nowrap">{{ m.label }}</span>
+                      <span style="font-size:12.5px;color:var(--text-3)">{{ m.desc }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{ isThinking }}">
+                <div style="display:flex;align-items:center;gap:8px;padding:10px 16px 0;font-size:12px;color:var(--text-2)">
+                  <span style="position:relative;width:10px;height:10px;border-radius:50%;background:{{ thinkingColor }};animation:v0-pulse 1.4s var(--ease-inout) infinite"></span>
+                  <span>{{ thinking }}</span>
+                </div>
+              </sc-if>
+              <textarea ref="{{ inputRef }}" value="{{ composer }}" onChange="{{ onInput }}" onKeyDown="{{ onKeyDown }}" placeholder="{{ placeholder }}" rows="2" style="display:block;width:100%;border:0;outline:none;resize:none;background:transparent;padding:14px 18px 6px;font-size:14.5px;line-height:1.55;color:var(--text-1);field-sizing:content;min-height:58px;max-height:220px"></textarea>
+              <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px 8px 10px">
+                <div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface-control)">
+                  <sc-for list="{{ modes }}" as="m">
+                    <button onClick="{{ m.onClick }}" title="{{ m.tip }}" style="height:28px;padding:0 11px;border-radius:999px;border:0;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:12.5px;background:{{ m.bg }};color:{{ m.fg }};transition:background var(--dur-ui) var(--ease-glide)">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{ m.icon }}"></path></svg>{{ m.label }}
+                    </button>
+                  </sc-for>
+                </div>
+                <div style="display:flex;gap:2px">
+                  <sc-for list="{{ strategies }}" as="g">
+                    <button onClick="{{ g.onClick }}" title="{{ g.tip }}" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid {{ g.border }};cursor:pointer;display:flex;align-items:center;gap:6px;font-size:12.5px;background:{{ g.bg }};color:{{ g.fg }}" style-hover="background:var(--surface-control)">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="{{ g.icon }}"></path></svg>{{ g.label }}
+                    </button>
+                  </sc-for>
+                </div>
+                <div style="flex:1"></div>
+                <button onClick="{{ openSettings }}" title="Model settings" style="height:30px;padding:0 12px;border-radius:999px;border:0;background:transparent;cursor:pointer;font-family:var(--font-mono);font-size:11.5px;color:var(--text-3)" style-hover="color:var(--text-1);background:var(--surface-control)">{{ modelLabel }}</button>
+                <button onClick="{{ onSend }}" title="{{ sendTitle }}" style="width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;background:{{ sendBg }};color:{{ sendFg }};transition:transform var(--dur-press)" style-active="transform:scale(.92)">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ sendIcon }}"></path></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </sc-if>
+
+    <sc-if value="{{ pgSettings }}">
+      <main style="grid-column:{{ mainCol }};grid-row:1;min-width:0;min-height:0;overflow:auto;padding:28px 24px 48px">
+        <div style="max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:16px;animation:v0-rise .4s var(--ease-glide) both">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-ink)">Settings</div>
+            <h1 style="font-size:34px;font-weight:400;letter-spacing:-.03em;margin:8px 0 0">Model, harness and appearance</h1>
+          </div>
+
+          <section style="padding:22px;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);display:flex;flex-direction:column;gap:14px">
+            <div style="font-size:20px;letter-spacing:-.018em">Model</div>
+            <div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface-control);align-self:flex-start">
+              <button onClick="{{ setBuiltin }}" style="height:32px;padding:0 16px;border-radius:999px;border:0;cursor:pointer;font-size:13px;background:{{ provBuiltinBg }};color:{{ provBuiltinFg }}">OpenDevv Trial</button>
+              <button onClick="{{ setKeyProv }}" style="height:32px;padding:0 16px;border-radius:999px;border:0;cursor:pointer;font-size:13px;background:{{ provKeyBg }};color:{{ provKeyFg }}">Your Anthropic API key</button>
+            </div>
+            <sc-if value="{{ provBuiltin }}">
+              <div style="font-size:13px;line-height:1.55;color:var(--text-2);max-width:640px">The trial uses the model and allowance approved in Connect a model for this browser tab.</div>
+            </sc-if>
+            <sc-if value="{{ provKey }}">
+              <div style="display:flex;flex-direction:column;gap:6px;max-width:560px">
+                <input type="password" value="{{ apiKey }}" onChange="{{ onApiKey }}" placeholder="sk-ant-…" autocomplete="off" style="height:40px;padding:0 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface-sunken);font-family:var(--font-mono);font-size:13px;outline:none">
+                <span style="font-size:12px;color:var(--text-3)">Sent to api.anthropic.com. Your key stays in this tab for the session or in the connected host’s vault.</span>
+              </div>
+            </sc-if>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px">
+              <sc-for list="{{ models }}" as="md">
+                <button onClick="{{ md.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:12px 14px;border-radius:16px;border:1px solid {{ md.border }};background:{{ md.bg }};display:flex;flex-direction:column;gap:3px">
+                  <span style="font-size:13.5px;font-weight:500">{{ md.label }}</span>
+                  <span style="font-size:11.5px;color:var(--text-3);line-height:1.4">{{ md.note }}</span>
+                </button>
+              </sc-for>
+            </div>
+            <sc-if value="{{ isCustomModel }}">
+              <input value="{{ customModel }}" onChange="{{ onCustomModel }}" placeholder="Model ID, e.g. claude-haiku-4-5" style="max-width:420px;height:40px;padding:0 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface-sunken);font-family:var(--font-mono);font-size:13px;outline:none">
+            </sc-if>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <button onClick="{{ testModel }}" style="height:36px;padding:0 16px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:13px;font-weight:500">Test connection</button>
+              <sc-if value="{{ hasTest }}"><span style="font-size:12.5px;color:{{ testColor }}">{{ testText }}</span></sc-if>
+            </div>
+          </section>
+
+          <section style="padding:22px;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);display:flex;flex-direction:column;gap:16px">
+            <div style="font-size:20px;letter-spacing:-.018em">Harness</div>
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:center">
+              <div><div style="font-size:13.5px;font-weight:500">Build ⇄ QA rounds</div><div style="font-size:12px;color:var(--text-3);margin-top:2px">How many times the generator may answer the evaluator's findings.</div></div>
+              <div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface-control)"><sc-for list="{{ rounds }}" as="o"><button onClick="{{ o.onClick }}" style="width:34px;height:28px;border-radius:999px;border:0;cursor:pointer;font-family:var(--font-mono);font-size:12px;background:{{ o.bg }};color:{{ o.fg }}">{{ o.label }}</button></sc-for></div>
+              <div><div style="font-size:13.5px;font-weight:500">Evaluator threshold</div><div style="font-size:12px;color:var(--text-3);margin-top:2px">Every criterion must score at least this out of 10 or the round fails.</div></div>
+              <div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface-control)"><sc-for list="{{ thresholds }}" as="o"><button onClick="{{ o.onClick }}" style="width:34px;height:28px;border-radius:999px;border:0;cursor:pointer;font-family:var(--font-mono);font-size:12px;background:{{ o.bg }};color:{{ o.fg }}">{{ o.label }}</button></sc-for></div>
+              <div><div style="font-size:13.5px;font-weight:500">Step budget</div><div style="font-size:12px;color:var(--text-3);margin-top:2px">Circuit breaker: tool calls per run before agents are told to wrap up.</div></div>
+              <div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface-control)"><sc-for list="{{ budgets }}" as="o"><button onClick="{{ o.onClick }}" style="min-width:40px;height:28px;padding:0 8px;border-radius:999px;border:0;cursor:pointer;font-family:var(--font-mono);font-size:12px;background:{{ o.bg }};color:{{ o.fg }}">{{ o.label }}</button></sc-for></div>
+            </div>
+          </section>
+
+          <section style="padding:22px;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);display:flex;flex-direction:column;gap:12px">
+            <div style="font-size:20px;letter-spacing:-.018em">GitHub</div>
+            <div style="font-size:13px;line-height:1.55;color:var(--text-2);max-width:640px">A fine-grained personal access token with Contents and Pull requests read/write lets agents work on private repositories and open pull requests. Public repositories can be read without one.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <input type="password" value="{{ ghTokenSetting }}" onChange="{{ onGhTokenSetting }}" placeholder="github_pat_…" autocomplete="off" style="flex:1;min-width:240px;max-width:460px;height:40px;padding:0 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface-sunken);font-family:var(--font-mono);font-size:13px;outline:none">
+              <button onClick="{{ verifyGh }}" style="height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;font-size:13px">Verify</button>
+              <span style="font-size:12.5px;color:var(--ok-ink)">{{ ghUser }}</span>
+            </div>
+            <sc-if value="{{ hasGhError }}"><div style="font-size:12.5px;color:var(--crit-ink)">{{ ghError }}</div></sc-if>
+          </section>
+
+          <section style="padding:22px;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);display:flex;flex-direction:column;gap:14px">
+            <div style="font-size:20px;letter-spacing:-.018em">Appearance</div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13.5px;color:var(--text-2)">Design</span><span style="height:30px;padding:0 12px;border-radius:999px;background:var(--surface-control);display:inline-flex;align-items:center;font-size:12.5px;color:var(--text-2)">Legacy · OpenDevv-v0 (in use)</span><button onClick="{{ onDesignNew }}" style="height:30px;padding:0 14px;border-radius:999px;border:0;cursor:pointer;background:var(--accent);color:var(--text-on-accent);font-size:12.5px;font-weight:500">Switch to the new design · OpenDevv</button></div>
+            <div style="display:flex;flex-wrap:wrap;gap:22px;align-items:center">
+              <div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface-control)"><sc-for list="{{ themes }}" as="o"><button onClick="{{ o.onClick }}" style="height:30px;padding:0 14px;border-radius:999px;border:0;cursor:pointer;font-size:12.5px;background:{{ o.bg }};color:{{ o.fg }}">{{ o.label }}</button></sc-for></div>
+              <div style="display:flex;gap:12px;align-items:center"><sc-for list="{{ accents }}" as="a"><button onClick="{{ a.onClick }}" title="{{ a.label }}" style="width:24px;height:24px;border-radius:50%;border:0;cursor:pointer;background:{{ a.swatch }};box-shadow:{{ a.ring }}"></button></sc-for></div>
+              <div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface-control)"><sc-for list="{{ motions }}" as="o"><button onClick="{{ o.onClick }}" style="height:30px;padding:0 14px;border-radius:999px;border:0;cursor:pointer;font-size:12.5px;background:{{ o.bg }};color:{{ o.fg }}">{{ o.label }} motion</button></sc-for></div>
+            </div>
+          </section>
+
+          <section style="padding:22px;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);display:flex;flex-direction:column;gap:10px">
+            <div style="font-size:20px;letter-spacing:-.018em">Desktop app</div>
+            <sc-if value="{{ isElectron }}"><div style="font-size:13px;color:var(--ok-ink)">You are running the desktop app: native folder access, shell commands behind approval, and MCP or API calls without browser CORS limits.</div></sc-if>
+            <sc-if value="{{ notElectron }}">
+              <div style="font-size:13px;line-height:1.55;color:var(--text-2);max-width:660px">The same app runs as an Electron executable for macOS, Windows and Linux. The desktop build adds native folder access, a run_command tool gated behind hold-to-approve, and network calls that skip browser CORS. From the project root, run ppnpm install, then pnpm electron.</div>
+              <button onClick="{{ downloadDesktop }}" style="align-self:flex-start;height:38px;padding:0 18px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:13px;font-weight:500">Download desktop source</button>
+            </sc-if>
+          </section>
+        </div>
+      </main>
+    </sc-if>
+
+    <sc-if value="{{ pgMcp }}">
+      <main style="grid-column:{{ mainCol }};grid-row:1;min-width:0;min-height:0;overflow:auto;padding:28px 24px 48px">
+        <div style="max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:16px;animation:v0-rise .4s var(--ease-glide) both">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-ink)">MCP servers · {{ mcpToolTotal }}</div>
+            <h1 style="font-size:34px;font-weight:400;letter-spacing:-.03em;margin:8px 0 6px">Give agents more tools</h1>
+            <p style="font-size:14px;line-height:1.55;color:var(--text-2);margin:0;max-width:640px">Connect Model Context Protocol servers over Streamable HTTP. Their tools join every agent's tool belt; tools that are not marked read-only ask for approval before each call, and plan mode only sees read-only ones.</p>
+          </div>
+          <section style="padding:20px;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);display:flex;flex-direction:column;gap:12px">
+            <div style="display:grid;grid-template-columns:minmax(120px,1fr) minmax(200px,2fr);gap:8px">
+              <input value="{{ mcpName }}" onChange="{{ onMcpName }}" placeholder="Name" style="height:40px;padding:0 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface-sunken);font-size:13px;outline:none">
+              <input value="{{ mcpUrl }}" onChange="{{ onMcpUrl }}" placeholder="https://example.com/mcp" style="height:40px;padding:0 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface-sunken);font-family:var(--font-mono);font-size:12.5px;outline:none">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input type="password" autocomplete="off" value="{{ mcpHeader }}" onChange="{{ onMcpHeader }}" placeholder="Optional auth: Bearer … or Header-Name: value" style="flex:1;min-width:220px;height:40px;padding:0 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface-sunken);font-family:var(--font-mono);font-size:12.5px;outline:none">
+              <button onClick="{{ addMcp }}" style="height:40px;padding:0 18px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:13px;font-weight:500">Add server</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <span style="font-size:12px;color:var(--text-3)">Quick add</span>
+              <sc-for list="{{ mcpPresets }}" as="pr">
+                <button onClick="{{ pr.onClick }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;font-size:12px;display:flex;gap:6px;align-items:center" style-hover="background:var(--surface-pill-hover)"><span>{{ pr.name }}</span><span style="color:var(--text-3)">{{ pr.note }}</span></button>
+              </sc-for>
+            </div>
+          </section>
+          <sc-if value="{{ noMcp }}"><div style="font-size:13px;color:var(--text-3);padding:8px 4px">No servers yet. Browsers can only reach servers that allow cross-origin requests; the desktop app connects to any server.</div></sc-if>
+          <sc-for list="{{ mcpServers }}" as="sv">
+            <section style="padding:18px 20px;border-radius:24px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                <span style="width:10px;height:10px;border-radius:50%;background:{{ sv.statusColor }}"></span>
+                <span style="font-size:16px;font-weight:500">{{ sv.name }}</span>
+                <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ sv.url }}</span>
+                <span style="font-size:12px;color:var(--text-2)">{{ sv.status }} · {{ sv.toolCount }}</span>
+                <button onClick="{{ sv.onRetry }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:transparent;cursor:pointer;font-size:12px">Reconnect</button>
+                <button onClick="{{ sv.onToggle }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:transparent;cursor:pointer;font-size:12px">{{ sv.toggleLabel }}</button>
+                <button onClick="{{ sv.onRemove }}" style="height:30px;padding:0 12px;border-radius:999px;border:0;background:transparent;cursor:pointer;font-size:12px;color:var(--crit-ink)" style-hover="background:var(--crit-soft)">Remove</button>
+              </div>
+              <sc-if value="{{ sv.hasError }}"><div style="font-size:12.5px;color:var(--crit-ink);line-height:1.5">{{ sv.error }}</div></sc-if>
+              <sc-if value="{{ sv.hasTools }}">
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  <sc-for list="{{ sv.tools }}" as="tl"><span style="font-family:var(--font-mono);font-size:11.5px;padding:4px 10px;border-radius:999px;background:var(--surface-sunken);border:1px solid var(--line-1)">{{ tl.name }}</span></sc-for>
+                </div>
+              </sc-if>
+            </section>
+          </sc-for>
+        </div>
+      </main>
+    </sc-if>
+
+    <section style="grid-column:4;grid-row:1;position:{{ workPos }};right:{{ wkRight }};top:0;bottom:0;width:{{ workW }};transform:{{ workShift }};display:{{ workDisplay }};flex-direction:column;min-width:0;min-height:0;padding:12px 12px 12px 0;z-index:45;transition:transform var(--dur-panel) var(--ease-glide)">
+      <div style="flex:1;display:flex;flex-direction:column;min-height:0;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);overflow:hidden">
+        <div style="display:flex;align-items:center;gap:4px;padding:10px 10px 10px 12px;border-bottom:1px solid var(--line-1);overflow-x:auto">
+          <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+            <button onClick="{{ t.onClick }}" style="position:relative;height:32px;padding:0 12px;border-radius:999px;border:0;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:12.5px;white-space:nowrap;background:{{ t.bg }};color:{{ t.fg }};transition:background var(--dur-ui) var(--ease-glide)" style-hover="filter:brightness(1.05)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ t.icon }}"></path></svg>{{ t.label }}
+              <sc-if value="{{ t.hasBadge }}"><span style="min-width:17px;height:17px;padding:0 5px;border-radius:999px;background:var(--warn);color:var(--text-on-status);font-family:var(--font-mono);font-size:10px;display:grid;place-items:center">{{ t.badge }}</span></sc-if>
+            </button>
+          </sc-for>
+          <div style="flex:1"></div>
+          <sc-if value="{{ narrow }}">
+            <button onClick="{{ toggleWork }}" title="Close" style="width:32px;height:32px;border-radius:50%;border:0;background:var(--surface-control);cursor:pointer;display:grid;place-items:center;color:var(--text-2)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12 M18 6L6 18"></path></svg></button>
+          </sc-if>
+        </div>
+        <div style="position:relative;flex:1;min-height:0">
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;opacity:{{ previewOpacity }};pointer-events:{{ previewEvents }}">
+            <div style="display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line-1)">
+              <span style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;height:30px;padding:0 12px;border-radius:999px;background:var(--surface-sunken);font-family:var(--font-mono);font-size:11.5px;color:var(--text-2)">
+                <span style="width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none"></span>
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">opendevv://{{ previewEntry }}</span>
+              </span>
+              <sc-for list="{{ devices }}" as="dv">
+                <button onClick="{{ dv.onClick }}" title="{{ dv.title }}" style="width:30px;height:30px;border-radius:10px;border:0;cursor:pointer;display:grid;place-items:center;background:{{ dv.bg }};color:{{ dv.fg }}" style-hover="color:var(--text-1)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ dv.icon }}"></path></svg></button>
+              </sc-for>
+              <button onClick="{{ onRefresh }}" title="Reload" style="width:30px;height:30px;border-radius:10px;border:0;cursor:pointer;display:grid;place-items:center;background:transparent;color:var(--text-3)" style-hover="color:var(--text-1);background:var(--surface-control)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7"></path></svg></button>
+              <button onClick="{{ onPopout }}" title="Open in new tab" style="width:30px;height:30px;border-radius:10px;border:0;cursor:pointer;display:grid;place-items:center;background:transparent;color:var(--text-3)" style-hover="color:var(--text-1);background:var(--surface-control)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6"></path></svg></button>
+              <button onClick="{{ toggleConsole }}" title="Console" style="height:30px;padding:0 10px;border-radius:10px;border:0;cursor:pointer;display:flex;align-items:center;gap:6px;background:transparent;color:var(--text-3);font-family:var(--font-mono);font-size:11px" style-hover="color:var(--text-1);background:var(--surface-control)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z M7.5 9.5l3 2.5-3 2.5 M12.5 15h4"></path></svg>
+                <sc-if value="{{ hasErr }}"><span style="width:7px;height:7px;border-radius:50%;background:var(--crit)"></span></sc-if>
+              </button>
+            </div>
+            <sc-if value="{{ hasEntries }}">
+              <div style="display:flex;gap:6px;padding:6px 10px;overflow-x:auto;border-bottom:1px solid var(--line-1)">
+                <sc-for list="{{ entries }}" as="en">
+                  <button onClick="{{ en.onClick }}" style="height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--line-2);background:transparent;cursor:pointer;font-family:var(--font-mono);font-size:11px;color:var(--text-2);white-space:nowrap" style-hover="background:var(--surface-control)">{{ en.label }}</button>
+                </sc-for>
+              </div>
+            </sc-if>
+            <div style="position:relative;flex:1;min-height:0;display:flex;justify-content:center;background:var(--surface-sunken);overflow:auto">
+              <iframe ref="{{ frameRef }}" title="Preview" sandbox="allow-scripts" style="width:{{ frameW }};max-width:100%;height:100%;border:0;background:#FFFFFF;border-radius:{{ frameRadius }};transition:width var(--dur-panel) var(--ease-glide)"></iframe>
+              <sc-if value="{{ noPreview }}">
+                <div style="position:absolute;inset:0;display:grid;place-items:center;padding:32px;background:var(--surface-sunken)">
+                  <div style="max-width:320px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px">
+                    <span style="width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface-control);color:var(--text-3)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"></path></svg></span>
+                    <span style="font-size:13px;line-height:1.5;color:var(--text-2)">{{ previewMsg }}</span>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ driving }}">
+                <div style="position:absolute;left:12px;right:12px;top:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none">
+                  <div style="align-self:flex-start;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:999px;background:var(--surface-raised);box-shadow:var(--shadow-pop);font-size:12px">
+                    <span style="position:relative;width:10px;height:10px">
+                      <span style="position:absolute;inset:0;border-radius:50%;background:{{ drivingColor }}"></span>
+                      <span style="position:absolute;inset:0;border-radius:50%;background:{{ drivingColor }};animation:v0-ping 1.4s ease-out infinite"></span>
+                    </span>
+                    {{ drivingLabel }}
+                  </div>
+                  <sc-if value="{{ hasProbe }}">
+                    <div style="align-self:flex-start;max-width:100%;padding:6px 10px;border-radius:10px;background:var(--code-bg);color:var(--code-key);font-family:var(--font-mono);font-size:11px;box-shadow:var(--shadow-pop);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ probe }}</div>
+                  </sc-if>
+                </div>
+              </sc-if>
+            </div>
+            <sc-if value="{{ consoleOpen }}">
+              <div style="height:180px;display:flex;flex-direction:column;border-top:1px solid var(--line-2);background:var(--code-bg)">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 12px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--code-dim)"><span>Console</span><span>{{ errCount }}</span></div>
+                <div style="flex:1;overflow:auto;padding:0 12px 8px;font-family:var(--font-mono);font-size:11.5px;line-height:1.6">
+                  <sc-for list="{{ logs }}" as="l">
+                    <div style="color:{{ l.color }};white-space:pre-wrap;word-break:break-word;border-bottom:1px solid var(--line-1);padding:2px 0">{{ l.text }}</div>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+          <sc-if value="{{ tCode }}">
+            <div style="position:absolute;inset:0;display:grid;grid-template-columns:minmax(150px,34%) minmax(0,1fr);background:var(--surface-ink-panel)">
+              <div style="overflow:auto;border-right:1px solid var(--line-1);padding:8px 6px">
+                <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);padding:4px 10px 8px">{{ fileCount }}</div>
+                <sc-for list="{{ treeRows }}" as="r" hint-placeholder-count="6">
+                  <div onClick="{{ r.onClick }}" style="display:flex;align-items:center;gap:7px;height:26px;padding-left:{{ r.pad }};padding-right:8px;border-radius:8px;cursor:pointer;background:{{ r.bg }};color:{{ r.fg }};font-size:12.5px" style-hover="background:var(--surface-control)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="flex:none;opacity:.8"><path d="{{ r.icon }}"></path></svg>
+                    <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span>
+                    <span style="width:6px;height:6px;border-radius:50%;background:{{ r.dot }};flex:none"></span>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="display:flex;flex-direction:column;min-width:0;min-height:0">
+                <sc-if value="{{ hasOpenFile }}">
+                  <div style="display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--line-1);font-family:var(--font-mono);font-size:11.5px">
+                    <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ openFileName }}</span>
+                    <span style="color:var(--text-3)">{{ fileLang }}</span>
+                  </div>
+                  <div style="flex:1;overflow:auto;background:var(--code-bg);font-family:var(--font-mono);font-size:12px;line-height:1.65;padding:8px 0">
+                    <sc-for list="{{ codeLines }}" as="cl">
+                      <div style="display:grid;grid-template-columns:44px minmax(0,1fr)">
+                        <span style="color:var(--code-dim);text-align:right;padding-right:14px;user-select:none">{{ cl.n }}</span>
+                        <span style="white-space:pre-wrap;word-break:break-all;color:var(--code-fg);padding-right:14px">{{ cl.s }}</span>
+                      </div>
+                    </sc-for>
+                    <sc-if value="{{ codeTrunc }}"><div style="padding:10px 58px;color:var(--code-dim)">Showing the first 1,500 lines</div></sc-if>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ noFile }}">
+                  <div style="flex:1;display:grid;place-items:center;color:var(--text-3);font-size:13px;padding:24px;text-align:center">Pick a file to read it. Files the agents touch get an amber dot.</div>
+                </sc-if>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ tChanges }}">
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;background:var(--surface-ink-panel)">
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line-1)">
+                <span style="font-size:13px;font-weight:500">{{ ws.changeLabel }}</span>
+                <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--ok-ink)">{{ totalAdd }}</span>
+                <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--crit-ink)">{{ totalDel }}</span>
+                <div style="flex:1"></div>
+                <sc-if value="{{ hasChanges }}">
+                  <button onClick="{{ onRevertAll }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-3);background:transparent;cursor:pointer;font-size:12px" style-hover="border-color:var(--crit);color:var(--crit-ink)">{{ revertLabel }}</button>
+                  <sc-if value="{{ isImport }}"><button onClick="{{ onPatch }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;font-size:12px">Download patch</button></sc-if>
+                  <sc-if value="{{ isGithubWs }}"><button onClick="{{ onShip }}" style="height:30px;padding:0 14px;border-radius:999px;border:0;background:var(--accent-grad);color:var(--text-on-accent);cursor:pointer;font-size:12px;font-weight:600">Commit &amp; open PR</button></sc-if>
+                  <sc-if value="{{ isLive }}"><span style="font-size:11.5px;color:var(--ok-ink)">Written to disk</span></sc-if>
+                </sc-if>
+                <button onClick="{{ onZip }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;font-size:12px">Download zip</button>
+              </div>
+              <sc-if value="{{ hasChanges }}">
+                <div style="display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;border-bottom:1px solid var(--line-1);max-height:132px;overflow:auto">
+                  <sc-for list="{{ changes }}" as="c">
+                    <button onClick="{{ c.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;max-width:100%;padding:5px 10px;border-radius:10px;background:{{ c.bg }};font-family:var(--font-mono);font-size:11.5px" style-hover="background:var(--surface-control)">
+                      <span style="color:{{ c.statusColor }};font-weight:600">{{ c.status }}</span>
+                      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.path }}</span>
+                      <span style="color:var(--ok-ink)">{{ c.add }}</span><span style="color:var(--crit-ink)">{{ c.del }}</span>
+                    </button>
+                  </sc-for>
+                </div>
+                <div style="padding:8px 14px;font-family:var(--font-mono);font-size:11.5px;color:var(--text-2);border-bottom:1px solid var(--line-1)">{{ changeTitle }}</div>
+                <div style="flex:1;overflow:auto;background:var(--code-bg);font-family:var(--font-mono);font-size:11.5px;line-height:1.6">
+                  <sc-for list="{{ changeRows }}" as="d">
+                    <div style="display:grid;grid-template-columns:40px 40px 14px minmax(0,1fr);background:{{ d.bg }};color:{{ d.fg }}">
+                      <span style="color:var(--code-dim);text-align:right;padding-right:6px;user-select:none">{{ d.a }}</span>
+                      <span style="color:var(--code-dim);text-align:right;padding-right:6px;user-select:none">{{ d.b }}</span>
+                      <span style="user-select:none">{{ d.sign }}</span>
+                      <span style="white-space:pre-wrap;word-break:break-all;padding-right:12px">{{ d.s }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{ noChanges }}">
+                <div style="flex:1;display:grid;place-items:center;color:var(--text-3);font-size:13px;padding:24px;text-align:center">No changes yet. Everything an agent writes shows up here as a diff you can review, revert, download or ship.</div>
+              </sc-if>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ tHarness }}">
+            <div style="position:absolute;inset:0;overflow:auto;padding:16px 16px 28px;background:var(--surface-ink-panel);display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:14px">
+              <div>
+                <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-ink)">Strategy · {{ stratTitle }}</div>
+                <div style="font-size:13px;line-height:1.55;color:var(--text-2);margin-top:6px;text-wrap:pretty">{{ stratDesc }}</div>
+                <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-3);margin-top:6px">{{ runMeta }}</div>
+              </div>
+              <sc-if value="{{ hasRun }}">
+                <div style="padding:18px 14px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);overflow-x:auto">
+                  <div style="display:flex;align-items:flex-start;min-width:max-content">
+                    <sc-for list="{{ graph }}" as="g">
+                      <div style="display:flex;align-items:flex-start">
+                        <div style="position:relative;width:96px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center">
+                          <span style="position:relative;width:44px;height:44px;border-radius:50%;background:{{ g.orb }};box-shadow:{{ g.ring }};display:grid;place-items:center;transition:box-shadow var(--dur-panel) var(--ease-glide)">
+                            <sc-if value="{{ g.running }}"><span style="position:absolute;inset:-6px;border-radius:50%;border:2px solid transparent;border-top-color:var(--accent);animation:v0-spin 1.1s linear infinite"></span></sc-if>
+                            <sc-if value="{{ g.waiting }}"><span style="position:absolute;inset:0;border-radius:50%;background:var(--warn);animation:v0-ping 1.6s ease-out infinite"></span></sc-if>
+                          </span>
+                          <span style="font-size:12.5px;font-weight:500;color:{{ g.fg }}">{{ g.label }}</span>
+                          <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-3);line-height:1.3">{{ g.sub }}</span>
+                          <sc-if value="{{ g.hasLoop }}"><span style="font-family:var(--font-mono);font-size:10px;padding:2px 7px;border-radius:999px;background:var(--warn-soft);color:var(--warn-ink)">⟲ {{ g.loop }}</span></sc-if>
+                        </div>
+                        <sc-if value="{{ g.hasNext }}">
+                          <div style="position:relative;width:34px;height:3px;margin-top:21px;border-radius:3px;background:{{ g.line }};overflow:hidden">
+                            <div style="position:absolute;inset:0;background:repeating-linear-gradient(90deg, var(--surface-card) 0 6px, transparent 6px 12px);opacity:{{ g.flow }};animation:v0-flow .7s linear infinite"></div>
+                          </div>
+                        </sc-if>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ ctx.has }}">
+                <div style="padding:16px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+                  <span style="width:84px;height:84px;border-radius:50%;background:{{ ctx.ring }};display:grid;place-items:center;flex:none">
+                    <span style="width:62px;height:62px;border-radius:50%;background:var(--surface-card);display:grid;place-items:center;font-family:var(--font-mono);font-size:12px">{{ ctx.pct }}</span>
+                  </span>
+                  <div style="flex:1;min-width:180px">
+                    <div style="font-size:13.5px;font-weight:500">Context window · {{ ctx.label }}</div>
+                    <div style="display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-top:8px">
+                      <sc-for list="{{ ctx.legend }}" as="lg">
+                        <span style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2)"><span style="width:8px;height:8px;border-radius:2px;background:{{ lg.color }}"></span>{{ lg.label }}</span>
+                        <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-1);text-align:right">{{ lg.value }}</span>
+                      </sc-for>
+                    </div>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ hasLanes }}">
+                <div style="padding:16px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1)">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between"><span style="font-size:13.5px;font-weight:500">Agent timeline</span><span style="font-family:var(--font-mono);font-size:11px;color:var(--text-3)">{{ elapsed }}</span></div>
+                  <div style="position:relative;margin:10px 0 4px 92px;height:14px">
+                    <sc-for list="{{ marks }}" as="mk"><span style="position:absolute;left:{{ mk.left }};transform:translateX(-50%);font-family:var(--font-mono);font-size:9.5px;color:var(--text-4)">{{ mk.label }}</span></sc-for>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:8px">
+                    <sc-for list="{{ lanes }}" as="ln">
+                      <div style="display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:center">
+                        <span style="display:flex;flex-direction:column;min-width:0"><span style="font-size:12px;font-weight:500;color:{{ ln.color }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ ln.label }}</span><span style="font-family:var(--font-mono);font-size:9.5px;color:var(--text-4);white-space:nowrap">{{ ln.calls }}</span></span>
+                        <span style="position:relative;height:26px;border-radius:8px;background:var(--surface-sunken);overflow:hidden">
+                          <sc-for list="{{ ln.bars }}" as="br">
+                            <span style="position:absolute;top:5px;bottom:5px;left:{{ br.left }};width:{{ br.width }};border-radius:5px;background:{{ br.bg }};opacity:{{ br.op }};overflow:hidden">
+                              <span style="position:absolute;inset:0;background:repeating-linear-gradient(-45deg, rgba(255,255,255,.35) 0 6px, transparent 6px 14px);background-size:28px 100%;opacity:{{ br.stripe }};animation:v0-stripe 1s linear infinite"></span>
+                            </span>
+                          </sc-for>
+                          <sc-for list="{{ ln.ticks }}" as="tk"><span title="{{ tk.title }}" style="position:absolute;bottom:0;left:{{ tk.left }};width:2px;height:{{ tk.h }};border-radius:1px;background:{{ tk.color }}"></span></sc-for>
+                        </span>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="font-size:11px;color:var(--text-3);margin-top:10px">Bars are model calls (striped while running, amber while rate-limited). Ticks are tool calls; tall ticks are writes.</div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ hasScores }}">
+                <div style="padding:16px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1)">
+                  <div style="font-size:13.5px;font-weight:500">Evaluator scores by round</div>
+                  <div style="display:flex;gap:18px;align-items:flex-end;margin-top:12px;height:120px;position:relative">
+                    <span style="position:absolute;left:0;right:0;bottom:{{ thresholdLine }};height:0;border-top:1px dashed var(--text-3)"></span>
+                    <sc-for list="{{ scoreRounds }}" as="sr">
+                      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;height:100%">
+                        <div style="flex:1;display:flex;align-items:flex-end;gap:4px">
+                          <sc-for list="{{ sr.bars }}" as="sb"><span title="{{ sb.title }}" style="width:12px;height:{{ sb.h }};border-radius:4px 4px 2px 2px;background:{{ sb.color }}"></span></sc-for>
+                        </div>
+                        <span style="font-family:var(--font-mono);font-size:10.5px;padding:2px 7px;border-radius:999px;background:{{ sr.bg }};color:var(--text-on-status)">{{ sr.round }} {{ sr.verdict }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">
+                <sc-for list="{{ strategyCards }}" as="sg">
+                  <div style="padding:14px;border-radius:18px;background:var(--surface-sunken);border:1px solid var(--line-1)">
+                    <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ sg.icon }}"></path></svg>{{ sg.label }}</div>
+                    <div style="font-size:12px;line-height:1.5;color:var(--text-2);margin-top:6px">{{ sg.desc }}</div>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ tTrace }}">
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;background:var(--surface-ink-panel)">
+              <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line-1)">
+                <span style="font-size:13px;font-weight:500;flex:1">Append-only trace</span>
+                <button onClick="{{ onTraceDl }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;font-size:12px">Download JSONL</button>
+              </div>
+              <div style="flex:1;overflow:auto;font-family:var(--font-mono);font-size:11.5px;line-height:1.5;padding:6px 0">
+                <sc-for list="{{ traceRows }}" as="tr">
+                  <div style="display:grid;grid-template-columns:58px 84px 78px minmax(0,1fr);gap:8px;padding:4px 12px;border-bottom:1px solid var(--line-1)">
+                    <span style="color:var(--text-4)">{{ tr.t }}</span>
+                    <span style="color:{{ tr.color }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ tr.agent }}</span>
+                    <span style="color:{{ tr.typeColor }}">{{ tr.type }}</span>
+                    <span style="color:var(--text-1);word-break:break-word">{{ tr.text }}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+    </section>
+
+    <input type="file" webkitdirectory="" multiple="" ref="{{ dirInputRef }}" onChange="{{ onDirInput }}" style="display:none">
+    <sc-if value="{{ anyModal }}">
+      <div onClick="{{ closeModal }}" style="position:fixed;inset:0;z-index:200;background:var(--scrim);backdrop-filter:blur(6px);display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px 16px;overflow:auto">
+        <sc-if value="{{ modalWs }}">
+          <div onClick="{{ stop }}" style="width:min(920px,100%);border-radius:30px;background:var(--surface-raised);box-shadow:var(--shadow-pop);padding:24px;animation:v0-rise .38s var(--ease-glide) both">
+            <div style="display:flex;align-items:flex-start;gap:12px">
+              <div style="flex:1">
+                <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-ink)">Workspace</div>
+                <div style="font-size:26px;letter-spacing:-.025em;margin-top:6px">Where should OpenDevv-v0 work?</div>
+              </div>
+              <button onClick="{{ closeModal }}" style="width:36px;height:36px;border-radius:50%;border:0;background:var(--surface-control);cursor:pointer;display:grid;place-items:center;color:var(--text-2)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12 M18 6L6 18"></path></svg></button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:18px">
+              <div style="padding:18px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);display:flex;flex-direction:column;gap:10px">
+                <span style="width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"></path></svg></span>
+                <div style="font-size:16px;font-weight:500">Cloud sandbox</div>
+                <div style="font-size:12.5px;line-height:1.5;color:var(--text-2);flex:1">A project that lives in this browser with a live preview, like Bolt or Lovable. Export it as a zip any time.</div>
+                <button onClick="{{ newWeb }}" style="height:36px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:13px;font-weight:500">New HTML · CSS · JS sandbox</button>
+                <button onClick="{{ newBlank }}" style="height:36px;border-radius:999px;border:1px solid var(--line-2);background:transparent;cursor:pointer;font-size:13px">New blank sandbox</button>
+              </div>
+              <div style="padding:18px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);display:flex;flex-direction:column;gap:10px">
+                <span style="width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span>
+                <div style="font-size:16px;font-weight:500">Local folder</div>
+                <div style="font-size:12.5px;line-height:1.5;color:var(--text-2);flex:1">Agents read and write your project on disk after you grant access (Chrome, Edge, desktop app). Where folder access is blocked, the folder is imported read-only and you download a patch.</div>
+                <button onClick="{{ onOpenLocal }}" style="height:36px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:13px;font-weight:500">{{ pickLabel }}</button>
+                <sc-if value="{{ canChooseFiles }}"><button onClick="{{ onChooseFiles }}" style="height:34px;border-radius:999px;border:1px solid var(--line-2);background:transparent;color:inherit;cursor:pointer;font-size:13px">Choose files</button></sc-if>
+                <sc-if value="{{ canPair }}"><button onClick="{{ onPair }}" style="background:transparent;border:0;cursor:pointer;color:var(--accent-ink);font-size:13px">{{ pairLabel }}</button></sc-if>
+              </div>
+              <div style="padding:18px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);display:flex;flex-direction:column;gap:8px">
+                <span style="width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v12 M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 9a9 9 0 0 1-9 9"></path></svg></span>
+                <div style="font-size:16px;font-weight:500">GitHub repository</div>
+                <input value="{{ ghRepo }}" onChange="{{ onGhRepo }}" placeholder="owner/repo or github.com URL" style="height:36px;padding:0 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-sunken);font-size:13px;outline:none">
+                <div style="display:flex;gap:8px">
+                  <input value="{{ ghBranch }}" onChange="{{ onGhBranch }}" placeholder="branch (default)" style="flex:1;min-width:0;height:36px;padding:0 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-sunken);font-size:13px;outline:none">
+                </div>
+                <input type="password" autocomplete="off" value="{{ ghToken }}" onChange="{{ onGhToken }}" placeholder="Token (needed for private repos and PRs)" style="height:36px;padding:0 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-sunken);font-size:13px;outline:none">
+                <sc-if value="{{ hasGhError }}"><div style="font-size:12px;color:var(--crit-ink);line-height:1.45">{{ ghError }}</div></sc-if>
+                <div style="display:flex;gap:8px">
+                  <button onClick="{{ ghConnect }}" style="flex:1;height:36px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:13px;font-weight:500">{{ ghCta }}</button>
+                  <button onClick="{{ ghLoadRepos }}" title="List repositories this token can access" style="height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:transparent;cursor:pointer;font-size:12.5px">My repos</button>
+                </div>
+                <div style="font-size:11.5px;color:var(--text-3)">{{ ghUser }}</div>
+              </div>
+            </div>
+            <sc-if value="{{ hasGhRepos }}">
+              <div style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;max-height:220px;overflow:auto">
+                <sc-for list="{{ ghRepos }}" as="rp">
+                  <button onClick="{{ rp.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:10px 12px;border-radius:14px;border:1px solid var(--line-1);display:flex;flex-direction:column;gap:2px" style-hover="background:var(--surface-control)">
+                    <span style="font-family:var(--font-mono);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ rp.name }}</span>
+                    <span style="font-size:11px;color:var(--text-3)">{{ rp.sub }}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </sc-if>
+            <sc-if value="{{ hasRecents }}">
+              <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);margin:20px 0 8px">Recent</div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px">
+                <sc-for list="{{ recents }}" as="rc">
+                  <button onClick="{{ rc.onClick }}" style="height:36px;padding:0 14px 0 10px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;display:flex;align-items:center;gap:8px;font-size:12.5px" style-hover="background:var(--surface-pill-hover)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ rc.icon }}"></path></svg>
+                    <span>{{ rc.name }}</span><span style="color:var(--text-3)">{{ rc.kind }}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ modalShip }}">
+          <div onClick="{{ stop }}" style="width:min(600px,100%);border-radius:30px;background:var(--surface-raised);box-shadow:var(--shadow-pop);padding:24px;animation:v0-rise .38s var(--ease-glide) both;display:flex;flex-direction:column;gap:12px">
+            <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-ink)">Ship to GitHub · {{ ship.repo }}</div>
+            <div style="font-size:24px;letter-spacing:-.02em">One commit, one pull request</div>
+            <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-3)">New branch from {{ ship.base }}
+              <input value="{{ ship.branch }}" onChange="{{ onShipBranch }}" style="height:38px;padding:0 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-sunken);font-family:var(--font-mono);font-size:12.5px;color:var(--text-1);outline:none">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-3)">Commit message
+              <input value="{{ ship.message }}" onChange="{{ onShipMsg }}" style="height:38px;padding:0 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-sunken);font-size:13px;color:var(--text-1);outline:none">
+            </label>
+            <button onClick="{{ onShipPr }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:13px">
+              <span style="position:relative;width:38px;height:22px;border-radius:999px;background:{{ ship.prColor }};transition:background var(--dur-ui)"><span style="position:absolute;top:2px;left:{{ ship.prKnob }};width:18px;height:18px;border-radius:50%;background:#FFFFFF;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left var(--dur-panel) var(--ease-spring)"></span></span>
+              Open a pull request
+            </button>
+            <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-3)">Pull request title
+              <input value="{{ ship.prTitle }}" onChange="{{ onShipTitle }}" style="height:38px;padding:0 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-sunken);font-size:13px;color:var(--text-1);outline:none">
+            </label>
+            <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-3)">Description
+              <textarea value="{{ ship.prBody }}" onChange="{{ onShipBody }}" rows="5" style="padding:10px 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface-sunken);font-family:var(--font-mono);font-size:12px;line-height:1.5;color:var(--text-1);outline:none;resize:vertical"></textarea>
+            </label>
+            <div style="display:flex;flex-direction:column;gap:4px">
+              <sc-for list="{{ ship.steps }}" as="sp"><div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--ok)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{ sp.text }}</div></sc-for>
+            </div>
+            <sc-if value="{{ ship.hasError }}"><div style="font-size:12.5px;color:var(--crit-ink);line-height:1.45">{{ ship.error }}</div></sc-if>
+            <sc-if value="{{ ship.done }}"><a href="{{ ship.url }}" target="_blank" rel="noopener" style="font-size:13.5px">Open on GitHub →</a></sc-if>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px">
+              <button onClick="{{ closeModal }}" style="height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line-2);background:transparent;cursor:pointer;font-size:13px">Close</button>
+              <button onClick="{{ doShip }}" style="height:38px;padding:0 18px;border-radius:999px;border:0;background:var(--accent-grad);color:var(--text-on-accent);cursor:pointer;font-size:13px;font-weight:600">{{ ship.cta }}</button>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ modalHelp }}">
+          <div onClick="{{ stop }}" style="width:min(640px,100%);border-radius:30px;background:var(--surface-raised);box-shadow:var(--shadow-pop);padding:24px;animation:v0-rise .38s var(--ease-glide) both">
+            <div style="font-size:24px;letter-spacing:-.02em">Shortcuts and commands</div>
+            <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin-top:16px;font-size:13px">
+              <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent-ink)">Enter</span><span style="color:var(--text-2)">Send · queues a follow-up while a run is going</span>
+              <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent-ink)">Shift + Enter</span><span style="color:var(--text-2)">New line</span>
+              <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent-ink)">Shift + Tab</span><span style="color:var(--text-2)">Cycle Plan → Ask → Auto</span>
+              <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent-ink)">Esc</span><span style="color:var(--text-2)">Stop the run · close menus</span>
+              <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent-ink)">/</span><span style="color:var(--text-2)">Commands</span>
+              <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent-ink)">@file</span><span style="color:var(--text-2)">Attach a file's contents to your message</span>
+            </div>
+            <div style="height:1px;background:var(--line-2);margin:18px 0"></div>
+            <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:13px">
+              <sc-for list="{{ commands }}" as="cm">
+                <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent-ink)">{{ cm.cmd }}</span><span style="color:var(--text-2)">{{ cm.desc }}</span>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ hasToast }}">
+      <div style="position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:300;padding:10px 18px;border-radius:999px;background:var(--surface-inverse);color:var(--on-inverse);font-size:13px;box-shadow:var(--shadow-pop);animation:v0-rise .3s var(--ease-spring) both;max-width:calc(100vw - 40px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ toast }}</div>
+    </sc-if>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  // The runtime is TypeScript under src/, compiled into dist/opendevv.js (loaded in <helmet>). This class waits for
+  // the bundle, mounts the OpenDevv-v0 store and re-renders on every change.
+  state = { v: 0 };
+  componentDidMount() {
+    const started = Date.now();
+    const boot = () => {
+      const m = window.OpenDevvModules;
+      if (!m) {
+        if (Date.now() - started > 20000) return this.fail(new Error('dist/opendevv.js did not load'));
+        this._t = setTimeout(boot, 25);
+        return;
+      }
+      try {
+        this.store = new m.v0.Store({ React, onChange: () => this.setState((s) => ({ v: s.v + 1 })) });
+        window.__opendevvV0 = this.store; // console access for support and automated checks
+        this.store.init().catch((e) => this.fail(e));
+      } catch (e) { this.fail(e); }
+    };
+    Promise.resolve(window.OpenDevvReady).then(boot).catch(e => this.fail(e));
+  }
+  fail(e) { console.error('[opendevv] failed to start', e); this.err = String((e && e.message) || e); this.forceUpdate(); }
+  componentWillUnmount() { clearTimeout(this._t); if (this.store) this.store.dispose(); }
+  renderVals() {
+    if (this.store && this.store.ready) return this.store.vals();
+    return { ready: false, loading: true, loadError: this.err || '' };
+  }
+}
+</script>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0F2A2E"/><text x="50" y="61" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="30" font-weight="700" fill="#7EE0D2">v0</text></svg></template>
+</body>
+</html>
