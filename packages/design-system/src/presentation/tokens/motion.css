@@ -1,0 +1,11 @@
+/* Motion. Short, eased, physical. Everything is off under prefers-reduced-motion. */
+:root {
+  --ga-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ga-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ga-ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ga-dur-1: 150ms; --ga-dur-2: 250ms; --ga-dur-3: 400ms; --ga-dur-4: 700ms;
+  --ga-lift: translateY(-2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ga-dur-1: 0ms; --ga-dur-2: 0ms; --ga-dur-3: 0ms; --ga-dur-4: 0ms; --ga-lift: none; }
+}
