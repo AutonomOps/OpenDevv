@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="design-system/tokens/fonts.css">
+  <link rel="stylesheet" href="design-system/tokens/colors.css">
+  <link rel="stylesheet" href="design-system/tokens/glass.css">
+  <link rel="stylesheet" href="design-system/tokens/spacing.css">
+  <link rel="stylesheet" href="design-system/tokens/motion.css">
+  <link rel="stylesheet" href="design-system/tokens/aiminds.css">
+  <script src="app/aiminds-design.js"></script>
+  <script src="app/aiminds-export.js"></script>
+  <script src="visuals/registry.chat.js"></script>
+  <script src="dist/present.js"></script>
+  <style>
+    @keyframes pp-in{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+    @keyframes pp-fade{from{opacity:0}to{opacity:1}}
+    @keyframes pp-spin{to{transform:rotate(360deg)}}
+    @keyframes pp-glow{0%,100%{box-shadow:0 0 0 0 rgba(47,111,235,.38)}50%{box-shadow:0 0 0 8px rgba(47,111,235,0)}}
+  </style>
+</helmet>
+<div data-screen-label="Slides and PDF drawer" style="--ga-font-ui:'Inter','Geist',system-ui,sans-serif;--ga-font-serif:'Instrument Serif',Georgia,serif;--ga-font-dots:'Doto','Geist Mono',monospace;--ga-font-mono:'Geist Mono',ui-monospace,monospace">
+  <sc-if value="{{ show }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;z-index:140;display:flex;justify-content:flex-end;padding:10px">
+      <div onClick="{{ onClose }}" aria-hidden="true" style="position:absolute;inset:0;background:rgba(8,13,28,.32);backdrop-filter:blur(2px);animation:pp-fade .2s both"></div>
+      <aside role="dialog" aria-label="Slides and PDF summary" style="position:relative;width:min(880px,100%);height:100%;border-radius:22px;background:var(--e-card,#FFFFFF);color:var(--e-text,#0F1522);border:1px solid var(--e-line,rgba(15,21,34,.1));box-shadow:0 30px 80px -30px rgba(8,13,28,.55);display:flex;flex-direction:column;overflow:hidden;animation:pp-in .28s cubic-bezier(.2,.8,.2,1) both">
+        <header style="flex:none;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 14px 12px 16px;border-bottom:1px solid var(--e-line,rgba(15,21,34,.08));background:radial-gradient(420px 140px at 100% 0%, var(--e-blue-soft,rgba(47,111,235,.10)), transparent 70%)">
+          <span style="width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,#FFD38A,#E8920C);color:#FFFFFF;box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 10px 22px -14px rgba(232,146,12,.9)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h20M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3M7 21l5-5 5 5"></path></svg></span>
+          <div style="flex:1 1 220px;min-width:0">
+            <div style="font-size:15.5px;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ title }}</div>
+            <div style="font-size:12px;color:var(--e-text-3,#5D6778);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ sub }}</div>
+          </div>
+          <div role="tablist" aria-label="Output" style="display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--e-chip,#EEF2F8)">
+            <button role="tab" aria-selected="{{ isDeck }}" onClick="{{ onDeck }}" style="height:30px;padding:0 12px;border-radius:9px;border:0;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;background:{{ tabDeck.bg }};color:{{ tabDeck.fg }};box-shadow:{{ tabDeck.shadow }};opacity:{{ tabDeck.opacity }};transition:background .15s"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>Slides</button>
+            <button role="tab" aria-selected="{{ isPdf }}" onClick="{{ onPdf }}" style="height:30px;padding:0 12px;border-radius:9px;border:0;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;background:{{ tabPdf.bg }};color:{{ tabPdf.fg }};box-shadow:{{ tabPdf.shadow }};opacity:{{ tabPdf.opacity }};transition:background .15s"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h4"></path></svg>PDF summary</button>
+          </div>
+          <button onClick="{{ onClose }}" aria-label="Close" style="width:34px;height:34px;border-radius:10px;border:1px solid var(--e-line,rgba(15,21,34,.1));background:var(--e-card,#FFFFFF);cursor:pointer;display:grid;place-items:center;color:var(--e-text-2,#2B3443)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        </header>
+
+        <sc-if value="{{ toolbar }}">
+          <div style="flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--e-line,rgba(15,21,34,.08))">
+            <button onClick="{{ onThemes }}" title="Pick one of 1,001 design themes from the Design Library" style="height:32px;max-width:240px;padding:0 10px 0 5px;border-radius:10px;border:1px solid var(--e-line,rgba(15,21,34,.1));background:var(--e-card,#FFFFFF);color:var(--e-text,#0F1522);cursor:pointer;display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="width:22px;height:22px;border-radius:7px;flex:none;background:linear-gradient(135deg,#FF9DB8,#F2557F)"></span><span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ themeName }}</span></button>
+            <button onClick="{{ onSystems }}" title="Pick one of 501 design systems from the Design Library" style="height:32px;max-width:260px;padding:0 10px 0 5px;border-radius:10px;border:1px solid var(--e-line,rgba(15,21,34,.1));background:var(--e-card,#FFFFFF);color:var(--e-text-2,#2B3443);cursor:pointer;display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="width:22px;height:22px;border-radius:7px;flex:none;background:linear-gradient(135deg,#7DB2FF,#3F7EF6)"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ systemName }}</span></button>
+            <span style="flex:1"></span>
+            <span style="font-size:11.5px;color:var(--e-text-3,#5D6778);white-space:nowrap">{{ stats }}</span>
+            <sc-if value="{{ isDeck }}">
+              <div style="position:relative">
+                <button onClick="{{ onExport }}" aria-expanded="{{ exportOpen }}" aria-haspopup="menu" style="height:34px;padding:0 14px;border-radius:10px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#FFFFFF;cursor:pointer;font-size:13px;font-weight:650;display:flex;align-items:center;gap:7px;box-shadow:0 10px 22px -12px rgba(23,69,224,.9)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path></svg>{{ exportLabel }}</button>
+                <sc-if value="{{ exportOpen }}">
+                  <div role="menu" aria-label="Export formats" style="position:absolute;right:0;top:calc(100% + 8px);z-index:6;width:310px;border-radius:16px;background:var(--e-card,#FFFFFF);border:1px solid var(--e-line,rgba(15,21,34,.1));box-shadow:0 24px 50px -20px rgba(8,13,28,.45);padding:6px;display:flex;flex-direction:column;gap:2px;animation:pp-fade .15s both">
+                    <sc-for list="{{ formats }}" as="f" hint-placeholder-count="7">
+                      <button role="menuitem" onClick="{{ f.onClick }}" style="width:100%;display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;border:0;background:transparent;color:var(--e-text,#0F1522);cursor:pointer;text-align:left" style-hover="background:var(--e-chip,#EEF2F8)">
+                        <span style="min-width:46px;height:24px;padding:0 6px;border-radius:7px;background:var(--e-blue-soft,rgba(47,111,235,.1));color:var(--e-blue-ink,#2459C9);font-family:var(--font-mono,ui-monospace,monospace);font-size:10.5px;font-weight:700;display:grid;place-items:center">{{ f.ext }}</span>
+                        <span style="display:flex;flex-direction:column;gap:1px;min-width:0"><span style="font-size:13px;font-weight:600">{{ f.label }}</span><span style="font-size:11.5px;color:var(--e-text-3,#5D6778)">{{ f.note }}</span></span>
+                      </button>
+                    </sc-for>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-if>
+            <sc-if value="{{ isPdf }}">
+              <button onClick="{{ onDownloadPdf }}" style="height:34px;padding:0 14px;border-radius:10px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#FFFFFF;cursor:pointer;font-size:13px;font-weight:650;display:flex;align-items:center;gap:7px;box-shadow:0 10px 22px -12px rgba(23,69,224,.9)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path></svg>{{ downloadLabel }}</button>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <div style="flex:1;min-height:0;overflow-y:auto;position:relative">
+          <sc-if value="{{ showWizard }}" hint-placeholder-val="{{ true }}">
+            <div style="max-width:560px;margin:0 auto;padding:34px 22px 40px;display:flex;flex-direction:column;gap:18px">
+              <div style="display:flex;align-items:center;gap:14px">
+                <span style="width:48px;height:48px;border-radius:16px;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#FFFFFF;animation:pp-glow 2.2s ease-in-out infinite"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"></path></svg></span>
+                <div style="min-width:0"><div style="font-size:21px;font-weight:650;letter-spacing:-.02em">{{ wizardTitle }}</div><div style="font-size:13px;color:var(--e-text-3,#5D6778)">{{ sub }}</div></div>
+              </div>
+              <div style="height:6px;border-radius:6px;background:var(--e-chip,#EEF2F8);overflow:hidden"><div style="height:100%;width:{{ progress }};border-radius:6px;background:linear-gradient(90deg,#1745E0,#3B78FF);transition:width .5s cubic-bezier(.2,.8,.2,1)"></div></div>
+              <ol style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px">
+                <sc-for list="{{ steps }}" as="s" hint-placeholder-count="5">
+                  <li style="display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border-radius:14px;background:{{ s.rowBg }};transition:background .2s">
+                    <span style="width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;background:{{ s.dotBg }};color:{{ s.dotFg }};font-size:12px;font-weight:700">
+                      <sc-if value="{{ s.isDone }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+                      <sc-if value="{{ s.isRun }}"><span style="width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.45);border-top-color:#FFFFFF;animation:pp-spin .8s linear infinite"></span></sc-if>
+                      <sc-if value="{{ s.isTodo }}">{{ s.n }}</sc-if>
+                      <sc-if value="{{ s.isErr }}">!</sc-if>
+                    </span>
+                    <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:4px">
+                      <span style="display:flex;gap:8px;align-items:baseline"><span style="font-size:13.5px;font-weight:600;color:{{ s.labelFg }}">{{ s.label }}</span><span style="margin-left:auto;font-family:var(--font-mono,ui-monospace,monospace);font-size:11px;color:var(--e-text-3,#5D6778)">{{ s.time }}</span></span>
+                      <span style="font-size:12px;line-height:1.45;color:var(--e-text-3,#5D6778);overflow-wrap:anywhere">{{ s.detail }}</span>
+                    </span>
+                  </li>
+                </sc-for>
+              </ol>
+              <sc-if value="{{ hasError }}">
+                <div role="alert" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:14px;background:var(--e-red-soft,#FEECEC);color:var(--e-red-ink,#B42318);padding:12px 14px;font-size:13px">
+                  <span style="flex:1;min-width:200px">{{ error }}</span>
+                  <sc-if value="{{ notConnected }}"><button onClick="{{ onTestMode }}" style="height:32px;padding:0 12px;border-radius:9px;border:0;background:var(--e-text,#0F1522);color:var(--e-card,#FFFFFF);cursor:pointer;font-size:12.5px;font-weight:650">Check trial access</button></sc-if>
+                  <button onClick="{{ onRetry }}" style="height:32px;padding:0 12px;border-radius:9px;border:0;background:var(--e-red,#DC2626);color:#FFFFFF;cursor:pointer;font-size:12.5px;font-weight:650">Try again</button>
+                </div>
+              </sc-if>
+              <sc-if value="{{ running }}"><button onClick="{{ onStop }}" style="align-self:center;height:34px;padding:0 16px;border-radius:10px;border:1px solid var(--e-line,rgba(15,21,34,.1));background:var(--e-card,#FFFFFF);color:var(--e-text,#0F1522);cursor:pointer;font-size:12.5px;font-weight:600">Stop</button></sc-if>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ deckVisible }}">
+            <div style="padding:16px 16px 22px;display:flex;flex-direction:column;gap:12px">
+              <div style="border-radius:16px;overflow:hidden;background:#FFFFFF;box-shadow:0 0 0 1px var(--e-line,rgba(15,21,34,.08)), 0 24px 50px -30px rgba(8,13,28,.5)"><x-import component-from-global-scope="AIMVisual" from="./visuals/runtime/browser.js" spec="{{ curSpec }}" hint-size="100%,460px"></x-import></div>
+              <div style="display:flex;align-items:center;justify-content:center;gap:12px">
+                <button onClick="{{ onPrev }}" aria-label="Previous slide" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--e-line,rgba(15,21,34,.1));background:var(--e-card,#FFFFFF);color:var(--e-text,#0F1522);cursor:pointer;display:grid;place-items:center;opacity:{{ prevOpacity }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button>
+                <span style="font-family:var(--font-mono,ui-monospace,monospace);font-size:12px;color:var(--e-text-2,#2B3443);min-width:60px;text-align:center">{{ slideNo }}</span>
+                <button onClick="{{ onNext }}" aria-label="Next slide" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--e-line,rgba(15,21,34,.1));background:var(--e-card,#FFFFFF);color:var(--e-text,#0F1522);cursor:pointer;display:grid;place-items:center;opacity:{{ nextOpacity }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg></button>
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:10px">
+                <sc-for list="{{ slides }}" as="t" hint-placeholder-count="8">
+                  <button onClick="{{ t.onClick }}" aria-label="Slide {{ t.n }}" style="position:relative;padding:0;border:0;border-radius:10px;overflow:hidden;cursor:pointer;background:#FFFFFF;box-shadow:{{ t.ring }};transition:transform .15s" style-hover="transform:translateY(-2px)">
+                    <div style="pointer-events:none"><x-import component-from-global-scope="AIMVisual" from="./visuals/runtime/browser.js" spec="{{ t.spec }}" hint-size="100%,76px"></x-import></div>
+                    <span style="position:absolute;left:6px;bottom:6px;min-width:20px;height:18px;padding:0 5px;border-radius:6px;background:rgba(8,13,28,.72);color:#FFFFFF;font-size:10.5px;font-weight:700;display:grid;place-items:center">{{ t.n }}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ pagesVisible }}">
+            <div style="padding:18px 16px 26px;display:flex;flex-direction:column;align-items:center;gap:16px;background:var(--e-page,#EEF2F8);min-height:100%">
+              <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--e-text-2,#2B3443)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{ pdfLabel }}</div>
+              <sc-for list="{{ pages }}" as="p" hint-placeholder-count="3">
+                <div style="width:476px;max-width:100%;height:674px;flex:none;overflow:hidden;border-radius:6px;background:#FFFFFF;box-shadow:0 0 0 1px rgba(15,21,34,.08), 0 22px 40px -26px rgba(8,13,28,.55)">
+                  <div style="width:794px;height:1123px;transform:scale(.6);transform-origin:0 0"><x-import component-from-global-scope="OpenDevvSummaryPage" page="{{ p.page }}" n="{{ p.n }}" total="{{ p.total }}" doc="{{ p.doc }}" design="{{ p.design }}" meta="{{ p.meta }}" hint-size="794px,1123px"></x-import></div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+
+        <sc-if value="{{ pickerOpen }}">
+          <div style="position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;background:var(--e-card,#FFFFFF);animation:pp-fade .18s both">
+            <div style="flex:none;display:flex;align-items:center;gap:10px;padding:12px 14px 12px 16px;border-bottom:1px solid var(--e-line,rgba(15,21,34,.08))">
+              <span style="font-size:14.5px;font-weight:650;flex:1">{{ pickerTitle }}</span>
+              <span style="font-size:12px;color:var(--e-text-3,#5D6778)">Pick a card, then press Use</span>
+              <button onClick="{{ onPickerClose }}" aria-label="Close the gallery" style="width:32px;height:32px;border-radius:10px;border:1px solid var(--e-line,rgba(15,21,34,.1));background:var(--e-card,#FFFFFF);color:var(--e-text-2,#2B3443);cursor:pointer;display:grid;place-items:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+            </div>
+            <iframe src="{{ pickerSrc }}" title="Design gallery" style="flex:1;width:100%;border:0;background:#F4F7FB"></iframe>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ hasNotice }}"><div role="status" style="position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:9;max-width:90%;padding:10px 14px;border-radius:12px;background:#0F1522;color:#FFFFFF;font-size:13px;box-shadow:0 18px 40px -18px rgba(0,0,0,.6);animation:pp-fade .2s both">{{ notice }}</div></sc-if>
+      </aside>
+    </div>
+  </sc-if>
+
+  <div ref="{{ stageRef }}" aria-hidden="true" style="position:fixed;left:-20000px;top:0;width:1280px;pointer-events:none">
+    <sc-for list="{{ stageSlides }}" as="s"><div data-slide="{{ s.n }}" style="width:1280px;height:720px;overflow:hidden;background:#FFFFFF"><x-import component-from-global-scope="AIMVisual" from="./visuals/runtime/browser.js" spec="{{ s.spec }}" unscaled="{{ true }}" hint-size="1280px,720px"></x-import></div></sc-for>
+    <sc-for list="{{ stagePages }}" as="g"><div data-page="{{ g.n }}" style="width:794px;height:1123px;overflow:hidden"><x-import component-from-global-scope="OpenDevvSummaryPage" page="{{ g.page }}" n="{{ g.n }}" total="{{ g.total }}" doc="{{ g.doc }}" design="{{ g.design }}" meta="{{ g.meta }}" hint-size="794px,1123px"></x-import></div></sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:920,&quot;height&quot;:820},&quot;open&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;},&quot;mode&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;deck&quot;,&quot;pdf&quot;],&quot;default&quot;:&quot;deck&quot;,&quot;tsType&quot;:&quot;'deck' | 'pdf'&quot;},&quot;nonce&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:0,&quot;tsType&quot;:&quot;number&quot;},&quot;source&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;PresentSource&quot;},&quot;onClose&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;() =&gt; void&quot;}}">
+class Component extends DCLogic {
+  // Quick PPT / Quick PDF drawer, shared by Ask Code (OpenDevv.dc.html) and Experts Chat.
+  // Props: open, mode ('deck' | 'pdf'), nonce (moves when the conversation changed: build afresh), source
+  // (PresentSource: messages, visuals, cited files), onClose. State and actions: window.OpenDevvPresent.PresentController
+  // (src/present/controller.ts in dist/present.js). The hidden stage at the bottom renders slides at 1280 × 720 and
+  // pages at 794 × 1123 for the exporters; it stays mounted while the drawer is closed so a run can finish.
+  state = { v: 0 };
+  componentDidMount() {
+    const t0 = Date.now();
+    const boot = () => {
+      const P = window.OpenDevvPresent;
+      // wait for the runtime and, for up to 8 s, for the design library: the automatic theme pick reads AIM_DESIGN
+      if (!P || ((!window.AIM_DESIGN || !window.AIM_EXPORT) && Date.now() - t0 < 8000)) { if (Date.now() - t0 < 30000) this._t = setTimeout(boot, 40); return; }
+      this.ctl = new P.PresentController(() => this.setState((s) => ({ v: s.v + 1 })));
+      this.sync();
+      this.forceUpdate();
+    };
+    boot();
+    // the Theme Gallery (iframe) posts the picked theme or design system
+    this._msg = (e) => { const d = e && e.data; if (d && d.type === 'aim-theme-use' && d.sel && this.ctl) this.ctl.setSel(d.sel); };
+    window.addEventListener('message', this._msg);
+    this._key = (e) => {
+      if (!this.props.open || !this.ctl) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+      const v = this.ctl.view();
+      if (e.key === 'Escape') { if (this.ctl.picker) v.onPickerClose(); else if (this.ctl.exportOpen) v.onExport(); else if (this.props.onClose) this.props.onClose(); }
+      else if (e.key === 'ArrowRight' && this.ctl.mode === 'deck' && !this.ctl.picker) this.ctl.next();
+      else if (e.key === 'ArrowLeft' && this.ctl.mode === 'deck' && !this.ctl.picker) this.ctl.prev();
+    };
+    window.addEventListener('keydown', this._key);
+  }
+  componentDidUpdate() { this.sync(); }
+  componentWillUnmount() { clearTimeout(this._t); window.removeEventListener('message', this._msg); window.removeEventListener('keydown', this._key); if (this.ctl) this.ctl.stop(true); }
+  /** A new nonce builds afresh; a new mode on the same conversation switches the tab (building it the first time). */
+  sync() {
+    const c = this.ctl;
+    if (!c) return;
+    const { nonce, mode, source } = this.props;
+    if (source && nonce && nonce !== this._nonce) { this._nonce = nonce; this._mode = mode; c.begin(mode === 'pdf' ? 'pdf' : 'deck', source); return; }
+    if (mode && mode !== this._mode) { this._mode = mode; c.show(mode === 'pdf' ? 'pdf' : 'deck'); }
+  }
+  renderVals() {
+    const onClose = () => { if (this.props.onClose) this.props.onClose(); };
+    if (!this.ctl) {
+      return { show: !!this.props.open, onClose, title: 'Slides and PDF', sub: 'Loading…', toolbar: false, showWizard: true, wizardTitle: 'Loading the design library…', progress: '0%', steps: [], hasError: false, running: false, deckVisible: false, pagesVisible: false, pickerOpen: false, hasNotice: false, isDeck: true, isPdf: false, tabDeck: {}, tabPdf: {}, stageSlides: [], stagePages: [], stageRef: null };
+    }
+    const v = this.ctl.view();
+    return {
+      ...v,
+      show: !!this.props.open,
+      onClose,
+      toolbar: v.showResult && !v.running,
+      deckVisible: v.hasDeck && !v.showWizard,
+      pagesVisible: v.hasPages && !v.showWizard,
+      prevOpacity: v.canPrev ? '1' : '.35',
+      nextOpacity: v.canNext ? '1' : '.35',
+    };
+  }
+}
+</script>
+</body>
+</html>
