@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>Theme gallery</title>
+  <link rel="stylesheet" href="design-system/styles.css">
+  <script src="design-system/assets/icons/lucide-icons.js"></script>
+  <script src="design-system/assets/icons/lucide-icons-extra.js"></script>
+  <script src="design-system/components/glass-agent.js"></script>
+  <script src="app/aiminds-reveal.js"></script>
+  <script src="app/aiminds-design.js"></script>
+  <style>
+    /* Phones: iOS zooms the page when a focused field has text under 16 px. Fields that are already larger carry data-fs-keep. */
+    @media (max-width: 859.98px) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([data-fs-keep]), textarea:not([data-fs-keep]), select { font-size: 16px !important; } }
+    html, body { margin: 0; }
+    body { background: var(--am-ground, #EEF3F8); color: var(--am-ink, #0F1522); -webkit-font-smoothing: antialiased; }
+    *, *::before, *::after { box-sizing: border-box; }
+    a { color: #2F6FEB; } a:hover { color: #2459C9; }
+    @keyframes tgUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes tgShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  </style>
+</helmet>
+<div data-screen-label="Theme gallery" style="height:{{ rootH }}; min-height:{{ rootMin }}; display:grid; grid-template-columns:{{ cols }}; background:var(--am-pk-bg, #F7F8FA); color:var(--am-ink); font-family:var(--ga-font-ui); border-radius:{{ rootR }}; overflow:hidden;">
+  <nav aria-label="Categories" style="display:{{ railShow }}; flex-direction:column; gap:6px; padding:12px 8px; overflow-y:auto; scrollbar-width:none; background:linear-gradient(180deg, #0A1840 0%, #10295F 55%, #17408F 100%);">
+    <div role="tablist" aria-label="Library" style="display:{{ tabsShow }}; flex-direction:column; gap:6px; padding-bottom:8px; margin-bottom:4px; border-bottom:1px solid rgba(255,255,255,.1);">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2"><button role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" title="{{ t.label }}" style="position:relative; width:100%; min-height:62px; border:0; border-radius:16px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:8px 4px; background:{{ t.bg }}; color:{{ t.fg }}; box-shadow:{{ t.sh }}; font:600 11.5px/1.15 var(--ga-font-ui); transition:transform .18s cubic-bezier(.2,.8,.2,1), background .2s ease" style-hover="transform:translateY(-1px)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="{{ t.icon }}" size="{{ 20 }}" hint-size="20px,20px"></x-import><span>{{ t.label }}</span><span style="position:absolute; top:-4px; right:-2px; min-width:28px; height:18px; padding:0 6px; border-radius:999px; display:flex; align-items:center; justify-content:center; background:#0A1840; color:#CFE0FF; box-shadow:0 0 0 2px #10295F; font:600 10.5px/1 var(--ga-font-mono);">{{ t.count }}</span></button></sc-for>
+    </div>
+    <sc-for list="{{ rail }}" as="r" hint-placeholder-count="10"><button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" title="{{ r.label }}" style="position:relative; flex:none; width:100%; min-height:60px; border:0; border-radius:14px; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; padding:8px 4px; background:{{ r.bg }}; color:{{ r.fg }}; box-shadow:{{ r.sh }}; text-align:center; font:500 11px/1.15 var(--ga-font-ui); transition:transform .18s cubic-bezier(.2,.8,.2,1), background .2s ease" style-hover="transform:translateY(-1px); background:rgba(255,255,255,.12)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="{{ r.icon }}" size="{{ 18 }}" hint-size="18px,18px"></x-import><span style="max-width:100%; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">{{ r.label }}</span><span style="position:absolute; top:4px; right:5px; font:600 9.5px/1 var(--ga-font-mono); color:rgba(207,224,255,.7);">{{ r.count }}</span></button></sc-for>
+  </nav>
+
+  <main style="min-width:0; min-height:0; display:flex; flex-direction:column;">
+    <header style="flex:none; display:flex; flex-direction:column; gap:10px; padding:14px 16px 10px; box-shadow:0 1px 0 var(--am-line);">
+      <div style="display:flex; flex-wrap:{{ headWrap }}; align-items:center; gap:10px;">
+        <span style="display:{{ headShow }}; flex:{{ headFlex }}; min-width:0; flex-direction:column; gap:2px; margin-right:6px;"><span style="font:650 20px/1.1 var(--ga-font-ui); letter-spacing:-0.025em;">{{ headTitle }}</span><span style="font:450 13px/1.3 var(--ga-font-ui); color:var(--am-mute);">{{ headSub }}</span></span>
+        <label style="flex:{{ searchFlex }}; min-width:0; height:42px; display:flex; align-items:center; gap:10px; padding:0 14px; border-radius:13px; background:var(--am-card); box-shadow:inset 0 0 0 1px var(--am-line2);"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="search" size="{{ 17 }}" hint-size="17px,17px"></x-import><input value="{{ q }}" onChange="{{ onQ }}" placeholder="{{ searchPh }}" aria-label="Search" style="flex:1; min-width:0; height:100%; border:0; outline:0; background:transparent; color:var(--am-ink); font:400 15px/1 var(--ga-font-ui);"><span style="flex:none; font:500 12.5px/1 var(--ga-font-mono); color:var(--am-faint);">{{ shown }}</span></label>
+        <button onClick="{{ close }}" aria-label="Close" style="display:{{ closeShow }}; flex:none; width:40px; height:40px; border:0; border-radius:12px; cursor:pointer; align-items:center; justify-content:center; background:var(--am-chip); color:var(--am-ink);" style-hover="background:var(--am-hover)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="x" size="{{ 17 }}" hint-size="17px,17px"></x-import></button>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px;">
+        <div role="radiogroup" aria-label="Light or dark" style="display:flex; padding:3px; gap:2px; border-radius:11px; background:var(--am-chip);"><sc-for list="{{ modes }}" as="m" hint-placeholder-count="3"><button role="radio" aria-checked="{{ m.on }}" onClick="{{ m.pick }}" style="height:28px; padding:0 11px; border:0; border-radius:9px; cursor:pointer; background:{{ m.bg }}; color:{{ m.fg }}; box-shadow:{{ m.sh }}; font:500 13px/1 var(--ga-font-ui);">{{ m.label }}</button></sc-for></div>
+        <div aria-label="Colour" style="display:flex; align-items:center; gap:5px; height:34px; padding:0 8px; border-radius:11px; background:var(--am-chip);"><sc-for list="{{ colors }}" as="c" hint-placeholder-count="11"><button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" title="{{ c.label }}" aria-label="{{ c.label }}" style-before="content:''; position:absolute; inset:-6px -2px;" style="position:relative; width:18px; height:18px; padding:0; border:0; border-radius:50%; cursor:pointer; background:{{ c.hex }}; box-shadow:{{ c.ring }}; transition:transform .15s ease" style-hover="transform:scale(1.18)"></button></sc-for></div>
+        <select value="{{ mood }}" onChange="{{ onMood }}" aria-label="Mood" style="height:34px; padding:0 10px; border:0; border-radius:11px; background:var(--am-chip); color:var(--am-ink2); font:500 13px/1 var(--ga-font-ui);"><option value="">Any mood</option><sc-for list="{{ moods }}" as="o" hint-placeholder-count="6"><option value="{{ o }}">{{ o }}</option></sc-for></select>
+        <select value="{{ font }}" onChange="{{ onFont }}" aria-label="Type style" style="height:34px; padding:0 10px; border:0; border-radius:11px; background:var(--am-chip); color:var(--am-ink2); font:500 13px/1 var(--ga-font-ui);"><option value="">Any type</option><sc-for list="{{ fonts }}" as="o" hint-placeholder-count="6"><option value="{{ o.id }}">{{ o.label }}</option></sc-for></select>
+        <select value="{{ layout }}" onChange="{{ onLayout }}" aria-label="Cover layout" style="display:{{ layoutShow }}; height:34px; padding:0 10px; border:0; border-radius:11px; background:var(--am-chip); color:var(--am-ink2); font:500 13px/1 var(--ga-font-ui);"><option value="">Any cover</option><sc-for list="{{ layouts }}" as="o" hint-placeholder-count="6"><option value="{{ o.id }}">{{ o.label }}</option></sc-for></select>
+        <span style="flex:1;"></span>
+        <button onClick="{{ clear }}" style="display:{{ clearShow }}; height:32px; padding:0 12px; border:0; border-radius:10px; cursor:pointer; background:transparent; color:#C93360; font:500 13px/1 var(--ga-font-ui);" style-hover="background:rgba(201,51,96,.08)">Clear filters</button>
+      </div>
+      <div style="display:{{ subsShow }}; flex-wrap:wrap; gap:6px;"><sc-for list="{{ subs }}" as="s" hint-placeholder-count="4"><button onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="height:30px; padding:0 12px; border:0; border-radius:999px; cursor:pointer; background:{{ s.bg }}; color:{{ s.fg }}; box-shadow:{{ s.sh }}; font:500 13px/1 var(--ga-font-ui); transition:background .15s ease" style-hover="background:var(--am-hover)">{{ s.label }}</button></sc-for></div>
+    </header>
+    <div style="flex:1; min-height:0; overflow:auto; padding:14px 16px 24px; scrollbar-width:thin;">
+      <sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}"><div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap:14px;"><sc-for list="{{ skel }}" as="k" hint-placeholder-count="8"><span style="aspect-ratio:16 / 10; border-radius:16px; background:linear-gradient(100deg, var(--am-soft) 20%, var(--am-hover) 40%, var(--am-soft) 60%); background-size:200% 100%; animation:tgShimmer 1.4s linear infinite;"></span></sc-for></div></sc-if>
+      <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}"><div style="padding:60px 20px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px;"><span style="font:600 17px/1.3 var(--ga-font-ui);">Nothing matches those filters</span><span style="font:400 14px/1.5 var(--ga-font-ui); color:var(--am-mute);">Try fewer filters or another word.</span><button onClick="{{ clear }}" style="height:36px; padding:0 14px; border:0; border-radius:11px; cursor:pointer; background:var(--am-inverse); color:var(--am-on-inverse); font:500 14px/1 var(--ga-font-ui);">Clear filters</button></div></sc-if>
+      <div ref="{{ gridRef }}" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap:16px 14px;">
+        <sc-for list="{{ cards }}" as="c" hint-placeholder-count="8">
+          <button onClick="{{ c.pick }}" onDoubleClick="{{ c.use }}" aria-pressed="{{ c.on }}" aria-label="{{ c.name }}" style="min-width:0; padding:0; border:0; background:transparent; cursor:pointer; text-align:start; display:flex; flex-direction:column; gap:8px; color:var(--am-ink);" data-reveal="rise">
+            <span style="position:relative; display:block; width:100%; border-radius:14px; overflow:hidden; box-shadow:{{ c.ring }}; transition:transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease;" style-hover="transform:translateY(-3px); box-shadow:0 0 0 2px #3F7EF6, 0 22px 40px -22px rgba(30,60,130,.6)"><div dangerouslySetInnerHTML="{{ c.html }}"></div><span style="position:absolute; left:8px; top:8px; display:{{ c.badgeShow }}; height:20px; padding:0 8px; align-items:center; border-radius:999px; background:#3F7EF6; color:#FFFFFF; font:600 11px/1 var(--ga-font-ui);">In use</span></span>
+            <span style="display:flex; align-items:center; gap:8px; padding:0 2px;"><span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:3px;"><span style="font:600 14px/1.2 var(--ga-font-ui); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ c.name }}</span><span style="font:450 12px/1.2 var(--ga-font-ui); color:var(--am-mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ c.meta }}</span></span><span style="flex:none; display:flex;"><sc-for list="{{ c.dots }}" as="d" hint-placeholder-count="4"><span style="width:12px; height:12px; margin-left:-3px; border-radius:50%; background:{{ d }}; box-shadow:0 0 0 1.5px var(--am-pk-bg, #F7F8FA);"></span></sc-for></span></span>
+          </button>
+        </sc-for>
+      </div>
+      <div ref="{{ sentinel }}" style="display:{{ moreShow }}; justify-content:center; padding:18px 0 4px;"><button onClick="{{ more }}" style="height:38px; padding:0 16px; border:0; border-radius:12px; cursor:pointer; background:var(--am-chip); color:var(--am-ink); font:500 14px/1 var(--ga-font-ui);" style-hover="background:var(--am-hover)">Show more · {{ left }} left</button></div>
+    </div>
+  </main>
+
+  <aside aria-label="Details" style="display:{{ detailShow }}; min-width:0; min-height:0; flex-direction:column; gap:14px; padding:16px; overflow-y:auto; background:var(--am-card); box-shadow:-1px 0 0 var(--am-line); scrollbar-width:thin;">
+    <sc-if value="{{ d.has }}" hint-placeholder-val="{{ false }}">
+      <div style="border-radius:16px; overflow:hidden; box-shadow:0 1px 2px rgba(20,32,60,.08), 0 24px 44px -28px rgba(30,60,130,.55); animation:tgUp .3s ease both;" dangerouslySetInnerHTML="{{ d.hero }}"></div>
+      <div style="display:flex; flex-direction:column; gap:4px;"><span style="font:650 20px/1.15 var(--ga-font-ui); letter-spacing:-0.02em;">{{ d.name }}</span><span style="font:450 13.5px/1.4 var(--ga-font-ui); color:var(--am-mute);">{{ d.meta }}</span></div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px;"><sc-for list="{{ d.tags }}" as="t" hint-placeholder-count="4"><span style="height:24px; padding:0 9px; display:inline-flex; align-items:center; border-radius:999px; background:var(--am-chip); color:var(--am-ink2); font:500 12px/1 var(--ga-font-ui);">{{ t }}</span></sc-for></div>
+      <div style="display:flex; flex-direction:column; gap:8px; padding:12px; border-radius:14px; background:var(--am-soft);">
+        <span style="font:600 12px/1 var(--ga-font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--am-faint);">Design system</span>
+        <span style="display:flex; align-items:center; gap:10px;"><span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:3px;"><span style="font:600 15px/1.2 var(--ga-font-ui);">{{ d.dsName }}</span><span style="font:450 12.5px/1.3 var(--ga-font-ui); color:var(--am-mute);">{{ d.dsMeta }}</span></span></span>
+        <div style="display:flex; gap:4px;"><sc-for list="{{ d.swatches }}" as="w" hint-placeholder-count="8"><span title="{{ w.label }}" style="flex:1; height:26px; border-radius:7px; background:{{ w.c }}; box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);"></span></sc-for></div>
+        <span style="display:flex; align-items:baseline; gap:10px; padding-top:2px;"><span style="font:{{ d.aaFont }}; color:{{ d.aaColor }};">Aa</span><span style="font:450 12.5px/1.4 var(--ga-font-ui); color:var(--am-mute);">{{ d.fontLine }}</span></span>
+        <label style="display:{{ d.mixShow }}; flex-direction:column; gap:6px; padding-top:4px;"><span style="font:500 12.5px/1 var(--ga-font-ui); color:var(--am-mute);">Mix with another design system</span><select value="{{ d.mix }}" onChange="{{ d.onMix }}" aria-label="Design system" style="height:36px; padding:0 10px; border:0; border-radius:10px; background:var(--am-card); color:var(--am-ink); box-shadow:inset 0 0 0 1px var(--am-line2); font:450 13.5px/1 var(--ga-font-ui);"><option value="">Theme's own · {{ d.ownDs }}</option><sc-for list="{{ d.mixList }}" as="o" hint-placeholder-count="6"><option value="{{ o.id }}">{{ o.name }}</option></sc-for></select></label>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px;"><span style="font:600 12px/1 var(--ga-font-ui); letter-spacing:.06em; text-transform:uppercase; color:var(--am-faint);">Animation</span><button onClick="{{ d.animOpen }}" title="Choose the entrance animation" style="height:44px; padding:0 10px 0 6px; display:flex; align-items:center; gap:9px; border:0; border-radius:13px; cursor:pointer; background:var(--am-chip); color:var(--am-ink); box-shadow:inset 0 0 0 1px var(--am-line2); font:500 14px/1 var(--ga-font-ui); text-align:start;" style-hover="background:var(--am-hover)"><span style="width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#FF9DB8,#8E6CF6); color:#FFFFFF;"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="sparkles" size="{{ 15 }}" hint-size="15px,15px"></x-import></span><span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ d.animLabel }}</span><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="chevron-down" size="{{ 14 }}" hint-size="14px,14px"></x-import></button><span style="font:450 12px/1.35 var(--ga-font-ui); color:var(--am-faint);">An animation picked in the composer outranks this one.</span></div>
+      <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px; padding-top:6px;">
+        <button onClick="{{ d.use }}" style="height:46px; border:0; border-radius:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; color:#FFFFFF; background:var(--ga-btn); box-shadow:var(--ga-btn-shadow); font:600 15px/1 var(--ga-font-ui);" style-hover="filter:brightness(1.06)"><x-import component-from-global-scope="GlassAgent.Icon" from="./design-system/components/glass-agent.js" name="wand-sparkles" size="{{ 17 }}" hint-size="17px,17px"></x-import>{{ d.useLabel }}</button>
+        <button onClick="{{ d.useDs }}" style="display:{{ d.useDsShow }}; height:40px; border:0; border-radius:12px; cursor:pointer; background:var(--am-chip); color:var(--am-ink); font:500 14px/1 var(--ga-font-ui);" style-hover="background:var(--am-hover)">Use the design system only</button>
+        <span style="font:450 12px/1.45 var(--ga-font-ui); color:var(--am-faint); text-align:center;">{{ d.note }}</span>
+      </div>
+    </sc-if>
+  </aside>
+<sc-if value="{{ animPk.show }}" hint-placeholder-val="{{ false }}"><div onClick="{{ animPk.close }}" style="position:fixed; inset:0; z-index:80; background:rgba(8,14,32,.4); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px);"></div><div style="position:fixed; z-index:81; inset:0; display:flex; align-items:center; justify-content:center; padding:12px; pointer-events:none;"><div style="pointer-events:auto; width:min(760px, 100%); height:min(520px, 100%);"><dc-import name="Animation Picker" value="{{ animPk.value }}" theme-anim="{{ animPk.themeAnim }}" on-pick="{{ animPk.pick }}" on-close="{{ animPk.close }}" width="{{ animPk.w }}" subtitle="Default for this theme or system. An animation picked in the composer outranks it." style="display:block; width:100%; height:100%;" hint-size="100%,100%"></dc-import></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1360,&quot;height&quot;:860},&quot;mode&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;themes&quot;,&quot;systems&quot;],&quot;default&quot;:&quot;themes&quot;,&quot;tsType&quot;:&quot;\&quot;themes\&quot; | \&quot;systems\&quot;&quot;},&quot;embedded&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;active&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;boolean&quot;},&quot;current&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;{ preset?: string; ds?: string; anim?: string }&quot;},&quot;onUse&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;(sel: object, info: object) =&gt; void&quot;},&quot;onClose&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;() =&gt; void&quot;}}">
+const QP = new URLSearchParams(location.search);
+if (QP.get("theme") === "dark") document.documentElement.setAttribute("data-theme", "dark");
+class Component extends DCLogic {
+  animPkVals() {
+    const s = this.state;
+    return { animPk: s.animPk ? { show: true, value: s.anim || "", themeAnim: s.animPk, w: Math.min(760, (s.w || 900) - 24), pick: (name) => this.setState({ anim: name, animPk: null }), close: () => this.setState({ animPk: null }) } : { show: false } };
+  }
+  state = { tab: ((this.props.lockTab && this.props.mode) || QP.get("mode") || this.props.mode) === "systems" ? "systems" : "themes", sel: QP.get("preset") || QP.get("ds") || (this.props.current && (this.props.current.preset || this.props.current.ds)) || "", cat: "", sub: "", q: "", modeF: "", color: "", mood: "", font: "", layout: "", limit: 24, mix: "", anim: "", w: window.innerWidth };
+  sentinel = React.createRef();
+  gridRef = React.createRef();
+  componentDidMount() {
+    if (QP.get("theme")) document.documentElement.setAttribute("data-theme", QP.get("theme"));
+    // A host that keeps this gallery loaded in a hidden frame reuses it: it says what to open instead of reloading it.
+    this._msg = (e) => {
+      const d = e && e.data; if (!d || typeof d !== "object" || e.source !== window.parent) return;
+      if (d.theme && (d.type === "aim-tg-open" || d.type === "aim-tg-theme")) document.documentElement.setAttribute("data-theme", d.theme);
+      if (d.type !== "aim-tg-open") return;
+      this.setState({ tab: d.mode === "systems" ? "systems" : "themes", sel: d.preset || d.ds || "", cat: "", sub: "", q: "", modeF: "", color: "", mood: "", font: "", layout: "", limit: 24, mix: "", anim: "", animPk: null }, () => {
+        const R = window.AIM_REVEAL, grid = this.gridRef.current, sc = R && R.scroller && grid ? R.scroller(grid) : null;
+        if (sc) sc.scrollTop = 0;
+        if (R && grid) requestAnimationFrame(() => R.replay(grid));
+      });
+    };
+    window.addEventListener("message", this._msg);
+    if (QP.get("embed") === "1" && window.parent !== window) window.parent.postMessage({ type: "aim-tg-ready" }, "*");
+    this._fit = () => this.setState({ w: window.innerWidth });
+    window.addEventListener("resize", this._fit);
+    const ready = () => { if (this.props.onReady) this.props.onReady(); };
+    if (!window.AIM_DESIGN) { this._wait = setInterval(() => { if (window.AIM_DESIGN) { clearInterval(this._wait); this.forceUpdate(); requestAnimationFrame(ready); } }, 60); } else requestAnimationFrame(ready);
+    this._io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) this.more(); }, { rootMargin: "900px" }) : null;
+    this.sync();
+  }
+  componentDidUpdate(prev) {
+    this.sync();
+    if (prev.active !== this.props.active && this.props.active && this.props.current) this.setState({ sel: this.props.current.preset || this.props.current.ds || "" });
+  }
+  componentWillUnmount() { window.removeEventListener("message", this._msg); window.removeEventListener("resize", this._fit); clearInterval(this._wait); if (this._io) this._io.disconnect(); if (this._la) this._la(); }
+  sync() {
+    const st = this.state, fk = [st.tab, st.cat, st.sub, st.q, st.modeF, st.color, st.mood, st.font, st.layout].join("|"), grid = this.gridRef.current;
+    if (this._rk !== undefined && fk !== this._rk && window.AIM_REVEAL && grid) requestAnimationFrame(() => window.AIM_REVEAL.replay(grid));
+    this._rk = fk;
+    const el = this.sentinel.current, R = window.AIM_REVEAL, can = !!(R && R.lookahead);
+    if (el && this._total && st.limit < this._total) { if (R && R.near) { if (R.near(el, 900)) this.more(); } else { const r = el.getBoundingClientRect(); if ((r.width || r.height) && r.top < (window.innerHeight || 800) + 900) this.more(); } }
+    if (el && (el !== this._obs || (can && !this._la))) {
+      if (this._la) this._la();
+      this._la = null;
+      if (this._io) this._io.disconnect();
+      this._obs = el;
+      if (can) this._la = R.lookahead(el, 900, () => this.more());
+      else if (this._io) this._io.observe(el);
+    }
+    const D = window.AIM_DESIGN;
+    if (D && this._vis) { const k = this._vis.join(","); if (k !== this._fk) { this._fk = k; D.fonts.ensureFor(this._vis); } }
+  }
+  more() { if (this._mq) return; const run = () => { this._mq = 0; if (this._total && this.state.limit < this._total) this.setState((s) => ({ limit: s.limit + 24 })); }; this._mq = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 150 }) : setTimeout(run, 24); }
+  renderVals() { return { ...this.renderValsCore(), ...this.animPkVals() }; }
+  renderValsCore() {
+    // The host may re-render often; everything below depends only on these inputs, so reuse the last result.
+    const s0 = this.state, cur0 = this.props.current || { preset: QP.get("preset") || "", ds: QP.get("ds") || "" }, key = [!!window.AIM_DESIGN, s0.tab, s0.cat, s0.sub, s0.q, s0.modeF, s0.color, s0.mood, s0.font, s0.layout, s0.sel, s0.limit, s0.mix, s0.anim, s0.w, cur0.preset, cur0.ds, !!this.props.embedded, !!this.props.onClose].join("|");
+    if (this._memo && this._memo.key === key) return this._memo.val;
+    const val = this.compute();
+    this._memo = { key, val };
+    return val;
+  }
+  compute() {
+    const D = window.AIM_DESIGN, s = this.state, framed = QP.get("embed") === "1", page = !this.props.embedded && !framed, narrow = s.w < 900, mid = s.w < 1240;
+    const base = { rootH: this.props.embedded ? "100%" : page || framed ? "100vh" : "100%", tabsShow: this.props.lockTab ? "none" : "flex", rootMin: page ? "640px" : "0", rootR: page || framed ? "0" : "22px", cols: narrow ? "minmax(0,1fr)" : mid ? "92px minmax(0,1fr)" : "96px minmax(0,1fr) 360px", railShow: narrow ? "none" : "flex", detailShow: narrow || mid ? "none" : "flex", headWrap: s.w < 640 ? "wrap" : "nowrap", headFlex: s.w < 640 ? "1 1 100%" : "none", searchFlex: s.w < 640 ? "1 1 200px" : "1", closeShow: this.props.onClose || framed ? "flex" : "none", close: () => { if (this.props.onClose) this.props.onClose(); else if (framed) window.parent.postMessage({ type: "aim-theme-close" }, "*"); }, sentinel: this.sentinel, gridRef: this.gridRef };
+    if (!D) return { ...base, headShow: "none", headTitle: "", headSub: "", left: "", moreShow: "none", loading: true, skel: Array.from({ length: 8 }, (_, i) => i), empty: false, cards: [], tabs: [], rail: [], modes: [], colors: [], moods: [], fonts: [], layouts: [], subs: [], subsShow: "none", d: { has: false }, q: "", shown: "", headShow: "none", moreShow: "none" };
+    const sys = s.tab === "systems", setF = (patch) => this.setState({ ...patch, limit: 24 });
+    const tab = (id, label, icon, count) => { const on = s.tab === id; return { label, icon, count, on: String(on), bg: on ? "linear-gradient(180deg, #7DB2FF 0%, #3F7EF6 55%, #2B66E6 100%)" : "rgba(255,255,255,.07)", fg: on ? "#FFFFFF" : "rgba(226,236,255,.86)", sh: on ? "inset 0 1px 0 rgba(255,255,255,.5), 0 10px 24px -10px rgba(63,126,246,.9)" : "inset 0 0 0 1px rgba(255,255,255,.08)", pick: () => setF({ tab: id, cat: "", sub: "", layout: "", sel: "", mix: "" }) }; };
+    const all = sys ? D.systems() : D.presets();
+    const railItem = (id, label, icon, count) => { const on = s.cat === id; return { label, icon, count: String(count), on: String(on), bg: on ? "rgba(255,255,255,.18)" : "transparent", fg: on ? "#FFFFFF" : "rgba(207,224,255,.78)", sh: on ? "inset 0 0 0 1px rgba(255,255,255,.28)" : "none", pick: () => setF({ cat: on ? "" : id, sub: "" }) }; };
+    const DSI = { "Glass & light": "wand-sparkles", Editorial: "newspaper", "Modern minimal": "type", "Bold & graphic": "megaphone", "Retro & vintage": "music", "Dark & moody": "film", "Organic & soft": "leaf", "Corporate & data": "chart-column" };
+    const rail = [railItem("", "All", "layers", all.length), ...(sys ? D.DS_CATEGORIES.map((c) => railItem(c, c, DSI[c] || "palette", all.filter((x) => x.category === c).length)) : D.CATEGORIES.map((c) => railItem(c.name, c.name.replace(/ & .*/, ""), c.icon, 40)))];
+    const f = { cat: s.cat || undefined, sub: s.sub || undefined, mode: s.modeF || undefined, color: s.color || undefined, mood: s.mood || undefined, font: s.font || undefined, layout: sys ? undefined : s.layout || undefined };
+    const list = D.search(s.tab, s.q, f);
+    this._total = list.length;
+    const visible = list.slice(0, s.limit);
+    this._vis = visible.slice(0, 96).map((x) => x.id);
+    const cur = this.props.current || { preset: QP.get("preset") || "", ds: QP.get("ds") || "" }, inUse = (x) => (sys ? cur.ds === x.id && !cur.preset : cur.preset === x.id);
+    const selId = s.sel || (visible[0] && visible[0].id) || "";
+    const cards = visible.map((x, i) => {
+      const ds = sys ? x : D.system(x.ds), on = x.id === selId;
+      return { id: x.id, name: x.name, meta: sys ? `${x.familyName} · ${x.mode}` : `${x.sub} · ${ds.name}`, html: { __html: sys ? D.specimenHTML(x) : D.coverHTML(x) }, dots: [ds.c.accent, ds.c.accent2, ds.c.accent3, ds.c.ink], on: String(on), ring: on ? "0 0 0 2.5px #3F7EF6, 0 18px 36px -22px rgba(63,126,246,.8)" : "0 0 0 1px var(--am-line2), 0 1px 2px rgba(20,32,60,.06)", delay: `${(i % 48) * 12}ms`, badgeShow: inUse(x) ? "inline-flex" : "none",
+        pick: () => { this.setState({ sel: x.id, mix: "" }); if (narrow || mid) this.use(x, sys); }, use: () => this.use(x, sys) };
+    });
+    const pill = (label, on, pick) => ({ label, on: String(on), pick, bg: on ? "var(--am-card)" : "transparent", fg: on ? "var(--am-ink)" : "var(--am-mute)", sh: on ? "0 1px 2px rgba(16,24,40,.1), inset 0 0 0 1px var(--am-line2)" : "none" });
+    const catObj = !sys && s.cat ? D.CATEGORIES.find((c) => c.name === s.cat) : null;
+    const subs = catObj ? [pill("All", !s.sub, () => setF({ sub: "" })), ...catObj.subs.map((x) => pill(x, s.sub === x, () => setF({ sub: s.sub === x ? "" : x })))].map((p) => ({ ...p, bg: p.on === "true" ? "var(--am-inverse)" : "var(--am-chip)", fg: p.on === "true" ? "var(--am-on-inverse)" : "var(--am-ink2)", sh: "none" })) : [];
+    const sel = all.find((x) => x.id === selId) || null;
+    let d = { has: false };
+    if (sel) {
+      const p = sys ? null : sel, own = sys ? sel : D.system(sel.ds), ds = (!sys && s.mix && D.system(s.mix)) || own;
+      const animDefault = (p && p.anim) || ds.motion.enter;
+      const sameFam = D.systems().filter((x) => x.id !== own.id && (x.family === own.family || x.category === own.category)).slice(0, 40);
+      d = { has: true, name: sel.name, meta: sys ? `${sel.familyName} · ${sel.category} · ${sel.palette}` : `${sel.cat} · ${sel.sub} · ${sel.niche}`,
+        hero: { __html: sys ? D.specimenHTML(sel) : D.coverHTML(p, null, { ds: ds.id }) },
+        tags: [...ds.moods, ds.mode === "dark" ? "Dark" : "Light", ds.font.style, sys ? ds.texture : sel.layout].map((t) => String(t).replace(/^./, (c) => c.toUpperCase())),
+        dsName: ds.name, dsMeta: `${ds.familyName} · ${ds.category}`, ownDs: own.name, mix: s.mix, mixShow: sys ? "none" : "flex", mixList: sameFam.map((x) => ({ id: x.id, name: `${x.name} · ${x.familyName}` })), onMix: (ev) => this.setState({ mix: ev.target.value }),
+        swatches: [["Ink", ds.c.ink], ["Background", ds.c.bg], ["Surface", ds.c.surface], ["Accent", ds.c.accent], ["Accent 2", ds.c.accent2], ["Accent 3", ds.c.accent3], ["Chart", ds.chart.cat[3]], ["Chart", ds.chart.cat[4]]].map(([label, c]) => ({ label, c })),
+        aaFont: `${(D.FONTS[ds.font.display] || [""])[0] ? 700 : 400} 30px/1 '${ds.font.display}', serif`, aaColor: ds.c.accent, fontLine: `${ds.font.display} / ${ds.font.body}`,
+        anim: s.anim, animDefault: (D.ANIMATIONS.find((a) => a.name === animDefault) || { label: animDefault }).label, anims: D.ANIMATIONS.filter((a) => a.kind !== "out"), onAnim: (ev) => this.setState({ anim: ev.target.value }), animOpen: () => this.setState({ animPk: animDefault || "fadeInUp" }), animLabel: s.anim === "none" ? "No animation" : s.anim ? (D.ANIMATIONS.find((a) => a.name === s.anim) || { label: s.anim }).label : `Theme default · ${(D.ANIMATIONS.find((a) => a.name === animDefault) || { label: animDefault }).label}`,
+        useLabel: sys ? "Use design system" : "Use theme", use: () => this.use(sel, sys), useDsShow: sys ? "none" : "flex", useDs: () => this.use(ds, true),
+        note: sys ? "Restyles slides, documents, websites and charts. Works with any theme." : "Applies the cover, the design system and the animation. Double-click a card to use it straight away." };
+      this._vis.push(ds.id);
+    }
+    return { ...base, loading: false, skel: [], empty: !list.length, cards, rail, d,
+      tabs: [tab("themes", "Themes", "layout-grid", D.presets().length.toLocaleString()), tab("systems", "Systems", "palette", String(D.systems().length))],
+      headShow: page ? "flex" : "none", headTitle: sys ? "Design systems" : "Themes", headSub: sys ? `${D.systems().length} systems · Premium Glass + 25 families · colour, type, surface, charts and motion` : `${D.presets().length.toLocaleString()} themes · 25 categories · 100 subcategories · 250 niches`,
+      q: s.q, onQ: (ev) => setF({ q: ev.target.value }), searchPh: sys ? `Search ${D.systems().length} design systems: family, palette, font, mood…` : `Search ${D.presets().length.toLocaleString()} themes: name, niche, mood, font, layout…`, shown: `${list.length}`,
+      modes: [["", "All"], ["light", "Light"], ["dark", "Dark"]].map(([id, label]) => { const on = s.modeF === id; return { label, on: String(on), pick: () => setF({ modeF: id }), bg: on ? "var(--am-card)" : "transparent", fg: on ? "var(--am-ink)" : "var(--am-mute)", sh: on ? "0 1px 2px rgba(16,24,40,.12)" : "none" }; }),
+      colors: D.COLOR_TAGS.map(([id, hex]) => { const on = s.color === id; return { label: id, hex, on: String(on), ring: on ? "0 0 0 2px var(--am-card), 0 0 0 4px #3F7EF6" : "inset 0 0 0 1px rgba(0,0,0,.12)", pick: () => setF({ color: on ? "" : id }) }; }),
+      mood: s.mood, moods: D.MOODS, onMood: (ev) => setF({ mood: ev.target.value }),
+      font: s.font, fonts: D.FONT_STYLES.map((x) => ({ id: x, label: x[0].toUpperCase() + x.slice(1) })), onFont: (ev) => setF({ font: ev.target.value }),
+      layout: s.layout, layoutShow: sys ? "none" : "block", layouts: D.LAYOUTS.map((x) => ({ id: x, label: `${x[0].toUpperCase()}${x.slice(1)} cover` })), onLayout: (ev) => setF({ layout: ev.target.value }),
+      subs, subsShow: subs.length ? "flex" : "none",
+      clearShow: s.q || s.cat || s.sub || s.modeF || s.color || s.mood || s.font || s.layout ? "inline-flex" : "none", clear: () => setF({ q: "", cat: "", sub: "", modeF: "", color: "", mood: "", font: "", layout: "" }),
+      moreShow: s.limit < list.length ? "flex" : "none", more: () => this.more(), left: String(Math.max(0, list.length - s.limit)) };
+  }
+  use(x, sys) {
+    const D = window.AIM_DESIGN, s = this.state;
+    const sel = sys ? { ds: x.id, anim: s.anim || "", preset: "" } : { preset: x.id, ds: s.mix || x.ds, anim: s.anim || "", layout: x.layout };
+    if (this.props.onUse) this.props.onUse(sel, { name: x.name, ds: D.system(sel.ds) });
+    else if (QP.get("embed") === "1") window.parent.postMessage({ type: "aim-theme-use", sel, name: x.name }, "*");
+  }
+}
+</script>
+</body>
+</html>
