@@ -99,6 +99,7 @@ for (const file of pages) {
   if (!/<head>/i.test(html)) throw Error('Missing document head in ' + file)
   await write(file, html.replace(/<head>/i, '<head>\n' + head.join('\n')))
 }
+await copyFile('LICENSE', join(root, 'LICENSE.txt'))
 await copyFile('apps/web/src/preview.html', join(root, 'preview.html'))
 await copyFile(join(root, 'OpenDevv.dc.html'), join(root, 'index.html'))
 await write('routes.json', JSON.stringify(pages, null, 2))

@@ -7,8 +7,6 @@ export async function stageFonts(root) {
   await mkdir(folder, { recursive: true })
   await copyFile('node_modules/animate.css/animate.min.css', join(root, 'vendor/animate.css'))
   await copyFile('node_modules/animate.css/LICENSE', join(folder, 'animate.LICENSE'))
-  await copyFile('node_modules/animate.css/animate.min.css', join(root, 'vendor/animate.css'))
-  await copyFile('node_modules/animate.css/LICENSE', join(folder, 'animate.LICENSE'))
   const rules = []
   const manifest = JSON.parse(await readFile('package.json', 'utf8'))
   for (const name of Object.keys(manifest.dependencies).filter(n => n.startsWith('@fontsource')).sort()) {
