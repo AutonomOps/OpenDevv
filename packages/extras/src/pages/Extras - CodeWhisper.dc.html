@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>CodeWhisper · OpenDevv Extras</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+
+  <link rel="stylesheet" href="tokens/colors.css">
+  <link rel="stylesheet" href="tokens/typography.css">
+  <link rel="stylesheet" href="tokens/spacing.css">
+  <link rel="stylesheet" href="tokens/elevation.css">
+  <link rel="stylesheet" href="tokens/motion.css">
+  <link rel="stylesheet" href="tokens/opendevv-theme.css">
+  <script>(function(){try{var d=document.documentElement;d.setAttribute('data-design','opendevv');var s=JSON.parse(localStorage.getItem('opendevv-v0.settings')||'{}');var p=s.themePref||'light';d.setAttribute('data-theme',p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <script src="assets/3d/explainer-gl.js"></script>
+  <script src="assets/3d/opendevv-gl-motion.js"></script>
+  <script src="assets/3d/opendevv-gl-robots.js"></script>
+  <script src="assets/3d/opendevv-gl-utility.js"></script>
+  <script src="dist/mascot.js"></script>
+  <script src="dist/extras.js"></script>
+  <style>
+    html,body{margin:0;min-height:100%;background:var(--e-page);color:var(--e-text);font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} button,input,textarea,select{font:inherit;color:inherit}
+    a{color:var(--e-accent)} a:hover{color:var(--e-blue-ink)}
+    ::selection{background:var(--selection)}
+    textarea:focus,select:focus{outline:none}
+    button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(120,160,255,.5)}
+    .x-ribbon::-webkit-scrollbar,.x-strip::-webkit-scrollbar{display:none}
+    @keyframes x-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes x-blink{0%,100%{opacity:1}50%{opacity:.15}}
+    @keyframes x-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+    @keyframes x-sheen{0%{transform:translateX(-120%)}100%{transform:translateX(260%)}}
+    @media (prefers-reduced-motion: reduce){*{animation-duration:0s!important;transition-duration:0s!important}}
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A2A9E"/><stop offset="1" stop-color="#2E6BFF"/></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#g)"/><text x="50" y="61" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="30" font-weight="700" fill="#FFFFFF">CO</text></svg></template>
+<dc-import name="ExtrasStudio" feature="whisper" hint-size="100%,100vh"></dc-import>
+</x-dc>
+</body>
+</html>
