@@ -170,4 +170,5 @@ export const expectations = {
   'Extras - Flow IQ.dc.html': reveal(/UML Diagrams/, 'Your UML Diagrams appears here'),
   'Extras - PR Dashboard.dc.html': compose('Pull request dashboard', 'Repository', 'example/project'),
   'Extras - Prompt Lab.dc.html': reveal('Framework Builder', 'CO-STAR'),
+  'Extras - Templates.dc.html': search('Search templates', 'SaaS', 'SaaS product'),
 }
