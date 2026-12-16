@@ -181,4 +181,5 @@ export const expectations = {
   'ExtrasStudio.dc.html': reveal(/State management/, /P2 · State management/i),
   'Features.dc.html': featureTour,
   'Glossy 3D Assets.dc.html': glossyGallery,
+  'Graph Guide.dc.html': reveal(/Evidence and context/, 'Trace each answer back to the repository.', 'tab'),
 }
