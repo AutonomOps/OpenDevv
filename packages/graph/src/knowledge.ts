@@ -60,7 +60,7 @@ export interface Knowledge {
 }
 
 const KB: WeakMap<CodeGraph, Knowledge> = new WeakMap();
-const BUSY: WeakMap<CodeGraph, Promise<Knowledge>> = new WeakMap();
+const BUSY = new WeakMap<CodeGraph, { version: number; run: Promise<Knowledge> }>();
 const TEXT_CAP = 14 * 1024 * 1024;
 const FILE_CAP = 300 * 1024;
 const MARKER = /(?:\/\/|#|\/\*+|\*|--|<!--)\s*(NOTE|WHY|HACK|TODO|FIXME|SAFETY|PERF|XXX)\b[:(\s-]+(.{3,180})/;
@@ -70,17 +70,21 @@ const MANIFESTS = /(^|\/)(package\.json|requirements(-[\w]+)?\.txt|pyproject\.to
 export function knowledgeOf(g: CodeGraph | null): Knowledge | null {
   if (!g) return null;
   const k = KB.get(g);
-  return k && k.version === g.version ? k : k || null;
+  return k && k.version === g.version ? k : null;
 }
 
 /** Builds (or returns) the knowledge layer for the graph's current version. `read` reads one repository file. */
 export function ensureKnowledge(g: CodeGraph, read: (p: string) => Promise<string>): Promise<Knowledge> {
-  const have = KB.get(g);
-  if (have && have.version === g.version) return Promise.resolve(have);
+  const have = knowledgeOf(g);
+  if (have) return Promise.resolve(have);
   const busy = BUSY.get(g);
-  if (busy) return busy;
-  const run = build(g, read).finally(() => BUSY.delete(g));
-  BUSY.set(g, run);
+  const version = g.version;
+  if (busy?.version === version) return busy.run;
+  const run: Promise<Knowledge> = build(g, read).finally(() => {
+    // A newer index may already be reading the replacement files.
+    if (BUSY.get(g)?.run === run) BUSY.delete(g);
+  });
+  BUSY.set(g, { version, run });
   return run;
 }
 
@@ -92,6 +96,7 @@ async function build(g: CodeGraph, read: (p: string) => Promise<string>): Promis
   let partial = false;
   const wanted = g.files.filter((f) => f.size <= FILE_CAP && (g.facts.has(f.path) || /\.(md|mdx|markdown)$/i.test(f.path) || MANIFESTS.test(f.path)));
   for (let i = 0; i < wanted.length; i++) {
+    if (version !== g.version) throw new Error('Graph changed while reading files');
     const f = wanted[i];
     if (bytes + f.size > TEXT_CAP) {
       partial = true;
@@ -106,6 +111,8 @@ async function build(g: CodeGraph, read: (p: string) => Promise<string>): Promis
     }
     if (i % 40 === 39) await new Promise((r) => setTimeout(r, 0));
   }
+  // Never resolve old text against a newer symbol table or publish that mix.
+  if (version !== g.version) throw new Error('Graph changed while reading files');
   const symbolAt = (file: string, line: number): string => {
     let best: GraphNode | null = null;
     for (const n of g.nodes.values()) if (n.file === file && n.line && n.line <= line && n.end >= line && (!best || n.line >= best.line)) best = n;
