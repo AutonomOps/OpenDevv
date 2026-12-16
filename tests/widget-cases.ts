@@ -40,4 +40,5 @@ export const cases: WidgetCase[] = [
   ['impact.api-impact', 'flow', 'links the checkout consumer to the orders endpoint', d => assert.deepEqual(d.nodes.slice(1, 3), [{ label: 'CheckoutPage.tsx', note: 'consumer' }, { label: 'POST', note: '/orders' }])],
 
   ['quality.hotspots', 'hbar', 'ranks query by its eight callers', d => assert.deepEqual(d.items[0], { label: 'query', value: 8 })],
+  ['quality.cycles', 'checklist', 'marks the acyclic import graph complete', d => assert.deepEqual(d.items, [{ text: 'No import cycles', done: true }])],
 ]
