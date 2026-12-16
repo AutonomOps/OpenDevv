@@ -30,6 +30,7 @@ const contracts: Contract[] = [
   { id: 'qwen', auth: 'bearer', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', source: 'input' },
   { id: 'mistral', auth: 'bearer', base: 'https://api.mistral.ai/v1', model: 'codestral-latest', source: 'input' },
   { id: 'azure', auth: 'bearer', base: 'https://dev-team.openai.azure.com/openai/v1', model: 'engineering-deployment', source: 'input', endpoint: 'configured' },
+  { id: 'bedrock', auth: 'bearer', base: 'https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1', model: 'openai.gpt-oss-20b-1:0', source: 'input' },
 ]
 
 const request = { system: 'Answer briefly', messages: [{ role: 'user' as const, content: 'Status?' }], max_tokens: 24 }
