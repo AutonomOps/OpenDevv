@@ -10,6 +10,7 @@
  */
 import { ASSUME, fmtDur, fmtUsd, measureSavings } from '../../../../harness/src/context/savings';
 import { flatRate, providerById } from '../../../../providers/src/providers';
+import { countLabel } from '../../../../runtime/src/shared/count';
 import type { ViewCtx } from './ctx';
 
 const ROBOT: [RegExp, string][] = [
@@ -99,7 +100,7 @@ export function harnessStripSection(ctx: ViewCtx & { rs?: any }): void {
   const en = (r.enh || {}) as Record<string, any>;
   const lines: { key: string; label: string; value: string; fg: string }[] = [];
   const add = (key: string, label: string, value: string, good: boolean | null) => lines.push({ key, label, value, fg: good === null ? 'var(--e-text-2)' : good ? 'var(--e-green-ink)' : 'var(--e-red-ink)' });
-  if (en.gates) add('gates', 'Gates', en.gates.issues.length ? `${en.gates.issues.length} problems` : `${en.gates.checked} files clean`, !en.gates.issues.length);
+  if (en.gates) add('gates', 'Gates', en.gates.issues.length ? countLabel(en.gates.issues.length, 'problem') : `${countLabel(en.gates.checked, 'file')} clean`, !en.gates.issues.length);
   if (en.checks && en.checks.results && en.checks.results.length) { const ran = en.checks.results.filter((c: any) => c.ok !== null); add('checks', 'Contract checks', `${ran.filter((c: any) => c.ok).length}/${ran.length} passed`, ran.every((c: any) => c.ok)); }
   if (en.risk) add('risk', 'Risk', `${en.risk.tier} · ${en.risk.score}/100`, en.risk.tier !== 'high');
   if (en.drift) add('drift', 'Spec fidelity', `${en.drift.present}/${en.drift.total}`, en.drift.present === en.drift.total);

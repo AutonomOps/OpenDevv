@@ -5,6 +5,7 @@
  * values the template renders.
  */
 import { summarizeInput } from '../store/constants';
+import { countLabel } from '../../../runtime/src/shared/count';
 import { STATE, STRATEGY_INFO, agentMeta } from './agents';
 import { rowsFor } from './diffs';
 import { clock, statsOf, tok, usd } from './format';
@@ -200,7 +201,7 @@ export function blockView(st?: any, s?: any, b?: any) {
         overview: sp.overview || '',
         design: sp.design_language || '',
         tech: sp.tech || '',
-        featureCount: (sp.features || []).length + ' features',
+        featureCount: countLabel((sp.features || []).length, 'feature'),
         expanded: ex,
         onToggle: toggle,
         features: (sp.features || []).map((f: any, i: any) => ({
@@ -208,7 +209,7 @@ export function blockView(st?: any, s?: any, b?: any) {
           n: String(i + 1).padStart(2, '0'),
           name: f.name,
           stories: (f.stories || []).slice(0, ex ? 12 : 0).map((t: any, j: any) => ({ key: j, text: t })),
-          storyCount: (f.stories || []).length + ' stories',
+          storyCount: countLabel((f.stories || []).length, 'story', 'stories'),
         })),
       };
     }
@@ -386,7 +387,7 @@ export function blockView(st?: any, s?: any, b?: any) {
     case 'plan':
       return {
         ...base,
-        count: (b.todos || []).length + ' steps',
+        count: countLabel((b.todos || []).length, 'step'),
         title: b.review ? 'Review ready' : 'Plan ready',
         cta: b.review ? 'Fix these' : 'Approve & build',
         approved: !!b.approved,

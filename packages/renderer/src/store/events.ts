@@ -5,6 +5,7 @@
  */
 import type { Store } from './Store';
 import { summarizeInput } from './constants';
+import { countLabel } from '../../../runtime/src/shared/count';
 
 /** How long the floating preview stays up after the agent's last preview check. */
 const PREVIEW_LINGER_MS = 4000;
@@ -152,7 +153,7 @@ export const eventsMethods = {
           s,
           ev.state === 'agreed' ? 'evaluator' : 'generator',
           'contract',
-          `${ev.state} · ${(ev.criteria || []).length} criteria`,
+          `${ev.state} · ${countLabel((ev.criteria || []).length, 'criterion', 'criteria')}`,
         );
         this.changed();
         break;
