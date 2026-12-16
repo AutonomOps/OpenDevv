@@ -77,6 +77,7 @@ const examples: Example[] = [
   ['graphql', 'other', 'GraphQL schema', 'type Query { item(id: ID!): Item }'],
   ['gql', 'other', 'GraphQL query', 'query { item(id: 1) { id } }'],
   ['sh', 'other', 'shell snippets', 'build() { echo ok; }'],
+  ['ex', 'other', 'Elixir modules', 'defmodule Billing do\n  def tax(), do: 0\nend'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
