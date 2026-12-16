@@ -69,6 +69,7 @@ const examples: Example[] = [
   ['md', 'other', 'fenced JavaScript examples', '~~~js\nfunction example() {}\n~~~'],
   ['mdx', 'other', 'embedded component examples', '<Example render={() => run()} />'],
   ['json', 'other', 'script configuration', '{"command":"run()"}'],
+  ['yaml', 'other', 'deployment configuration', 'command: run()'],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
