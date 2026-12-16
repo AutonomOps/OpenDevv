@@ -85,4 +85,5 @@ export const cases: WidgetCase[] = [
 
   ['sec.taint-flow', 'flow', 'ends the illustrated input flow at a SQL sink', d => assert.deepEqual([d.nodes[0].label, d.nodes.at(-1).label], ['Input', 'SQL built from strings'])],
   ['sec.taint-table', 'table', 'labels the reported flow high severity', d => assert.deepEqual([d.rows.length, d.rows[0][0]], [1, 'high'])],
+  ['sec.sink-kinds', 'donut', 'counts a single SQL flow', d => assert.deepEqual([d.items[0].label.startsWith('SQL'), d.items[0].value], [true, 1])],
 ]
