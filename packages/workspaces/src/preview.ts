@@ -36,6 +36,8 @@ addEventListener('load',function(){P({kind:'ready',title:document.title})});
 
 /** Build a self-contained srcdoc from the workspace: relative CSS/JS/SVG are inlined, the bridge is injected first. */
 export async function buildPreview(ws?: any, entry?: any) {
+  // A rescan can drop a selected file while its baseline is still cached for diffs.
+  if (entry && !ws.has(entry)) throw new Error(`File not found: ${normPath(entry)}`);
   const files = ws.list().map((f: any) => f.path);
   entry = entry || (files.includes('index.html') ? 'index.html' : files.find((p: any) => /\.html?$/i.test(p)));
   if (!entry) return { entry: null, html: null };

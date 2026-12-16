@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { Engine } from '../packages/harness/src/Engine'
+import { Store } from '../packages/renderer/src/store/Store'
 import { PreviewHost } from '../packages/workspaces/src/preview'
 import { Workspace } from '../packages/workspaces/src/Workspace'
 
@@ -85,6 +86,34 @@ test('an explicit load deadline covers navigation and page startup together', as
   t.mock.timers.tick(10)
   assert.match((await loading).error!, /loading the page/)
   assert.equal(frame.src, 'about:blank')
+})
+
+test('a rescan that drops the cached preview entry clears the selection for Reload', async t => {
+  const { host, frame } = sandbox(t)
+  const files = new Map([['index.html', '<h1>Home</h1>'], ['selected.html', '<h1>Old</h1>']])
+  const ws = new Workspace({ kind: 'local', name: 'Pages', source: {
+    scan: async () => Array.from(files, ([path, text]) => ({ path, size: text.length })),
+    load: async (path: string) => files.get(path)!,
+  } })
+  await ws.scan()
+  const html = await ws.read('selected.html')
+  const store: Store = Object.assign(Object.create(Store.prototype), {
+    ws, previewHost: host, frameRef: { current: frame }, changed() {},
+    preview: { entryPref: 'selected.html', entry: 'selected.html', html },
+  })
+
+  files.delete('selected.html')
+  await ws.scan()
+  assert.equal(ws.has('selected.html'), false)
+  const revision = ws.revision
+  const read = t.mock.method(ws, 'read')
+  await store.refreshPreview()
+  assert.equal(read.mock.callCount(), 0, 'A missing entry must never read the cached baseline')
+  assert.equal(store.preview.error, 'File not found: selected.html')
+  assert.equal(store.preview.entryPref, null)
+  assert.equal(store.preview.html, null)
+  assert.equal(frame.src, 'about:blank')
+  assert.equal(ws.revision, revision)
 })
 
 test('agent probes reject edits before dispatch and during evaluation, then recover on reload', async t => {
