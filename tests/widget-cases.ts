@@ -7,4 +7,5 @@ type WidgetCase = [id: string, type: string, behavior: string, check: (data: Vis
 
 export const cases: WidgetCase[] = [
   ['arch.subsystems', 'treemap', 'partitions all 70 symbols across subsystems', d => assert.equal(d.items.reduce((sum: number, x: { value: number }) => sum + x.value, 0), 70)],
+  ['arch.subsystem-tree', 'tree', 'roots the tree at the indexed repository', d => assert.deepEqual(d.root, { label: 'helios-commerce', sub: '38 files' })],
 ]
