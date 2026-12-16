@@ -2,15 +2,22 @@ import React, { useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Player } from '@remotion/player'
 import { AbsoluteFill, Easing, Img, interpolate, useCurrentFrame, useVideoConfig } from 'remotion'
-import { fps, duration, shots, screenWidth, screenHeight } from './timeline.mjs'
+import { fps, screenWidth, screenHeight } from './timeline.mjs'
 
 const accent = '#164ecb'
-const chapters = ['Coding harness', 'Graph & Ask Code', 'CodeHawk AI']
+const { chapters, duration, captions } = window.tourFilms[window.filmID]
+const shots = window.scenes
+const clock = seconds => [Math.floor(seconds / 60), Math.floor(seconds % 60)]
+  .map(value => String(value).padStart(2, '0')).join(':')
 const bounded = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
 const ease = Easing.bezier(.4, .02, .2, 1)
 const progress = (value, from, to) => interpolate(value, [from, to], [0, 1], { ...bounded, easing: ease })
 const clamp = (value, max) => Math.max(0, Math.min(max, value))
-const point = key => typeof key === 'string' ? window.targets[key] : key
+const point = key => {
+  const coords = typeof key === 'string' ? window.targets[key] : key
+  if (!coords) throw new Error('Missing pointer position for ' + key)
+  return coords
+}
 const asset = name => 'https://tour.invalid/' + name
 const mix = (a, b, u) => a + (b - a) * u
 
@@ -31,8 +38,8 @@ function Screen({ shot, time }) {
   const typed = window.typing[image]
   const insert = typed?.[Math.floor(typed.length * clamp(age / (length * .72), 1))]
   const inspector = ['enhance','graph','skills','workflow'].includes(image)
-  const [bx, by] = inspector ? [404, 632] : image === 'retry' ? [1245, 642] : image === 'source' ? [1175, 349] : image === 'map' ? [493, 585]
-    : box ? [box.x + box.width - 68, box.y + 28] : point(click || image)
+  const [bx, by] = shot.to ?? (inspector ? [404, 632] : image === 'retry' ? [1245, 642] : image === 'source' ? [1175, 349] : image === 'map' ? [493, 585]
+    : box ? [box.x + box.width - 68, box.y + 28] : point(click || image))
   const px = mix(ax, bx, glide) * scale + left
   const py = (mix(ay, by, glide) - 23 * Math.sin(Math.PI * glide)) * scale + top
   return <AbsoluteFill>
@@ -57,18 +64,18 @@ function Film() {
   const { fps } = useVideoConfig()
   const time = frame / fps
   const current = shots.findLastIndex(shot => time >= shot.start)
-  const chapter = time < 20 ? 0 : time < 30 ? 1 : 2
+  const chapter = chapters.findLastIndex(({ start }) => time >= start)
   const shot = shots[current]
-  const caption = window.tourCaptions.find(c => time >= c.start && time < c.end)
+  const caption = window[captions].find(c => time >= c.start && time < c.end)
   const reveal = !current || shots[current-1].label === shot.label ? 1 : progress(time - shot.start, 0, .25)
   return <AbsoluteFill data-frame={frame} style={{ background: '#f2f6fc', color: '#101f36' }}>
     <div style={{ display:'flex', alignItems:'center', margin:'0 114px', height:250, borderBottom:'3px solid #cdd9ec' }}>
-      <span style={{ fontSize:94, letterSpacing:-6, fontWeight:730, color:accent, width:892 }}>OpenDevv</span>
-      <span style={{ fontSize:80, fontWeight:510, letterSpacing:-2.7, whiteSpace:'nowrap' }}>{caption.text}</span>
+      <span style={{ fontSize:94, letterSpacing:-6, fontWeight:730, color:accent, width:892, flexShrink:0 }}>OpenDevv</span>
+      <span id="caption" style={{ fontSize:80, minWidth:0, fontWeight:510, letterSpacing:-2.7, whiteSpace:'nowrap' }}>{caption.text}</span>
     </div>
     <div style={{ position:'absolute', left:114, top:354, width:842 }}>
       <div style={{ fontSize:53, fontWeight:580, letterSpacing:-1, color:accent }}>
-        0{chapter+1}　{chapters[chapter]}
+        0{chapter+1}　{chapters[chapter].label}
       </div>
       <div id="action" style={{ fontSize:139, lineHeight:1.02, letterSpacing:-7.8, fontWeight:670,
         marginTop:397, whiteSpace:'pre', transform:'translateY(' + 34*(1-reveal) + 'px)', opacity:.38+.62*reveal }}>
@@ -88,10 +95,10 @@ function Film() {
     </div>
     <div style={{ position:'absolute', bottom:150, left:114, width:743 }}>
       <div style={{ fontSize:43, color:'#405675', fontWeight:540, letterSpacing:-1, fontVariantNumeric:'tabular-nums' }}>
-        00:{String(Math.floor(time)).padStart(2,'0')}　/　00:40
+        {clock(time)}　/　{clock(duration)}
       </div>
       <div style={{ display:'flex', gap:10, marginTop:25 }}>
-        {[[0,20], [20,30], [30,40]].map(([start,end]) =>
+        {chapters.map(({ start }, i) => [start, chapters[i+1]?.start ?? duration]).map(([start,end]) =>
           <div key={start} style={{ flex:end-start, background:'#cedbec', height:12 }}>
             <div style={{ background:accent, height:12, width:clamp((time+1/fps-start)/(end-start),1)*100+'%' }}/>
           </div>)}
@@ -111,6 +118,8 @@ function Stage() {
         if (document.querySelector('[data-frame="' + frame + '"]')) {
           await Promise.all(Array.from(document.images, img => img.decode()))
           const action = document.querySelector('#action')
+          const caption = document.querySelector('#caption')
+          if (caption.scrollWidth > 2720) throw Error('Caption overflow at ' + frame)
           if (action.scrollWidth > action.clientWidth || action.scrollHeight > 580) throw Error('Title overflow')
           return
         }
