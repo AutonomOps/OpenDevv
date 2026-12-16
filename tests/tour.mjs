@@ -183,6 +183,11 @@ async function playbackRecovery(browser) {
     await page.getByRole('alert').waitFor()
     assert.match(await page.getByRole('alert').textContent(), /opendevv\.mp4/)
     await page.unroute(movie)
+    // Retry the same element without changing routes or picking another film.
+    await page.locator('#replay').click()
+    await playing(page, 0)
+    assert.equal(await video.evaluate(v => v.duration), 40)
+    await page.locator('#error').waitFor({ state: 'hidden' })
     await page.locator('#films a[href="#intro"]').click()
     await page.waitForFunction(() => document.querySelector('video').duration === 60)
     await page.locator('#films a[href="#sign-in"]').click()
@@ -199,6 +204,18 @@ async function playbackRecovery(browser) {
 
 const browser = await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
 try {
+  for (const javaScriptEnabled of [true, false]) {
+    const page = await browser.newPage({ javaScriptEnabled })
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    if (javaScriptEnabled) await page.route(base + '/films.js', route => route.abort())
+    await page.goto(base + '/#intro')
+    assert.deepEqual(await page.locator('#films a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
+      ['intro.mp4', 'opendevv.mp4'])
+    assert.equal(await page.locator('a[download], .player, details').filter({ visible: true }).count(), 0)
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
   await playbackRecovery(browser)
   for (const [location, width, height] of [[base, 1440, 900], [base + '/', 768, 1024],
     [base + '/', 375, 812], [offline, 320, 568], [offline, 960, 720]]) {

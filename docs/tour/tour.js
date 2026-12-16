@@ -12,8 +12,15 @@ let steps
 let lines
 let displayedStep
 
-function playAt(time) {
+function seekTo(time) {
+  // A failed media element keeps its error across play() and seek attempts.
+  // Retry only on user input, in the same gesture that requests playback.
+  if (video.error) video.load()
   video.currentTime = time
+}
+
+function playAt(time) {
+  seekTo(time)
   // Chromium may present the new frame before dispatching its seeking event.
   // Update the navigation immediately, including during keyboard scrubbing.
   sync()
@@ -136,7 +143,7 @@ function sync() {
 function inspect(index) {
   if (!steps[index]) return
   video.pause()
-  video.currentTime = Number(steps[index].dataset.pause)
+  seekTo(Number(steps[index].dataset.pause))
   sync()
   showPlayer()
 }
@@ -145,7 +152,7 @@ previous.addEventListener('click', () => inspect(stepAt(video.currentTime) - 1))
 next.addEventListener('click', () => inspect(stepAt(video.currentTime) + 1))
 document.addEventListener('keydown', event => {
   // Leave native scrubbing and browser navigation shortcuts intact.
-  if (event.defaultPrevented || event.target === video || event.altKey || event.ctrlKey ||
+  if (!film || event.defaultPrevented || event.target === video || event.altKey || event.ctrlKey ||
       event.metaKey || event.shiftKey) return
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
   event.preventDefault()
@@ -155,9 +162,12 @@ document.addEventListener('keydown', event => {
 for (const name of ['loadedmetadata', 'timeupdate', 'seeking', 'seeked', 'ended']) {
   video.addEventListener(name, sync)
 }
+video.addEventListener('loadeddata', () => {
+  if (!video.error) issue.hidden = true
+})
 video.addEventListener('error', () => {
   if (!video.error) return
-  issue.textContent = 'Couldn’t load ' + film.src + '. Check that the file is beside this page and try again.'
+  issue.textContent = 'Couldn’t load ' + film.src + '. Check that the file is beside this page, then select Replay.'
   issue.hidden = false
 })
 
@@ -196,5 +206,13 @@ function selectFilm() {
 reducedMotion.addEventListener('change', event => {
   if (event.matches) video.pause()
 })
-window.addEventListener('hashchange', selectFilm)
-selectFilm()
+// The two links work without scripting or a film catalog, including offline.
+if (window.tourFilms?.intro && window.tourFilms['sign-in']) {
+  for (const link of document.querySelectorAll('#films a')) {
+    link.href = '#' + link.dataset.film
+  }
+  window.addEventListener('hashchange', selectFilm)
+  selectFilm()
+  document.querySelector('.player').hidden = false
+  document.querySelector('a[download]').hidden = false
+}

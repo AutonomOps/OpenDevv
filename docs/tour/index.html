@@ -16,18 +16,16 @@
   <header>
     <div class="brand">OpenDevv <span>Product tours</span></div>
     <nav id="films" aria-label="Choose a film">
-      <a href="#intro">Overview <time datetime="PT60S">01:00</time></a>
-      <a href="#sign-in">Sign-in fix <time datetime="PT40S">00:40</time></a>
+      <a href="intro.mp4" data-film="intro">Overview <time datetime="PT60S">01:00</time></a>
+      <a href="opendevv.mp4" data-film="sign-in">Sign-in fix <time datetime="PT40S">00:40</time></a>
     </nav>
-    <a href="opendevv.mp4" download>
+    <a href="opendevv.mp4" download hidden>
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
       Download 4K MP4
     </a>
   </header>
-  <noscript><p>Open a video to watch with captions.
-    <a href="intro.mp4">Overview</a> · <a href="opendevv.mp4">Sign-in fix</a></p></noscript>
-  <h1></h1>
-  <div class="player">
+  <h1>Choose a film to watch with captions</h1>
+  <div class="player" hidden>
     <section aria-label="Video player">
       <video aria-label="OpenDevv product tour" aria-describedby="summary"
         controls muted playsinline preload="metadata" width="3840" height="2160">
@@ -60,7 +58,7 @@
       <div id="outline"></div>
     </nav>
   </div>
-  <details>
+  <details hidden>
     <summary>English transcript</summary>
     <p>Choose a line to play from that point.</p>
     <ol id="transcript"></ol>
