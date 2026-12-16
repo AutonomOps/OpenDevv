@@ -101,3 +101,9 @@ test('the graph review protects both tree and file requests at a specific commit
   checkGitHub('GET', 'GET')
   assert.equal(calls[1].url.searchParams.get('ref'), 'head-sha')
 })
+
+test('a pull request review cannot be forwarded to another destination', async () => {
+  await postReview({ owner: 'team', repo: 'project', number: 8 }, token, 'head-sha', 'Review', [])
+  checkGitHub('POST')
+  assert.equal(calls[0].url.pathname, '/repos/team/project/pulls/8/reviews')
+})
