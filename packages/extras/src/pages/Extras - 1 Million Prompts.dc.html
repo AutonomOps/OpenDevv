@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <title>1 Million Prompts · OpenDevv Extras</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+
+
+  <link rel="stylesheet" href="tokens/colors.css">
+  <link rel="stylesheet" href="tokens/typography.css">
+  <link rel="stylesheet" href="tokens/spacing.css">
+  <link rel="stylesheet" href="tokens/elevation.css">
+  <link rel="stylesheet" href="tokens/motion.css">
+  <link rel="stylesheet" href="tokens/opendevv-theme.css">
+  <script>(function(){try{var d=document.documentElement;d.setAttribute('data-design','opendevv');var s=JSON.parse(localStorage.getItem('opendevv-v0.settings')||'{}');var p=s.themePref||'light';d.setAttribute('data-theme',p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <script src="assets/3d/explainer-gl.js"></script>
+  <script src="assets/3d/opendevv-gl-motion.js"></script>
+  <script src="assets/3d/opendevv-gl-robots.js"></script>
+  <script src="assets/3d/opendevv-gl-utility.js"></script>
+  <script src="dist/mascot.js"></script>
+  <script src="dist/extras.js"></script>
+  <style>
+    html,body{margin:0;min-height:100%;background:var(--e-page);color:var(--e-text);font-family:var(--font-sans);-webkit-font-smoothing:antialiased}
+    *{box-sizing:border-box} button,input,textarea,select{font:inherit;color:inherit}
+    a{color:var(--e-accent)} a:hover{color:var(--e-blue-ink)}
+    input:focus,textarea:focus,select:focus{outline:none}
+    button:focus-visible,[role="button"]:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(120,160,255,.6)}
+    .x-ribbon::-webkit-scrollbar,.x-strip::-webkit-scrollbar{display:none}
+    @keyframes x-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes x-slide{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+    @keyframes x-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+    @keyframes x-blink{0%,100%{opacity:1}50%{opacity:.15}}
+    @keyframes x-shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
+    @media (prefers-reduced-motion: reduce){*{animation-duration:0s!important;transition-duration:0s!important;scroll-behavior:auto!important}}
+  </style>
+</helmet>
+<template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A2A9E"></stop><stop offset="1" stop-color="#2E6BFF"></stop></linearGradient></defs><rect width="100" height="100" rx="22" fill="url(#g)"></rect><text x="50" y="61" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="30" font-weight="700" fill="#FFFFFF">1M</text></svg></template>
+<sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}"><div aria-busy="true" style="max-width:1440px;margin:0 auto;padding:120px 16px 48px;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px"><div style="height:150px;border-radius:20px;background:linear-gradient(90deg,var(--e-card) 0,var(--e-card-2) 50%,var(--e-card) 100%);background-size:800px 100%;animation:x-shimmer 1.2s infinite linear"></div><div style="height:150px;border-radius:20px;background:linear-gradient(90deg,var(--e-card) 0,var(--e-card-2) 50%,var(--e-card) 100%);background-size:800px 100%;animation:x-shimmer 1.2s infinite linear"></div><div style="height:150px;border-radius:20px;background:linear-gradient(90deg,var(--e-card) 0,var(--e-card-2) 50%,var(--e-card) 100%);background-size:800px 100%;animation:x-shimmer 1.2s infinite linear"></div><div style="height:150px;border-radius:20px;background:linear-gradient(90deg,var(--e-card) 0,var(--e-card-2) 50%,var(--e-card) 100%);background-size:800px 100%;animation:x-shimmer 1.2s infinite linear"></div></div></sc-if>
+<sc-if value="{{ failed }}"><div role="alert" style="max-width:640px;margin:80px auto;padding:20px;border-radius:20px;border:1px solid var(--e-red);background:var(--e-card);display:flex;flex-direction:column;gap:10px"><div style="font-size:16px;font-weight:650">The catalog could not be shown</div><div style="font-size:13px;color:var(--e-text-2);font-family:var(--font-mono)">{{ failure }}</div><button onClick="{{ onRetry }}" style="align-self:flex-start;height:36px;padding:0 16px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:13px;font-weight:650">Clear the filters and try again</button></div></sc-if>
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="1 Million Prompts" onClick="{{ onCloseMenus }}" style="max-width:1440px;margin:0 auto;padding:16px 16px 48px;display:flex;flex-direction:column;gap:16px">
+  <sc-if value="{{ standalone }}"><div style="display:flex;gap:8px;font-size:12px;color:var(--e-text-3);padding:0 4px"><a href="OpenDevv.dc.html" style="color:var(--e-text-2);text-decoration:none;font-weight:600">OpenDevv</a><span>/</span><span>Extras</span></div></sc-if>
+
+  <section style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:18px 8px 6px;animation:x-rise .45s both">
+    <div style="font-family:var(--font-mono);font-size:clamp(40px,7vw,78px);font-weight:600;letter-spacing:-.05em;line-height:.95;color:var(--e-text)"><x-import component-from-global-scope="OpenDevvCounter" value="{{ countValue }}" hint-size="320px,74px"></x-import></div>
+    <div role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">{{ liveCount }}</div>
+    <div style="font-size:15px;color:var(--e-text-3);max-width:640px">{{ heroSub }}</div>
+    <div style="position:relative;width:min(720px,100%)">
+      <label style="display:flex;align-items:center;gap:12px;height:58px;padding:0 10px 0 20px;border-radius:999px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:0 22px 44px -26px rgba(16,24,40,.45)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--e-text-3)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <input ref="{{ searchRef }}" value="{{ query }}" onInput="{{ onQuery }}" onKeyDown="{{ onQueryKey }}" placeholder="{{ searchPlaceholder }}" aria-label="Search prompts" style="flex:1;min-width:0;border:0;background:transparent;font-size:16px;color:var(--e-text)">
+        <span style="flex:none;height:38px;padding:0 14px;border-radius:999px;background:var(--e-chip);display:flex;align-items:center;font-family:var(--font-mono);font-size:12.5px;font-weight:600;color:var(--e-text-2)">{{ count }}</span>
+        <button onClick="{{ onSurprise }}" title="Open a random prompt from the current filters" style="flex:none;height:38px;padding:0 14px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:650;display:flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>Surprise me</button>
+      </label>
+      <sc-if value="{{ hasSuggestions }}"><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px"><sc-for list="{{ suggestions }}" as="s"><button onClick="{{ s.onClick }}" style="height:28px;padding:0 11px;border-radius:999px;border:1px dashed var(--e-line-2);background:transparent;cursor:pointer;font-size:12px;color:var(--e-text-2)">{{ s.label }}</button></sc-for></div></sc-if>
+    </div>
+    <sc-if value="{{ hasCorrected }}"><div style="font-size:12.5px;color:var(--e-text-3)">{{ corrected }}</div></sc-if>
+    <div style="font-size:11.5px;color:var(--e-text-4);max-width:640px">{{ newNote }}</div>
+  </section>
+
+  <div style="display:flex;align-items:stretch">
+    <div style="position:relative;width:132px;flex:none;display:grid;place-items:center">
+      <div style="position:absolute;inset:20px 16px;border-radius:50%;background:radial-gradient(closest-side, rgba(59,120,255,.32), transparent);filter:blur(8px)"></div>
+      <div style="position:relative;width:120px;height:120px;animation:x-float 5s ease-in-out infinite"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ robot }}" play="{{ true }}" fps="{{ 60 }}" hint-size="120px,120px" style="width:120px;height:120px;display:block"></x-import></div>
+    </div>
+    <section aria-label="Roles" style="position:relative;flex:1;min-width:0;border-radius:26px;overflow:hidden;background:linear-gradient(118deg,#0A2A9E 0%,#1745E0 50%,#2E6BFF 100%);box-shadow:0 26px 60px -28px rgba(23,69,224,.75), inset 0 1px 0 rgba(255,255,255,.22);display:flex;flex-wrap:wrap;min-height:128px">
+      <div style="position:absolute;inset:0;background-image:radial-gradient(circle, rgba(255,255,255,.12) 1px, transparent 1.3px);background-size:16px 16px;opacity:.45;pointer-events:none"></div>
+      <div style="position:relative;flex:0 0 250px;padding:16px 18px 16px 22px;display:flex;flex-direction:column;justify-content:center;gap:5px;border-right:1px solid rgba(255,255,255,.18);color:#fff">
+        <span style="font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#BFD3FF">Role</span>
+        <span style="font-size:19px;font-weight:650;letter-spacing:-.02em;line-height:1.15">{{ roleTitle }}</span>
+        <span style="font-size:12px;line-height:1.4;color:#D6E2FF">{{ roleSub }}</span>
+      </div>
+      <div style="position:relative;flex:1 1 320px;min-width:0;display:flex;align-items:center">
+        <button onClick="{{ onPrev }}" aria-label="Scroll left" style="position:absolute;left:8px;z-index:3;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(8,24,90,.55);color:#fff;cursor:pointer;display:grid;place-items:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg></button>
+        <div ref="{{ ribbonRef }}" class="x-ribbon" style="flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:50px;scroll-behavior:smooth;padding:14px 50px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 40px,#000 calc(100% - 40px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 40px,#000 calc(100% - 40px),transparent 100%)">
+          <sc-for list="{{ roles }}" as="r" hint-placeholder-count="8">
+            <button onClick="{{ r.onClick }}" data-key="{{ r.key }}" aria-pressed="{{ r.on }}" style="scroll-snap-align:start;flex:none;width:150px;height:96px;border-radius:16px;border:1px solid {{ r.border }};background:{{ r.bg }};color:{{ r.fg }};box-shadow:{{ r.shadow }};cursor:pointer;text-align:left;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .2s var(--ease-glide)" style-hover="transform:translateY(-3px)">
+              <span style="display:flex;justify-content:space-between;gap:6px"><span style="font-family:var(--font-mono);font-size:12px;font-weight:600;color:{{ r.codeFg }}">{{ r.code }}</span><span style="font-family:var(--font-mono);font-size:10.5px;color:{{ r.countFg }}">{{ r.count }}</span></span>
+              <span style="font-size:13px;font-weight:650;line-height:1.2">{{ r.label }}</span>
+            </button>
+          </sc-for>
+        </div>
+        <button onClick="{{ onNext }}" aria-label="Scroll right" style="position:absolute;right:8px;z-index:3;width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(8,24,90,.55);color:#fff;cursor:pointer;display:grid;place-items:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg></button>
+      </div>
+    </section>
+  </div>
+
+  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 4px">
+    <div role="group" aria-label="Lists" style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--e-chip);flex-wrap:wrap"><sc-for list="{{ libraries }}" as="l"><button onClick="{{ l.onClick }}" aria-pressed="{{ l.pressed }}" style="height:30px;padding:0 12px;border-radius:999px;border:0;background:{{ l.bg }};color:{{ l.fg }};box-shadow:{{ l.shadow }};cursor:pointer;font-size:12px;font-weight:600">{{ l.label }}</button></sc-for></div>
+    <input value="{{ newCollection }}" onInput="{{ onNewCollection }}" placeholder="New collection" aria-label="New collection name" style="width:150px;height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);font-size:12px">
+    <button onClick="{{ onAddCollection }}" style="height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">+ Collection</button>
+    <button onClick="{{ onImportClick }}" style="height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Import</button><input ref="{{ importRef }}" type="file" accept=".md,.json,text/markdown,application/json" onChange="{{ onImportFile }}" style="display:none">
+    <sc-if value="{{ inCollection }}"><button onClick="{{ onExportCollection }}" style="height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Export .md</button><button onClick="{{ onPrintCollection }}" style="height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:600">Print</button><button onClick="{{ onRemoveCollection }}" style="height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-red-ink);cursor:pointer;font-size:12px;font-weight:600">Delete list</button></sc-if>
+    <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><div role="group" aria-label="Sort" style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--e-chip)"><sc-for list="{{ sorts }}" as="s"><button onClick="{{ s.onClick }}" aria-pressed="{{ s.pressed }}" title="{{ sortNote }}" style="height:28px;padding:0 10px;border-radius:999px;border:0;background:{{ s.bg }};color:{{ s.fg }};box-shadow:{{ s.shadow }};cursor:pointer;font-size:11.5px;font-weight:600">{{ s.label }}</button></sc-for></div><div role="group" aria-label="View" style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--e-chip)"><sc-for list="{{ views }}" as="v"><button onClick="{{ v.onClick }}" aria-pressed="{{ v.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:0;background:{{ v.bg }};color:{{ v.fg }};box-shadow:{{ v.shadow }};cursor:pointer;font-size:11.5px;font-weight:600">{{ v.label }}</button></sc-for></div><button onClick="{{ onDensity }}" style="height:32px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:11.5px;font-weight:600">{{ densityLabel }}</button></div>
+  </div>
+
+  <sc-if value="{{ narrowScreen }}"><button onClick="{{ onFilters }}" aria-expanded="{{ filtersOpen }}" style="align-self:flex-start;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:13px;font-weight:650">Filters</button></sc-if>
+  <sc-if value="{{ wideScreen }}">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 4px">
+      <div class="x-strip" role="group" aria-label="Categories" style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1 1 260px;min-width:0"><sc-for list="{{ categories }}" as="c"><button onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" style="flex:none;height:32px;padding:0 13px;border-radius:999px;border:1px solid {{ c.border }};background:{{ c.bg }};color:{{ c.fg }};cursor:pointer;font-size:12.5px;font-weight:600;display:flex;gap:6px;align-items:center">{{ c.label }}<span style="font-family:var(--font-mono);font-size:10.5px;opacity:.65">{{ c.count }}</span></button></sc-for></div>
+      <select value="{{ stackValue }}" onChange="{{ onStack }}" aria-label="Stack" style="flex:0 1 auto;min-width:120px;height:34px;max-width:190px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);font-size:12.5px;font-weight:600;cursor:pointer"><option value="">Any stack</option><sc-for list="{{ stacks }}" as="s"><option value="{{ s.key }}">{{ s.label }}</option></sc-for></select>
+      <select value="{{ outputValue }}" onChange="{{ onOutput }}" aria-label="Output" style="flex:0 1 auto;min-width:120px;height:34px;max-width:210px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);font-size:12.5px;font-weight:600;cursor:pointer"><option value="">Any output</option><sc-for list="{{ outputs }}" as="o"><option value="{{ o.key }}">{{ o.label }}</option></sc-for></select>
+      <sc-if value="{{ isFiltered }}"><button onClick="{{ onReset }}" title="Keeps the search words" style="height:34px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:var(--e-accent);cursor:pointer;font-size:12.5px;font-weight:650">Reset filters</button></sc-if>
+      <sc-if value="{{ hasText }}"><button onClick="{{ onClearAll }}" style="height:34px;padding:0 12px;border-radius:999px;border:0;background:transparent;color:var(--e-text-3);cursor:pointer;font-size:12.5px;font-weight:650">Clear all</button></sc-if>
+    </div>
+    <div class="x-strip" role="group" aria-label="Domain packs" style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 4px"><sc-for list="{{ packs }}" as="k"><button onClick="{{ k.onClick }}" aria-pressed="{{ k.pressed }}" style="flex:none;height:30px;padding:0 12px;border-radius:10px;border:1px solid {{ k.border }};background:{{ k.bg }};color:{{ k.fg }};cursor:pointer;font-size:12px;font-weight:650;display:flex;gap:6px;align-items:center">{{ k.label }}<span style="font-family:var(--font-mono);font-size:10.5px;opacity:.65">{{ k.count }}</span></button></sc-for></div>
+  </sc-if>
+  <sc-if value="{{ filtersOpen }}">
+    <div onClick="{{ onFilters }}" aria-hidden="true" style="position:fixed;inset:0;z-index:44;background:rgba(10,16,32,.3)"></div>
+    <div role="dialog" aria-label="Filters" style="position:fixed;left:0;right:0;bottom:0;z-index:45;max-height:80vh;overflow:auto;border-radius:22px 22px 0 0;background:var(--e-card);box-shadow:var(--shadow-pop);padding:16px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center"><span style="font-size:16px;font-weight:650">Filters</span><button onClick="{{ onFilters }}" style="margin-left:auto;height:34px;padding:0 14px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:13px;font-weight:650">Done</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ categories }}" as="c"><button onClick="{{ c.onClick }}" aria-pressed="{{ c.pressed }}" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid {{ c.border }};background:{{ c.bg }};color:{{ c.fg }};cursor:pointer;font-size:12.5px;font-weight:600">{{ c.label }} {{ c.count }}</button></sc-for></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ packs }}" as="k"><button onClick="{{ k.onClick }}" aria-pressed="{{ k.pressed }}" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid {{ k.border }};background:{{ k.bg }};color:{{ k.fg }};cursor:pointer;font-size:12.5px;font-weight:600">{{ k.label }}</button></sc-for></div>
+      <select value="{{ stackValue }}" onChange="{{ onStack }}" aria-label="Stack" style="height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);font-size:14px"><option value="">Any stack</option><sc-for list="{{ stacks }}" as="s"><option value="{{ s.key }}">{{ s.label }}</option></sc-for></select>
+      <select value="{{ outputValue }}" onChange="{{ onOutput }}" aria-label="Output" style="height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);font-size:14px"><option value="">Any output</option><sc-for list="{{ outputs }}" as="o"><option value="{{ o.key }}">{{ o.label }}</option></sc-for></select>
+      <div style="display:flex;gap:8px"><button onClick="{{ onReset }}" style="flex:1;height:42px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:13px;font-weight:600">Reset filters</button><button onClick="{{ onClearAll }}" style="flex:1;height:42px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:13px;font-weight:600">Clear all</button></div>
+    </div>
+  </sc-if>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+    <button onClick="{{ onPotd }}" style="text-align:left;cursor:pointer;border-radius:20px;border:1px solid var(--e-accent);background:var(--e-blue-soft);padding:12px 14px;display:flex;flex-direction:column;gap:4px"><span style="font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--e-blue-ink)">Prompt of the day · {{ potdNum }}</span><span style="font-size:14.5px;font-weight:650">{{ potdTitle }}</span><span style="font-size:12px;color:var(--e-text-2)">{{ potdMeta }}</span></button>
+    <div style="border-radius:20px;border:1px solid var(--e-line);background:var(--e-card);padding:12px 14px;display:flex;flex-direction:column;gap:6px"><span style="font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--e-text-3)">Tasks here</span><div style="display:flex;gap:5px;flex-wrap:wrap;max-height:76px;overflow:hidden"><sc-for list="{{ tags }}" as="t"><button onClick="{{ t.onClick }}" style="height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card-2);cursor:pointer;font-size:11px">{{ t.label }}</button></sc-for></div></div>
+    <sc-if value="{{ hasStats }}"><div style="border-radius:20px;border:1px solid var(--e-line);background:var(--e-card);padding:12px 14px;display:flex;flex-direction:column;gap:5px"><span style="font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--e-text-3)">{{ statsLine }}</span><sc-for list="{{ statRoles }}" as="r"><div style="display:flex;gap:8px;align-items:center;font-size:11.5px"><span style="width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.label }}</span><span style="flex:1;height:6px;border-radius:3px;background:var(--e-chip)"><span style="display:block;height:6px;border-radius:3px;width:{{ r.w }};background:var(--e-accent)"></span></span><span style="font-family:var(--font-mono)">{{ r.n }}</span></div></sc-for></div></sc-if>
+  </div>
+
+  <sc-if value="{{ noResults }}"><div style="padding:30px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center"><span style="color:var(--e-text-3);font-size:14px">{{ emptyText }}</span><sc-if value="{{ hasRelax }}"><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center"><sc-for list="{{ relax }}" as="x"><button onClick="{{ x.onClick }}" style="height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12.5px;font-weight:600">{{ x.label }}</button></sc-for></div></sc-if></div></sc-if>
+  <sc-if value="{{ hasResults }}">
+    <sc-if value="{{ isGrid }}"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax({{ gridMin }},1fr));gap:12px">
+      <sc-for list="{{ results }}" as="p" hint-placeholder-count="12">
+        <div onClick="{{ p.onClick }}" role="button" tabindex="0" data-card="1" aria-label="{{ p.title }} {{ p.num }}" style="position:relative;text-align:left;cursor:pointer;border-radius:20px;border:1px solid var(--e-line);background:var(--e-card);padding:{{ cardPad }};display:flex;flex-direction:column;gap:{{ cardGap }};box-shadow:{{ p.ring }};transition:transform .2s var(--ease-glide),border-color .2s,box-shadow .2s;animation:x-rise .35s {{ p.delay }} backwards" style-hover="transform:translateY(-3px);border-color:var(--e-accent)">
+          <span style="display:flex;align-items:center;gap:8px"><span style="font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--e-accent)">{{ p.category }}</span><sc-if value="{{ p.hasPack }}"><span style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--e-violet-soft);color:var(--e-violet-ink)">{{ p.pack }}</span></sc-if><span title="Quality score" style="font-family:var(--font-mono);font-size:10.5px;color:{{ p.qualityFg }}">Q{{ p.quality }}</span><span style="margin-left:auto;font-family:var(--font-mono);font-size:10.5px;color:var(--e-text-4)">{{ p.num }}</span><button onClick="{{ p.onStar }}" aria-label="{{ p.starLabel }}" style="width:26px;height:26px;border:0;border-radius:50%;background:transparent;cursor:pointer;color:{{ p.starFg }};font-size:15px">{{ p.star }}</button></span>
+          <span style="font-size:15px;font-weight:650;letter-spacing:-.01em;line-height:1.25"><sc-for list="{{ p.titleSegs }}" as="s"><span style="background:{{ s.bg }};border-radius:3px">{{ s.text }}</span></sc-for></span>
+          <span style="font-size:12.5px;line-height:1.45;color:var(--e-text-3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ p.goal }}</span>
+          <span style="display:flex;flex-direction:column;gap:3px;margin-top:auto;padding-top:8px;border-top:1px dashed var(--e-line);font-size:11.5px;color:var(--e-text-2)"><span>{{ p.role }}</span><span style="color:var(--e-text-3)">{{ p.stack }} · {{ p.output }}</span></span>
+        </div>
+      </sc-for>
+    </div></sc-if>
+    <sc-if value="{{ isList }}"><div style="border-radius:18px;border:1px solid var(--e-line);background:var(--e-card);overflow:hidden">
+      <sc-for list="{{ results }}" as="p" hint-placeholder-count="12">
+        <div onClick="{{ p.onClick }}" role="button" tabindex="0" data-card="1" style="display:flex;gap:12px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--e-line);cursor:pointer;box-shadow:{{ p.ring }}" style-hover="background:var(--e-card-2)"><span style="width:96px;flex:none;font-family:var(--font-mono);font-size:11px;color:var(--e-text-4)">{{ p.num }}</span><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:13.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><sc-for list="{{ p.titleSegs }}" as="s"><span style="background:{{ s.bg }}">{{ s.text }}</span></sc-for></span><span style="font-size:11.5px;color:var(--e-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ p.role }} · {{ p.stack }} · {{ p.output }}</span></span><span style="font-size:10.5px;font-weight:700;color:var(--e-accent);flex:none">{{ p.category }}</span><button onClick="{{ p.onStar }}" aria-label="{{ p.starLabel }}" style="width:28px;height:28px;border:0;border-radius:50%;background:transparent;cursor:pointer;color:{{ p.starFg }};font-size:15px;flex:none">{{ p.star }}</button></div>
+      </sc-for>
+    </div></sc-if>
+    <div data-sentinel="1" aria-hidden="true" style="height:1px"></div>
+    <sc-if value="{{ hasMore }}"><div style="display:flex;justify-content:center"><button onClick="{{ onMore }}" style="height:42px;padding:0 22px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:13.5px;font-weight:650;box-shadow:var(--shadow-card)">{{ moreLabel }}</button></div></sc-if>
+  </sc-if>
+  <div style="font-size:11.5px;color:var(--e-text-4);text-align:center">{{ privacy }} · Keys: / search, j / k move, Enter opens, f favourite, Esc closes.</div>
+  <sc-if value="{{ showTop }}"><button onClick="{{ onTop }}" aria-label="Back to top" style="position:fixed;right:18px;bottom:18px;z-index:30;width:44px;height:44px;border-radius:50%;border:1px solid var(--e-line);background:var(--e-card);box-shadow:var(--shadow-pop);cursor:pointer;font-size:18px">↑</button></sc-if>
+
+  <sc-if value="{{ isOpen }}">
+    <div onClick="{{ onClose }}" aria-hidden="true" style="position:fixed;inset:0;z-index:40;background:rgba(10,16,32,.3);backdrop-filter:blur(2px)"></div>
+    <aside role="dialog" aria-modal="true" aria-label="{{ openTitle }}" style="position:fixed;top:12px;right:12px;bottom:12px;width:min(640px,calc(100vw - 24px));z-index:41;border-radius:24px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);display:flex;flex-direction:column;overflow:hidden;animation:x-slide .28s var(--ease-glide) both">
+      <div style="padding:16px 18px 14px;background:linear-gradient(118deg,#0A2A9E,#2E6BFF);color:#fff;display:flex;gap:12px;align-items:flex-start">
+        <div style="flex:1;min-width:0"><div style="font-family:var(--font-mono);font-size:11px;color:#BFD3FF">{{ openNum }} · {{ openTokens }}</div><div style="font-size:19px;font-weight:650;letter-spacing:-.02em;margin-top:2px">{{ openTitle }}</div><div style="font-size:12.5px;color:#D6E2FF;margin-top:3px">{{ openMeta }}</div></div>
+        <button onClick="{{ onFav }}" style="height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;font-size:12.5px;font-weight:650">{{ favLabel }}</button>
+        <button onClick="{{ onClose }}" aria-label="Close" style="width:34px;height:34px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;cursor:pointer;font-size:16px">×</button>
+      </div>
+      <div style="flex:1;overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><div role="group" aria-label="Layout" style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--e-chip);flex-wrap:wrap"><sc-for list="{{ variants }}" as="v"><button onClick="{{ v.onClick }}" aria-pressed="{{ v.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:0;background:{{ v.bg }};color:{{ v.fg }};box-shadow:{{ v.shadow }};cursor:pointer;font-size:11.5px;font-weight:600">{{ v.label }}</button></sc-for></div><select value="{{ frameworkValue }}" onChange="{{ onFramework }}" aria-label="Prompt framework" style="height:32px;max-width:220px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);font-size:12px"><option value="">Sections (default)</option><sc-for list="{{ frameworks }}" as="f"><option value="{{ f.key }}">{{ f.label }}</option></sc-for></select><select value="{{ languageValue }}" onChange="{{ onLanguage }}" aria-label="Answer language" style="height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);font-size:12px"><sc-for list="{{ languages }}" as="l"><option value="{{ l.key }}">{{ l.label }}</option></sc-for></select></div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap"><sc-for list="{{ structure }}" as="s"><span style="height:22px;padding:0 8px;border-radius:999px;background:var(--e-chip);font-size:10.5px;font-weight:650;color:var(--e-text-2);display:inline-flex;align-items:center">{{ s.label }}</span></sc-for></div>
+        <div style="font-size:12px;color:var(--e-text-3)">{{ openQuality }} · {{ openHint }}</div>
+        <sc-if value="{{ showHint }}"><div role="note" style="display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;background:var(--e-blue-soft);color:var(--e-blue-ink);font-size:12.5px"><span style="flex:1">{{ hintText }}</span><button onClick="{{ onHintDone }}" style="height:26px;padding:0 10px;border-radius:999px;border:0;background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:11.5px;font-weight:650">Got it</button></div></sc-if>
+        <sc-if value="{{ hasFields }}"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px"><sc-for list="{{ fields }}" as="f"><label style="display:flex;flex-direction:column;gap:4px"><span style="font-size:11.5px;font-weight:600;color:var(--e-text-3)">{{ f.label }}</span><input value="{{ f.value }}" onInput="{{ f.onInput }}" placeholder="{{ f.label }}" style="height:36px;padding:0 11px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);font-size:13px"></label></sc-for></div></sc-if>
+        <pre style="margin:0;padding:14px 16px;border-radius:16px;background:#0B1324;color:#E6ECF7;font-family:var(--font-mono);font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word">{{ openText }}</pre>
+        <sc-if value="{{ notConnected }}"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--e-amber);border-radius:14px;padding:10px 12px"><span style="flex:1;min-width:180px;font-size:12.5px;color:var(--e-text-2)">Remix and Test need a model.</span><button onClick="{{ onTestMode }}" style="height:32px;padding:0 12px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">Check trial access</button></div></sc-if>
+        <sc-if value="{{ hasError }}"><div role="alert" style="border-radius:12px;background:var(--e-red-soft);color:var(--e-red-ink);padding:9px 12px;font-size:12.5px">{{ error }}</div></sc-if>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;font-weight:650">Remix with AI</span><sc-for list="{{ remixKinds }}" as="k"><button onClick="{{ k.onClick }}" disabled="{{ busy }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:11.5px;font-weight:600">{{ k.label }}</button></sc-for><sc-if value="{{ busy }}"><button onClick="{{ onStop }}" style="height:28px;padding:0 10px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:11.5px;font-weight:650">Stop</button></sc-if></div>
+        <sc-if value="{{ hasRemix }}"><div style="border-radius:16px;border:1px solid var(--e-accent);background:var(--e-blue-soft);padding:12px 14px"><div style="display:flex;align-items:center;margin-bottom:6px"><span style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--e-blue-ink)">{{ remixTitle }}</span><button onClick="{{ onClearRemix }}" style="margin-left:auto;height:24px;padding:0 9px;border-radius:999px;border:0;background:var(--e-card);cursor:pointer;font-size:11px">Use the original</button></div><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ remix }}" compact="{{ true }}" hint-size="100%,60px"></x-import></div></sc-if>
+        <sc-if value="{{ hasRemixHistory }}"><div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><span style="font-size:11.5px;color:var(--e-text-3)">Earlier remixes:</span><sc-for list="{{ remixHistory }}" as="h"><button onClick="{{ h.onClick }}" style="height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:11px">{{ h.label }}</button></sc-for></div></sc-if>
+        <details><summary style="cursor:pointer;font-size:12.5px;font-weight:650">Test it on a sample input</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px"><textarea value="{{ testInput }}" onInput="{{ onTestInput }}" rows="4" placeholder="Paste a small piece of code or a description; it replaces [paste code, files or details]" style="resize:vertical;padding:9px 11px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card-2);font-family:var(--font-mono);font-size:12px"></textarea><button onClick="{{ onTest }}" disabled="{{ testBusy }}" style="align-self:flex-start;height:32px;padding:0 14px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">Run the prompt</button><sc-if value="{{ hasTestOut }}"><div style="border-radius:12px;border:1px solid var(--e-line);padding:10px 12px"><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ testOut }}" compact="{{ true }}" hint-size="100%,60px"></x-import></div></sc-if></div></details>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;font-weight:650">Did it work?</span><button onClick="{{ onUp }}" aria-pressed="{{ rateUp }}" style="height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:{{ upBg }};color:{{ upFg }};cursor:pointer;font-size:12px;font-weight:650">Yes</button><button onClick="{{ onDown }}" aria-pressed="{{ rateDown }}" style="height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:{{ downBg }};color:{{ downFg }};cursor:pointer;font-size:12px;font-weight:650">No</button><span style="margin-left:10px;font-size:12px;font-weight:650">Lists</span><sc-for list="{{ collectionsFor }}" as="k"><button onClick="{{ k.onClick }}" aria-pressed="{{ k.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ k.border }};background:{{ k.bg }};color:{{ k.fg }};cursor:pointer;font-size:11.5px;font-weight:600">{{ k.label }}</button></sc-for></div>
+        <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:650">Prompts like this</span><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px"><sc-for list="{{ related }}" as="r"><button onClick="{{ r.onClick }}" style="text-align:left;padding:8px 10px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card-2);cursor:pointer;display:flex;flex-direction:column;gap:2px"><span style="font-family:var(--font-mono);font-size:10px;color:var(--e-text-4)">{{ r.num }}</span><span style="font-size:12px;font-weight:650">{{ r.title }}</span><span style="font-size:11px;color:var(--e-text-3)">{{ r.meta }}</span></button></sc-for></div></div>
+      </div>
+      <div style="padding:12px 16px;border-top:1px solid var(--e-line);display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <sc-if value="{{ hasFlash }}"><span role="status" style="font-size:12.5px;font-weight:600;color:var(--e-green-ink)">{{ flash }}</span></sc-if>
+        <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap" onClick="{{ stop }}">
+          <button onClick="{{ onCompare }}" style="height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">{{ compareLabel }}</button>
+          <div style="position:relative"><button onClick="{{ onExportMenu }}" aria-expanded="{{ exportOpen }}" style="height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">Copy as ▾</button><sc-if value="{{ exportOpen }}"><div role="menu" style="position:absolute;right:0;bottom:42px;z-index:50;width:250px;border-radius:14px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);padding:6px;display:flex;flex-direction:column"><button onClick="{{ onSplit }}" role="menuitem" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">System + user prompt</button><button onClick="{{ onCommand }}" role="menuitem" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">Claude Code command (.md)</button><button onClick="{{ onCursor }}" role="menuitem" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">Cursor rule (.mdc)</button><button onClick="{{ onAgents }}" role="menuitem" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">AGENTS.md section</button><button onClick="{{ onWorkflow }}" role="menuitem" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">Save as a workflow</button></div></sc-if></div>
+          <div style="position:relative"><button onClick="{{ onOpenInMenu }}" aria-expanded="{{ openInOpen }}" style="height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">Open in ▾</button><sc-if value="{{ openInOpen }}"><div role="menu" style="position:absolute;right:0;bottom:42px;z-index:50;width:190px;border-radius:14px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);padding:6px;display:flex;flex-direction:column"><sc-for list="{{ openIn }}" as="o"><button onClick="{{ o.onClick }}" role="menuitem" style="height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;cursor:pointer;text-align:left;font-size:12.5px" style-hover="background:var(--e-card-2)">{{ o.label }}</button></sc-for></div></sc-if></div>
+          <button onClick="{{ onSave }}" style="height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">Save to Prompt Lab</button>
+          <button onClick="{{ onAmplify }}" style="height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">To Amplify</button>
+          <button onClick="{{ onSend }}" style="height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">To AI Coding</button>
+          <button onClick="{{ onCopy }}" style="height:36px;padding:0 16px;border-radius:999px;border:0;background:linear-gradient(135deg,#1745E0,#3B78FF);color:#fff;cursor:pointer;font-size:12px;font-weight:650">Copy prompt</button>
+        </div>
+      </div>
+    </aside>
+  </sc-if>
+</div>
+</sc-if>
+<x-import component-from-global-scope="OpenDevvToast" hint-size="0px,0px"></x-import>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  // 1 Million Prompts. Catalog: src/extras/library/million.ts; state: millionController.ts; values: millionView.ts.
+  state = { v: 0 };
+  ribbonRef = React.createRef();
+  componentDidMount() {
+    const started = Date.now();
+    const boot = () => {
+      const X = window.OpenDevv && window.OpenDevv.extras;
+      if (!X) { if (Date.now() - started > 20000) return; this._t = setTimeout(boot, 25); return; }
+      const q = new URLSearchParams(location.search);
+      this.embedded = q.get('embed') === '1' || X.isEmbedded();
+      this.untheme = X.syncTheme(() => this.forceUpdate());
+      this.ctl = new X.MillionController(() => this.setState((s) => ({ v: s.v + 1 })), React);
+      window.__extras = this.ctl;
+      this.ctl.openFromHash(); // shared links like "…1 Million Prompts.dc.html#123456" open that prompt
+      this.forceUpdate();
+      // Infinite scroll: more cards when the end of the list comes near.
+      this._io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && this._more) this._more(); }, { rootMargin: '600px' });
+      this._watch = setInterval(() => { const s = document.querySelector('[data-sentinel]'); if (s && s !== this._sentinel) { if (this._sentinel) this._io.unobserve(this._sentinel); this._sentinel = s; this._io.observe(s); } }, 400);
+    };
+    boot();
+    this._key = (e) => {
+      if (!this.ctl) return;
+      const cards = document.querySelectorAll('[data-card]');
+      if (this.ctl.key(e, cards.length)) {
+        e.preventDefault();
+        if ((e.key === 'j' || e.key === 'k') && cards[this.ctl.focusIdx]) cards[this.ctl.focusIdx].focus();
+      } else if (e.key === 'Enter' && e.target && e.target.getAttribute && e.target.getAttribute('data-card')) { e.preventDefault(); e.target.click(); }
+    };
+    this._resize = () => { if (!this.ctl) return; const n = window.innerWidth < 600; if (n !== this.ctl.narrowScreen) { this.ctl.narrowScreen = n; this.forceUpdate(); } };
+    document.addEventListener('keydown', this._key);
+    window.addEventListener('resize', this._resize);
+  }
+  componentDidUpdate() {
+    // Keep the selected role card in view in the band (also on first load from a ?role= link).
+    const r = this.ribbonRef.current;
+    if (!r || !this._roleKey || this._shown === this._roleKey) return;
+    const card = r.querySelector('[data-key="' + CSS.escape(this._roleKey) + '"]');
+    if (!card) return;
+    const visible = card.offsetLeft >= r.scrollLeft + 49 && card.offsetLeft + card.offsetWidth <= r.scrollLeft + r.clientWidth - 49;
+    if (!visible) r.scrollTo({ left: Math.max(0, card.offsetLeft - 50), behavior: this._shown ? 'smooth' : 'auto' });
+    this._shown = this._roleKey;
+  }
+  componentWillUnmount() { clearTimeout(this._t); clearInterval(this._watch); if (this._io) this._io.disconnect(); if (this.untheme) this.untheme(); document.removeEventListener('keydown', this._key); window.removeEventListener('resize', this._resize); }
+  scroll(dir) { const r = this.ribbonRef.current; if (r) r.scrollBy({ left: dir * Math.max(320, r.clientWidth * 0.8), behavior: 'smooth' }); }
+  renderVals() {
+    if (!this.ctl) return { ready: false, loading: true };
+    const v = this.ctl.view();
+    if (v.failed) return { ...v, ready: false, loading: false };
+    this._roleKey = v.activeKey;
+    this._more = v.hasMore ? v.onMore : null;
+    return { ...v, ready: true, loading: false, standalone: !this.embedded, ribbonRef: this.ribbonRef, onPrev: () => this.scroll(-1), onNext: () => this.scroll(1), onTop: () => window.scrollTo({ top: 0, behavior: 'smooth' }), stop: (e) => e.stopPropagation() };
+  }
+}
+</script>
+</body>
+</html>
