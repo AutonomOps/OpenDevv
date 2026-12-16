@@ -17,6 +17,11 @@ const desktop = resolve('apps/desktop')
 const profile = await mkdtemp(join(tmpdir(), 'opendevv-recovery-'))
 const rows = []
 const errors = []
+const failures = []
+function recordFailure(error) {
+  failures.push(error)
+  errors.push(error instanceof Error ? error.message : String(error))
+}
 let driver
 try {
   const remote = host === 'web'
@@ -57,13 +62,17 @@ try {
 } catch (error) {
   // A failed navigation or bundle can interrupt the suite before a row exists.
   // Keep the failure in the report as well as the process exit status.
-  errors.push(error instanceof Error ? error.message : String(error))
-  throw error
+  recordFailure(error)
 } finally {
-  await driver?.close()
-  await rm(profile, { recursive: true, force: true })
-  await mkdir('test-results', { recursive: true })
-  await writeFile('test-results/recovery-' + host + '.json', JSON.stringify({ rows, errors }, null, 2))
+  // A crashed host can reject close(). Still remove the disposable profile
+  // and replace any earlier success report with this run's diagnostics.
+  try { await driver?.close() } catch (error) { recordFailure(error) }
+  try { await rm(profile, { recursive: true, force: true }) } catch (error) { recordFailure(error) }
+  try {
+    await mkdir('test-results', { recursive: true })
+    await writeFile('test-results/recovery-' + host + '.json', JSON.stringify({ rows, errors }, null, 2))
+  } catch (error) { recordFailure(error) }
 }
+if (failures.length) throw new AggregateError(failures, 'Recovery suite interrupted')
 assert.deepEqual(errors, [])
 console.info(host, rows.length, 'recovery scenarios passed')
