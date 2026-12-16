@@ -20,13 +20,13 @@ Ask where a feature lives. Follow the answer into your code, approve a change an
 
 Try a short request like *“Show the newest search results first.”* OpenDevv can prepare the task in four steps. Open each step in the execution graph to see what reached the model.
 
-| **01 · Sharpen the request** | **02 · Attach relevant skills** |
+| **01 · Sharpen the request** | **02 · Look up graph context** |
 | --- | --- |
-| [![Prompt enhancement turns the requested ordering into acceptance checks](docs/tour/frames/enhance.png)](docs/tour/frames/enhance.png) | [![The skills inspector shows which local guides matched and why](docs/tour/frames/skills.png)](docs/tour/frames/skills.png) |
-| Confirm that newer releases appear first and filtering still works. | See why OpenDevv picked each skill. Automatic selection skips remote downloads. |
-| **03 · Look up graph context** | **04 · Match a workflow** |
-| [![The graph inspector shows relevant search files and symbols](docs/tour/frames/graph.png)](docs/tour/frames/graph.png) | [![The workflow inspector shows a reviewed search results checklist](docs/tour/frames/workflow.png)](docs/tour/frames/workflow.png) |
-| Inspect the files and symbols selected for the task, including anything shortened to fit. | Use a checklist you trust. A match provides guidance and can’t run commands or grant permissions. |
+| [![Prompt enhancement turns the requested ordering into acceptance checks](docs/tour/frames/enhance.png)](docs/tour/frames/enhance.png) | [![The graph inspector shows relevant search files and symbols](docs/tour/frames/graph.png)](docs/tour/frames/graph.png) |
+| Confirm that newer releases appear first and filtering still works. | Inspect the files and symbols selected for the task, including anything shortened to fit. |
+| **03 · Attach relevant skills** | **04 · Match a workflow** |
+| [![The skills inspector shows which local guides matched and why](docs/tour/frames/skills.png)](docs/tour/frames/skills.png) | [![The workflow inspector shows a reviewed search results checklist](docs/tour/frames/workflow.png)](docs/tour/frames/workflow.png) |
+| See why OpenDevv picked each skill. Automatic selection skips remote downloads. | Use a checklist you trust. A match provides guidance and can’t run commands or grant permissions. |
 
 **Automatic workflow lookup** starts off. Enable it in Settings for built-in guides. For a saved workflow, inspect its instructions and choose **Trust in this workspace**. Trust ends when the workspace closes or the instructions change.
 
