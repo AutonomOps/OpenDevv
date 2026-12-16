@@ -38,6 +38,8 @@ const examples: Example[] = [
   ['php', 'php', 'ignores retired routes and normalizes a controller action', "<?php\n// Route::get('/old', 'Shop@index');\nRoute::get('new', 'Shop@index');", f => assert.deepEqual(f.routes, [{ method: 'GET', path: '/new', line: 3, handler: 'Shop.index' }])],
   ['rb', 'ruby', 'maps a Rails controller to an action', "get '/orders', to: 'order_items#index'", f => assert.equal(f.routes[0].handler, 'OrderItemsController.index')],
   ['rake', 'ruby', 'normalizes relative Ruby imports', "require_relative 'tasks/build'", f => assert.equal(f.imports[0].spec, './tasks/build.rb')],
+
+  ['c', 'cpp', 'keeps static helper functions private', 'static int value(void) { return read(); }', f => assert.equal(symbol(f, 'value').exported, false)],
 ]
 
 for (const [ext, lang, behavior, source, check] of examples) {
