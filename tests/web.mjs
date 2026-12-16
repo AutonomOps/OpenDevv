@@ -36,7 +36,24 @@ try {
   }
   const nav = name => page.locator('[aria-label="' + name + '"]').first().click()
   const visible = label => page.getByText(label, { exact: typeof label === 'string' }).first().waitFor()
+  // Denying access to the storage getter itself used to stop both bundles
+  // before the workspace could mount. Keep this fault to a single navigation.
+  await page.addInitScript(() => {
+    if (window !== top || location.search !== '?site-data=denied') return
+    for (const key of ['localStorage', 'sessionStorage']) {
+      Object.defineProperty(window, key, {
+        get() { throw new DOMException('Site data disabled', 'SecurityError') },
+      })
+    }
+  })
+  await page.goto(base + '?site-data=denied')
+  await page.waitForFunction(() => window.__opendevv?.ready)
+  await visible(/What should we build/)
+  assert.deepEqual(await page.evaluate(async () => [
+    await window.OpenDevvReady, !!window.opendevvNative, window.__opendevv.ws.list().length,
+  ]), [false, false, 3])
   await open()
+  assert.equal(await page.evaluate(() => localStorage.getItem('opendevv.local-mode')), null)
   assert.equal(await page.evaluate(() => typeof window.opendevvNative), 'undefined')
   await verifyPreview(page)
   await verifyWorker(page)

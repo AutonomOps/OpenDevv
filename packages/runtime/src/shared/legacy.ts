@@ -12,10 +12,12 @@ const LEGACY_PREFIX = 'keel.';
 const PREFIX = 'opendevv-v0.';
 
 /** Copies legacy keys to the new namespace. Returns how many keys were copied (0 when storage is unavailable). */
-export function migrateLegacyStorage(storage: Storage | undefined = globalThis.localStorage): number {
-  if (!storage) return 0;
+export function migrateLegacyStorage(storage?: Storage): number {
   let copied = 0;
   try {
+    // Reading the global itself can raise SecurityError before any method call.
+    if (storage === undefined) storage = globalThis.localStorage;
+    if (!storage) return 0;
     const keys: string[] = [];
     for (let i = 0; i < storage.length; i++) {
       const k = storage.key(i);

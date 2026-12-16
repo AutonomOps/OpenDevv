@@ -13,7 +13,11 @@ declare global {
 }
 const bridge = window.OpenDevvCompanion
 const preference = 'opendevv.local-mode'
-const browser = () => localStorage.getItem(preference) === 'browser'
+function browser() {
+  // A blocked preference read must never opt this tab into local access.
+  try { return localStorage.getItem(preference) === 'browser' }
+  catch { return true }
+}
 window.OpenDevvReady = !browser() && bridge ? bridge.resume() : Promise.resolve(false)
 
 // Wait for pairing before constructing the store. Otherwise the native reference
@@ -45,7 +49,16 @@ if (bridge) window.openLocalSettings = () => {
     try {
       if (local) await bridge.connect(input.value)
       else await bridge.disconnect()
-      localStorage.setItem(preference, local ? 'companion' : 'browser')
+      try {
+        localStorage.setItem(preference, local ? 'companion' : 'browser')
+      } catch {
+        // The grant lives in session storage. If the old preference would
+        // suppress resume, release the new grant instead of stranding it.
+        if (local && browser()) {
+          await bridge.disconnect()
+          throw new Error('Allow site storage before pairing with this computer.')
+        }
+      }
       location.reload()
     } catch (e) {
       message.textContent = e.message
