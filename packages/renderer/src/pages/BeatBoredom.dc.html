@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+
+
+  <script src="dist/beat-boredom.js"></script>
+  <!-- Files Beat Boredom loads at run time. A published single-file page cannot fetch them, so they are named here
+       (type text/x-burp-res: never executed); the bundler packs each src and src/beat-boredom/loader.ts reads them. -->
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/engine/kit.js" src="beat-boredom/burp/engine/kit.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/engine/lib.js" src="beat-boredom/burp/engine/lib.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/core/flags.js" src="beat-boredom/burp/core/flags.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/core/obj3d.js" src="beat-boredom/burp/core/obj3d.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/_lib/gl.js" src="beat-boredom/burp/games/_lib/gl.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/_lib/board3d.js" src="beat-boredom/burp/games/_lib/board3d.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/_lib/gloss3d.js" src="beat-boredom/burp/games/_lib/gloss3d.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/_lib/premium.js" src="beat-boredom/burp/games/_lib/premium.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/_shared/legacy.js" src="beat-boredom/burp/games/_shared/legacy.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/_shared/puzzle-a.js" src="beat-boredom/burp/games/_shared/puzzle-a.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/_shared/arcade-a.js" src="beat-boredom/burp/games/_shared/arcade-a.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/_shared/arcade-b.js" src="beat-boredom/burp/games/_shared/arcade-b.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/_shared/rescue.js" src="beat-boredom/burp/games/_shared/rescue.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/_shared/classics.js" src="beat-boredom/burp/games/_shared/classics.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/tower-stacker/play.js" src="beat-boredom/burp/games/tower-stacker/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/tower-stacker/index.js" src="beat-boredom/burp/games/tower-stacker/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/brainvita/play.js" src="beat-boredom/burp/games/brainvita/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/brainvita/index.js" src="beat-boredom/burp/games/brainvita/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/merge-2048/play.js" src="beat-boredom/burp/games/merge-2048/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/merge-2048/index.js" src="beat-boredom/burp/games/merge-2048/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/memory-match/play.js" src="beat-boredom/burp/games/memory-match/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/memory-match/index.js" src="beat-boredom/burp/games/memory-match/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/lights-out/play.js" src="beat-boredom/burp/games/lights-out/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/lights-out/index.js" src="beat-boredom/burp/games/lights-out/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/color-flood/play.js" src="beat-boredom/burp/games/color-flood/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/color-flood/index.js" src="beat-boredom/burp/games/color-flood/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/echo-sequence/play.js" src="beat-boredom/burp/games/echo-sequence/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/echo-sequence/index.js" src="beat-boredom/burp/games/echo-sequence/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/water-sort/play.js" src="beat-boredom/burp/games/water-sort/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/water-sort/index.js" src="beat-boredom/burp/games/water-sort/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/slide-8/play.js" src="beat-boredom/burp/games/slide-8/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/slide-8/index.js" src="beat-boredom/burp/games/slide-8/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/code-breaker/play.js" src="beat-boredom/burp/games/code-breaker/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/code-breaker/index.js" src="beat-boredom/burp/games/code-breaker/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/block-blitz/play.js" src="beat-boredom/burp/games/block-blitz/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/block-blitz/index.js" src="beat-boredom/burp/games/block-blitz/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/fruit-fusion/play.js" src="beat-boredom/burp/games/fruit-fusion/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/fruit-fusion/index.js" src="beat-boredom/burp/games/fruit-fusion/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/fruit-slash/play.js" src="beat-boredom/burp/games/fruit-slash/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/fruit-slash/index.js" src="beat-boredom/burp/games/fruit-slash/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/brick-breaker/play.js" src="beat-boredom/burp/games/brick-breaker/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/brick-breaker/index.js" src="beat-boredom/burp/games/brick-breaker/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/rope-rescue/play.js" src="beat-boredom/burp/games/rope-rescue/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/rope-rescue/index.js" src="beat-boredom/burp/games/rope-rescue/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/power-bricks/scene3d.js" src="beat-boredom/burp/games/power-bricks/scene3d.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/power-bricks/play.js" src="beat-boredom/burp/games/power-bricks/play.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/burp/games/power-bricks/index.js" src="beat-boredom/burp/games/power-bricks/index.js"></script>
+  <script type="text/x-burp-res" data-res="beat-boredom/assets/3d/games/rope-rescue/objects.js" src="beat-boredom/assets/3d/games/rope-rescue/objects.js"></script>
+  <script type="text/x-burp-res" data-res="assets/3d/explainer-gl-catalog.js" src="assets/3d/explainer-gl-catalog.js"></script>
+  <script type="text/x-burp-res" data-res="assets/3d/explainer-gl-rewards.js" src="assets/3d/explainer-gl-rewards.js"></script>
+  <script type="text/x-burp-res" data-res="assets/3d/explainer-gl-sections-10.js" src="assets/3d/explainer-gl-sections-10.js"></script>
+  <script type="text/x-burp-res" data-res="assets/3d/explainer-gl-ideas-5.js" src="assets/3d/explainer-gl-ideas-5.js"></script>
+  <script type="text/x-burp-res" data-res="assets/3d/explainer-gl-sections-2.js" src="assets/3d/explainer-gl-sections-2.js"></script>
+  <script type="text/x-burp-res" data-res="assets/3d/explainer-gl-structures.js" src="assets/3d/explainer-gl-structures.js"></script>
+  <script type="text/x-burp-res" data-res="assets/3d/explainer-gl-ideas-7.js" src="assets/3d/explainer-gl-ideas-7.js"></script>
+  <style>
+    @keyframes bb-spin { to { transform: rotate(360deg); } }
+    @keyframes bb-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+    @keyframes bb-pop { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
+    @keyframes bb-fade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes bb-star { 0% { opacity: 0; transform: scale(.2) rotate(-40deg); } 70% { opacity: 1; transform: scale(1.18) rotate(6deg); } 100% { opacity: 1; transform: none; } }
+    @keyframes bb-breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(76,132,255,.45); } 60% { box-shadow: 0 0 0 12px rgba(76,132,255,0); } }
+    @keyframes bb-chomp { 0%, 100% { clip-path: polygon(50% 50%, 100% 18%, 100% 0, 0 0, 0 100%, 100% 100%, 100% 82%); } 50% { clip-path: polygon(50% 50%, 100% 47%, 100% 0, 0 0, 0 100%, 100% 100%, 100% 53%); } }
+    @keyframes bb-shine { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(220%) skewX(-18deg); } }
+    @keyframes bb-dots { from { transform: translateX(0); } to { transform: translateX(-28px); } }
+  </style>
+</helmet>
+<sc-if value="{{ on }}" hint-placeholder-val="{{ false }}">
+  <sc-if value="{{ orbit }}" hint-placeholder-val="{{ false }}">
+    <button tabindex="-1" aria-hidden="true" onClick="{{ closeOrbit }}" style="position:fixed;inset:0;z-index:61;margin:0;padding:0;border:0;cursor:default;background:radial-gradient(circle at calc(100% - 48px) calc(100% - 50px), rgba(5,10,24,.62) 0px, rgba(5,10,24,.34) 230px, rgba(5,10,24,0) 520px);animation:bb-fade .3s ease both"></button>
+  </sc-if>
+  <div aria-hidden="true" style="position:fixed;right:{{ ring2.right }};bottom:{{ ring2.bottom }};width:{{ ring2.size }};height:{{ ring2.size }};z-index:62;pointer-events:none;opacity:{{ ringOp }};transform:{{ ringTf }};transition:opacity .4s ease, transform .6s cubic-bezier(.2,.9,.25,1.1)">
+    <div style="position:absolute;inset:0;border-radius:50%;border:1.5px dashed rgba(140,180,255,.38);animation:bb-spin 40s linear infinite"></div>
+    <div style="position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(from 180deg, rgba(76,132,255,0), rgba(76,132,255,.32) 25%, rgba(34,211,238,0) 26%);-webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));animation:bb-spin 6s linear infinite"></div>
+  </div>
+  <div aria-hidden="true" style="position:fixed;right:{{ ring1.right }};bottom:{{ ring1.bottom }};width:{{ ring1.size }};height:{{ ring1.size }};z-index:62;pointer-events:none;opacity:{{ ringOp }};transform:{{ ringTf }};transition:opacity .35s ease .05s, transform .55s cubic-bezier(.2,.9,.25,1.1) .05s">
+    <div style="position:absolute;inset:0;border-radius:50%;border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 0 40px rgba(76,132,255,.18)"></div>
+  </div>
+  <sc-for list="{{ orbitItems }}" as="o" hint-placeholder-count="0">
+    <button onClick="{{ o.onClick }}" onMouseEnter="{{ o.onEnter }}" onMouseLeave="{{ o.onLeave }}" onFocus="{{ o.onEnter }}" onBlur="{{ o.onLeave }}" aria-label="{{ o.name }}" tabindex="{{ o.tab }}" style="position:fixed;right:20px;bottom:22px;z-index:63;width:56px;height:56px;margin:0;padding:0;border:0;border-radius:50%;cursor:pointer;pointer-events:{{ o.events }};background:transparent;opacity:{{ o.op }};transform:{{ o.tf }};transition:transform .52s cubic-bezier(.2,.9,.25,1.12) {{ o.delay }}, opacity .3s ease {{ o.delay }}">
+      <span aria-hidden="true" style="position:absolute;inset:0;border-radius:50%;padding:1.5px;background:linear-gradient(150deg, rgba(255,255,255,.85), {{ o.a }} 55%, {{ o.b }});box-shadow:0 14px 30px -12px rgba(0,0,0,.7), 0 0 22px -6px {{ o.a }}">
+        <span style="display:block;width:100%;height:100%;border-radius:50%;background:radial-gradient(90% 90% at 50% 20%, #1B2A52 0%, #0B1328 70%);box-shadow:inset 0 2px 1px rgba(255,255,255,.22), inset 0 -8px 14px rgba(0,0,0,.45)"></span>
+      </span>
+      <span style="position:absolute;inset:5px;display:block">
+        <sc-if value="{{ iconsReady }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ o.icon }}" play="{{ o.play }}" hint-size="46px,46px" style="width:46px;height:46px;display:block"></x-import></sc-if>
+      </span>
+      <span aria-hidden="true" style="position:absolute;right:64px;top:50%;transform:translateY(-50%);padding:6px 11px;border-radius:999px;white-space:nowrap;font:600 12.5px/1 'Geist', system-ui, sans-serif;color:#FFFFFF;background:rgba(9,14,30,.92);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 24px -10px rgba(0,0,0,.6);opacity:{{ o.tipOp }};transition:opacity .18s ease;pointer-events:none">{{ o.name }}</span>
+    </button>
+  </sc-for>
+  <div aria-hidden="true" style="position:fixed;right:92px;bottom:37px;z-index:63;pointer-events:none;padding:8px 14px;border-radius:999px;font:600 13px/1 'Geist', system-ui, sans-serif;letter-spacing:-.005em;color:#FFFFFF;background:linear-gradient(180deg, rgba(76,132,255,.95), rgba(47,107,255,.95));box-shadow:0 12px 28px -12px rgba(47,107,255,.9), inset 0 1px 0 rgba(255,255,255,.35);opacity:{{ fab.labelOp }};transform:{{ fab.labelTf }};transition:opacity .25s ease, transform .35s cubic-bezier(.2,.9,.25,1.1)">All games</div>
+  <button data-bb-fab="1" onClick="{{ onFab }}" aria-label="{{ fab.aria }}" title="{{ fab.aria }}" style="position:fixed;right:16px;bottom:18px;z-index:64;width:64px;height:64px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;transition:transform .22s cubic-bezier(.2,.8,.2,1)" style-hover="transform:translateY(-2px) scale(1.05)" style-active="transform:scale(.96)" style-focus="outline:2px solid #8CB4FF;outline-offset:4px">
+    <span aria-hidden="true" style="position:absolute;inset:0;border-radius:50%;background:radial-gradient(120% 90% at 50% 120%, #ff9a5c 0%, #ff5b3a 26%, rgba(255,91,58,0) 58%), radial-gradient(90% 90% at 50% 28%, #8cc8ff 0%, #2f6df5 48%, #0c1646 100%);box-shadow:inset 0 2px 1px rgba(255,255,255,.75), inset 0 -10px 18px rgba(8,16,60,.55), 0 0 0 3px rgba(255,255,255,.6), 0 0 0 4px rgba(120,140,190,.3), 0 14px 30px -10px rgba(30,70,220,.75), 0 0 34px -4px rgba(255,120,80,.5)"></span>
+    <span aria-hidden="true" style="position:absolute;left:15px;right:15px;top:6px;height:15px;border-radius:50%;background:linear-gradient(180deg, rgba(255,255,255,.8), rgba(255,255,255,0))"></span>
+    <span aria-hidden="true" style="position:absolute;inset:0;display:grid;place-items:center;opacity:{{ fab.gpOp }};transform:{{ fab.gpTf }};transition:opacity .25s ease, transform .4s cubic-bezier(.2,.9,.25,1.1)">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px rgba(255,255,255,.75))"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"></path><path d="M17.32 5H6.68a4 4 0 0 0-3.98 3.59C2.6 9.42 2 14.46 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.41-1.41A2 2 0 0 1 9.83 16h4.34a2 2 0 0 1 1.41.59L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.55-.6-6.58-.69-7.26A4 4 0 0 0 17.32 5z"></path></svg>
+    </span>
+    <span aria-hidden="true" style="position:absolute;inset:0;display:grid;place-items:center;opacity:{{ fab.gridOp }};transform:{{ fab.gridTf }};transition:opacity .25s ease, transform .4s cubic-bezier(.2,.9,.25,1.1)">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px rgba(255,255,255,.75))"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"></rect></svg>
+    </span>
+    <span aria-hidden="true" style="position:absolute;right:-6px;top:-6px;width:27px;height:27px;border-radius:50%;overflow:hidden;background:radial-gradient(80% 80% at 50% 30%, #FFFFFF, #DCE6F7);box-shadow:0 0 0 2px #FFFFFF, 0 4px 10px rgba(0,0,0,.3)">
+      <x-import component-from-global-scope="OpenDevvMascot" obj="bot-bug-hunter" hint-size="27px,27px" style="width:27px;height:27px;display:block"></x-import>
+    </span>
+  </button>
+</sc-if>
+
+<sc-if value="{{ hubOn }}" hint-placeholder-val="{{ false }}">
+  <div ref="{{ hubRoot }}" role="dialog" aria-modal="true" aria-label="All games" tabindex="-1" style="position:fixed;inset:0;z-index:9600;outline:none;font-family:'Geist', system-ui, sans-serif">
+    <div onClick="{{ closeHub }}" style="position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 0%, rgba(20,40,110,.35), rgba(3,6,16,.62) 70%);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);clip-path:{{ hubV.clip }};transition:{{ hubV.clipTr }}"></div>
+    <div style="position:absolute;inset:0;display:grid;place-items:center;pointer-events:none">
+      <div style="pointer-events:auto;width:{{ hubW }};height:{{ hubH }};border-radius:{{ hubV.radius }};padding:1.5px;background:linear-gradient(150deg, rgba(255,255,255,.72), rgba(120,160,255,.34) 26%, rgba(255,255,255,.06) 52%, rgba(34,211,238,.34) 100%);box-shadow:0 70px 140px -40px rgba(0,0,0,.8), 0 0 0 1px rgba(0,0,0,.25);transform:{{ hubV.tf }};opacity:{{ hubV.op }};transition:{{ hubV.tr }};will-change:transform">
+        <div style="width:100%;height:100%;border-radius:inherit;overflow:hidden;display:flex;flex-direction:column;color:#EAF0FF;background:radial-gradient(900px 420px at 88% -10%, rgba(47,107,255,.34), transparent 60%), radial-gradient(700px 380px at -10% 110%, rgba(34,211,238,.14), transparent 60%), linear-gradient(180deg, #0D1733 0%, #080E21 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)">
+          <header style="flex:none;display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;padding:22px {{ hubPad }} 14px">
+            <div style="flex:1;min-width:240px">
+              <div style="font:500 11px/1 'Geist Mono', monospace;letter-spacing:.18em;text-transform:uppercase;color:#7FE3FF">Beat Boredom</div>
+              <h2 style="margin:8px 0 0;font-size:clamp(22px,3.2vw,30px);line-height:1.08;font-weight:600;letter-spacing:-.03em;color:#FFFFFF;text-wrap:balance">Play while OpenDevv works</h2>
+              <p style="margin:6px 0 0;max-width:560px;font-size:13.5px;line-height:1.5;color:rgba(214,224,250,.72);text-wrap:pretty">Seventeen games, levels that never run out. Progress is saved on this device.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:stretch">
+              <div style="min-width:86px;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)"><div style="font-size:18px;font-weight:600;letter-spacing:-.02em;color:#FFD27A">★ {{ totals.stars }}</div><div style="margin-top:3px;font-size:11px;color:rgba(214,224,250,.6)">stars</div></div>
+              <div style="min-width:86px;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)"><div style="font-size:18px;font-weight:600;letter-spacing:-.02em;color:#FFFFFF">{{ totals.cleared }}</div><div style="margin-top:3px;font-size:11px;color:rgba(214,224,250,.6)">levels cleared</div></div>
+              <div style="min-width:86px;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)"><div style="font-size:18px;font-weight:600;letter-spacing:-.02em;color:#8CF0B8">{{ totals.streak }}</div><div style="margin-top:3px;font-size:11px;color:rgba(214,224,250,.6)">streak</div></div>
+              <button data-bb-autofocus="1" onClick="{{ closeHub }}" aria-label="Close" title="Close (Esc)" style="width:42px;height:42px;align-self:center;margin-left:4px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#FFFFFF;cursor:pointer;display:grid;place-items:center;transition:background .2s, transform .2s" style-hover="background:rgba(255,255,255,.14);transform:rotate(90deg)" style-focus="outline:2px solid #8CB4FF;outline-offset:2px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+            </div>
+          </header>
+          <div style="flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:4px {{ hubPad }} 28px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent">
+            <sc-if value="{{ hero.show }}" hint-placeholder-val="{{ true }}">
+              <section style="position:relative;overflow:hidden;border-radius:26px;margin-bottom:18px;min-height:228px;display:flex;flex-wrap:wrap;align-items:stretch;background:radial-gradient(120% 140% at 100% 0%, rgba(34,211,238,.30), transparent 52%), linear-gradient(135deg, #1D46BE 0%, #10236A 52%, #0A1538 100%);border:1px solid rgba(255,255,255,.16);box-shadow:0 30px 70px -36px rgba(47,107,255,.9), inset 0 1px 0 rgba(255,255,255,.2)">
+                <div aria-hidden="true" style="position:absolute;inset:0;opacity:.5;background-image:linear-gradient(rgba(140,180,255,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(140,180,255,.10) 1px, transparent 1px);background-size:28px 28px;-webkit-mask-image:linear-gradient(90deg, transparent, #000 45%);mask-image:linear-gradient(90deg, transparent, #000 45%)"></div>
+                <div aria-hidden="true" style="position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg, transparent, rgba(255,255,255,.10), transparent);animation:bb-shine 5.5s ease-in-out infinite"></div>
+                <div style="position:relative;flex:1 1 300px;min-width:0;padding:24px 26px;display:flex;flex-direction:column;justify-content:center;gap:8px">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap"><span style="padding:4px 9px;border-radius:999px;font:600 10.5px/1 'Geist Mono', monospace;letter-spacing:.12em;color:#0B1220;background:#7FE3FF">NEW · 3D</span><span style="padding:4px 9px;border-radius:999px;font:500 10.5px/1 'Geist Mono', monospace;letter-spacing:.08em;color:#FFFFFF;background:rgba(255,255,255,.12)">{{ hero.level }} · ★ {{ hero.stars }}</span></div>
+                  <h3 style="margin:4px 0 0;font-size:clamp(26px,3.6vw,38px);line-height:1;font-weight:650;letter-spacing:-.035em;color:#FFFFFF">Pacman (OpenDevv theme)</h3>
+                  <div style="font-size:13.5px;font-weight:500;color:#BFD4FF">{{ hero.chapter }} · {{ hero.levelName }}</div>
+                  <p style="margin:0;max-width:440px;font-size:13.5px;line-height:1.5;color:rgba(226,234,255,.78);text-wrap:pretty">{{ hero.line }}</p>
+                  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px">
+                    <button onClick="{{ hero.onClick }}" style="height:44px;padding:0 20px 0 16px;border-radius:999px;border:0;cursor:pointer;display:flex;align-items:center;gap:9px;font:600 14px/1 'Geist', system-ui, sans-serif;color:#0B1220;background:linear-gradient(180deg,#FFFFFF,#DCE7FF);box-shadow:0 14px 30px -12px rgba(0,0,0,.6), inset 0 -2px 0 rgba(47,107,255,.25);transition:transform .2s" style-hover="transform:translateY(-2px)" style-active="transform:scale(.97)" style-focus="outline:2px solid #FFFFFF;outline-offset:3px"><svg width="15" height="15" viewBox="0 0 24 24" fill="#2F6BFF"><path d="M7 4.5v15l12-7.5z"></path></svg>{{ hero.cta }}</button>
+                    <span style="font-size:12px;color:rgba(214,224,250,.7)">Arrows, WASD or swipe</span>
+                  </div>
+                </div>
+                <div aria-hidden="true" style="position:relative;flex:1 1 340px;min-width:280px;min-height:200px;display:flex;align-items:center;justify-content:center;padding:10px 18px 14px">
+                  <div style="position:absolute;left:8%;right:8%;bottom:30%;height:2px;background:linear-gradient(90deg, transparent, rgba(127,227,255,.5), transparent)"></div>
+                  <div style="position:relative;display:flex;align-items:flex-end;gap:2px">
+                    <div style="width:58px;height:58px;margin-right:6px;margin-bottom:20px;border-radius:50%;background:radial-gradient(60% 60% at 38% 30%, #9DBEFF, #2F6BFF 55%, #1A43C7);box-shadow:0 0 30px rgba(76,132,255,.8);animation:bb-chomp .32s linear infinite"></div>
+                    <div style="width:56px;overflow:hidden;margin-bottom:46px"><div style="display:flex;gap:16px;width:120px;animation:bb-dots .5s linear infinite"><span style="width:10px;height:10px;flex:none;border-radius:50%;background:#BFF3FF;box-shadow:0 0 10px #6FE3FF"></span><span style="width:10px;height:10px;flex:none;border-radius:50%;background:#BFF3FF;box-shadow:0 0 10px #6FE3FF"></span><span style="width:10px;height:10px;flex:none;border-radius:50%;background:#BFF3FF;box-shadow:0 0 10px #6FE3FF"></span><span style="width:10px;height:10px;flex:none;border-radius:50%;background:#BFF3FF;box-shadow:0 0 10px #6FE3FF"></span><span style="width:10px;height:10px;flex:none;border-radius:50%;background:#BFF3FF;box-shadow:0 0 10px #6FE3FF"></span></div></div>
+                    <sc-for list="{{ hero.crew }}" as="cr" hint-placeholder-count="4">
+                      <div style="width:104px;height:116px;flex:none;margin:-12px -8px;animation:bb-float 2.4s ease-in-out infinite;animation-delay:{{ cr.delay }}s"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ cr.id }}" play="{{ true }}" hint-size="104px,116px" style="width:104px;height:116px;display:block"></x-import></div>
+                    </sc-for>
+                  </div>
+                </div>
+              </section>
+            </sc-if>
+            <sc-if value="{{ hasRecent }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+                <span style="font:500 11px/1 'Geist Mono', monospace;letter-spacing:.14em;text-transform:uppercase;color:rgba(214,224,250,.55);margin-right:4px">Jump back in</span>
+                <sc-for list="{{ recent }}" as="r" hint-placeholder-count="0">
+                  <button onClick="{{ r.onClick }}" style="height:36px;padding:0 12px 0 4px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:7px;font:500 12.5px/1 'Geist', system-ui, sans-serif;transition:background .2s, border-color .2s" style-hover="background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.24)" style-focus="outline:2px solid #8CB4FF;outline-offset:2px">
+                    <span style="width:28px;height:28px;border-radius:50%;flex:none;background:linear-gradient(135deg, {{ r.a }}, {{ r.b }});display:block;overflow:hidden"><sc-if value="{{ iconsReady }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ r.icon }}" hint-size="28px,28px" style="width:28px;height:28px;display:block"></x-import></sc-if></span>{{ r.name }}<span style="color:rgba(214,224,250,.55)">{{ r.level }}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </sc-if>
+            <div role="tablist" aria-label="Filter games" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+              <sc-for list="{{ filters }}" as="f" hint-placeholder-count="5">
+                <button role="tab" aria-selected="{{ f.on }}" onClick="{{ f.onClick }}" style="height:34px;padding:0 14px;border-radius:999px;border:1px solid {{ f.bd }};background:{{ f.bg }};color:{{ f.fg }};cursor:pointer;font:600 12.5px/1 'Geist', system-ui, sans-serif;transition:background .2s, color .2s, border-color .2s" style-focus="outline:2px solid #8CB4FF;outline-offset:2px">{{ f.label }}</button>
+              </sc-for>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(178px, 1fr));gap:14px">
+              <sc-for list="{{ cards }}" as="c" hint-placeholder-count="8">
+                <button onClick="{{ c.onClick }}" onMouseEnter="{{ c.onEnter }}" onMouseLeave="{{ c.onLeave }}" onFocus="{{ c.onEnter }}" onBlur="{{ c.onLeave }}" aria-label="{{ c.label }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;min-width:0;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);box-shadow:0 1px 0 rgba(255,255,255,.04) inset;transition:transform .28s cubic-bezier(.2,.8,.2,1), border-color .25s, box-shadow .28s;animation:bb-pop .45s cubic-bezier(.2,.8,.2,1) both" style-hover="transform:translateY(-5px);border-color:rgba(255,255,255,.24);box-shadow:0 26px 50px -26px rgba(0,0,0,.85)" style-focus="outline:2px solid #8CB4FF;outline-offset:2px">
+                  <div style="position:relative;height:122px;overflow:hidden;background:radial-gradient(120% 100% at 30% 0%, rgba(255,255,255,.35), transparent 55%), linear-gradient(135deg, {{ c.a }}, {{ c.b }})">
+                    <div aria-hidden="true" style="position:absolute;left:50%;top:54%;width:120px;height:120px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle, rgba(255,255,255,.35), rgba(255,255,255,0) 65%)"></div>
+                    <div style="position:absolute;left:50%;top:50%;width:100px;height:100px;transform:translate(-50%,-50%)">
+                      <sc-if value="{{ iconsReady }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ c.icon }}" play="{{ c.play }}" hint-size="100px,100px" style="width:100px;height:100px;display:block"></x-import></sc-if>
+                    </div>
+                    <div style="position:absolute;left:10px;top:10px;display:flex;gap:5px">
+                      <sc-if value="{{ c.isNew }}" hint-placeholder-val="{{ false }}"><span style="padding:3px 7px;border-radius:999px;font:600 10px/1 'Geist Mono', monospace;letter-spacing:.1em;color:#0B1220;background:rgba(255,255,255,.92)">NEW</span></sc-if>
+                      <sc-if value="{{ c.is3d }}" hint-placeholder-val="{{ false }}"><span style="padding:3px 7px;border-radius:999px;font:600 10px/1 'Geist Mono', monospace;letter-spacing:.1em;color:#FFFFFF;background:rgba(8,14,30,.55)">3D</span></sc-if>
+                    </div>
+                  </div>
+                  <div style="padding:11px 13px 13px;display:flex;flex-direction:column;gap:3px;min-width:0">
+                    <div style="font-size:14.5px;font-weight:600;letter-spacing:-.015em;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.name }}</div>
+                    <div style="font-size:12px;line-height:1.4;color:rgba(214,224,250,.66);min-height:34px;text-wrap:pretty">{{ c.short }}</div>
+                    <div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11.5px;color:rgba(214,224,250,.75)">
+                      <span style="padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.08);font-weight:600;color:#FFFFFF">{{ c.level }}</span>
+                      <span style="color:#FFD27A">{{ c.starsText }}</span>
+                      <span style="margin-left:auto;color:rgba(214,224,250,.5)">{{ c.minutes }}</span>
+                    </div>
+                  </div>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{ playOn }}" hint-placeholder-val="{{ false }}">
+  <div ref="{{ playRoot }}" role="dialog" aria-modal="true" aria-label="{{ g.name }}" tabindex="-1" style="position:fixed;inset:0;z-index:9700;outline:none;font-family:'Geist', system-ui, sans-serif">
+    <div style="position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 0%, rgba(20,40,110,.32), rgba(2,5,14,.7) 72%);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);clip-path:{{ playV.clip }};transition:{{ playV.clipTr }}"></div>
+    <div style="position:absolute;inset:0;display:grid;place-items:center;pointer-events:none">
+      <div style="pointer-events:auto;width:{{ playW }};height:{{ playH }};border-radius:{{ playV.radius }};padding:1.5px;background:linear-gradient(150deg, rgba(255,255,255,.72), {{ g.a }} 30%, rgba(255,255,255,.06) 55%, {{ g.b }} 100%);box-shadow:0 70px 140px -40px rgba(0,0,0,.85), 0 0 80px -30px {{ g.a }};transform:{{ playV.tf }};opacity:{{ playV.op }};transition:{{ playV.tr }};will-change:transform">
+        <div style="width:100%;height:100%;border-radius:inherit;overflow:hidden;display:flex;flex-direction:column;color:#EAF0FF;background:radial-gradient(900px 420px at 50% -20%, rgba(47,107,255,.22), transparent 60%), linear-gradient(180deg, #0C1530 0%, #070C1C 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)">
+          <header style="flex:none;min-height:64px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px 10px 12px">
+            <div style="width:44px;height:44px;flex:none;border-radius:14px;overflow:hidden;background:linear-gradient(135deg, {{ g.a }}, {{ g.b }});box-shadow:inset 0 1px 0 rgba(255,255,255,.4), 0 8px 18px -8px rgba(0,0,0,.6)"><sc-if value="{{ iconsReady }}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ g.icon }}" hint-size="44px,44px" style="width:44px;height:44px;display:block"></x-import></sc-if></div>
+            <div style="min-width:0;flex:1 1 200px">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-size:16px;font-weight:600;letter-spacing:-.02em;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.name }}</span><span style="flex:none;padding:3px 8px;border-radius:999px;font:600 11px/1 'Geist Mono', monospace;color:#0B1220;background:#FFFFFF">{{ g.lvl }}</span></div>
+              <div style="margin-top:3px;font-size:12.5px;color:rgba(214,224,250,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.goal }}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+              <sc-for list="{{ g.stats }}" as="s" hint-placeholder-count="0">
+                <div style="padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:2px;min-width:62px"><span style="font:600 14px/1 'Geist', system-ui, sans-serif;color:#FFFFFF">{{ s.v }}</span><span style="font-size:10.5px;color:rgba(214,224,250,.6);white-space:nowrap">{{ s.k }}</span></div>
+              </sc-for>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center">
+              <button onClick="{{ toggleLevels }}" title="Levels" aria-label="Levels" style="height:38px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#FFFFFF;cursor:pointer;display:flex;align-items:center;gap:7px;font:600 12.5px/1 'Geist', system-ui, sans-serif" style-hover="background:rgba(255,255,255,.13)" style-focus="outline:2px solid #8CB4FF;outline-offset:2px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>Levels</button>
+              <button onClick="{{ restart }}" title="Restart level" aria-label="Restart level" style="width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#FFFFFF;cursor:pointer;display:grid;place-items:center" style-hover="background:rgba(255,255,255,.13)" style-focus="outline:2px solid #8CB4FF;outline-offset:2px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg></button>
+              <button onClick="{{ toggleSound }}" title="{{ soundLabel }}" aria-label="{{ soundLabel }}" aria-pressed="{{ sound }}" style="width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#FFFFFF;cursor:pointer;display:grid;place-items:center" style-hover="background:rgba(255,255,255,.13)" style-focus="outline:2px solid #8CB4FF;outline-offset:2px">
+                <sc-if value="{{ sound }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"></path></svg></sc-if>
+                <sc-if value="{{ soundOff }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"></path><path d="M22 9l-6 6M16 9l6 6"></path></svg></sc-if>
+              </button>
+              <button onClick="{{ allGames }}" title="All games" aria-label="All games" style="width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#FFFFFF;cursor:pointer;display:grid;place-items:center" style-hover="background:rgba(255,255,255,.13)" style-focus="outline:2px solid #8CB4FF;outline-offset:2px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"></rect></svg></button>
+              <button data-bb-autofocus="1" onClick="{{ closeGame }}" title="Close (Esc)" aria-label="Close game" style="width:38px;height:38px;border-radius:50%;border:0;background:#FFFFFF;color:#0B1220;cursor:pointer;display:grid;place-items:center;transition:transform .2s" style-hover="transform:rotate(90deg)" style-focus="outline:2px solid #8CB4FF;outline-offset:2px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+            </div>
+          </header>
+          <div aria-hidden="true" style="flex:none;height:3px;margin:0 14px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden"><div style="height:100%;width:{{ g.progress }};border-radius:inherit;background:linear-gradient(90deg, {{ g.a }}, {{ g.b }});box-shadow:0 0 12px {{ g.a }};transition:width .3s ease"></div></div>
+          <div ref="{{ boardBox }}" style="position:relative;flex:1;min-height:0;margin:12px 14px 14px;display:grid;place-items:center">
+            <div ref="{{ boardHost }}" data-bb-host="1" style="position:relative;width:{{ g.bw }};height:{{ g.bh }};border-radius:22px;overflow:hidden;box-shadow:0 30px 70px -30px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.08)"></div>
+            <sc-if value="{{ g.loading }}" hint-placeholder-val="{{ true }}">
+              <div style="position:absolute;inset:0;display:grid;place-items:center">
+                <div style="display:flex;flex-direction:column;align-items:center;gap:12px;color:rgba(214,224,250,.8);font-size:13px"><div style="width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:#7FE3FF;animation:bb-spin .8s linear infinite"></div>Loading {{ g.name }}…</div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ g.error }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;inset:0;display:grid;place-items:center;padding:20px">
+                <div style="max-width:380px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center"><div style="font-size:15px;font-weight:600;color:#FFFFFF">This game did not start</div><div style="font-size:13px;line-height:1.5;color:rgba(214,224,250,.7)">{{ g.error }}</div><button onClick="{{ allGames }}" style="height:38px;padding:0 16px;border-radius:999px;border:0;background:#FFFFFF;color:#0B1220;font:600 13px/1 'Geist', system-ui, sans-serif;cursor:pointer">Pick another game</button></div>
+              </div>
+            </sc-if>
+            <div aria-live="polite" style="position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:6;pointer-events:none;padding:8px 16px;border-radius:999px;font:600 13px/1 'Geist', system-ui, sans-serif;color:#052E16;background:linear-gradient(180deg,#A7F3C5,#4ADE80);box-shadow:0 12px 28px -12px rgba(34,197,94,.9);opacity:{{ g.toastOp }};transition:opacity .3s ease">{{ g.toast }}</div>
+            <sc-if value="{{ g.result }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:16px;background:rgba(3,7,18,.58);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:22px;animation:bb-fade .3s ease both">
+                <div role="status" style="width:min(420px, 100%);padding:24px 22px 20px;border-radius:26px;text-align:center;background:linear-gradient(180deg, #13204A, #0A1128);border:1px solid rgba(255,255,255,.14);box-shadow:0 40px 90px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.12);animation:bb-pop .5s cubic-bezier(.2,.9,.3,1.2) both">
+                  <div style="display:flex;justify-content:center;gap:6px;height:46px;align-items:flex-end">
+                    <sc-for list="{{ g.result.stars }}" as="st" hint-placeholder-count="3">
+                      <svg width="42" height="42" viewBox="0 0 24 24" style="animation:bb-star .6s cubic-bezier(.2,.9,.3,1.3) both;animation-delay:{{ st.delay }};filter:drop-shadow(0 6px 14px rgba(255,200,61,.35))"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.2l-5.9 3.3 1.3-6.6-4.9-4.5 6.6-.8z" fill="{{ st.color }}"></path></svg>
+                    </sc-for>
+                  </div>
+                  <div style="margin-top:10px;font-size:22px;font-weight:650;letter-spacing:-.03em;color:#FFFFFF">{{ g.result.title }}</div>
+                  <div style="margin-top:4px;font-size:13.5px;color:rgba(214,224,250,.75)">{{ g.result.sub }}</div>
+                  <sc-if value="{{ g.result.hasScore }}" hint-placeholder-val="{{ false }}"><div style="margin-top:12px;display:flex;justify-content:center;align-items:center;gap:8px"><span style="font-size:30px;font-weight:650;letter-spacing:-.03em;color:#FFFFFF">{{ g.result.score }}</span><sc-if value="{{ g.result.newBest }}" hint-placeholder-val="{{ false }}"><span style="padding:4px 8px;border-radius:999px;font:600 10.5px/1 'Geist Mono', monospace;letter-spacing:.08em;color:#0B1220;background:#FFD27A">NEW BEST</span></sc-if></div></sc-if>
+                  <sc-if value="{{ g.result.hasDetail }}" hint-placeholder-val="{{ false }}"><div style="margin-top:6px;font-size:12.5px;color:rgba(214,224,250,.6)">{{ g.result.detail }}</div></sc-if>
+                  <div style="margin-top:18px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+                    <sc-if value="{{ g.result.won }}" hint-placeholder-val="{{ false }}">
+                      <button onClick="{{ next }}" style="height:44px;padding:0 20px;border-radius:999px;border:0;cursor:pointer;font:600 14px/1 'Geist', system-ui, sans-serif;color:#FFFFFF;background:linear-gradient(180deg,#4C84FF,#2F6BFF);box-shadow:0 14px 30px -12px rgba(47,107,255,.9), inset 0 1px 0 rgba(255,255,255,.3)" style-hover="filter:brightness(1.08)" style-focus="outline:2px solid #FFFFFF;outline-offset:2px">Next level</button>
+                      <button onClick="{{ retry }}" style="height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.16);cursor:pointer;font:600 13.5px/1 'Geist', system-ui, sans-serif;color:#FFFFFF;background:rgba(255,255,255,.06)" style-hover="background:rgba(255,255,255,.12)" style-focus="outline:2px solid #8CB4FF;outline-offset:2px">Replay</button>
+                    </sc-if>
+                    <sc-if value="{{ g.result.lost }}" hint-placeholder-val="{{ false }}">
+                      <button onClick="{{ retry }}" style="height:44px;padding:0 20px;border-radius:999px;border:0;cursor:pointer;font:600 14px/1 'Geist', system-ui, sans-serif;color:#FFFFFF;background:linear-gradient(180deg,#4C84FF,#2F6BFF);box-shadow:0 14px 30px -12px rgba(47,107,255,.9), inset 0 1px 0 rgba(255,255,255,.3)" style-hover="filter:brightness(1.08)" style-focus="outline:2px solid #FFFFFF;outline-offset:2px">Try again</button>
+                    </sc-if>
+                    <button onClick="{{ allGames }}" style="height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.16);cursor:pointer;font:600 13.5px/1 'Geist', system-ui, sans-serif;color:#FFFFFF;background:rgba(255,255,255,.06)" style-hover="background:rgba(255,255,255,.12)" style-focus="outline:2px solid #8CB4FF;outline-offset:2px">All games</button>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ g.levelsOpen }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;inset:0;z-index:9;display:flex;justify-content:flex-end;background:rgba(3,7,18,.45);border-radius:22px;animation:bb-fade .2s ease both" onClick="{{ toggleLevels }}">
+                <div role="dialog" aria-label="Levels" onClick="{{ stop }}" style="width:min(340px, 100%);height:100%;overflow-y:auto;padding:18px 16px;border-radius:22px;background:linear-gradient(180deg, #111B3B, #0A1128);border:1px solid rgba(255,255,255,.12);box-shadow:-30px 0 60px -30px rgba(0,0,0,.8);animation:bb-pop .3s cubic-bezier(.2,.8,.2,1) both">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px"><span style="font-size:15px;font-weight:600;color:#FFFFFF">Levels</span><span style="font-size:12px;color:rgba(214,224,250,.6)">Levels never run out</span></div>
+                  <div style="display:grid;grid-template-columns:repeat(5, minmax(0, 1fr));gap:7px">
+                    <sc-for list="{{ g.levels }}" as="l" hint-placeholder-count="0">
+                      <button onClick="{{ l.onClick }}" aria-label="{{ l.aria }}" style="aspect-ratio:1 / 1;border-radius:12px;border:1px solid rgba(255,255,255,.08);background:{{ l.bg }};color:{{ l.fg }};cursor:{{ l.cursor }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 13px/1 'Geist', system-ui, sans-serif" style-focus="outline:2px solid #8CB4FF;outline-offset:2px">{{ l.label }}<span style="font-size:8.5px;color:#FFD27A;letter-spacing:-.05em">{{ l.starsText }}</span></button>
+                    </sc-for>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;: {&quot;width&quot;: 1200, &quot;height&quot;: 820}}">
+class Component extends DCLogic {
+  // Beat Boredom: the games launcher (bottom right), the All games dialog and the play dialog.
+  // State and actions live in window.OpenDevvGames.hub() (src/beat-boredom/hub.ts, dist/beat-boredom.js): one hub per
+  // page, shared with BeatBoredomSuggest (AI Coding) and BeatBoredomSettings (Settings → Games).
+  state = { v: 0 };
+  componentDidMount() {
+    const t0 = Date.now();
+    const boot = () => {
+      const G = window.OpenDevvGames;
+      if (!G) { if (Date.now() - t0 < 30000) this._t = setTimeout(boot, 40); return; }
+      this.h = G.hub();
+      this.off = this.h.subscribe(() => this.setState((s) => ({ v: s.v + 1 })));
+      this.forceUpdate();
+    };
+    boot();
+  }
+  componentWillUnmount() { clearTimeout(this._t); if (this.off) this.off(); }
+  renderVals() {
+    if (!this.h) return { on: false, hubOn: false, playOn: false };
+    const v = this.h.view();
+    if (v.g && v.g.result) v.g.result.lost = !v.g.result.won;
+    return { ...v, soundOff: !v.sound, hero: { ...v.hero, level: v.hero.level, stars: v.hero.stars }, orbitItems: v.orbitItems.map((o) => ({ ...o, tab: v.orbit ? '0' : '-1' })), stop: (e) => e.stopPropagation() };
+  }
+}
+</script>
+</body>
+</html>
