@@ -148,4 +148,5 @@ export const expectations = {
   'Animation Picker.dc.html': search('Search animations', 'Bounce In', 'Bounce In Down'),
   'Beat Boredom.dc.html': reveal('All games', 'Play while OpenDevv works'),
   'BeatBoredom.dc.html': launcher,
+  'BeatBoredomSettings.dc.html': reveal('Reset progress', 'Click again to reset'),
 }
