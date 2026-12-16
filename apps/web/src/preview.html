@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>OpenDevv preview</title></head>
+<body>
+<script>
+  // Only the parent that opened this one-use, opaque-origin frame may populate it.
+  const ticket = location.hash.slice(1)
+  if (parent !== window && ticket) {
+    const receive = event => {
+      if (event.source !== parent || event.data?.ticket !== ticket) return
+      // Code samples run in a worker created by the opaque frame. Only a
+      // private reply port crosses back into the application, never code.
+      if (event.data.kind === 'run' && typeof event.data.code === 'string' && event.ports.length === 1) {
+        removeEventListener('message', receive)
+        const port = event.ports[0]
+        const source = document.querySelector('#worker').textContent
+        const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+        let worker
+        function finish(result) {
+          worker?.terminate()
+          URL.revokeObjectURL(url)
+          port.postMessage(result)
+          port.close()
+        }
+        try {
+          worker = new Worker(url)
+          worker.onmessage = e => finish(e.data)
+          worker.onerror = e => finish({ error: e.message || 'Worker error' })
+          worker.postMessage(event.data.code)
+        } catch (error) { finish({ error: error.message }) }
+        return
+      }
+      if (typeof event.data.html !== 'string') return
+      removeEventListener('message', receive)
+      document.open()
+      document.write(event.data.html)
+      document.close()
+    }
+    addEventListener('message', receive)
+    parent.postMessage({ __opendevv: 1, kind: 'preview-host', ticket }, '*')
+  }
+</script>
+<script type="text/plain" id="worker">
+  self.onmessage = async event => {
+    const start = performance.now()
+    const logs = []
+    const send = self.postMessage.bind(self)
+    function log(prefix, values) {
+      if (logs.length >= 500) return
+      const line = values.map(value => {
+        try { return typeof value === 'string' ? value : JSON.stringify(value) }
+        catch { return String(value) }
+      }).join(' ')
+      logs.push(prefix + line.slice(0, 8192))
+    }
+    console.log = (...values) => log('', values)
+    console.error = (...values) => log('error: ', values)
+    let error = ''
+    try {
+      const value = await new Function(event.data)()
+      if (value !== undefined) log('→ ', [value])
+    } catch (e) { error = String(e?.message || e) }
+    send({ logs, error, ms: Math.round(performance.now() - start) })
+  }
+</script>
+</body>
+</html>
