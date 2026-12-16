@@ -79,7 +79,7 @@ export class AmplifyController {
   readonly plus: AmplifyPlus;
   /** A workflow handed over by the Workflows page (steps, branches, triggers). */
   readonly wfRun: WorkflowRunner;
-  private cache = { key: '', text: '', tokens: 0 };
+  private cache = { key: '', repoMap: '', files: [] as XFile[], text: '', tokens: 0 };
 
   constructor(private changed: () => void, React: ReactLike) {
     this.voice = new VoiceInput(() => this.changed());
@@ -151,10 +151,17 @@ export class AmplifyController {
   prompt(): { text: string; tokens: number } {
     const files = this.plus.promptFiles();
     const x = this.plus.extras();
-    const key = [this.prefs.format, this.prefs.includeMap, this.prefs.includeFiles, this.prefs.decorators.join(','), this.instructions, files.map((f) => f.path + ':' + f.text.length).join('|'), x.repoMap.length, x.finish, x.template].join('\u00a7');
-    if (key !== this.cache.key) {
+    // Equal-length edits and renames must invalidate the preview. Compare the
+    // strings directly so a cache hit never serializes the whole selection.
+    const key = JSON.stringify([this.prefs.format, this.prefs.includeMap, this.prefs.includeFiles, this.prefs.decorators,
+      this.instructions, this.proj.project?.name, x.finish, x.template]);
+    const cached = this.cache;
+    if (key !== cached.key || x.repoMap !== cached.repoMap || files.length !== cached.files.length || files.some((f, i) => {
+      const prev = cached.files[i];
+      return f.path !== prev.path || f.text !== prev.text || f.lang !== prev.lang || f.tokens !== prev.tokens;
+    })) {
       const text = this.promptWith(files, this.instructions, true);
-      this.cache = { key, text, tokens: estimateTokens(text) };
+      this.cache = { key, repoMap: x.repoMap, files: files.map((f) => ({ ...f })), text, tokens: estimateTokens(text) };
     }
     return { text: this.cache.text, tokens: this.cache.tokens };
   }

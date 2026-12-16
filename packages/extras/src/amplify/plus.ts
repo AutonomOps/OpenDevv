@@ -71,7 +71,7 @@ export class AmplifyPlus {
   resetArm = false;
   showExcluded = false;
   drawer = false;
-  private symCache = new Map<string, { len: number; syms: FileSymbol[] }>();
+  private symCache = new WeakMap<XFile, { path: string; text: string; syms: FileSymbol[] }>();
   private repoCache: { project: XProject | null; text: string } = { project: null, text: '' };
   private memorySig = '';
 
@@ -144,12 +144,12 @@ export class AmplifyPlus {
 
   /* ───────────── what goes into the prompt ───────────── */
 
-  /** Top-level symbols of a file, cached on the file's length. */
+  /** Cache only the exact source and let discarded project files be collected. */
   syms(f: XFile): FileSymbol[] {
-    const hit = this.symCache.get(f.path);
-    if (hit && hit.len === f.text.length) return hit.syms;
+    const hit = this.symCache.get(f);
+    if (hit && hit.path === f.path && hit.text === f.text) return hit.syms;
     const syms = symbolsOf(f.path, f.text);
-    this.symCache.set(f.path, { len: f.text.length, syms });
+    this.symCache.set(f, { path: f.path, text: f.text, syms });
     return syms;
   }
 
