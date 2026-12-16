@@ -1,0 +1,26 @@
+* { box-sizing: border-box }
+body {
+  margin: 0; min-height: 100vh; display: grid; align-content: center;
+  background: #f5f8fc; color: #13253d; font: 15px/1.5 system-ui, sans-serif;
+}
+main { width: min(88%, 400px); margin: 24px auto }
+header, .row, form, li, label { display: flex; gap: 10px; align-items: center }
+header { font-weight: 700; font-size: 18px; letter-spacing: -.5px; margin-bottom: 36px }
+svg { color: #1851c7 }
+header span, code, li span { margin-left: auto; font: 13px ui-monospace, monospace; color: #465c79 }
+h1, output { margin: 0; font-weight: 650; font-size: clamp(25px, 7vw, 38px); letter-spacing: -.04em }
+p, label { color: #4e617c; margin: 2px 0 20px }
+select, button { border-radius: 7px; font: inherit; padding: 10px 14px; min-width: 0 }
+select { border: 1px solid #cbd5e2; background: white; color: inherit; flex: 1 }
+button { background: #174dc8; color: white; border: 0; font-weight: 600; cursor: pointer }
+button:hover { background: #14399b }
+section { background: white; border: 1px solid #d9e1ec; border-radius: 12px; padding: 20px; margin: 24px 0 12px }
+output { display: block; margin: 12px 0; font-variant-numeric: tabular-nums }
+output[data-result="duplicate"] { color: #aa4a09 }
+output[data-result="ok"], li span { color: #047152 }
+ol { list-style: none; padding: 0; margin: 0; min-height: 84px }
+li { height: 42px; border-top: 1px solid #e7edf5; font: 14px ui-monospace, monospace }
+li::before { content: ''; height: 8px; width: 8px; border-radius: 50%; background: #1e5adb }
+li[data-error] span { color: #b43229 }
+label { cursor: pointer; font-size: 14px; gap: 5px }
+@media (max-width: 350px) { form { flex-wrap: wrap } header span { font-size: 11px } }
