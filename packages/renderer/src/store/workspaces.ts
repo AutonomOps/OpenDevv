@@ -42,7 +42,7 @@ export const workspacesMethods = {
     this.flushSessions();
     this.clearPending();
     clearTimeout(this._probeT);
-    this.previewHost?.reset();
+    this.previewHost?.reset('workspace');
     if (this.wsUnsub) this.wsUnsub();
     this.ws = ws;
     this.wsUnsub = ws.on((change: any) => this.onWsChange(change));

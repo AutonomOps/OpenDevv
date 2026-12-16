@@ -134,7 +134,7 @@ export class PreviewHost {
     this.reset();
     window.removeEventListener('message', this._onMsg);
   }
-  reset(clearFrame = true) {
+  reset(clearFrame: boolean | 'workspace' = true) {
     this.activeTicket = undefined;
     this.loadedRevision = undefined;
     this.transfer = undefined;
@@ -145,7 +145,11 @@ export class PreviewHost {
     for (const finish of this.pending.values()) finish({ ok: false, result: 'Preview was replaced' });
     this.pending.clear();
     const frame = this.getFrame();
-    if (clearFrame && frame) frame.src = 'about:blank';
+    // A workspace switch immediately loads another isolated page. Going
+    // through about:blank in between can detach and reattach the child
+    // frame while the browser is still processing the first navigation.
+    // The preview bootstrap is inert without a ticket in its fragment.
+    if (clearFrame && frame) frame.src = clearFrame === 'workspace' ? 'preview.html' : 'about:blank';
   }
   async load(html?: any, timeout?: number, revision?: string) {
     const f = this.getFrame();

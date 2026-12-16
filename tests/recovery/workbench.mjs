@@ -138,6 +138,74 @@ export async function checkWorkbench(page) {
     }
     await quota.dispose()
   }
+  // The recovery pass already loaded a fresh document with storage restored.
+  // Use that renderer to switch between two sandboxes in the test profile.
+  const history = await page.evaluate(async () => {
+    const app = window.__opendevv
+    const snapshot = () => ({
+      id: app.ws.id, files: app.ws.list().map(({ path }) => [path, app.ws.cur.get(path)]), revision: app.ws.revision,
+      sessions: app.sessions.map(session => session.id),
+    })
+    const settled = async () => {
+      const deadline = performance.now() + 26_000
+      while (!app.previewHost.ready || app.previewHost.loadedRevision !== app.ws.revision) {
+        if (app.preview.error || performance.now() > deadline) throw new Error(app.preview.error || 'Preview did not follow the workspace')
+        await new Promise(resolve => requestAnimationFrame(resolve))
+      }
+    }
+    await settled()
+    const first = snapshot()
+    app.newSession()
+    const left = snapshot()
+    await app.newCloud()
+    await settled()
+    await app.ws.write('index.html', '<h1>Other sandbox</h1>')
+    await app.refreshPreview()
+    app.newSession()
+    const right = snapshot()
+    const expected = side => [side.id, side.sessions[0], side.sessions,
+      side === left ? 'Ready when you are' : 'Other sandbox']
+    const select = async side => {
+      await app.openRecent(app.workspaces.find(w => w.id === side.id))
+      await settled()
+      const heading = await app.previewHost.evaluate("return document.querySelector('h1').textContent", 5000, app.ws.revision)
+      return [app.ws.id, app.activeId, app.sessions.map(s => s.id), heading]
+    }
+    const normal = await select(left)
+    const write = Storage.prototype.setItem
+    let denied = false
+    let unavailable
+    try {
+      Storage.prototype.setItem = function (key, value) {
+        if (this === localStorage && key === 'opendevv-v0.ws') {
+          denied = true
+          throw new DOMException('Storage full', 'QuotaExceededError')
+        }
+        return write.call(this, key, value)
+      }
+      unavailable = await select(right)
+    } finally {
+      Storage.prototype.setItem = write
+    }
+    const unchanged = JSON.stringify(snapshot()) === JSON.stringify(right)
+    const recovery = await select(left)
+    return {
+      normal, unavailable, recovery, left: expected(left), right: expected(right),
+      writes: [denied, unchanged, JSON.stringify(snapshot()) === JSON.stringify(left),
+        JSON.stringify(first.files) === JSON.stringify(left.files), localStorage.getItem('opendevv-v0.ws') === left.id,
+        right.sessions.every(id => !left.sessions.includes(id)), localStorage.getItem('recovery-sentinel')],
+    }
+  })
+  const switchRow = { name: 'Session history follows its sandbox during a quota failure' }
+  for (const [key, expected] of Object.entries({
+    normal: history.left, unavailable: history.right, recovery: history.left,
+    writes: [true, true, true, true, true, true, 'retained'],
+  })) {
+    assert.deepEqual(history[key], expected, key)
+    switchRow[key] = { ok: true, expected: key + ' expected ' + JSON.stringify(expected),
+      observed: key + ' observed ' + JSON.stringify(history[key]) }
+  }
+  rows.set(switchRow.name, switchRow)
   await page.evaluate(() => localStorage.removeItem('recovery-sentinel'))
   return [...rows.values()].map(row => ({ ...row, result: 'pass' }))
 }
