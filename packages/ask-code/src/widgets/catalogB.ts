@@ -341,8 +341,8 @@ export const CATALOG_B: Widget[] = [
     const t = toolMap(c.g, c.k).tools;
     return t.length ? { type: 'table', title: `${t.length} tool definitions`, data: { columns: ['Tool', 'Kind', 'Where'], rows: t.slice(0, 8).map((x) => [short(x.name, 22), x.kind, `${base(x.file)}:${x.line}`]) } } : null;
   }),
-  w('repos', 'Indexed repositories', 'agent', 'table', 'Every graph in this session', () => {
-    const gs = allGraphs();
+  w('repos', 'Indexed repositories', 'agent', 'table', 'The current repository and any others you included', (c) => {
+    const gs = [c.g, ...allGraphs().filter(g => g !== c.g)];
     return gs.length ? { type: 'table', title: 'Indexed repositories', data: { columns: ['Repository', 'Files', 'Symbols', 'Built'], rows: gs.map((g) => [short(g.repoName, 24), String(g.stats.files), String(g.stats.symbols), `${g.stats.ms} ms`]) } } : null;
   }),
   w('freshness', 'Index freshness', 'agent', 'gauge', 'Files changed since the graph was built', (c) => {
