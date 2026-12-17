@@ -10,11 +10,11 @@ Ask where search results get sorted. Open the function, review the proposed edit
 
 [![Open the 60-second player to follow a search result from its sort function to a reviewed change](docs/tour/intro.webp)][overview]
 
-**[Watch OpenDevv in 60 seconds][overview]** · [00:06 Local model](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro?t=6) · [00:14 Ask Code](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro?t=14) · [00:25 Preparation](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro?t=25) · [00:37 Approval](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro?t=37) · [00:50 Review](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro?t=50)
+**[Watch OpenDevv in 60 seconds][overview]** · [00:06 Local model](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro?t=6) · [00:14 Ask Code](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro?t=14) · [00:25 Preparation](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro?t=25) · [00:37 Approval](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro?t=37) · [00:50 Review](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro?t=50)
 
 Click the film or a timestamp to open the 4K player. If GitHack asks, choose **Open the page**. Drag the timeline to jump anywhere, or choose **Watch with sound** to hear the narration.
 
-[overview]: https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro
+[overview]: https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro
 
 ## Ask Code
 
@@ -44,7 +44,7 @@ A newer release should appear first. A search for “export” should still retu
 
 ### 3. Browse 1,756 skills
 
-Search for a task like “Test a web app with Playwright” to see the best matches. Open a card to read the guidance. During a run, automatic selection can attach relevant local skills and explain why they match. It skips skills that need a remote download.
+Search for a task like “Test a web app with Playwright” to see the best matches. Open a card to read the guidance. Automatic selection uses the bundled guidance and shows why each skill matches. You can open the upstream instructions separately.
 
 [![The skills library with searchable cards and the number of available skills](docs/tour/preparation/skills.png)](docs/tour/preparation/skills.png)
 
@@ -64,9 +64,9 @@ The header and dashboard both fetch `GET /api/me`. Can they share one response a
 
 [![Watch the sign-in investigation. Approve the edit, sign in and check the request counter.](docs/tour/watch.webp)][sign-in]
 
-**[Watch the 40-second fix][sign-in]** · [00:00 Reproduce the bug][sign-in] · [00:20 Trace the callers](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#sign-in?t=20) · [00:30 Test a failed request](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#sign-in?t=30)
+**[Watch the 40-second fix][sign-in]** · [00:00 Reproduce the bug][sign-in] · [00:20 Trace the callers](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#sign-in?t=20) · [00:30 Test a failed request](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#sign-in?t=30)
 
-[sign-in]: https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#sign-in
+[sign-in]: https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#sign-in
 
 | **01 · Reproduce** | **02 · Approve** |
 | --- | --- |
@@ -93,8 +93,8 @@ Open [127.0.0.1:3001](http://127.0.0.1:3001/) in Chrome. Prefer a desktop window
 
 ### Explore without a model
 
-1. Start in **My sandbox**, open **Ask Code** and choose **Index this repository**.
-2. Select a node to inspect its connections. Try the same steps on a local project you know well.
+1. Open a project with a few functions that call each other. In **Ask Code**, choose **Index this repository**.
+2. Select a function you recognize and follow the arrows to its callers.
 3. Open **CodeHawk AI** and choose **Sample PR** to explore the diff and local checks. Generating a model review requires a connection.
 
 ### Run your first edit
