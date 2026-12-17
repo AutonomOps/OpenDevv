@@ -1661,6 +1661,20 @@
           </sc-if>
           <sc-if value="{{ tChanges }}">
             <div style="position:absolute;inset:0;display:flex;flex-direction:column;background:var(--surface-ink-panel)">
+              <sc-if value="{{ isGithubWs }}">
+                <details style="max-height:55%;overflow:auto;flex:none;padding:10px 12px;font-size:13px;border-bottom:1px solid var(--line-1)">
+                  <summary style="cursor:pointer;font-weight:600">Compare GitHub branches</summary>
+                  <p style="color:var(--text-2);margin:8px 0">Compare remote tips. Local edits are excluded.</p>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px">
+                    <input aria-label="Base branch" value="{{ branchBase }}" placeholder="Base branch" onInput="{{ onBranchBase }}" style="flex:1 0 108px;min-width:0;padding:8px;border:1px solid var(--line-2);border-radius:6px;background:var(--surface-pill);color:inherit">
+                    <input aria-label="Head branch" value="{{ branchHead }}" placeholder="Head branch" onInput="{{ onBranchHead }}" style="flex:1 0 108px;min-width:0;padding:8px;border:1px solid var(--line-2);border-radius:6px;background:var(--surface-pill);color:inherit">
+                    <button onClick="{{ onBranchCompare }}" disabled="{{ comparing }}" style="border:0;border-radius:6px;padding:8px 12px;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer">{{ compareLabel }}</button>
+                  </div>
+                  <div role="status" style="line-height:1.6;margin-top:8px;overflow-wrap:anywhere">{{ branchMessage }}</div>
+                  <sc-for list="{{ branchRows }}" as="br"><div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line-1)"><span style="width:72px;flex:none;color:var(--text-2)">{{ br.change }}</span><code style="overflow-wrap:anywhere">{{ br.path }}</code></div></sc-for>
+                  <sc-if value="{{ branchMore }}"><button onClick="{{ onBranchMore }}" style="padding:8px;background:var(--surface-pill);color:inherit;border:1px solid var(--line-2);border-radius:6px;cursor:pointer">Show more paths</button></sc-if>
+                </details>
+              </sc-if>
               <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line-1)">
                 <span style="font-size:13px;font-weight:500">{{ ws.changeLabel }}</span>
                 <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--ok-ink)">{{ totalAdd }}</span>

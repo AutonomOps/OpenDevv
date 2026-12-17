@@ -23,7 +23,7 @@ export async function exerciseHost(host, check) {
     if (host === 'web') await page.goto('http://127.0.0.1:3001/')
     await page.waitForFunction(() => window.__opendevv?.ready)
     assert.equal(await page.evaluate(() => !!window.opendevvNative?.isElectron), host === 'desktop')
-    await check(page, host)
+    await check(page, host, driver)
   } finally {
     try { await driver?.close() } finally { await rm(profile, { recursive: true, force: true }) }
   }

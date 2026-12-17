@@ -90,6 +90,46 @@ async function readTree(gh: GitHub, root: string, sha: string) {
   return entries;
 }
 
+/** Compare remote tips directly, independent of both the merge base and the
+ * local edit overlay. Never accept a tag or silently change the checked-out ref. */
+export async function compareBranches(ws: Workspace, base: string, head: string) {
+  const revision = revisions.get(ws);
+  if (!revision || !ws.gh) throw new Error('Open a GitHub workspace first.');
+  if (!validRef(base) || !validRef(head) || base === head) throw new Error('Enter two different branch names.');
+  const root = '/repos/' + revision.owner + '/' + revision.repo;
+  const gh: GitHub = ws.gh;
+  async function resolve(name: string) {
+    const ref = await gh.api(root + '/git/ref/heads/' + encodeURIComponent(name));
+    if (ref?.ref !== 'refs/heads/' + name || ref.object?.type !== 'commit' || !validSha(ref.object.sha)) {
+      throw new Error('GitHub did not return the requested branch.');
+    }
+    return ref.object.sha as string;
+  }
+  async function snapshot(name: string) {
+    const sha = await resolve(name);
+    const commit = await gh.api(root + '/git/commits/' + sha);
+    if (commit?.sha !== sha || !validSha(commit.tree?.sha)) throw new Error('Incomplete branch commit.');
+    return { sha, entries: await readTree(gh, root, commit.tree.sha) };
+  }
+  const [left, right] = await Promise.all([snapshot(base), snapshot(head)]);
+  const [latestBase, latestHead] = await Promise.all([resolve(base), resolve(head)]);
+  if (latestBase !== left.sha || latestHead !== right.sha) throw new Error('A branch moved. Compare again.');
+  const rows: { path: string; change: string }[] = [];
+  const paths = new Set([...left.entries.keys(), ...right.entries.keys()]);
+  for (const path of paths) {
+    const a = left.entries.get(path);
+    const b = right.entries.get(path);
+    // Tree hashes change for every ancestor. List leaf paths only, including
+    // executable-bit changes, submodules and replacements of files by folders.
+    const before = a?.type === 'tree' ? undefined : a;
+    const after = b?.type === 'tree' ? undefined : b;
+    if (before?.sha === after?.sha && before?.mode === after?.mode) continue;
+    const change = !before ? 'Added' : !after ? 'Deleted' : before.sha === after.sha ? 'Mode' : 'Modified';
+    rows.push({ path, change });
+  }
+  return { base: left.sha, head: right.sha, rows: rows.sort((a, b) => a.path.localeCompare(b.path)) };
+}
+
 export async function openGitHub({ token, owner, repo, branch }: any) {
   if (!validName(owner) || !validName(repo)) throw new Error('Use a valid GitHub owner and repository name.');
   const gh = new GitHub(token);
