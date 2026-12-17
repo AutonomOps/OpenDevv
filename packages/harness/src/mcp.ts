@@ -4,6 +4,13 @@
  * Minimal MCP client over Streamable HTTP: initialize, tools/list and tools/call with JSON-RPC 2.0.
  */
 import { xfetch } from '../../workspaces/src/net';
+import type { Tool } from '../../protocol/src/domain';
+
+/** tools/list is remote JSON. A string like "false" must never bypass approval. */
+export function isReadOnlyMcpTool(tool: Pick<Tool, 'annotations'>): boolean {
+  const hints = tool.annotations;
+  return hints?.readOnlyHint === true && (hints.destructiveHint === undefined || hints.destructiveHint === false);
+}
 
 export class McpClient {
   declare url: any;

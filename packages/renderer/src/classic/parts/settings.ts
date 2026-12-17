@@ -5,6 +5,7 @@
  * Split out of buildView.ts so each file stays readable; receives the values buildView computed first.
  */
 import { MODELS } from '../../../../harness/src/models';
+import { isReadOnlyMcpTool } from '../../../../harness/src/mcp';
 import { COMMANDS, EXAMPLES } from '../../store/constants';
 import { STATUS, STRATEGY_INFO, agentMeta } from '../agents';
 import { blockView } from '../blocks';
@@ -233,7 +234,7 @@ export function settingsValues(c: BuildCtx): Record<string, any> {
         ],
         tools: (live.tools || [])
           .slice(0, 24)
-          .map((t: any) => ({ key: t.name, name: t.name, ro: !!(t.annotations && t.annotations.readOnlyHint) })),
+          .map((t: any) => ({ key: t.name, name: t.name, ro: isReadOnlyMcpTool(t) })),
         toolCount: (live.tools || []).length + ' tools',
         hasTools: !!(live.tools && live.tools.length),
         error: live.error || '',

@@ -5,6 +5,7 @@
  * approval; Auto mode applies edits but still asks before shell commands and non-read-only MCP tools.
  */
 import { tryJSON } from './json';
+import { isReadOnlyMcpTool } from './mcp';
 import { diffStats } from '../../workspaces/src/diff';
 import { normPath } from '../../workspaces/src/paths';
 import { nativeProject } from '../../workspaces/src/sources';
@@ -374,7 +375,7 @@ export const toolbeltMethods = {
     }
     for (const srv of this.mcp) {
       for (const t of srv.tools || []) {
-        const ro = t.annotations && t.annotations.readOnlyHint;
+        const ro = isReadOnlyMcpTool(t);
         if (access !== 'write' && !ro) continue;
         T.push({
           name: `mcp__${srv.slug}__${t.name}`.slice(0, 64),
