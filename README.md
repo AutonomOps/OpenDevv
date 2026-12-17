@@ -6,7 +6,7 @@ Ask where a feature lives. Follow the answer into your code, approve a change an
 
 **Code offline with no per-token API bill.** Download a compatible model once and run it on your own hardware. OpenDevv puts no daily quota on local inference.
 
-[Set up local inference](#work-offline-with-a-local-model) · [Quick start](#quick-start) · [CLI & MCP](#cli--mcp) · [More tools](#beyond-coding-graph-context-and-code-review) · [License](#license)
+[Set up local inference](#work-offline-with-a-local-model) · [Quick start](#quick-start) · [CLI & MCP](#cli--mcp) · [More tools](#beyond-coding-graph-context-and-code-review) · [Contributing](#contributing) · [License](#license)
 
 [![Watch OpenDevv in 60 seconds. Follow a search result from its sort function to a reviewed change.](docs/tour/intro.gif)](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/intro.mp4)
 
