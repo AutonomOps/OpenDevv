@@ -133,13 +133,19 @@ export function mailtoUrl(md: string): string {
   if (heading >= 0) {
     let end = heading + 1;
     while (end < lines.length && !lines[end].trim()) end++;
-    // Use the same contiguous list for selection and removal. A blank
-    // line ends it, and a bold greeting is never a Markdown bullet.
+    // A loose Markdown list can have blank lines between choices. Only
+    // cross a gap for a continuing number, never for a new list of tasks.
+    let previous: number | undefined;
     while (end < lines.length) {
-      const item = lines[end].match(/^\s*(?:[-*]\s+|\d+[.)]\s*)(\S.*)$/);
+      let next = end;
+      while (next < lines.length && !lines[next].trim()) next++;
+      const item = lines[next]?.match(/^\s*(?:[-*]\s+|(\d+)[.)]\s*)(\S.*)$/);
       if (!item) break;
-      choice ||= item[1];
-      end++;
+      const number = item[1] === undefined ? undefined : Number(item[1]);
+      if (next > end && (previous === undefined || number !== previous + 1)) break;
+      choice ||= item[2];
+      previous = number;
+      end = next + 1;
     }
     if (choice) lines.splice(heading, end - heading);
   }
@@ -149,7 +155,10 @@ export function mailtoUrl(md: string): string {
       const match = line.match(single);
       if (!match) continue;
       choice = match[1];
-      lines.splice(index, 1);
+      // Some drafts label each alternative instead of using a heading.
+      let end = index + 1;
+      while (end < lines.length && single.test(lines[end])) end++;
+      lines.splice(index, end - index);
       break;
     }
     // Keep the previous unlabelled suggestion in the body when there is

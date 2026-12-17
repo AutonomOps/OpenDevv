@@ -82,6 +82,18 @@ export async function run() {
     }, '## Subject options\n1.Launch\n2.Next\n\n**Hi team,**\nDetails',
     '**Subject options:**\r\n- Status\r\n- News\r\n**Hi,**\r\n- Update',
     ['Launch', 'Hi team,\nDetails'], ['Status', 'Hi,\n- Update']],
+    ['Writing separates loose subject choices from a new task list', text => {
+      const fields = new URL(mailtoUrl(text)).searchParams
+      return [fields.get('subject'), fields.get('body')]
+    }, '## Subject options\n1. Launch\n\n2. Plan B\n\n3. Plan C\n\nHi team',
+    '## Subject options\n1. Launch\n2. Update\n\n1. Check the build\n2. Deploy',
+    ['Launch', 'Hi team'], ['Launch', '1. Check the build\n2. Deploy']],
+    ['Writing removes consecutive labelled alternatives only', text => {
+      const fields = new URL(mailtoUrl(text)).searchParams
+      return [fields.get('subject'), fields.get('body')]
+    }, 'Subject: Launch\nSubject: Second option\n\nHi team',
+    'Subject: Launch\nHi team\nSubject: Previous message',
+    ['Launch', 'Hi team'], ['Launch', 'Hi team\nSubject: Previous message']],
     ['Writing social limits exclude edit notes', n => {
       const ctl = writing('A'.repeat(n) + '\n## What I changed\nUpdated the draft.', { format: 'post' })
       const line = studioExtra(ctl).statsLine
