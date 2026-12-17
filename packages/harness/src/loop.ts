@@ -24,6 +24,20 @@ export interface CallState {
   shared: boolean;
 }
 
+/**
+ * The most passes a builder's main loop gets (buildPasses), each a fresh context that resends the system prompt and the
+ * handoff. A pass that runs out of model calls has made about one tool call for each, so ceil(stepBudget / maxCalls)
+ * passes can spend the budget: the largest budget Settings offers, 300 steps, takes 22 passes at 14 calls a pass, and
+ * the ceiling leaves 2 more. A step is a tool call, not a model call, so a pass can spend more steps (one model call
+ * may run several tools side by side) or fewer (a pass that hands off early): the pass count cannot promise to spend
+ * the budget. When the passes run out first while the builder still has work, loop() says so and the work counts as
+ * unfinished (`budgeted`). Passes that do no work end the loop after two (IDLE_NOTE).
+ */
+export const MAX_BUILD_PASSES = 24;
+
+/** Added to the handoff after a pass that said it would continue and called no tool; a second such pass ends the loop. */
+const IDLE_NOTE = 'Your last pass called no tool, so nothing changed. Act now: call the tools for the first unfinished step.';
+
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
 export const loopMethods = {
   /* ---------------- model call with retry/backoff (rate limits are real: 15 calls/min on the built-in helper) */
@@ -176,27 +190,67 @@ export const loopMethods = {
    * Agent loop with context resets: each pass is a fresh conversation. When a pass ends without "STATUS: DONE"
    * while todos are still open, the next pass starts from a structured handoff (todos, changed files, last note).
    */
-  async loop(this: Engine, { agent, system, prompt, history = [], tools, max_tokens = 12000, passes = 3 }: any) {
+  async loop(this: Engine, { agent, system, prompt, history = [], tools, max_tokens = 12000, passes = 3, budgeted = false }: any) {
     let messages = [...history, { role: 'user', content: prompt }];
     let text = '';
+    // Passes in a row that said STATUS: CONTINUE and called no tool.
+    let idle = 0;
+    if (this.cutShort) delete this.cutShort[agent];
     for (let pass = 0; pass < passes; pass++) {
       const r = await this.call({ agent, system, messages, tools, max_tokens });
       text = r.text || '';
       const clean = text.replace(/\n?STATUS:\s*(DONE|CONTINUE)\s*$/i, '').trim();
       if (clean) this.emit({ type: 'text', agent, text: clean });
-      const open = (this.todos[agent] || []).filter((t: any) => t.status !== 'completed').length;
+      const list = this.todos[agent] || [];
+      const open = list.filter((t: any) => t.status !== 'completed').length;
       const said = /STATUS:\s*DONE/i.test(text) ? 'done' : /STATUS:\s*CONTINUE/i.test(text) ? 'continue' : null;
       // This agent's own calls: the global count also moves for swarm workers running alongside.
       const worked = (this.calls?.[agent]?.tools || 0) > 0;
-      if (r.exhausted && !said && (!open || pass === passes - 1 || this.budgetHit))
+      // A pass that ran out of model calls was cut off while still calling tools. Only a todo list with every item
+      // done says the work is finished; without a list nothing does. A live Solo run that kept no list was wrapped up
+      // after its first pass, with "initialized the project structure" as its summary.
+      const finished = list.length > 0 && !open;
+      // A pass that says it will continue but calls no tool made no progress, and the next costs a model call and no
+      // step. A model that plans first gets one such pass, and a handoff that tells it to act; a second in a row ends
+      // the loop, unfinished. A model that only replied "STATUS: CONTINUE" used to run every pass this way.
+      idle = said === 'continue' && !worked ? idle + 1 : 0;
+      if (idle === 2) {
+        (this.cutShort ||= {})[agent] = 'stalled';
+        this.emit({ type: 'error', agent, message: `The ${agent} stopped: two passes in a row said they would continue but called no tool. The work counts as unfinished.` });
+        return clean || text;
+      }
+      // `budgeted`: the passes were meant to last as long as the step budget (buildPasses). When they run out first while
+      // the agent still has work (it says it will continue, or it was cut off mid-pass without a finished todo list),
+      // the build used to end as if done.
+      if (budgeted && pass === passes - 1 && !this.budgetHit && (said === 'continue' || (r.exhausted && !said && !finished))) {
+        const budget = this.s.stepBudget || 80;
+        const unused = budget - (this.held || 0) - (this.steps || 0);
+        if (unused > 0) {
+          (this.cutShort ||= {})[agent] = 'passes';
+          this.emit({ type: 'error', agent, message: `Stopped after ${passes} passes; ${unused} of ${budget} steps unused. The ${agent} still had work to do, so the work counts as unfinished.` });
+        }
+      }
+      if (r.exhausted && !said && (finished || pass === passes - 1 || this.budgetHit))
         return this.wrapUp(agent, system, prompt, clean);
       if (said === 'done' || (!said && !r.exhausted && (!open || !worked)) || pass === passes - 1 || this.budgetHit)
         return clean || text;
-      const handoff = this.handoff(agent, clean);
+      const handoff = this.handoff(agent, clean) + (idle ? `\n${IDLE_NOTE}` : '');
       this.emit({ type: 'handoff', agent, n: pass + 1, note: handoff });
       messages = [{ role: 'user', content: `${prompt}\n\n${handoff}` }];
     }
     return text;
+  },
+  /**
+   * Passes for a builder's main loop, never fewer than `floor`. A pass ends when the client has made its `maxCalls`
+   * model calls while the model still asks for tools, so ceil(stepBudget / maxCalls) passes can spend the whole step
+   * budget: the budget set in Settings, not a pass count nobody sees, stops a model that is still working. Live Solo
+   * and Lite runs stopped after 3 passes of 14 calls, with 42 to 44 of their 80 steps used and a todo still open.
+   * Clients that make one model call per pass (runtimes) keep the floor. MAX_BUILD_PASSES caps the count; a loop given
+   * these passes is `budgeted`, so it says when they run out before the budget does.
+   */
+  buildPasses(this: Engine, floor: number) {
+    const per = Number(this.client?.maxCalls);
+    return per > 1 ? Math.min(MAX_BUILD_PASSES, Math.max(floor, Math.ceil((this.s.stepBudget || 80) / per))) : floor;
   },
   handoff(this: Engine, agent?: any, last?: any) {
     const todos = (this.todos[agent] || [])

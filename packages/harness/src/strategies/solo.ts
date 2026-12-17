@@ -27,9 +27,9 @@ export const soloMethods = {
     this.node('agent', 'running');
     const system = this.sys('a senior software engineer', this.rules());
     const before = this.ws.snapshot();
-    let text = await this.loop({ agent: 'builder', system, prompt, history, tools: this.tools('write'), passes: 3 });
+    let text = await this.loop({ agent: 'builder', system, prompt, history, tools: this.tools('write'), passes: this.buildPasses(3), budgeted: true });
     this.checkAbort();
-    const incomplete = !text?.trim() || this.budgetHit || this.todos.builder?.some((todo: any) => todo.status !== 'completed');
+    const incomplete = !text?.trim() || this.budgetHit || !!this.cutShort?.builder || this.todos.builder?.some((todo: any) => todo.status !== 'completed');
     this.node('agent', incomplete ? 'failed' : 'done');
     // This run's changes, again after every fix round: a fix may touch other files.
     const changes = () => this.ws.changes().filter(c => before.get(c.path) !== c.after);

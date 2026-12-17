@@ -76,6 +76,10 @@ export class Engine {
   declare heldFor?: string;
   /** The step limit the last budget notice was for (toolbelt.ts runTool): one notice for each limit reached. */
   declare budgetNoted?: number;
+  /** Agents whose last loop (loop.ts) stopped with work left: 'stalled' after two passes in a row that said they would
+   * continue and called no tool, 'passes' when a budgeted loop ran out of passes before the step budget. Solo and Lite
+   * count either as unfinished. */
+  declare cutShort?: Record<string, 'stalled' | 'passes'>;
   /** The workspace's project memory, where the verify loop stores lessons (context/memory.ts Memory); null without one. */
   declare memory: { add(kind: string, text: string, source?: string): unknown } | null;
   /** This run's verify loop (verify/run.ts), created on first use. */

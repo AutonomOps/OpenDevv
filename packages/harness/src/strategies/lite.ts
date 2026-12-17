@@ -33,9 +33,9 @@ export const liteMethods = {
       this.rules("- No reviewer grades this work: the built-in checks and the project's own verify command decide whether it passes.\n"),
     );
     const before = this.ws.snapshot();
-    let text = await this.loop({ agent: 'builder', system, prompt, history, tools: this.tools('write'), passes: 3 });
+    let text = await this.loop({ agent: 'builder', system, prompt, history, tools: this.tools('write'), passes: this.buildPasses(3), budgeted: true });
     this.checkAbort();
-    const unfinished = !text?.trim() || this.budgetHit || this.todos.builder?.some((todo: any) => todo.status !== 'completed');
+    const unfinished = !text?.trim() || this.budgetHit || !!this.cutShort?.builder || this.todos.builder?.some((todo: any) => todo.status !== 'completed');
     this.node('agent', unfinished ? 'failed' : 'done');
     // This run's changes, again after every fix round: a fix may touch other files.
     const changes = () => this.ws.changes().filter(c => before.get(c.path) !== c.after);
