@@ -88,6 +88,57 @@ test('an explicit load deadline covers navigation and page startup together', as
   assert.equal(frame.src, 'about:blank')
 })
 
+for (const first of ['sandbox', 'workspace']) {
+  test('one navigation per project when ' + first + ' is ready first', async t => {
+    const { host, frame, message, ticket, sent, complete } = sandbox(t)
+    host.reset('workspace')
+    const retired = ticket()
+    host.reset('workspace')
+    const url = frame.src
+    const token = ticket()
+    assert.ok(token && token !== retired)
+    message('preview-host', retired)
+    if (first === 'sandbox') message('preview-host')
+    message('ready')
+    message('console')
+    assert.deepEqual(host.logs, [])
+    await assert.rejects(host.evaluate('return true'), /Load the preview/)
+    const loading = host.load('second project', undefined, 'second')
+    assert.equal(frame.src, url)
+    assert.equal(sent.length, first === 'sandbox' ? 1 : 0)
+    message('preview-host')
+    message('preview-host')
+    await complete()
+    assert.equal((await loading).ok, true)
+    assert.deepEqual(sent, [{ ticket: token, html: 'second project' }])
+    await assert.rejects(host.evaluate('return true', 100, 'first'), /Workspace changed/)
+  })
+}
+
+test('only the latest queued navigation can start, and disposal cancels it', async t => {
+  const { host, frame, message, sent, complete } = sandbox(t)
+  t.mock.method(performance, 'now', () => 100)
+  for (let i = 0; i < 12; i++) host.reset('workspace')
+  const previous = frame.src
+  host.reset('workspace')
+  const superseded = host.load('superseded')
+  const latest = host.load('latest')
+  assert.equal((await superseded).ok, false)
+  message('preview-host')
+  assert.equal(frame.src, previous)
+  assert.deepEqual(sent, [])
+  t.mock.timers.tick(65)
+  assert.notEqual(frame.src, previous)
+  message('preview-host')
+  await complete()
+  assert.equal((await latest).ok, true)
+  assert.deepEqual(sent, [{ ticket: frame.src.split('#')[1], html: 'latest' }])
+  host.reset('workspace')
+  host.dispose()
+  t.mock.timers.tick(1000)
+  assert.equal(frame.src, 'about:blank')
+})
+
 test('a rescan that drops the cached preview entry clears the selection for Reload', async t => {
   const { host, frame } = sandbox(t)
   const files = new Map([['index.html', '<h1>Home</h1>'], ['selected.html', '<h1>Old</h1>']])
