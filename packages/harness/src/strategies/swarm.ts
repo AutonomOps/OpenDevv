@@ -4,7 +4,7 @@
  * Swarm: a lead splits the work into packages with enforced file ownership, workers run in parallel, an integrator
  * wires the pieces together and an evaluator checks the result.
  */
-import { CLOUD_RULES, buildRules } from '../rules';
+import { CLOUD_RULES } from '../rules';
 import { evaluate } from './verification';
 import { normPath } from '../../../workspaces/src/paths';
 import type { Engine } from '../Engine';
@@ -82,8 +82,7 @@ export const swarmMethods = {
             agent,
             system: this.sys(
               `worker ${p.id} in a team of ${packages.length}`,
-              buildRules(
-                this.ws,
+              this.rules(
                 `- You own ONLY: ${p.owns.join(', ')}. Writes elsewhere are rejected. Do not wait for other workers; build against the shared interfaces.\n- Skip check_preview unless you own index.html.\n`,
               ),
             ),
@@ -112,7 +111,7 @@ export const swarmMethods = {
     });
     const text = await this.loop({
       agent: 'integrator',
-      system: this.sys('the integrator', buildRules(this.ws)),
+      system: this.sys('the integrator', this.rules()),
       prompt: `Request: ${prompt}\n\nIntegration plan: ${plan.integration || ''}\nShared interfaces: ${plan.interfaces || ''}\n\nWorker reports:\n${results.join('\n\n')}\n\nRead the files, wire everything together, fix mismatches between packages, run check_preview and fix every error.`,
       tools: this.tools('write'),
       passes: 2,

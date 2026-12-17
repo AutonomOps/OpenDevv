@@ -89,13 +89,14 @@ test('the ladder adds one feature per rung and skips features the engine lacks',
   assert.throws(() => planAblations(support, ['+everything']), /Unknown ablations: \+everything/)
 })
 
-test('settings switch every harness enhancement off and pass feature flags only when supported', () => {
+test('settings switch every harness enhancement off and pass every feature flag, off unless supported', () => {
   assert.deepEqual([...ENHANCEMENT_IDS].sort(), ENHANCEMENTS.map((e) => e.id).sort())
   const missing = { verify: { supported: false }, profile: { supported: false } }
   const plain = settingsFor({ provider: 'ollama', model: 'm' }, { verify: true, profile: true }, missing)
   assert.ok(Object.values(plain.enh).every((on) => on === false))
-  assert.equal('verify' in plain, false)
-  assert.equal('smallModel' in plain, false)
+  // Left out, verify would run and the profile would switch itself on for the local engine.
+  assert.equal(plain.verify, false)
+  assert.equal(plain.smallModel, false)
   const both = { verify: { supported: true }, profile: { supported: true } }
   const flagged = settingsFor({ provider: 'ollama', model: 'm', stepBudget: 40 }, { verify: true, profile: false }, both)
   assert.equal(flagged.verify, true)

@@ -42,8 +42,8 @@ export type ProviderId =
   | 'none';
 /** Plan is read-only, Ask routes every write through an approval, Auto applies edits (shell and MCP still ask). */
 export type Mode = 'plan' | 'ask' | 'auto';
-/** How the agents are arranged for a request. */
-export type Strategy = 'solo' | 'harness' | 'swarm';
+/** How the agents are arranged for a request. Lite is the harness without planner, contract or rubric. */
+export type Strategy = 'solo' | 'harness' | 'swarm' | 'lite';
 export type NodeState = 'idle' | 'running' | 'waiting' | 'done' | 'failed' | 'skipped';
 
 /** Persisted user settings (localStorage "opendevv-v0.settings"). */
@@ -57,6 +57,20 @@ export interface Settings {
   openaiResponses?: boolean;
   /** 'json' when the connection test found no native tool calls on the server (clients/openai.ts JSON tool mode). */
   toolMode?: 'native' | 'json';
+  /** Context window in tokens, from the connection test (Ollama reports it) or set by hand (context/profile.ts). */
+  contextWindow?: number;
+  /** Small-model profile (context/profile.ts): 'auto' turns it on for local engines. */
+  smallModel?: 'auto' | 'on' | 'off' | boolean;
+  /** read_file numbers its lines; unset follows the small-model profile. */
+  readLineNumbers?: boolean;
+  /** Run the project's verify command after changes (verify/): on unless false. */
+  verify?: boolean;
+  /** Fix rounds after a failed verify in Solo, 0 to 5 (default 2). Harness and Lite use maxRounds. */
+  verifyRounds?: number;
+  /** The verify command line; replaces the detected one. The app passes the command saved for the workspace. */
+  verifyCommand?: string;
+  /** Seconds a verify command may run before it is stopped (default 300). */
+  verifyTimeout?: number;
   maxRounds: number;
   threshold: number;
   stepBudget: number;
@@ -163,8 +177,34 @@ export type EngineEvent = { at?: number; [k: string]: any } & (
     }
   | { type: 'todos'; agent: string; todos: { content: string; status: 'pending' | 'in_progress' | 'completed' }[] }
   | { type: 'usage'; in: number; out: number; calls: number; tools: number; cost: number; estimated: boolean; unpriced?: boolean }
+  /** check_preview found `errors` console errors on `entry`. */
+  | { type: 'verify'; source?: 'preview'; agent: string; errors: number; entry: string }
+  | VerifyEvent
+  /** The instruction files a run read, with their sizes (context/instructions.ts InstructionFile). */
+  | { type: 'instructions'; files: { path: string; size: number; used: number; note?: 'duplicate' | 'truncated' }[] }
   | { type: string }
 );
+
+/**
+ * The project's verify command (harness/src/verify): `running` when a round starts, then `passed` or `failed` with the
+ * exit, time and a trimmed digest of the failure. `unavailable` when the host cannot run commands (the built-in gates
+ * still run), `skipped` when the user declined it. `lesson` is the memory row stored when a failure was fixed.
+ */
+export interface VerifyEvent {
+  type: 'verify';
+  source: 'command';
+  agent: string;
+  state: 'running' | 'passed' | 'failed' | 'unavailable' | 'skipped';
+  command: string;
+  round?: number;
+  rounds?: number;
+  /** Exit code, or 'timeout' / 'stopped' when the host ended the command. */
+  exit?: number | 'timeout' | 'stopped' | null;
+  ms?: number;
+  digest?: string;
+  reason?: string;
+  lesson?: string;
+}
 
 /** What a permission gate asks the user, or (kind 'question', from ask_user) a question for the user to answer. */
 export interface ApprovalRequest {
@@ -249,7 +289,7 @@ export interface SkillsCatalog {
   sources: { id: string; repo: string; url: string }[];
 }
 
-export type MemoryKind = 'goal' | 'decision' | 'convention' | 'file' | 'outcome' | 'note';
+export type MemoryKind = 'goal' | 'decision' | 'convention' | 'file' | 'outcome' | 'note' | 'lesson';
 export interface MemoryItem {
   id: string;
   kind: MemoryKind;

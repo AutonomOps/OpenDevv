@@ -5,7 +5,8 @@
  * independent helpers the harness strategy (strategies/harness.ts) calls between its phases. Every one can be switched
  * off in Settings → Harness enhancements; anything not switched off is on (settings.enh[id] === false means off).
  *
- *   1 receipt        RECEIPT.md: criteria with pass/fail, gates, checks, scores, risk, rules, model, tokens, cost, time
+ *   1 receipt        RECEIPT.md: criteria with pass/fail, gates, verify runs, checks, scores, risk, rules, model, tokens,
+ *                    cost, time
  *   2 gates          syntax / JSON / HTML / CSS checks on changed files + preview console errors, before the evaluator
  *   3 contractTests  each criterion carries a runnable preview check, executed after every build round
  *   4 risk           blast-radius score of the change; high risk adds a security lens to the evaluator
@@ -19,6 +20,8 @@
 
 import { parse } from 'acorn';
 import { flatRate } from '../../providers/src/providers';
+import { exitText, redactSecrets, seconds } from './verify/digest';
+import type { VerifyResult } from './verify/run';
 
 export type EnhId = 'receipt' | 'gates' | 'contractTests' | 'risk' | 'rules' | 'router' | 'reask' | 'drift' | 'stacked' | 'trust';
 
@@ -224,6 +227,15 @@ export interface ReceiptInput {
   criteria: any[]; findings: any[]; scores: Record<string, number>; threshold: number;
   gates: { issues: GateIssue[]; checked: number } | null; checks: CheckResult[]; risk: ReturnType<typeof riskOf> | null;
   rules: string[]; violated: string[]; fidelity: { present: number; total: number; missing: string[] } | null; changes: string[];
+  /** Every run of the project's verify command (verify/run.ts), or why none ran; null when verify is off. */
+  verify?: { results: VerifyResult[]; note: string } | null;
+}
+
+/** The receipt's Verify lines: one per run of the command, with its round, exit, time and first error, secrets redacted. */
+function verifyLines(v: NonNullable<ReceiptInput['verify']>): string[] {
+  if (!v.results.length) return [`- not run: ${redactSecrets(v.note) || 'no verify command'}`];
+  return v.results.map((r) =>
+    `- ${r.passed ? '✅' : '❌'} round ${r.round} · \`${redactSecrets(r.command).replace(/`/g, "'")}\` · ${exitText(r.exit)} · ${seconds(r.ms)}${r.signature ? ` · ${redactSecrets(r.signature).replace(/\|/g, '/')}` : ''}`);
 }
 
 // One engine turn can span several provider requests. Count completed
@@ -269,6 +281,7 @@ export function buildReceipt(r: ReceiptInput): string {
     '',
     r.gates ? (r.gates.issues.length ? r.gates.issues.map((i) => `- ❌ ${i.kind} · ${i.file}: ${i.message}`).join('\n') : `- ✅ ${r.gates.checked} file${r.gates.checked === 1 ? '' : 's'} passed applicable checks`) : '- off',
     '',
+    ...(r.verify ? ['## Verify', '', ...verifyLines(r.verify), ''] : []),
     ...(r.risk ? ['## Risk', '', `- ${r.risk.tier} (${r.risk.score}/100)${r.risk.reasons.length ? ': ' + r.risk.reasons.join('; ') : ''}`, ''] : []),
     ...(r.fidelity ? ['## Spec fidelity', '', `- ${r.fidelity.present} of ${r.fidelity.total} features present${r.fidelity.missing.length ? '; missing or broken: ' + r.fidelity.missing.join(', ') : ''}`, ''] : []),
     ...(r.rules.length ? ['## Project rules', '', `- ${r.rules.length} checked${r.violated.length ? '; violated: ' + r.violated.join('; ') : ', none violated'}`, ''] : []),

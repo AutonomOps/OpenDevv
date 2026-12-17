@@ -6,6 +6,21 @@
 import type { Store } from './Store';
 import { summarizeInput } from './constants';
 import { countLabel } from '../../../runtime/src/shared/count';
+import { exitText, seconds } from '../../../harness/src/verify/digest';
+
+/** The stream line for a run of the project's verify command (harness/src/verify/run.ts); '' when it needs none. */
+function verifyText(ev: any): string {
+  const command = String(ev.command || '');
+  const time = typeof ev.ms === 'number' ? ` in ${seconds(ev.ms)}` : '';
+  const round = ev.round && ev.rounds > 1 ? ` · round ${ev.round} of ${ev.rounds}` : '';
+  if (ev.state === 'running') return `Verify · running ${command}${round}`;
+  if (ev.state === 'passed') return `Verify · ${command} passed${time}${round}${ev.lesson ? ' · lesson saved to Memory' : ''}`;
+  if (ev.state === 'failed') return `Verify · ${command} failed (${exitText(ev.exit ?? null)})${time}${round}${ev.reason ? ': ' + ev.reason : ''}`;
+  if (ev.state === 'unavailable') return `Verify · ${command} not run. ${ev.reason || ''}`.trim();
+  // A run without a command says so on the run (harness strip) rather than in the stream.
+  if (ev.state === 'skipped' && command) return `Verify · ${command} skipped. ${ev.reason || ''}`.trim();
+  return '';
+}
 
 /** How long the floating preview stays up after the agent's last preview check. */
 const PREVIEW_LINGER_MS = 4000;
@@ -48,6 +63,23 @@ export const eventsMethods = {
   showChecking(this: Store, ms: number) {
     this.preview.showUntil = Math.max(this.preview.showUntil || 0, Date.now() + ms);
     setTimeout(() => this.changed(), ms + 60);
+  },
+
+  /**
+   * The project's verify command: the latest state on the run (harness strip, Tests) and one stream line per run of
+   * the command, which its result replaces in place.
+   */
+  verifyNote(this: Store, s?: any, ev?: any) {
+    const r = s.run;
+    r.verify = { state: ev.state, command: ev.command, round: ev.round, rounds: ev.rounds, exit: ev.exit, ms: ev.ms, reason: ev.reason, lesson: ev.lesson };
+    this.trace(s, ev.agent || 'harness', 'verify', `${ev.state}${ev.command ? ' · ' + ev.command : ''}${ev.reason ? ' · ' + String(ev.reason).slice(0, 120) : ''}`);
+    const text = verifyText(ev);
+    if (!text) return;
+    const verify = { state: ev.state, command: ev.command, round: ev.round, exit: ev.exit, ms: ev.ms, digest: ev.digest || '' };
+    const ended = ev.state === 'passed' || ev.state === 'failed';
+    const open = ended ? [...s.blocks].reverse().find((b: any) => b.type === 'note' && b.runId === r.id && b.verify?.state === 'running') : null;
+    if (open) Object.assign(open, { text, verify });
+    else this.push(s, { type: 'note', text, verify, runId: r.id });
   },
 
   /** Engine events → session blocks, graph state, Gantt lanes and trace. */
@@ -287,6 +319,12 @@ export const eventsMethods = {
         }, 2600);
         break;
       case 'verify': {
+        if (ev.source === 'command') {
+          this.verifyNote(s, ev);
+          break;
+        }
+        // check_preview console errors. Once the project's verify command has run, the node shows its result instead.
+        if (r.verify && (r.verify.state === 'running' || r.verify.state === 'passed' || r.verify.state === 'failed')) break;
         const n = r.graph.nodes.find((x: any) => x.id === 'verify');
         if (n) {
           n.state = ev.errors ? 'failed' : 'done';
@@ -299,6 +337,10 @@ export const eventsMethods = {
         break;
       case 'context':
         r.context = { parts: ev.parts, actual: ev.actual || null };
+        break;
+      case 'instructions':
+        // AGENTS.md and the other instruction files the run read, with their sizes (the context meter lists them).
+        r.instructions = Array.isArray(ev.files) ? ev.files : [];
         break;
       case 'plan-ready':
         this.push(s, { type: 'plan', todos: ev.todos, review: r.review, runId: r.id });

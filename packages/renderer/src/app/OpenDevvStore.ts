@@ -51,6 +51,14 @@ export class OpenDevvStore extends Store {
     toolModes?: Record<string, 'native' | 'json'>;
     openaiResponses?: boolean;
     toolChecks?: import('../../../providers/src/diagnostics/capabilities').ToolChecks;
+    /** Context windows read by the connection test (Ollama), bound to the server address and model. */
+    windows?: import('../../../providers/src/diagnostics/capabilities').ContextWindows;
+    /** Settings → Verify and small models (app/views/verifySettings.ts); runSettings() passes them to every run. */
+    verify?: boolean;
+    verifyRounds?: number;
+    smallModel?: 'auto' | 'on' | 'off';
+    /** Verify commands saved per workspace id in Settings (harness/src/verify); they replace detection. */
+    verifyCommands?: Record<string, string>;
     connectView?: 'graph' | 'classic';
   };
   readonly providerSecrets: ProviderSecrets;
@@ -250,6 +258,10 @@ export class OpenDevvStore extends Store {
     if (!this.ws) return null;
     if (!this._mem || this._mem.project !== this.ws.id) this._mem = new H.Memory(this.ws.id);
     return this._mem;
+  }
+  /** Where a run stores verify lessons (store/runs.ts): this workspace's memory while Memory is on in Settings. */
+  runMemory() {
+    return this.es.memory ? this.mem : null;
   }
 
   clearPending() {

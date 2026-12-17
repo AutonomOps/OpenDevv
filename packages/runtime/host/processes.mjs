@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
-import { access, realpath, stat } from 'node:fs/promises'
+import { access, readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 
@@ -118,12 +118,61 @@ function withRequest(details, request) {
   return { ...details, request: request.slice(0, 8) }
 }
 
+const PACKAGE_MANAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun'])
+
+// Script names a command line runs through a package manager: `npm run test`, `pnpm lint`, `npm test`.
+function scriptCalls(command) {
+  const words = String(command).split(/[\s;&|()]+/).filter(Boolean)
+  const names = []
+  for (let i = 0; i < words.length; i++) {
+    if (!PACKAGE_MANAGERS.has(words[i].replace(/^.*\//, ''))) continue
+    let j = i + 1
+    while (j < words.length && words[j].startsWith('-')) j++
+    if (words[j] === 'run' || words[j] === 'run-script') {
+      j++
+      while (j < words.length && words[j].startsWith('-')) j++
+    }
+    if (j < words.length) names.push(words[j])
+  }
+  return names
+}
+
+// The package.json scripts a command runs, each with its pre and post hooks and the scripts it runs in turn, read
+// here from the folder itself, so the prompt shows what will execute whatever the page claims. null when none. The
+// page lists the same scripts on its card (packages/harness/src/verify/detect.ts scriptBodies).
+export async function packageScripts(cwd, command) {
+  const names = scriptCalls(command)
+  if (!names.length) return null
+  let scripts
+  try {
+    const file = path.join(cwd, 'package.json')
+    const info = await stat(file)
+    if (!info.isFile() || info.size > 1024 * 1024) return null
+    scripts = JSON.parse(await readFile(file, 'utf8')).scripts
+  } catch { return null }
+  if (!scripts || typeof scripts !== 'object') return null
+  const out = {}
+  for (let n = 0; n < names.length && n < 50; n++) {
+    for (const name of ['pre' + names[n], names[n], 'post' + names[n]]) {
+      if (Object.hasOwn(out, name) || !Object.hasOwn(scripts, name) || typeof scripts[name] !== 'string') continue
+      out[name] = scripts[name]
+      names.push(...scriptCalls(scripts[name]))
+    }
+  }
+  return Object.keys(out).length ? out : null
+}
+
+async function withScripts(details, cwd, command) {
+  const scripts = await packageScripts(cwd, command)
+  return scripts ? { ...details, scripts } : details
+}
+
 // Output past `spill` bytes is also saved whole to a scratch file (scratch.mjs), named in `spill` on the result
 // through a variable the command's environment carries, never by its host path.
 export async function execute(files, approve, token, command, signal, { request, timeout = 120_000, scratch, spill = 30 * 1024 } = {}) {
   readable(command)
   const cwd = await files.rootFor(token)
-  await approve('Run this shell command once?', withRequest({ cwd, command }, request), signal)
+  await approve('Run this shell command once?', withRequest(await withScripts({ cwd, command }, cwd, command), request), signal)
   await files.rootFor(token)
   const [shell, args] = shellFor(command)
   const result = await runChild(shell, args, cwd, '', signal, timeout, true, scratch?.environment())
@@ -256,7 +305,7 @@ export function shellJobs(files, approve, lifetime, limits = {}, scratch = null)
     readable(command)
     const cwd = await files.rootFor(token)
     vacancy()
-    await approve('Start this background command?', withRequest({ cwd, command }, request), signal)
+    await approve('Start this background command?', withRequest(await withScripts({ cwd, command }, cwd, command), request), signal)
     await files.rootFor(token)
     signal.throwIfAborted()
     vacancy()

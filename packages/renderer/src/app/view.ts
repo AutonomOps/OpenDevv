@@ -23,6 +23,8 @@ import { memorySection } from './views/memory';
 import { connectSection } from './views/connect';
 import { harnessStripSection } from './views/harnessStrip';
 import { graphOverlaySection } from './views/graphOverlay';
+import { strategySection } from './views/strategies';
+import { verifySettingsSection } from './views/verifySettings';
 import { askCodeSection } from './views/askcode';
 import { layoutSection, previewRect, shellGeometry } from './views/layout';
 import { approvalCards } from './views/approvals';
@@ -512,6 +514,8 @@ export function buildOpenDevvView(st?: any) {
   memorySection(ctx);
   harnessStripSection({ ...ctx, rs });
   graphOverlaySection(ctx);
+  strategySection(ctx);
+  verifySettingsSection({ ...ctx, rs });
   out.isNative = !!st.native;
   askCodeSection(st, out);
   extrasView(st, out);

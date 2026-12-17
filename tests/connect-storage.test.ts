@@ -200,3 +200,26 @@ test('tool capability expires at the boundary and is scoped to the tested server
   app.setBase('lmstudio', 'http://127.0.0.1:9876/v1')
   assert.equal(app.es.toolChecks?.lmstudio, undefined)
 })
+
+test('runs carry the verify and small-model settings and the command saved for the open workspace', () => {
+  const { app } = setup()
+  assert.equal(app.runSettings().verify, true)
+  assert.equal(app.runSettings().verifyCommand, undefined)
+  app.setE('verify', false)
+  app.setE('verifyRounds', 4)
+  app.setE('smallModel', 'on')
+  app.setE('verifyCommands', { first: 'make check' })
+  app.ws = { id: 'first' } as any
+  for (const testMode of [true, false]) {
+    app.es.testMode = testMode
+    const settings = app.runSettings()
+    assert.deepEqual([settings.verify, settings.verifyRounds, settings.smallModel, settings.verifyCommand], [false, 4, 'on', 'make check'])
+  }
+  app.ws = { id: 'second' } as any
+  assert.equal(app.runSettings().verifyCommand, undefined)
+  // Verify lessons go to this workspace's memory only while Memory is on.
+  app.es.memory = false
+  assert.equal(app.runMemory(), null)
+  app.es.memory = true
+  assert.equal(app.runMemory()?.project, 'second')
+})

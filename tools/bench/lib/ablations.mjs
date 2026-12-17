@@ -78,8 +78,9 @@ export function planAblations(support, selected = LADDER.map((r) => r.id)) {
 }
 
 /**
- * Engine settings for one rung. `base` holds the route (provider, model, baseUrl, apiKey) and run limits. Flags of
- * unsupported features are left out entirely, so an engine without them sees exactly what it saw before.
+ * Engine settings for one rung. `base` holds the route (provider, model, baseUrl, apiKey) and run limits. Every flag is
+ * explicit, and off unless the rung has the feature and it is supported: the engine runs verify unless it is false and
+ * turns the small-model profile on by itself for local engines, so a missing flag would switch them on.
  */
 export function settingsFor(base, features, support) {
   const settings = {
@@ -90,7 +91,7 @@ export function settingsFor(base, features, support) {
     enh: Object.fromEntries(ENHANCEMENT_IDS.map((id) => [id, false])),
   };
   for (const [name, feature] of Object.entries(FEATURES)) {
-    if (support[name]?.supported) settings[feature.flag] = !!features[name];
+    settings[feature.flag] = !!(support[name]?.supported && features[name]);
   }
   return settings;
 }

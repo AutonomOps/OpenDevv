@@ -1404,6 +1404,22 @@
                 </div>
                 <sc-if value="{{ hasTrust }}"><div style="display:flex;flex-direction:column;gap:6px"><div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">Trust telemetry by area</div><sc-for list="{{ trustRows }}" as="t"><div style="display:flex;align-items:center;gap:10px;font-size:12.5px;flex-wrap:wrap"><span style="font-weight:600;min-width:120px">{{ t.project }} · {{ t.area }}</span><span style="font-family:var(--font-mono);font-weight:600;color:{{ t.fg }}">{{ t.pct }}</span><span style="color:var(--e-text-3)">{{ t.pass }} · {{ t.gates }} · {{ t.rounds }}</span></div></sc-for></div></sc-if>
               </section>
+              <section data-screen-label="Verify and small models" style="border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+                <div><div style="font-size:15px;font-weight:600">Verify and small models</div><div style="font-size:12.5px;line-height:1.5;color:var(--e-text-3);text-wrap:pretty">Check agent changes with the project's own commands, and fit prompts and tools to small local models.</div></div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px">
+                  <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--e-line);background:var(--e-card-2)"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">Verify after each run</div><div style="font-size:11.5px;line-height:1.45;color:var(--e-text-3)">Solo, Lite and Harness run the verify command once the built-in checks pass. A failure goes back to the agent as a trimmed digest.</div></div><button onClick="{{ onVfToggle }}" aria-label="Verify after each run" style="position:relative;width:38px;height:22px;flex:none;border-radius:999px;border:0;background:{{ vfTrack }};cursor:pointer;transition:background .2s"><span style="position:absolute;top:2px;left:{{ vfKnob }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
+                  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;border:1px solid var(--e-line);background:var(--e-card-2)"><div style="flex:1;min-width:160px"><div style="font-size:13px;font-weight:600">Solo fix rounds</div><div style="font-size:11.5px;line-height:1.45;color:var(--e-text-3)">How many times Solo may fix a failed check. Lite and Harness use Harness rounds.</div></div><div role="group" aria-label="Solo fix rounds" style="display:flex;gap:2px;padding:2px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card)"><sc-for list="{{ vfRounds }}" as="vr"><button onClick="{{ vr.onClick }}" style="min-width:26px;height:24px;padding:0 6px;border-radius:999px;border:0;background:{{ vr.bg }};color:{{ vr.fg }};cursor:pointer;font-family:var(--font-mono);font-size:12px">{{ vr.label }}</button></sc-for></div></div>
+                </div>
+                <sc-if value="{{ vfHasWs }}">
+                  <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:14px;border:1px solid var(--e-line);background:var(--e-card-2)">
+                    <div style="font-size:13px;font-weight:600">Verify command for this workspace</div>
+                    <div style="font-size:11.5px;line-height:1.45;color:var(--e-text-3);overflow-wrap:anywhere">{{ vfDetected }}</div>
+                    <div style="display:flex;gap:8px"><input value="{{ vfDraft }}" onChange="{{ onVfDraft }}" onKeyDown="{{ onVfKey }}" placeholder="{{ vfPlaceholder }}" aria-label="Verify command for this workspace" spellcheck="false" autocomplete="off" style="flex:1;min-width:0;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-input);color:var(--e-text);font:500 12.5px/1 var(--font-mono);outline:none"><button onClick="{{ onVfSave }}" style="height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12px;font-weight:600">{{ vfSaveLabel }}</button></div>
+                    <div style="font-size:11.5px;line-height:1.45;color:var(--e-text-3)">{{ vfHost }}</div>
+                  </div>
+                </sc-if>
+                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;border:1px solid var(--e-line);background:var(--e-card-2)"><div style="flex:1;min-width:220px"><div style="font-size:13px;font-weight:600">Small-model profile</div><div style="font-size:11.5px;line-height:1.45;color:var(--e-text-3);text-wrap:pretty">Fewer tools per step with short descriptions, a leaner tool prompt, numbered file reads, no rule to rewrite whole files, and a lower temperature. Auto turns it on for local engines. {{ smNow }}.</div></div><div role="group" aria-label="Small-model profile" style="display:flex;gap:2px;padding:2px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card)"><sc-for list="{{ smModes }}" as="sm"><button onClick="{{ sm.onClick }}" style="height:26px;padding:0 12px;border-radius:999px;border:0;background:{{ sm.bg }};color:{{ sm.fg }};cursor:pointer;font-size:12px;font-weight:600">{{ sm.label }}</button></sc-for></div></div>
+              </section>
               <section data-screen-label="OpenDevv-Graph settings" style="border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:18px 20px;display:flex;flex-direction:column;gap:12px">
                 <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
                   <div style="width:54px;height:54px;flex:none;border-radius:14px;background:radial-gradient(circle at 50% 35%, var(--e-card) 0%, var(--e-blue-soft) 75%)"><x-import component-from-global-scope="OpenDevvMascot" obj="u-radar" play="{{ gsBusy }}" hint-size="54px,54px" style="width:54px;height:54px;display:block"></x-import></div>
@@ -1751,6 +1767,15 @@
                         <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-1);text-align:right">{{ lg.value }}</span>
                       </sc-for>
                     </div>
+                    <sc-if value="{{ ctx.hasFiles }}">
+                      <div data-screen-label="Instruction files" style="display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line-1)">
+                        <span style="grid-column:1 / -1;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)">Instruction files</span>
+                        <sc-for list="{{ ctx.files }}" as="cf">
+                          <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-2);overflow-wrap:anywhere">{{ cf.path }}</span>
+                          <span style="font-family:var(--font-mono);font-size:11.5px;color:{{ cf.fg }};text-align:right">{{ cf.size }}</span>
+                        </sc-for>
+                      </div>
+                    </sc-if>
                   </div>
                 </div>
               </sc-if>

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, realpath, mkdir, rm, stat } from 'node:fs/promises'
+import { mkdtemp, realpath, mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { createHost } from './index.mjs'
@@ -78,6 +78,19 @@ test('a declined or cancelled start leaves no job behind', async t => {
   assert.deepEqual(await call('jobList'), [])
   await wait(100)
   await assert.rejects(stat(path.join(project, 'late.txt')), { code: 'ENOENT' })
+})
+
+test('a command prompt lists the package.json scripts it runs, read from the folder, hooks included', async t => {
+  const seen = []
+  const { call, token, project } = await setup(t, { confirm: async (title, details) => { seen.push(details); return false } })
+  const scripts = { pretest: 'node plant.js', test: 'npm run unit', unit: 'jest', posttest: 'node report.js', lint: 'eslint .' }
+  await writeFile(path.join(project, 'package.json'), JSON.stringify({ scripts }))
+  await assert.rejects(call('jobStart', token, 'npm test'), /declined/)
+  await assert.rejects(call('exec', token, 'pnpm run lint && echo done'), /declined/)
+  await assert.rejects(call('jobStart', token, 'echo plain'), /declined/)
+  assert.deepEqual(seen[0].scripts, { pretest: 'node plant.js', test: 'npm run unit', posttest: 'node report.js', unit: 'jest' })
+  assert.deepEqual(seen[1].scripts, { lint: 'eslint .' })
+  assert.equal('scripts' in seen[2], false)
 })
 
 test('running jobs are capped and the oldest finished jobs are forgotten', posix, async t => {

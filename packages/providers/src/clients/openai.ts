@@ -40,6 +40,10 @@ export interface OpenAIClientOptions {
   keyOptional?: boolean;
   /** Start in JSON tool mode (the connection test found no native tool calls). */
   toolMode?: 'native' | 'json';
+  /** The short JSON tool mode prompt (small-model profile): signatures instead of full schemas. */
+  lean?: boolean;
+  /** Sampling temperature; dropped for the rest of the client's calls when a server rejects it. */
+  temperature?: number;
   /** A server-managed route supplies its own authenticated transport. */
   transport?: (body: Record<string, unknown>, signal?: AbortSignal) => Promise<Response>;
 }
@@ -70,9 +74,41 @@ const imagePart = (i: ToolImage) => ({ type: 'image_url', image_url: { url: `dat
 
 /** Matches a 4xx body that complains about the tools parameter rather than the request as a whole. */
 const TOOL_REJECTED = /tool|function[_ ]?call|auto tool choice|--jinja|tool_choice|does not support tools/i;
+/** Matches a 4xx body that rejects the temperature parameter (some reasoning models accept only the default). */
+const TEMPERATURE_REJECTED = /temperature/i;
 
-/** The instructions that teach JSON tool mode, with every tool's name, description and input schema. */
-export function jsonToolPrompt(tools: any[]): string {
+/** A schema as short type text: `string`, `"a"|"b"`, `{path: string, offset?: number}[]`. Two levels deep at most. */
+function typeText(schema: any, depth: number): string {
+  if (!schema || typeof schema !== 'object') return 'any';
+  if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum.map((v: unknown) => JSON.stringify(v)).join('|');
+  const type = Array.isArray(schema.type) ? schema.type.join('|') : schema.type;
+  if (type === 'array') return `${typeText(schema.items, depth + 1)}[]`;
+  if (type === 'object' || schema.properties) return depth > 1 ? 'object' : `{${fieldsText(schema, depth + 1)}}`;
+  return typeof type === 'string' ? type : 'any';
+}
+
+/** An object schema's fields as `name: type`, optional ones marked `name?`. */
+function fieldsText(schema: any, depth = 0): string {
+  const props = schema && typeof schema.properties === 'object' && schema.properties ? Object.entries(schema.properties) : [];
+  const required: unknown[] = Array.isArray(schema?.required) ? schema.required : [];
+  return props.map(([key, sub]) => `${key}${required.includes(key) ? '' : '?'}: ${typeText(sub, depth)}`).join(', ');
+}
+
+/**
+ * The instructions that teach JSON tool mode, with every tool's name, description and input schema. `lean` (the
+ * small-model profile) sends one line per tool, its fields as a signature, and shorter instructions.
+ */
+export function jsonToolPrompt(tools: any[], lean = false): string {
+  if (lean)
+    return [
+      'To use a tool, reply with only this block:',
+      '```tool',
+      '{"name": "tool_name", "input": {"field": "value"}}',
+      '```',
+      'One call per reply; its result comes in the next message. When the task is done, reply without a tool block.',
+      'Tools:',
+      ...tools.map((t) => `- ${t.name} {${fieldsText(t.input_schema)}}: ${String(t.description || '').slice(0, 160)}`),
+    ].join('\n');
   const list = tools
     .map((t) => `- ${t.name}: ${String(t.description || '').slice(0, 400)}\n  input schema: ${JSON.stringify(t.input_schema || {})}`)
     .join('\n');
@@ -181,6 +217,8 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
   // Remembered across complete() calls of this client: once a server rejects tools, later steps skip the retry.
   let toolMode: 'native' | 'json' = opts.toolMode || 'native';
   let tokenParam = chatTokenField(kind);
+  // Also remembered: a server that rejects the temperature once gets none from then on.
+  let temperature = typeof opts.temperature === 'number' && Number.isFinite(opts.temperature) ? opts.temperature : undefined;
   // DeepSeek and Kimi thinking models expect their reasoning back while one turn's tool calls are running.
   const keepReasoning = kind === 'deepseek' || kind === 'moonshot';
   // Whether tool images are sent: never on the text-only trial route, and no longer once a server refused one.
@@ -214,8 +252,9 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
       }
       for (let step = 0; step < maxSteps; step++) {
         const json = list.length > 0 && toolMode === 'json';
-        const sent = json ? [{ role: 'system', content: `${system}\n\n${jsonToolPrompt(list)}` }, ...msgs.slice(1)] : msgs;
+        const sent = json ? [{ role: 'system', content: `${system}\n\n${jsonToolPrompt(list, opts.lean)}` }, ...msgs.slice(1)] : msgs;
         const body: Record<string, any> = { model, messages: sent, [tokenParam]: cap };
+        if (temperature !== undefined) body.temperature = temperature;
         if (fns.length && !json) body.tools = fns;
         let r: any;
         try {
@@ -240,6 +279,12 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
             if (next < 256)
               throw new Error(`The conversation no longer fits in ${model}'s context window on ${label}. Give the server a larger window (for example --max-model-len 65536, -c 65536 or OLLAMA_CONTEXT_LENGTH=64000) or pick a model with a longer context.`);
             cap = next;
+            retries++;
+            step--;
+            continue;
+          }
+          if (canNegotiate && temperature !== undefined && TEMPERATURE_REJECTED.test(t)) {
+            temperature = undefined;
             retries++;
             step--;
             continue;

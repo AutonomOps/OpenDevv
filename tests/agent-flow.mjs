@@ -17,6 +17,18 @@ const guide = {
   automation: 'full', steps: [{ id: 'step1', instructions: 'Never include this follow-up.' }],
 }
 
+async function connect(page) {
+  await page.getByTitle('Model and provider').click()
+  await page.getByText('Bring your API key', { exact: true }).first().click()
+  const card = page.locator('[data-connect-card="openai"]')
+  const keyField = card.locator('input[type=password]')
+  await keyField.waitFor({ state: 'visible', timeout: 45_000 })
+  await keyField.fill(key)
+  await card.locator('input[list]').fill(model)
+  await card.getByRole('button', { name: 'Connect', exact: true }).click()
+  await card.waitFor({ state: 'detached' })
+}
+
 async function trustGuide(page, button) {
   await page.evaluate(workflow => {
     localStorage.setItem('opendevv.extras.workflows', JSON.stringify({ v: 2, workflows: [workflow] }))
@@ -161,15 +173,7 @@ async function exercise(browser, strategy) {
     assert.match(before['index.html'], /<h1>Ready when you are<\/h1>/)
     const edited = { ...before, 'index.html': before['index.html'].replace('Ready when you are', heading) }
 
-    await page.getByTitle('Model and provider').click()
-    await page.getByText('Bring your API key', { exact: true }).first().click()
-    const card = page.locator('[data-connect-card="openai"]')
-    const keyField = card.locator('input[type=password]')
-    await keyField.waitFor({ state: 'visible', timeout: 45_000 })
-    await keyField.fill(key)
-    await card.locator('input[list]').fill(model)
-    await card.getByRole('button', { name: 'Connect', exact: true }).click()
-    await card.waitFor({ state: 'detached' })
+    await connect(page)
     await checkLocalStorage()
     // Solo exercises the first connection. Harness must recover the same token from
     // this tab without asking for it again. The HTTP fixture checks every bearer.
@@ -255,9 +259,120 @@ async function exercise(browser, strategy) {
   }
 }
 
+// The verify loop: the built-in gates fail on a syntax error, the builder fixes it in a fix round and the gates pass.
+// This browser-only server cannot run the project's verify command (npm run test), so the run says it needs the
+// desktop app or the companion instead of running it.
+const verifyPrompt = 'Add a greet(name) function to app.js and a test script to package.json.'
+const broken = "console.log('starter ready');\nfunction greet(name) {\n  return 'Hello, ' + name;\n"
+const pkg = JSON.stringify({ name: 'starter', private: true, scripts: { test: 'node --test' } }, null, 2) + '\n'
+
+function verifyCompletion({ messages, tools }, steps) {
+  const system = messages[0].content
+  const last = messages.at(-1)
+  const names = tools?.map(tool => tool.function.name) ?? []
+  function call(name, args) {
+    assert.ok(names.includes(name), 'Agent lacks tool ' + name)
+    steps.push(name)
+    return { content: null, tool_calls: [
+      { id: name + steps.length, type: 'function', function: { name, arguments: JSON.stringify(args) } },
+    ] }
+  }
+  if (last.role === 'tool') {
+    const previous = messages.at(-2).tool_calls[0]
+    assert.equal(last.tool_call_id, previous.id)
+    const args = JSON.parse(previous.function.arguments)
+    if (previous.function.name === 'write_file' && args.path === 'package.json') return call('write_file', { path: 'app.js', content: broken })
+    if (previous.function.name === 'write_file') {
+      steps.push('finish')
+      return { content: 'Added greet to app.js.\nSTATUS: DONE' }
+    }
+    assert.equal(previous.function.name, 'edit_file')
+    assert.match(last.content, /^Edited app\.js /)
+    steps.push('fixed')
+    return { content: 'Closed the greet function.\nSTATUS: DONE' }
+  }
+  assert.equal(last.role, 'user')
+  if (system.includes('prompt enhancer')) {
+    steps.push('enhance')
+    return json({ title: 'Greeting', enhanced: 'Add greet(name) to app.js and a test script to package.json.' })
+  }
+  if (last.content.includes("Your changes did not pass the project's checks.")) {
+    // The fix round gets what the gates found, then the original request.
+    assert.match(last.content, /This is fix round 1 of \d+\./)
+    assert.match(last.content, /Built-in checks:\n- app\.js: Unexpected token \(4:0\)/)
+    assert.match(last.content, /Original request: /)
+    return call('edit_file', { path: 'app.js', old_string: "  return 'Hello, ' + name;\n", new_string: "  return 'Hello, ' + name;\n}\n" })
+  }
+  assert.ok(last.content.includes(verifyPrompt))
+  return call('write_file', { path: 'package.json', content: pkg })
+}
+
+async function verifyLoop(browser, strategy) {
+  const page = await browser.newPage({ viewport: { width: 1500, height: 970 }, serviceWorkers: 'block' })
+  page.setDefaultTimeout(process.env.CI ? 30_000 : 10_000)
+  const steps = []
+  const errors = []
+  // The broken app.js fails to parse in the preview until the fix round; that error is the point of the scenario.
+  const expected = text => /Unexpected end of input/.test(text)
+  page.on('pageerror', error => { if (!expected(error.message)) errors.push(error.message) })
+  page.on('console', line => { if (line.type() === 'error' && !expected(line.text())) errors.push(line.text()) })
+  await page.context().route('**/*', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin === origin && request.method() === 'GET') return route.continue()
+    try {
+      assert.equal(url.href, endpoint)
+      assert.equal(request.method(), 'POST')
+      assert.ok(request.headers().authorization === 'Bearer ' + key, 'Unexpected provider credential')
+      const body = request.postDataJSON()
+      assert.equal(body.model, model)
+      const message = { role: 'assistant', ...verifyCompletion(body, steps) }
+      return route.fulfill({ json: { choices: [{ message }], usage: { prompt_tokens: 32, completion_tokens: 16 } } })
+    } catch (error) {
+      errors.push(error.message)
+      return route.fulfill({ status: 400, body: 'Unexpected request in offline test' })
+    }
+  })
+  const button = name => page.getByRole('button', { name, exact: true })
+  try {
+    await page.goto(origin)
+    await page.waitForFunction(() => window.__opendevv?.ready)
+    await connect(page)
+    await button('Auto').click()
+    await button(strategy).click()
+    await page.getByPlaceholder('Describe a task').fill(verifyPrompt)
+    await page.getByTitle('Send (Enter)').click()
+    await page.getByText('Builder · fix round 1', { exact: false }).first().waitFor({ timeout: 45_000 })
+    await page.getByText('Verify · npm run test not run. Verify commands run in the desktop app or with the companion.', { exact: false }).waitFor({ timeout: 45_000 })
+    await page.waitForFunction(() => !window.__opendevv.running)
+    const run = await page.evaluate(() => {
+      const s = window.__opendevv.session
+      const summary = s.blocks.findLast(block => block.type === 'summary')
+      return { status: s.status, verify: s.run.verify, gates: s.run.enh?.gates, verdict: summary?.verdict ?? null }
+    })
+    assert.equal(run.status, 'done')
+    assert.deepEqual([run.verify.state, run.verify.command], ['unavailable', 'npm run test'])
+    // The last gates result is the fix round's: nothing left to report.
+    assert.deepEqual([run.gates.round, run.gates.issues], [2, []])
+    assert.equal(run.verdict, strategy === 'Lite' ? 'PASS' : null)
+    assert.deepEqual(steps, ['enhance', 'write_file', 'write_file', 'finish', 'edit_file', 'fixed'])
+    const files = await page.evaluate(() => Object.fromEntries(window.__opendevv.ws.snapshot()))
+    assert.equal(files['app.js'], broken + '}\n')
+    assert.equal(files['package.json'], pkg)
+    assert.deepEqual(errors, [])
+    console.info('PASS', strategy, 'verify ·', steps.join(' → '))
+  } catch (error) {
+    console.error(strategy, 'verify', steps, errors, await page.locator('body').innerText())
+    throw error
+  } finally {
+    await page.context().close()
+  }
+}
+
 const browser = await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
 try {
   for (const strategy of ['Solo', 'Harness']) await exercise(browser, strategy)
+  for (const strategy of ['Solo', 'Lite']) await verifyLoop(browser, strategy)
 } finally {
   await browser.close()
 }

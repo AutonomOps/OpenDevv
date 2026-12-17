@@ -1,7 +1,8 @@
 /**
  * opendevv/app/views/tests.ts
  *
- * The Tests tool: every check that actually ran (preview checks, test / lint / build commands) and every evaluator round.
+ * The Tests tool: every check that actually ran (preview checks, test / lint / build commands, the verify command) and
+ * every evaluator round.
  * Split out of view.ts; reads the shared view context and writes template values onto ctx.out.
  */
 import { buildView } from '../../classic/buildView';
@@ -49,6 +50,28 @@ export function testsSection(ctx: ViewCtx): void {
           status: runningB ? 'Running' : ok ? 'Passed' : 'Failed',
           sFg: runningB ? 'var(--e-blue-ink)' : ok ? 'var(--e-green-ink)' : 'var(--e-red-ink)',
           sBg: runningB ? 'var(--e-blue-soft)' : ok ? 'var(--e-green-soft)' : 'var(--e-red-soft)',
+          open,
+          output: truncate(outp, 1800),
+          hasOutput: open && !!outp,
+          chev: open ? 'rotate(90deg)' : 'none',
+          onToggle: () => {
+            e.testOpen = { ...(e.testOpen || {}), [b.id]: !open };
+            st.changed();
+          },
+        });
+      } else if (b.type === 'note' && b.verify && (b.verify.state === 'passed' || b.verify.state === 'failed' || b.verify.state === 'running')) {
+        // A run of the project's verify command (harness/src/verify): its result and the trimmed failure output.
+        const vf = b.verify;
+        const open = !!(e.testOpen && e.testOpen[b.id]);
+        const outp = String(vf.digest || '');
+        checks.push({
+          key: b.id,
+          name: 'Verify',
+          arg: truncate(String(vf.command || ''), 70),
+          ms: fmtMs(vf.ms),
+          status: vf.state === 'running' ? 'Running' : vf.state === 'passed' ? 'Passed' : 'Failed',
+          sFg: vf.state === 'running' ? 'var(--e-blue-ink)' : vf.state === 'passed' ? 'var(--e-green-ink)' : 'var(--e-red-ink)',
+          sBg: vf.state === 'running' ? 'var(--e-blue-soft)' : vf.state === 'passed' ? 'var(--e-green-soft)' : 'var(--e-red-soft)',
           open,
           output: truncate(outp, 1800),
           hasOutput: open && !!outp,

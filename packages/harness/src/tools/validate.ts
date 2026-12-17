@@ -7,6 +7,7 @@
  *   that subset are ignored, so a schema this checker does not understand never blocks a call. A failure goes back to
  *   the model as `Error [E_ARGS]: <what>. Expected: <fields>`, which is enough to correct the call in one step.
  *   The repeat guard, which stops a model from asking for the same thing over and over (RepeatGuard below).
+ *   A call limit for a set of tools, such as the evaluator's (capTools below).
  */
 
 type Schema = Record<string, any>;
@@ -251,4 +252,21 @@ export class RepeatGuard {
       ? `\n\n[Repeated call: these exact arguments returned the same result ${n} times. Use it, or change the arguments or your approach.]`
       : '';
   }
+}
+
+/**
+ * The same tools with a shared limit of `max` calls: later calls do not run and return E_LIMIT, which tells the model
+ * to answer from what it has. A limit stated only in a prompt is one a small model can ignore.
+ */
+export function capTools<T extends { run: (input: any, agent?: any, call?: any) => any }>(tools: T[], max: number): T[] {
+  let calls = 0;
+  return tools.map((tool) => ({
+    ...tool,
+    // The call (its event id) goes through: a subagent the evaluator starts hangs its calls under it.
+    run: async (input: any, agent?: any, call?: any) => {
+      if (++calls > max)
+        throw new Error(`Error [E_LIMIT]: The limit of ${max} tool calls is used up, so this call did not run. Answer now from the evidence you have.`);
+      return tool.run(input, agent, call);
+    },
+  }));
 }

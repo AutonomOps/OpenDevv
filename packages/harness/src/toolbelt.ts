@@ -18,11 +18,13 @@ import { graphAgentTools, graphConfig, graphFor, graphSearchHint } from '../../g
 import { applyRename, planRename, renameText } from '../../graph/src/refactor';
 import { knowledgeOf } from '../../graph/src/knowledge';
 import { hostTools, numberLines, workspaceTools } from './tools';
+import { missHint } from './tools/edits';
 import { hostRejection, jobTools, startJob } from './tools/jobs';
 import { commandOutput, type CommandReply } from './tools/shell';
 import { askUserTool } from './tools/ask';
 import { subagentTool } from './tools/subagent';
 import { webTools } from './tools/web';
+import { fitTools, lineNumbers, type ToolPhase } from './context/profile';
 
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
 export const toolbeltMethods = {
@@ -136,10 +138,15 @@ export const toolbeltMethods = {
         { rejected: true },
       );
   },
-  /** @param access 'read' | 'write'; @param owns optional file ownership list for swarm workers */
-  tools(this: Engine, access = 'write', { owns = null, qa = false }: any = {}) {
+  /**
+   * @param access 'read' | 'write'; @param owns optional file ownership list for swarm workers
+   * @param phase the small-model profile's phase; read access explores, QA verifies, write access edits
+   */
+  tools(this: Engine, access = 'write', { owns = null, qa = false, phase }: { owns?: any; qa?: boolean; phase?: ToolPhase } = {}) {
     const ws = this.ws;
     const self = this;
+    // Opt-in line numbers ("  12│text") let a model address lines and hunks exactly; the small-model profile turns them on.
+    const numbered = lineNumbers(this.s);
     const guard = (p?: any) => {
       if (!owns) return;
       const ok = owns.some((o: any) => p === normPath(o) || p.startsWith(normPath(o) + '/'));
@@ -170,7 +177,7 @@ export const toolbeltMethods = {
       readOnly: true,
       description:
         'Read a text file. Use offset/limit (line numbers, 1-based) for big files.' +
-        (this.s.readLineNumbers === true ? ' Each line starts with its number and "│", which are not part of the file.' : ''),
+        (numbered ? ' Each line starts with its number and "│", which are not part of the file.' : ''),
       input_schema: {
         type: 'object',
         properties: { path: { type: 'string' }, offset: { type: 'number' }, limit: { type: 'number' } },
@@ -182,9 +189,7 @@ export const toolbeltMethods = {
         const lines = text.split('\n');
         const a = Math.max(1, offset || 1);
         const b = Math.min(lines.length, a - 1 + (limit || 1500));
-        // Opt-in line numbers ("  12│text", settings.readLineNumbers) let a model address lines and hunks exactly.
-        const body =
-          self.s.readLineNumbers === true ? numberLines(lines.slice(a - 1, b), a) : lines.slice(a - 1, b).join('\n');
+        const body = numbered ? numberLines(lines.slice(a - 1, b), a) : lines.slice(a - 1, b).join('\n');
         return b < lines.length || a > 1 ? `${body}\n\n[lines ${a}-${b} of ${lines.length}]` : body;
       },
     });
@@ -366,10 +371,8 @@ export const toolbeltMethods = {
           const before = await ws.read(p);
           if (!old_string) throw new Error('old_string is empty. Use write_file to create a file.');
           const count = before.split(old_string).length - 1;
-          if (!count)
-            throw new Error(
-              `old_string not found in ${p}. Re-read the file and copy the exact text, whitespace included.`,
-            );
+          // The nearest text, numbered as read_file shows it, so the next call can copy it exactly.
+          if (!count) throw new Error(`old_string not found in ${p}.\n${missHint(before, old_string)}`);
           if (count > 1 && !replace_all)
             throw new Error(
               `old_string occurs ${count} times in ${p}. Include more surrounding context or set replace_all.`,
@@ -510,7 +513,9 @@ export const toolbeltMethods = {
         s.run = async (a: any) => (await plain(a)) + graphSearchHint(graph, String((a && a.pattern) || ''));
       }
     }
-    return T;
+    // Small-model profile: only the tools this phase needs, with short descriptions (context/profile.ts).
+    if (!this.small) return T;
+    return fitTools(T, phase || (qa ? 'verify' : access === 'write' ? 'edit' : 'explore'));
   },
 };
 

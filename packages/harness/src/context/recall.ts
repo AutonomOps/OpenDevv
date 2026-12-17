@@ -96,8 +96,9 @@ export function bm25(query: string[], docs: string[][], k1 = 1.2, b = 0.75) {
   });
 }
 
-/** Multipliers by kind: rules the user wants followed rank above records of what happened. */
-export const KIND_WEIGHTS: Record<string, number> = { convention: 1.5, decision: 1.3, note: 1.2, goal: 1, outcome: 0.8, file: 0.7 };
+/** Multipliers by kind: rules the user wants followed rank above records of what happened. A lesson (a verify failure
+ * and its fix) ranks with decisions: it saves a repeat of the same mistake. */
+export const KIND_WEIGHTS: Record<string, number> = { convention: 1.5, decision: 1.3, lesson: 1.3, note: 1.2, goal: 1, outcome: 0.8, file: 0.7 };
 /** Conventions and decisions stay eligible without a word in common, ranked after every match. */
 const STANDING: Record<string, number> = { convention: 0.2, decision: 0.1 };
 /** Auto-learned rows the user has not kept yet count for less. */

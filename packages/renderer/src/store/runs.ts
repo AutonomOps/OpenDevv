@@ -84,8 +84,9 @@ export const runsMethods = {
     return this.startRun(s, opts.prompt || prompt, { mode, strategy, cpId, review: opts.review, opts });
   },
   async startRun(this: Store, s?: any, prompt?: any, { mode, strategy, cpId, review, opts }: any = {}): Promise<void> {
-    // OpenDevvStore supplies runSettings() and runContext (provider gating, skills and memory); OpenDevv-v0 runs as-is.
-    const hooks = this as Store & { runSettings?: () => Settings; runContext?: string };
+    // OpenDevvStore supplies runSettings(), runContext (provider gating, skills and memory) and runMemory() (where verify
+    // lessons go); OpenDevv-v0 runs as-is.
+    const hooks = this as Store & { runSettings?: () => Settings; runContext?: string; runMemory?: () => Engine['memory'] };
     const settings = hooks.runSettings ? hooks.runSettings() : { ...this.settings };
     // Servers switched on for this workspace (a workspace setting wins over the server's own switch), with stable
     // tool names, per-workspace trust and the per-run tool cap applied.
@@ -105,6 +106,7 @@ export const runsMethods = {
         if (!this.disposed && this.engine === engine && this.ws === engine.ws) this.onEvent(s, ev);
       },
       approve: (req?: any) => this.requestApproval(s, req),
+      memory: hooks.runMemory ? hooks.runMemory() : null,
     });
     this.engine = engine;
     this.running = true;

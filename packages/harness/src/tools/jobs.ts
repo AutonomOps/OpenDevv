@@ -12,7 +12,7 @@ import type { JobInfo, JobOutput } from '../../../runtime/host/bridge';
 import { savedNote } from './shell';
 
 /** Job methods of the native bridge (runtime/host/bridge.ts). Hosts released before background jobs lack them. */
-type JobBridge = NativeProject['bridge'] & {
+export type JobBridge = NativeProject['bridge'] & {
   jobStart?(root: string, command: string, requestId?: string): Promise<JobInfo>;
   jobRead?(id: string, offset?: number): Promise<JobOutput>;
   jobKill?(id: string): Promise<boolean>;
@@ -55,8 +55,8 @@ const status = (job: JobInfo) =>
         ? `ended by ${job.signal || 'the host'}`
         : `exit ${job.code}`;
 
-/** Start an approved command as a background job and describe it for the agent. */
-export async function startJob(engine: Engine, project: NativeProject, command: string, requestId: string) {
+/** Start an approved command as a background job the engine owns: stopJobs stops it when the run ends. */
+export async function launchJob(engine: Engine, project: NativeProject, command: string, requestId: string): Promise<JobInfo> {
   const bridge = project.bridge as JobBridge;
   if (!bridge.jobStart)
     throw new Error('This desktop app or companion cannot run background commands. Run the command without background.');
@@ -68,6 +68,12 @@ export async function startJob(engine: Engine, project: NativeProject, command: 
   if (!ids) owned.set(engine, (ids = new Set()));
   ids.add(job.id);
   bridges.set(engine, bridge);
+  return job;
+}
+
+/** Start an approved command as a background job and describe it for the agent. */
+export async function startJob(engine: Engine, project: NativeProject, command: string, requestId: string) {
+  const job = await launchJob(engine, project, command, requestId);
   return (
     `Started ${job.id} in the background: ${command}\n` +
     `Read its output with job_read {"id":"${job.id}"} and stop it with job_kill when it is no longer needed. ` +

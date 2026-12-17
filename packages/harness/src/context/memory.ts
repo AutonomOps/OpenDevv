@@ -11,7 +11,7 @@
 import { rankMemories } from './recall';
 
 /* ───────────── memory ───────────── */
-/** @typedef {{ id: string, kind: 'goal'|'decision'|'convention'|'file'|'outcome'|'note', text: string, at: number, uses: number, source: string, suggested?: boolean }} MemoryItem */
+/** @typedef {{ id: string, kind: 'goal'|'decision'|'convention'|'file'|'outcome'|'note'|'lesson', text: string, at: number, uses: number, source: string, suggested?: boolean }} MemoryItem */
 export const MEMORY_KINDS = {
   goal: 'Goal',
   decision: 'Decision',
@@ -19,6 +19,8 @@ export const MEMORY_KINDS = {
   file: 'Files',
   outcome: 'Outcome',
   note: 'Note',
+  // A verify failure that a later round fixed: the command, the error signature and the fix (verify/run.ts).
+  lesson: 'Lesson',
 };
 
 // A previous version or interrupted import may have left valid JSON with
@@ -54,7 +56,7 @@ function migrate(item: any) {
 }
 
 const LIMIT = 200;
-const PROTECTED = new Set(['note', 'convention', 'decision']);
+const PROTECTED = new Set(['note', 'convention', 'decision', 'lesson']);
 
 // Higher tiers survive longer: kept notes, conventions and decisions; then kept goals and suggested protected rows;
 // then suggested goals and kept file or outcome rows; then suggested file and outcome rows.

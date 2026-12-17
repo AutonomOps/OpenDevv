@@ -16,7 +16,7 @@ const ROBOT: [RegExp, string][] = [
   [/plan/i, 'bot-architect'],
   [/contract/i, 'bot-system-designer'],
   [/generat|build|sprint/i, 'bot-ts-dev'],
-  [/evaluat|review|test/i, 'bot-test-automator'],
+  [/evaluat|review|test|verif|check/i, 'bot-test-automator'],
   [/ship|deliver/i, 'bot-devops'],
 ];
 
@@ -106,7 +106,14 @@ export function harnessStripSection(ctx: ViewCtx & { rs?: any }): void {
   if (en.rules) add('rules', 'Project rules', en.rules.violated.length ? `${en.rules.violated.length} violated` : `${en.rules.count} followed`, !en.rules.violated.length);
   if (en.router) add('router', 'Router', `fix round on ${en.router.model}`, null);
   if (en.reask) add('reask', 'Auto-repair', `round ${en.reask.round}`, null);
-  if (en.receipt) add('receipt', 'Receipt', 'RECEIPT.md', true);
+  // The project's verify command (harness/src/verify): its latest state on this run.
+  const vf = (r as any).verify;
+  if (vf && (vf.command || vf.state !== 'skipped')) {
+    const value = vf.state === 'passed' ? `${vf.command} passed` : vf.state === 'failed' ? `${vf.command} failed` : vf.state === 'running' ? `${vf.command} running` : vf.state === 'unavailable' ? 'needs the desktop app' : 'skipped';
+    add('verify', 'Verify', value, vf.state === 'passed' ? true : vf.state === 'failed' ? false : null);
+  }
+  // A receipt that was not written says so: declined (the user's choice) or failed.
+  if (en.receipt) add('receipt', 'Receipt', en.receipt.written === false ? (en.receipt.rejected ? 'declined' : 'not written') : 'RECEIPT.md', en.receipt.written === false ? (en.receipt.rejected ? null : false) : true);
   out.hsEnh = lines;
   out.hasHsEnh = lines.length > 0;
   out.hsToggle = () => { ctx.e.hsOpen = !ctx.e.hsOpen; ctx.st.changed(); };

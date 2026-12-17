@@ -33,6 +33,12 @@ const TYPES = [
   'shipped',
 ];
 
+/** The package.json scripts an approval request lists, as comment lines under its command; '' without any. */
+const scriptLines = (scripts?: any) =>
+  scripts && typeof scripts === 'object' && Object.keys(scripts).length
+    ? '\n# package.json scripts it runs:' + Object.entries(scripts).map(([name, body]) => `\n#   ${name}: ${String(body)}`).join('')
+    : '';
+
 const flags = (t?: any) => Object.fromEntries(TYPES.map((x) => ['is' + x[0].toUpperCase() + x.slice(1), x === t]));
 
 const TOOL = {
@@ -164,7 +170,8 @@ export function blockView(st?: any, s?: any, b?: any) {
             ? 'Delete ' + r.path
             : (r.before == null ? 'Create ' : 'Change ') + r.path,
         isCmd,
-        command: r.command || '',
+        // A verify command also lists the package.json scripts it runs (harness/src/verify/run.ts), hooks included.
+        command: (r.command || '') + scriptLines(r.scripts),
         hasDiff: !isCmd,
         diffRows: !isCmd ? rowsFor(b.id, r.before, r.after, pending ? 160 : 60) : [],
         needsHold: pending && (isCmd || isDel),

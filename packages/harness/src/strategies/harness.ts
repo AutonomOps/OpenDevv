@@ -7,8 +7,9 @@
  *
  * The ten enhancements of enhance.ts plug in between the phases (each can be switched off in Settings):
  *   contract    criteria carry runnable preview checks (3); project rules are loaded (5)
- *   each round  fix rounds may run on a faster model (6) → deterministic gates (2) and contract checks (3) before the
- *               evaluator, risk lens (4), rules (5) and spec fidelity (8) inside the evaluator's brief
+ *   each round  fix rounds may run on a faster model (6) → deterministic gates (2), the project's verify command
+ *               (verify/run.ts) and contract checks (3) before the evaluator, risk lens (4), rules (5) and spec
+ *               fidelity (8) inside the evaluator's brief
  *   end         an extra repair round when the last one fails (7), RECEIPT.md (1), trust telemetry (10)
  * Results are emitted as `{ type: 'enh', kind, data, text }` events; the store keeps them on run.enh for the header.
  */
@@ -17,9 +18,22 @@ import { makeClient } from '../../../providers/src/clients/makeClient';
 import { countLabel } from '../../../runtime/src/shared/count';
 import * as X from '../enhance';
 import { approvedCriteria, evaluate, specCoverage } from './verification';
-import { CLOUD_RULES, buildRules } from '../rules';
+import { CLOUD_RULES } from '../rules';
+import { capTools } from '../tools/validate';
+import { exitText } from '../verify/digest';
+import type { VerifyResult } from '../verify/run';
 import type { Engine } from '../Engine';
 import { graphConfig, graphFor, graphImpactCheck, type ImpactCheck } from '../../../graph/src';
+
+/** Tool calls the evaluator may make in one round; the rest are refused (tools/validate.ts capTools). */
+export const EVALUATOR_TOOL_CALLS = 5;
+
+/** A failed verify command as an evaluator finding; `full` carries the digest the generator needs for the fix. */
+const verifyFinding = (v: VerifyResult, full: boolean) => ({
+  criterion: 'VERIFY',
+  status: 'FAIL',
+  detail: `\`${v.command}\` failed (${exitText(v.exit)})${full ? `:\n${v.digest}` : v.signature ? `: ${v.signature}` : ''}`,
+});
 
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
 export const harnessMethods = {
@@ -32,6 +46,8 @@ export const harnessMethods = {
     const threshold = this.s.threshold ?? 7;
     // OpenDevv-Graph impact check after each build round (Settings → OpenDevv-Graph); needs an indexed repo
     const gImpact = graphConfig.enabled && graphConfig.impact && !!graphFor(this.ws);
+    // The project's verify command runs where the host can run commands; elsewhere one event says the gates decide.
+    const verifying = this.verifyReady();
     this.emit({
       type: 'graph',
       strategy: 'harness',
@@ -40,6 +56,7 @@ export const harnessMethods = {
         ['contract', 'Contract'],
         ['build', 'Generator'],
         ...(gImpact ? [['impact', 'Graph impact']] : []),
+        ...(verifying ? [['verify', 'Verify']] : []),
         ['qa', 'Evaluator'],
         ['ship', 'Ship'],
       ],
@@ -115,6 +132,7 @@ export const harnessMethods = {
     let summary = '';
     let lastScores: Record<string, number> = {};
     let gates: { issues: X.GateIssue[]; checked: number } | null = null;
+    let verified: VerifyResult | null = null;
     let checks: X.CheckResult[] = [];
     let risk: ReturnType<typeof X.riskOf> | null = null;
     let fidelity: { present: number; total: number; missing: string[] } | null = null;
@@ -145,7 +163,7 @@ export const harnessMethods = {
       try {
         summary = await this.loop({
           agent: 'generator',
-          system: this.sys('the generator in a planner → generator → evaluator harness', buildRules(this.ws, '- Self-check your work against the contract before you finish; the evaluator will try to break it.\n')),
+          system: this.sys('the generator in a planner → generator → evaluator harness', this.rules('- Self-check your work against the contract before you finish; the evaluator will try to break it.\n')),
           prompt: brief,
           tools: this.tools('write'),
           passes: 2,
@@ -192,6 +210,27 @@ export const harnessMethods = {
           }
         }
       }
+      // The project's own verify command, once the gates pass and before any model judge. A failure takes the gates'
+      // loopback: its trimmed output goes straight back to the generator.
+      verified = null;
+      if (!gates?.issues.length) {
+        if (verifying) this.node('verify', 'running', `round ${round}`);
+        verified = await this.runVerify({ agent: 'generator', round, rounds: maxRounds, note: summary });
+        if (verifying) {
+          const skipped = this.verifying?.declined ? 'declined' : this.verifying?.plan?.command ? 'could not run' : 'no verify command';
+          this.node('verify', !verified ? 'skipped' : verified.passed ? 'done' : 'failed', verified ? `round ${round} · ${verified.passed ? 'passed' : exitText(verified.exit)}` : skipped);
+        }
+        if (verified && !verified.passed) {
+          gateFails++;
+          if (round < maxRounds) {
+            findings = [verifyFinding(verified, true)];
+            verdict = 'FAIL';
+            escalate = !!fast;
+            this.emit({ type: 'loopback', round: round + 1 });
+            continue;
+          }
+        }
+      }
       // Enhancement 3: run the contract's checks in the preview.
       if (previewChecks) {
         checks = await X.runChecks(criteria, qaTools);
@@ -217,6 +256,7 @@ export const harnessMethods = {
       const extras = [
         graphNote,
         gates && gates.issues.length ? `Deterministic gates still report:\n${gates.issues.map((i) => `- ${i.file}: ${i.message}`).join('\n')}` : '',
+        verified && !verified.passed ? `The project's verify command \`${verified.command}\` still fails (${exitText(verified.exit)}):\n${verified.digest}` : '',
         checks.length ? `Contract check results (ran in the preview):\n${checks.map((c) => `- ${c.id}: ${c.ok === null ? 'not run' : c.ok ? 'PASS' : 'FAIL'} (${c.detail})`).join('\n')}` : '',
         risk && risk.tier === 'high' ? `This change is HIGH RISK (${risk.reasons.join('; ')}). Also review it as a security engineer: input validation, auth and authorisation checks, secrets, injection, unsafe HTML.` : '',
         rules.length ? `Project rules to check (report each violation as a finding with criterion "RULE n" and status FAIL):\n${rules.map((r, i) => `R${i + 1}. ${r}`).join('\n')}` : '',
@@ -226,10 +266,11 @@ export const harnessMethods = {
         'evaluator',
         this.sys(
           'a skeptical QA engineer',
-          `LLM-built apps often look finished but break when used. Find out. Do not praise; do not talk yourself out of real bugs.\nMethod: call check_preview first (if the workspace has a page), then run_in_preview to exercise each contract item like a user, batching several checks per script. Use at most 5 tool calls in total. Read code when behaviour is unclear.\n${rubricFor(threshold)}\nYour FINAL message must be ONLY JSON: {"scores": {"product_depth": n, "functionality": n, "visual_design": n, "code_quality": n}, "findings": [{"criterion": "C1", "status": "PASS"|"FAIL", "detail": "evidence; for FAIL name the file/function and the fix"}]${specShape}, "verdict": "PASS"|"FAIL", "summary": str}`,
+          `LLM-built apps often look finished but break when used. Find out. Do not praise; do not talk yourself out of real bugs.\nMethod: call check_preview first (if the workspace has a page), then run_in_preview to exercise each contract item like a user, batching several checks per script. Use at most ${EVALUATOR_TOOL_CALLS} tool calls in total; later calls are refused. Read code when behaviour is unclear.\n${rubricFor(threshold)}\nYour FINAL message must be ONLY JSON: {"scores": {"product_depth": n, "functionality": n, "visual_design": n, "code_quality": n}, "findings": [{"criterion": "C1", "status": "PASS"|"FAIL", "detail": "evidence; for FAIL name the file/function and the fix"}]${specShape}, "verdict": "PASS"|"FAIL", "summary": str}`,
         ),
         `Round ${round}. Contract:\n${criteria.map((c: any) => `${c.id}. ${c.text} — verify: ${c.verify || 'use the app'}`).join('\n')}${on('drift') ? `\n\nSpec features to account for: ${(spec.features || []).map((f: any) => f.name).join('; ')}` : ''}${extras ? '\n\n' + extras : ''}\n\nGenerator's note:\n${summary.slice(0, 1500)}`,
-        { tools: qaTools, max_tokens: 6000 },
+        // The limit is enforced, not only asked for: each round's evaluator gets its own count.
+        { tools: capTools(qaTools, EVALUATOR_TOOL_CALLS), max_tokens: 6000 },
       );
       this.checkAbort();
       const assessment = evaluate(qa, threshold, criteria.map(c => c.id));
@@ -242,6 +283,7 @@ export const harnessMethods = {
       for (const issue of gates?.issues ?? []) {
         findings.push({ criterion: `GATE ${issue.kind}`, status: 'FAIL', detail: `${issue.file}: ${issue.message}` });
       }
+      if (verified && !verified.passed) findings.push(verifyFinding(verified, false));
       // Enhancement 8: spec fidelity; missing or broken features become repair items.
       if (on('drift')) {
         fidelity = specCoverage(spec, qa);
@@ -270,6 +312,7 @@ export const harnessMethods = {
       const md = X.buildReceipt({
         title: spec.title || String(prompt).slice(0, 60), prompt: String(prompt || ''), verdict: verdict || 'FAIL', model: this.client.model, routed, rounds: roundsRun,
         usage: this.usage, ms: Date.now() - t0, criteria, findings: findings || [], scores: lastScores, threshold, gates, checks, risk, rules, violated, fidelity, changes: changed,
+        verify: this.verifyReceipt(),
       });
       try {
         // Receipts contain the task and review details. Apply the same approval,
@@ -277,11 +320,14 @@ export const harnessMethods = {
         const writer = this.tools('write').find(tool => tool.name === 'write_file');
         if (!writer) throw new Error('Workspace writing is unavailable.');
         await this.runTool('harness', writer, { path: 'RECEIPT.md', content: md });
-        enh('receipt', { path: 'RECEIPT.md', bytes: md.length }, 'RECEIPT.md written: it becomes the pull request description when you ship');
+        enh('receipt', { path: 'RECEIPT.md', bytes: md.length, written: true }, 'RECEIPT.md written: it becomes the pull request description when you ship');
       } catch (error) {
         if (error.aborted) throw error;
         this.checkAbort();
-        enh('receipt', { written: false }, 'RECEIPT.md was not written. ' + error.message);
+        const reason = String(error.message || error);
+        enh('receipt', { path: 'RECEIPT.md', written: false, rejected: !!error.rejected, reason }, 'RECEIPT.md was not written. ' + reason);
+        // Declining the write is the user's choice. Any other failure shows in the run, not only in the trace.
+        if (!error.rejected) this.emit({ type: 'error', message: `RECEIPT.md was not written: ${reason}` });
       }
     }
     // Enhancement 10: trust telemetry for this project, by area.

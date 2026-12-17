@@ -22,9 +22,19 @@ export function wsHeader(ws?: any, instructions?: any) {
   return `Workspace: ${d.kindLabel} "${d.name}"${where} · ${d.fileCount} files\n${tree(ws)}${instructions ? `\n\nProject instructions:\n${instructions}` : ''}`;
 }
 
-export const buildRules = (ws?: any, extra = '') => `How you work:
+/** The small-model profile (context/profile.ts) and whether read_file numbers its lines. */
+export interface RuleProfile {
+  small?: boolean;
+  numbered?: boolean;
+}
+
+// The small-model profile drops "write complete files": a small model rewriting a long file tends to cut it short,
+// while an exact edit_file copied from numbered read_file output stays small. Its editing phase has no run_in_preview.
+export const buildRules = (ws?: any, extra = '', { small = false, numbered = false }: RuleProfile = {}) => `How you work:
 - Explore before editing: list and read the files that matter. Never guess file contents.
 - Keep a todo list with update_todos for any task with more than two steps; mark items in_progress and completed as you go.
-- Use edit_file for targeted changes (old_string must match exactly, whitespace included); write_file for new files or full rewrites. Write complete files in one call rather than many tiny edits.
-${ws.kind === 'cloud' ? '- ' + CLOUD_RULES + '\n' : '- Follow the existing conventions, structure and style of this codebase. Keep changes minimal and focused.\n'}- After changing a web page, call check_preview and fix every console error. Use run_in_preview to click through the key interaction once.
+- Use edit_file for targeted changes (old_string must match exactly, whitespace included); write_file for new files or full rewrites.${
+  small ? (numbered ? ' Copy old_string from read_file without the line numbers and "│".' : '') : ' Write complete files in one call rather than many tiny edits.'
+}
+${ws.kind === 'cloud' ? '- ' + CLOUD_RULES + '\n' : '- Follow the existing conventions, structure and style of this codebase. Keep changes minimal and focused.\n'}- After changing a web page, call check_preview and fix every console error.${small ? '' : ' Use run_in_preview to click through the key interaction once.'}
 ${extra}- Finish with a short summary of what changed (files and behaviour). End your final message with the line "STATUS: DONE", or "STATUS: CONTINUE" if work remains.`;

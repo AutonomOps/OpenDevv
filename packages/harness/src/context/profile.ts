@@ -9,17 +9,23 @@
  *   1. settings.contextWindow, a number recorded by the connection test or set by the user
  *   2. the hosted engine's documented window (providers/src/engines.ts), the size its setup commands configure
  *   3. DEFAULT_PROFILE.window
+ *
+ * The small-model profile (settings.smallModel: 'auto' | 'on' | 'off', on by itself for the local engines Ollama,
+ * llama.cpp and LM Studio, whatever their address) fits the
+ * harness to models that lose track of a long prompt or a long tool list: each phase is offered only the tools it
+ * needs, tool descriptions are cut to one or two sentences, JSON tool mode uses a shorter prompt, the "write complete
+ * files" rule is dropped, the temperature is lowered and read_file numbers its lines.
  */
 import type { Settings } from '../../../protocol/src/domain';
 import { ENGINES } from '../../../providers/src/engines';
-import { providerById } from '../../../providers/src/providers';
+import { isLocalBase, providerById } from '../../../providers/src/providers';
 
 export interface ModelProfile {
   /** Context window in tokens. */
   window: number;
   /** Largest reply worth requesting, in tokens. */
   maxOut: number;
-  /** True for the user's own inference server (the hosted route), where small windows are common. */
+  /** True for the user's own inference server: the hosted route, or any provider pointed at a local address. */
   local: boolean;
   /** 'json' when the connection test found no native tool calls. */
   toolMode?: 'native' | 'json';
@@ -39,14 +45,101 @@ const positive = (value: unknown) => {
 export function modelProfile(settings?: Partial<Settings> | null): ModelProfile {
   if (!settings) return { ...DEFAULT_PROFILE };
   const provider = String(settings.provider || '');
-  const local = providerById(provider)?.group === 'hosted';
-  const engine = local ? ENGINES[provider] : undefined;
+  const hosted = providerById(provider)?.group === 'hosted';
+  const local = hosted || isLocalBase(typeof settings.baseUrl === 'string' ? settings.baseUrl : '');
+  const engine = hosted ? ENGINES[provider] : undefined;
   const window = positive(settings.contextWindow) || (engine && engine.window) || DEFAULT_PROFILE.window;
   // A reply may use at most a quarter of the window, so the prompt keeps three quarters.
   const maxOut = positive(settings.maxOutput) || Math.min(DEFAULT_PROFILE.maxOut, Math.max(1024, Math.floor(window / 4)));
   const profile: ModelProfile = { window, maxOut, local };
   if (settings.toolMode === 'json' || settings.toolMode === 'native') profile.toolMode = settings.toolMode;
   return profile;
+}
+
+/* ───────────── small-model profile ───────────── */
+
+export type SmallModelMode = 'auto' | 'on' | 'off';
+
+/** Sampling temperature under the small-model profile: steadier tool calls and edits from small models. */
+export const SMALL_TEMPERATURE = 0.2;
+
+/** Longest tool description the small-model profile sends. */
+export const COMPACT_DESCRIPTION = 160;
+
+/** Settings → Small-model profile. Anything but an explicit on or off is 'auto'. */
+export function smallModelMode(settings?: Partial<Settings> | null): SmallModelMode {
+  const value = settings?.smallModel;
+  if (value === true || value === 'on') return 'on';
+  if (value === false || value === 'off') return 'off';
+  return 'auto';
+}
+
+/**
+ * True when the small-model profile applies: switched on, or 'auto' on a local engine (the personal tier of the hosted
+ * route: Ollama, llama.cpp, LM Studio). The engine decides, not the address: a server on localhost or the LAN may be a
+ * proxy to a large model, and GPU servers such as vLLM usually serve large ones.
+ */
+export function smallModel(settings?: Partial<Settings> | null): boolean {
+  const mode = smallModelMode(settings);
+  return mode === 'on' || (mode === 'auto' && providerById(String(settings?.provider || ''))?.tier === 'personal');
+}
+
+/** read_file numbers its lines: an explicit settings.readLineNumbers wins, otherwise the small-model profile decides. */
+export function lineNumbers(settings?: Partial<Settings> | null): boolean {
+  if (settings?.readLineNumbers === true) return true;
+  if (settings?.readLineNumbers === false) return false;
+  return smallModel(settings);
+}
+
+/** Exploring reads, editing changes files, verifying runs checks. */
+export type ToolPhase = 'explore' | 'edit' | 'verify';
+
+const NAVIGATE = ['list_files', 'read_file', 'search'];
+const PHASE_TOOLS: Record<ToolPhase, Set<string>> = {
+  explore: new Set([...NAVIGATE, 'glob', 'grep', 'tree', 'git_status', 'git_diff', 'update_todos']),
+  // Fix rounds install and re-run what failed, so editing keeps the shell and its background jobs.
+  edit: new Set([...NAVIGATE, 'write_file', 'edit_file', 'delete_file', 'update_todos', 'check_preview', 'run_command', 'job_read', 'job_kill']),
+  verify: new Set([...NAVIGATE, 'run_command', 'job_read', 'job_kill', 'check_preview', 'run_in_preview']),
+};
+
+/**
+ * The tools one phase keeps under the small-model profile: reading tools while exploring, the basic edit tools with
+ * the shell and background jobs while editing, the shell and preview while verifying. Graph lookups stay for exploring; MCP tools the user connected stay
+ * for exploring and editing. Web fetches and the advanced edit tools (multi_edit, apply_patch, notebook_edit,
+ * graph_rename) are left out.
+ */
+export function phaseTools<T extends { name: string }>(tools: T[], phase: ToolPhase): T[] {
+  return tools.filter(
+    (t) =>
+      PHASE_TOOLS[phase].has(t.name) ||
+      (phase === 'explore' && t.name.startsWith('graph_') && t.name !== 'graph_rename') ||
+      (phase !== 'verify' && t.name.startsWith('mcp__')),
+  );
+}
+
+/**
+ * A description cut to whole sentences that fit in `max` characters; a first sentence longer than that is cut at a
+ * word and marked with "…". Input schemas keep their own field descriptions.
+ */
+export function compactDescription(text: unknown, max = COMPACT_DESCRIPTION): string {
+  const flat = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  const sentences = flat.split(/(?<=[.!?])\s+(?=[A-Z"'([])/);
+  let out = '';
+  for (const sentence of sentences) {
+    const next = out ? `${out} ${sentence}` : sentence;
+    if (next.length > max) break;
+    out = next;
+  }
+  if (out) return out;
+  const cut = flat.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return (space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:]+$/, '') + '…';
+}
+
+/** The small-model tool set for a phase: pruned, with compact descriptions. Each tool keeps its run function. */
+export function fitTools<T extends { name: string; description?: string }>(tools: T[], phase: ToolPhase): T[] {
+  return phaseTools(tools, phase).map((t) => ({ ...t, description: compactDescription(t.description) }));
 }
 
 /** Up to `base` characters, scaled to `share` of the window below that, never under `floor`. */

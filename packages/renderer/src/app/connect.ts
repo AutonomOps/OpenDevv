@@ -6,7 +6,7 @@
  *
  * Persisted (es, localStorage "opendevv.settings"; credentials in tab storage or the host vault):
  *   testMode, provider, empty key markers, models[id], bases[id] (hosted server URLs), toolModes[id] ('json' when a server
- *   rejected native tool calls), connectView ('graph' | 'classic').
+ *   rejected native tool calls), windows[id] (the context window a Test read), connectView ('graph' | 'classic').
  * Window state (eui): connect (open + pending task), connectMode (rail route), connectFocus (provider id),
  *   keyDraft[id], discover[id] (Load models), doctor[id] (Test results), connectCopied (copy feedback key).
  */
@@ -14,7 +14,7 @@ import type { OpenDevvStore } from './OpenDevvStore';
 import * as H from '../../../harness/src/context';
 import { needsKey, normalizeBase, providerById, routeFor, type ProviderGroup } from '../../../providers/src/providers';
 import { providerEndpoint } from '../../../providers/src/secrets';
-import { needsJsonTools } from '../../../providers/src/diagnostics/capabilities';
+import { needsJsonTools, testedWindow } from '../../../providers/src/diagnostics/capabilities';
 import { listModels, runDoctor, type Target } from '../../../providers/src/diagnostics/doctor';
 import { acceptTrial, forgetConsent, logoutTrial, redeemTrial, trialApproved, trialStatus } from '../../../providers/src/trial';
 
@@ -41,6 +41,21 @@ function savePreference(st: OpenDevvStore, notice?: string, change = 'Settings c
   if (notice) st.notify(notice);
 }
 
+/**
+ * Settings → Verify and small models, for a run (views/verifySettings.ts): the verify loop (harness/src/verify), its
+ * fix rounds, the command saved for the open workspace and the small-model profile switch.
+ */
+function verifySettings(st: OpenDevvStore) {
+  const es = st.es;
+  const saved = st.ws ? es.verifyCommands?.[st.ws.id] : undefined;
+  return {
+    verify: es.verify !== false,
+    ...(typeof es.verifyRounds === 'number' ? { verifyRounds: es.verifyRounds } : {}),
+    ...(es.smallModel ? { smallModel: es.smallModel } : {}),
+    ...(saved ? { verifyCommand: saved } : {}),
+  };
+}
+
 /** A pending connection check belongs to the dialog and the precise values used for the request. */
 function sameTarget(st: OpenDevvStore, target: Target) {
   const { p } = target;
@@ -55,11 +70,13 @@ export const connectMethods = {
   /** The settings a run uses: provider, key, model and base URL from the one route resolver. */
   runSettings(this: OpenDevvStore) {
     // This page shows ask_user's question card (app/views/approvals.ts); the OpenDevv-v0 pages do not offer the tool.
-    const base = { ...this.settings, askUser: true };
+    const base = { ...this.settings, askUser: true, ...verifySettings(this) };
     const enh = this.es.enh || {};
     if (this.es.testMode) return { ...base, provider: this.connected() ? 'builtin' : 'none', model: this.es.models.test || '', apiKey: '', baseUrl: undefined, enh };
     const r = activeRoute(this);
     if (!r) return { ...base, provider: 'none', apiKey: '', baseUrl: undefined, enh };
+    // The window the connection test read from the server (Ollama) sizes the run's budgets, unless one is set by hand.
+    const contextWindow = Number(base.contextWindow) > 0 ? Number(base.contextWindow) : testedWindow(this.es, r.provider, r.model);
     return {
       ...base,
       provider: r.provider,
@@ -69,6 +86,7 @@ export const connectMethods = {
       openaiResponses: r.openaiResponses,
       // Set by the connection test when the server has no native tool calls (clients/openai.ts JSON tool mode).
       toolMode: needsJsonTools(this.es, r.provider, r.model) ? 'json' : undefined,
+      contextWindow: contextWindow || undefined,
       // Harness enhancements (src/OpenDevv-v0/engine/enhance.ts): ids switched off in Settings; everything else is on.
       enh,
     };
@@ -241,6 +259,7 @@ export const connectMethods = {
     // A different server may support native tool calls: let the next run (or Test) find out again.
     delete this.es.toolModes?.[id];
     delete this.es.toolChecks?.[id];
+    delete this.es.windows?.[id];
     savePreference(this, undefined, 'Server address changed for this session.');
     this.onChange();
   },
@@ -258,6 +277,7 @@ export const connectMethods = {
       delete this.eui.doctor[id];
       delete this.es.toolModes?.[id];
       delete this.es.toolChecks?.[id];
+      delete this.es.windows?.[id];
     }
     this.es.models[id] = next;
     savePreference(this);
@@ -311,6 +331,9 @@ export const connectMethods = {
       delete this.es.toolModes?.[id];
       delete this.es.toolChecks?.[id];
     }
+    // The loaded window of the tested model (Ollama /api/ps) becomes the model profile's window for later runs.
+    if (r.contextWindow) this.es.windows = { ...this.es.windows, [id]: { window: r.contextWindow, base: t.base, model: r.picked || t.model } };
+    else delete this.es.windows?.[id];
     savePreference(this, `${t.p.name} · ${r.summary}`);
     this.changed();
   },
@@ -361,6 +384,7 @@ export const connectMethods = {
     const removed = this.providerSecrets.forget(id);
     delete this.es.toolModes?.[id];
     delete this.es.toolChecks?.[id];
+    delete this.es.windows?.[id];
     delete this.eui.keyDraft[id];
     delete this.eui.doctor[id];
     delete this.eui.discover[id];

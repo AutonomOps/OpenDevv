@@ -5,11 +5,12 @@
  * events for the UI and dispatches to a strategy. Method groups live in sibling files and are mixed into the prototype:
  *   loop.ts      model calls, the agent loop, wrap-up and context-reset handoffs
  *   toolbelt.ts  tool definitions, permission gates and tool execution
- *   strategies/  plan, solo, harness (planner, contract, generator, evaluator) and swarm
+ *   strategies/  plan, solo, harness (planner, contract, generator, evaluator), lite (builder and checks) and swarm
+ *   verify/      the project's verify command and the fix rounds after a failed check
  */
 import { makeClient } from '../../providers/src/clients/makeClient';
-import { wsHeader } from './rules';
-import { contextLimit, instructionLimit, modelProfile, transcriptLimit } from './context/profile';
+import { buildRules, wsHeader } from './rules';
+import { contextLimit, instructionLimit, lineNumbers, modelProfile, smallModel, transcriptLimit } from './context/profile';
 import { loadInstructions, type InstructionFile } from './context/instructions';
 import { fitHistory, KEEP_SHARE, transcript } from './context/compaction';
 import { stopJobs } from './tools/jobs';
@@ -34,6 +35,8 @@ import { planMethods, type PlanMethods } from './strategies/plan';
 import { soloMethods, type SoloMethods } from './strategies/solo';
 import { harnessMethods, type HarnessMethods } from './strategies/harness';
 import { swarmMethods, type SwarmMethods } from './strategies/swarm';
+import { liteMethods, type LiteMethods } from './strategies/lite';
+import { verifyMethods, type VerifyMethods, type VerifyState } from './verify/run';
 
 export class Engine {
   declare s: Settings;
@@ -64,6 +67,10 @@ export class Engine {
   declare subagents?: Record<string, { parent: string; call: string }>;
   declare _fallbackNoted: boolean;
   declare budgetHit: boolean;
+  /** The workspace's project memory, where the verify loop stores lessons (context/memory.ts Memory); null without one. */
+  declare memory: { add(kind: string, text: string, source?: string): unknown } | null;
+  /** This run's verify loop (verify/run.ts), created on first use. */
+  declare verifying?: VerifyState;
 
   /**
    * @param {object} o
@@ -73,8 +80,9 @@ export class Engine {
    * @param {Array} o.mcp        connected MCP servers [{name, client, tools}]
    * @param {Function} o.emit    event sink for the UI
    * @param {Function} o.approve async (request) => 'yes' | 'all' | 'no'
+   * @param {object} o.memory    project memory for verify lessons (optional)
    */
-  constructor({ settings, ws, preview, mcp = [], emit, approve, native }: any) {
+  constructor({ settings, ws, preview, mcp = [], emit, approve, native, memory = null }: any) {
     this.s = settings;
     this.ws = ws;
     this.preview = preview;
@@ -82,6 +90,7 @@ export class Engine {
     this.emitFn = emit;
     this.approve = approve;
     this.native = native;
+    this.memory = memory;
     this.client = makeClient(settings, nativeProject(ws));
     this.ctrl = new AbortController();
     this.usage = { in: 0, out: 0, calls: 0, tools: 0, cost: 0, estimated: this.client.kind === 'builtin' };
@@ -98,6 +107,10 @@ export class Engine {
   }
   get signal() {
     return this.ctrl.signal;
+  }
+  /** The small-model profile applies to this run (context/profile.ts): pruned tools, lean prompts, line numbers. */
+  get small(): boolean {
+    return smallModel(this.s);
   }
   stop() {
     this.ctrl.abort();
@@ -154,6 +167,7 @@ export class Engine {
       if (mode === 'plan') return await this.runPlan(prompt, history);
       if (strategy === 'harness') return await this.runHarness(prompt, history);
       if (strategy === 'swarm') return await this.runSwarm(prompt, history);
+      if (strategy === 'lite') return await this.runLite(prompt, history);
       return await this.runSolo(prompt, history);
     } finally {
       stopJobs(this);
@@ -164,6 +178,11 @@ export class Engine {
   sys(role?: any, extra = '') {
     const guidance = this.preparedContext ? '\n\n' + this.preparedContext : '';
     return `You are OpenDevv, ${role}, running inside a coding harness that shows every step to the user. You change the workspace only through tools.\n\n${wsHeader(this.ws, this.agentsMd)}${guidance}\n\n${extra}`;
+  }
+
+  /** The house rules for an agent that edits files, fitted to the small-model profile (rules.ts). */
+  rules(extra = '') {
+    return buildRules(this.ws, extra, { small: this.small, numbered: lineNumbers(this.s) });
   }
 
   /** /compact — summarise a long session into one message (keeps the next run's context small). */
@@ -186,5 +205,5 @@ export class Engine {
 }
 
 // The Engine method groups declared in sibling files, typed onto the instance and installed on the prototype.
-export interface Engine extends LoopMethods, ToolbeltMethods, PlanMethods, SoloMethods, HarnessMethods, SwarmMethods {}
-mixin(Engine, loopMethods, toolbeltMethods, planMethods, soloMethods, harnessMethods, swarmMethods);
+export interface Engine extends LoopMethods, ToolbeltMethods, PlanMethods, SoloMethods, HarnessMethods, SwarmMethods, LiteMethods, VerifyMethods {}
+mixin(Engine, loopMethods, toolbeltMethods, planMethods, soloMethods, harnessMethods, swarmMethods, liteMethods, verifyMethods);

@@ -45,6 +45,8 @@ export interface DoctorResult {
   toolMode?: 'native' | 'json';
   /** A model the doctor picked because none was set. */
   picked?: string;
+  /** The context window the server loaded the tested model with (Ollama's /api/ps), in tokens. */
+  contextWindow?: number;
 }
 
 export interface Target {
@@ -347,6 +349,7 @@ export async function runDoctor(t: Target): Promise<DoctorResult> {
   }
 
   // 5. context (Ollama reports the loaded window in /api/ps)
+  let contextWindow = 0;
   if (t.p.id === 'ollama') {
     const ps = await call(base.replace(/\/v1$/, '') + '/api/ps', { method: 'GET', headers: {} }, 4000);
     let ctx = 0;
@@ -355,9 +358,12 @@ export async function runDoctor(t: Target): Promise<DoctorResult> {
       try {
         const j = await ps.res.json();
         // The model just answered the probe, so it is normally the loaded one; otherwise report what is loaded.
-        const row = (j.models || []).find((m: any) => m.name === model || m.model === model) || (j.models || [])[0];
+        const ours = (j.models || []).find((m: any) => m.name === model || m.model === model);
+        const row = ours || (j.models || [])[0];
         ctx = (row && (row.context_length || row.context || (row.details && row.details.context_length))) || 0;
         loaded = (row && (row.name || row.model)) || model;
+        // Only the tested model's own window may size its runs (context/profile.ts reads it as settings.contextWindow).
+        if (ours && Number(ctx) > 0) contextWindow = Math.floor(Number(ctx));
       } catch {
         ctx = 0;
       }
@@ -367,7 +373,7 @@ export async function runDoctor(t: Target): Promise<DoctorResult> {
     else checks.push({ id: 'context', label: 'Context window', state: 'info', detail: 'Ollama sizes the window by VRAM (4K under 24 GiB). Start it with OLLAMA_CONTEXT_LENGTH=64000 for agents.', fix: 'OLLAMA_CONTEXT_LENGTH=64000 ollama serve' });
   }
 
-  const res = done({ models, picked, ms: c.ms, toolMode });
+  const res = done({ models, picked, ms: c.ms, toolMode, ...(contextWindow ? { contextWindow } : {}) });
   if (res.ok) res.summary = `${res.summary} · ${c.ms} ms${models.length ? ` · ${models.length} model${models.length === 1 ? '' : 's'}` : ''}`;
   return res;
 }
