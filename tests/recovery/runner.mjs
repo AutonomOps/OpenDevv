@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { checkPages } from './pages.mjs'
 import { checkGames } from './games.mjs'
 import { checkWorkbench } from './workbench.mjs'
+import { checkShell } from './shell.mjs'
 
 const host = process.argv[2]
 assert.ok(['web', 'desktop'].includes(host), 'Choose web or desktop')
@@ -73,7 +74,10 @@ try {
   }
   page.setDefaultTimeout(process.env.CI ? 30_000 : 8000)
   // The standalone layout checks resize the host. Keep them last.
-  for (const [file, check] of [['games.mjs', checkGames], ['workbench.mjs', checkWorkbench], ['pages.mjs', checkPages]]) {
+  for (const [file, check] of [
+    ['shell.mjs', checkShell], ['games.mjs', checkGames],
+    ['workbench.mjs', checkWorkbench], ['pages.mjs', checkPages],
+  ]) {
     for (const row of await bounded(file, () => check(page))) {
       assert.ok(!rows.some(other => other.name === row.name), row.name)
       rows.push({ ...row, test: 'tests/recovery/' + file, host, environment })
