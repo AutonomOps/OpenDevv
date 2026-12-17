@@ -111,7 +111,7 @@ function reuse(records) {
 }
 
 const pull = {
-  number: 17, title: 'Update guide', head: { ref: 'docs', sha: 'a'.repeat(40) },
+  number: 17, title: 'Update guide', state: 'open', base: { sha: 'c'.repeat(40) }, head: { ref: 'docs', sha: 'a'.repeat(40) },
   html_url: 'https://github.com/shop/catalog/pull/17',
 }
 const next = { ...pull, head: { ...pull.head, sha: 'b'.repeat(40) } }
@@ -123,6 +123,7 @@ const green = { total_count: 1, state: 'success' }
 async function dashboard({ pulls = [pull], checks = green, reviews = [], error = 0, source = repo }) {
   const routes = new Map([['pulls?state=open&sort=updated&direction=desc&per_page=12', error || pulls]])
   if (!error) for (const pr of pulls) {
+    routes.set('pulls/' + pr.number, { ...pr, changed_files: 0 })
     routes.set('pulls/' + pr.number + '/files?per_page=100', [])
     routes.set('pulls/' + pr.number + '/reviews?per_page=100', reviews)
     routes.set('commits/' + pr.head.sha + '/status', checks)

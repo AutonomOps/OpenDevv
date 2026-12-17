@@ -180,7 +180,7 @@ class Component extends DCLogic {
       error: s.error,
       ready: !!d && (d.rows.length > 0 || d.page > 1),
       empty: !s.busy && !s.error && (!d || (!d.rows.length && d.page === 1)),
-      emptyText: d ? `${d.repo} has no open pull requests.` : "Enter a repository and press Load. Without a token GitHub allows 60 requests an hour. Each pull request needs at least three additional requests. Add a token in Settings → GitHub to access private repositories.",
+      emptyText: d ? `${d.repo} has no open pull requests.` : "Enter a repository and press Load. Without a token GitHub allows 60 requests an hour. Each pull request needs at least four additional requests. Add a token in Settings → GitHub to access private repositories.",
       stats: d ? [
         { key: "open", label: "On this page", value: String(d.total), color: "var(--e-text)" },
         { key: "high", label: "High risk", value: String(d.rows.filter((r) => r.riskLabel === "high").length), color: "var(--e-red)" },
@@ -191,14 +191,16 @@ class Component extends DCLogic {
       rows: rows.map((r) => ({
         key: r.number, number: r.number, title: r.title, url: r.url, draft: r.draft, author: r.author, changes: r.unavailable.includes("files") ? "Files unavailable" : `+${r.additions} −${r.deletions} · ${r.files.length} ${r.files.length === 1 ? "file" : "files"}`,
         areas: r.areas.slice(0, 4).map((a) => ({ key: a, label: a })),
-        hasReasons: r.reasons.length > 0 || r.unavailable.length > 0,
-        reasons: r.reasons.concat(r.unavailable.length ? ["Unavailable — " + r.unavailable.join(", ")] : []).join(" · "),
+        hasReasons: incomplete || r.reasons.length > 0 || r.unavailable.length > 0,
+        reasons: r.unavailable.includes("revision") ? "Could not confirm this revision. Reload before reviewing." :
+          r.reasons.concat(r.unavailable.length ? ["Unavailable — " + r.unavailable.join(", ")] :
+            incomplete ? ["Minimum risk score. Some file overlaps could not be checked."] : []).join(" · "),
         size: r.unavailable.includes("files") ? "—" : r.size,
         sizeBg: r.unavailable.includes("files") ? "var(--e-chip)" : SIZE[r.size][0],
         sizeFg: r.unavailable.includes("files") ? "var(--e-text-2)" : SIZE[r.size][1],
         ci: r.unavailable.includes("CI") ? "CI unavailable" : r.ci === "none" ? "no checks" : r.ci, ciDot: r.ci === "success" ? "var(--e-green)" : r.ci === "failure" ? "var(--e-red)" : r.ci === "pending" ? "var(--e-amber)" : "var(--e-text-4)",
         reviews: r.unavailable.includes("reviews") ? "Reviews unavailable" : r.changesRequested ? `${r.changesRequested} change request${r.changesRequested > 1 ? "s" : ""}` : r.approved ? `${r.approved} approved` : "none yet",
-        riskPct: r.risk === null ? "0%" : `${Math.max(4, r.risk)}%`, riskColor: riskColor(r), riskLabel: r.risk === null ? "Unknown" : `${r.risk} ${r.riskLabel}`,
+        riskPct: r.risk === null ? "0%" : `${Math.max(4, r.risk)}%`, riskColor: riskColor(r), riskLabel: r.risk === null ? "Unknown" : `${incomplete ? "≥" : ""}${r.risk} ${r.riskLabel}`,
       })),
       order: d ? d.order.map((n, i) => { const r = byNum.get(n); return { key: n, rank: String(i + 1), number: n, title: r ? r.title : "", url: r ? r.url : "#", badgeBg: i === 0 ? "var(--e-accent)" : "var(--e-chip)", badgeFg: i === 0 ? "#fff" : "var(--e-text-2)" }; }) : [],
       collisions: d ? d.collisions.slice(0, 12).map((c) => ({ key: `${c.a}-${c.b}`, a: c.a, b: c.b, files: c.files.join(", ") })) : [],

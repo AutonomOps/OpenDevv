@@ -134,17 +134,18 @@ export async function loadDashboard(repoText: string, token = savedToken(), max 
       all.push(...data);
       if (!hasNext) {
         // A changing diff can shift a filename onto two consecutive pages.
-        if (kind === 'files' && (all.length >= 3000 || new Set(all.map(f => f.filename)).size !== all.length)) return null;
+        if (kind === 'files' && (all.length > 3000 || new Set(all.map(f => f.filename)).size !== all.length)) return null;
         return all;
       }
     }
     return null;
   }
+  const isRevision = (value: unknown) => typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(value);
   const listing = await read(`/pulls?state=open&sort=updated&direction=desc&per_page=${max}` + (page === 1 ? '' : '&page=' + page));
   const pulls: any[] = listing.data;
   if (!Array.isArray(pulls) || new Set(pulls.map(p => p?.number)).size !== pulls.length ||
       pulls.some(p => !Number.isSafeInteger(p?.number) || p.number <= 0 || typeof p.title !== 'string' ||
-        typeof p.head?.sha !== 'string' || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(p.head.sha) || (p.user && typeof p.user.login !== 'string'))) {
+        !isRevision(p.head?.sha) || !isRevision(p.base?.sha) || (p.user && typeof p.user.login !== 'string'))) {
     throw new Error('GitHub returned an incomplete pull request list. Reload to try again.');
   }
   const rows = await pool(pulls, 4, async (p: any): Promise<PrRow> => {
@@ -153,14 +154,20 @@ export async function loadDashboard(repoText: string, token = savedToken(), max 
       read(`/commits/${p.head.sha}/status`).catch(() => null),
       details(`/pulls/${p.number}/reviews`, 'reviews').catch(() => null),
     ]);
-    const status = check?.data;
+    // The status URL is pinned to a commit, but files and reviews are read
+    // by PR number. Confirm that all three still describe the listed change.
+    const current = await read(`/pulls/${p.number}`).then(response => response.data).catch(() => null);
+    const changed = current?.head?.sha !== p.head.sha || current?.base?.sha !== p.base.sha ||
+      current.number !== p.number || current.state !== 'open' || !!current.draft !== !!p.draft;
+    const status = changed ? null : check?.data;
     const unavailable: string[] = [];
-    if (!fileData) unavailable.push('files');
-    if (!reviewData) unavailable.push('reviews');
+    if (changed) unavailable.push('revision');
+    if (changed || !fileData || current.changed_files !== fileData.length) unavailable.push('files');
+    if (changed || !reviewData) unavailable.push('reviews');
     if (!Number.isSafeInteger(status?.total_count) || status.total_count < 0 ||
         (status.total_count > 0 && !['success', 'failure', 'error', 'pending'].includes(status.state))) unavailable.push('CI');
-    const files = fileData || [];
-    const reviews = reviewData || [];
+    const files = unavailable.includes('files') ? [] : fileData || [];
+    const reviews = changed ? [] : reviewData || [];
     const paths: string[] = (files as any[]).map((f) => f.filename);
     const additions = (files as any[]).reduce((s, f) => s + (f.additions || 0), 0);
     const deletions = (files as any[]).reduce((s, f) => s + (f.deletions || 0), 0);
