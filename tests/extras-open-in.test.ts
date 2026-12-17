@@ -88,3 +88,33 @@ test('Studio shares the menu and confirms the exact sensitive answer and destina
   assert.deepEqual(io.copies, ['second@example.org'])
   assert.deepEqual(io.launches, [['https://gemini.google.com/app', '_blank', 'noopener']])
 })
+
+test('a selection cut through an emoji can still be copied without a prefill URL', async () => {
+  const io = browser()
+  const text = 'Answer ' + '🙂'.slice(0, 1)
+  for (const id of ['perplexity', 'chatgpt', 'claude']) {
+    const url = openUrl(id, text)
+    assert.equal(url.prefilled, false)
+    assert.equal(new URL(url.url).search, '')
+    assert.match(await openIn(id, text), /text copied.*paste/i)
+    assert.deepEqual(io.launches.at(-1), [url.url, '_blank', 'noopener'])
+    assert.equal(io.copies.at(-1), text)
+  }
+})
+
+test('an earlier warning cannot expire a later confirmation for the same destination', async t => {
+  const io = browser()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const ctl = new StudioController('whisper', () => {}, { createRef: () => ({ current: null }) })
+  ctl.flash = () => {}
+  const click = () => studioExtra(ctl).openInItems.find(item => item.key === 'gemini')!.onClick()
+  ctl.addVersion('first@example.org', 'First')
+  await click()
+  t.mock.timers.tick(6000)
+  ctl.addVersion('second@example.org', 'Second')
+  await click()
+  assert.deepEqual(io.copies, [])
+  t.mock.timers.tick(2100)
+  await click()
+  assert.deepEqual(io.copies, ['second@example.org'])
+})

@@ -44,7 +44,12 @@ export function openUrl(productId: string, text: string): { url: string; prefill
   const p = CHAT_PRODUCTS.find((x) => x.id === productId);
   const base = p ? p.url : 'https://claude.ai/new';
   const make = Object.hasOwn(PREFILL, productId) && PREFILL[productId];
-  if (make && text && text.length <= PREFILL_LIMIT) return { url: make(encodeURIComponent(text)), prefilled: true };
+  if (make && text && text.length <= PREFILL_LIMIT) {
+    // A selection can end between the two code units of an emoji. Keep
+    // the clipboard path available when the URL cannot represent it.
+    try { return { url: make(encodeURIComponent(text)), prefilled: true }; }
+    catch (error) { if (!(error instanceof URIError)) throw error; }
+  }
   return { url: base, prefilled: false };
 }
 
