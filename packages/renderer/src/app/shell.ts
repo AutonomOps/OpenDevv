@@ -6,6 +6,7 @@
 import type { OpenDevvStore } from './OpenDevvStore';
 import { DOCK, ensureSkills, WB_TABS } from './constants';
 import { LEFT_W, RIGHT_MIN, saveLayout, shellGeometry, workbenchSize, type Layout } from './views/layout';
+import { Terminal } from './terminal';
 import { nativeProject } from '../../../workspaces/src/sources';
 
 /** OpenDevvStore methods in this group; mixed into OpenDevvStore.prototype by OpenDevvStore.ts. */
@@ -225,33 +226,27 @@ export const shellMethods = {
       this.changed();
     }
   },
-  /* Terminal tab: line-mode commands in the project folder through the desktop bridge, one at a time, with Stop. */
-  async runTerminal(this: OpenDevvStore, command?: any) {
-    const project = nativeProject(this.ws);
-    const text = String(command || '').trim();
-    const term = this.eui.term || (this.eui.term = { lines: [], draft: '' });
-    if (!project || !text) return;
-    if (term.lines.some((x: any) => x.running)) return this.notify('A command is still running. Stop it first.');
-    const line = { id: crypto.randomUUID(), cmd: text, out: '', code: null as number | null, running: true };
-    term.lines = [...term.lines, line].slice(-40);
-    term.draft = '';
-    this.changed();
-    try {
-      const r = await project.bridge.exec(project.root, text, line.id);
-      line.code = r.code;
-      line.out = ((r.stdout || '') + (r.stderr ? '\n' + r.stderr : '')).slice(-20000);
-    } catch (err: any) {
-      line.code = -1;
-      line.out = String(err?.message || err);
-    }
-    line.running = false;
-    if (this.ws) await this.ws.scan().catch(() => {});
-    this.changed();
+  /* Terminal tab (terminal.ts): line-mode commands in the project folder as background jobs of the desktop app or the
+     companion, one at a time, with streamed output, Stop, history and Clear. Created on first use. */
+  terminal(this: OpenDevvStore): Terminal {
+    return (this._term ||= new Terminal({
+      project: () => nativeProject(this.ws),
+      // reads run only while the tab is on screen in a visible window
+      visible: () => this.eui.page === 'code' && this.eui.dock === 'terminal' && (typeof document === 'undefined' || document.visibilityState !== 'hidden'),
+      changed: () => this.changed(),
+      notify: (text) => this.notify(text),
+      // a command can change files: rescan the folder it ran in
+      ended: () => {
+        const ws = this.ws;
+        if (ws) void ws.scan().then(() => this.changed(), () => {});
+      },
+    }));
+  },
+  runTerminal(this: OpenDevvStore, command?: any) {
+    return this.terminal().run(command);
   },
   stopTerminal(this: OpenDevvStore) {
-    const project = nativeProject(this.ws);
-    const line = (this.eui.term?.lines || []).find((x: any) => x.running);
-    if (project && line) void project.bridge.cancel?.(line.id)?.catch(() => {});
+    this.terminal().stop();
   },
   autoPreview(this: OpenDevvStore) {
     /* the floating card shows the preview; the dock only opens when the user asks */

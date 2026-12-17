@@ -57,7 +57,8 @@ export interface Operations {
   deleteFile(root: string, path: string): true
   exec(root: string, command: string, requestId?: string): CommandResult
   jobStart(root: string, command: string, requestId?: string): JobInfo
-  jobRead(id: string, offset?: number): JobOutput
+  /** `limit` reads one stretch of up to that many bytes in order; without it a read shows the start and newest end. */
+  jobRead(id: string, offset?: number, limit?: number): JobOutput
   jobKill(id: string): boolean
   jobList(): JobInfo[]
   gitLog(root: string, options?: GitLogOptions): GitLog

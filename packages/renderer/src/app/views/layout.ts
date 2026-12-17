@@ -8,6 +8,7 @@
  */
 import type { ViewCtx } from './ctx';
 import { NAV_GROUPS, WB_TABS } from '../constants';
+import { lineStatus, terminalBlock, type Terminal } from '../terminal';
 import { nativeProject } from '../../../../workspaces/src/sources';
 
 export const LAYOUT_KEY = 'opendevv.layout';
@@ -391,31 +392,57 @@ function workbenchSection(ctx: ViewCtx, g: Geometry): void {
   }));
   out.toolsEmpty = tools.length === 0;
   out.toolsCount = tools.length === 1 ? '1 call' : tools.length + ' calls';
-  // Terminal: the command line sits above the append-only trace.
-  const term = e.term || { lines: [], draft: '' };
+  // Terminal (terminal.ts): the command line sits above the append-only trace.
+  const terminal: Terminal = st.terminal();
+  const term = terminal.state;
+  const active = terminal.active;
   out.tTermE = out.dockOpen && e.dock === 'terminal';
   out.traceInset = out.tTermE ? '46% 0 0 0' : '0';
-  out.termCanRun = !!nativeProject(st.ws);
+  out.termNote = terminalBlock(st.native || (typeof window !== 'undefined' ? window.opendevvNative : null), nativeProject(st.ws));
+  out.termCanRun = !out.termNote;
   out.termNoRunner = !out.termCanRun && !term.lines.length;
-  out.termLines = term.lines.map((x: any) => ({
+  out.termLines = term.lines.map((x) => ({
     key: x.id,
     cmd: x.cmd,
     out: x.out,
-    status: x.running ? 'Running…' : 'Exit ' + x.code,
-    statusFg: x.running ? 'var(--text-3)' : x.code === 0 ? 'var(--ok-ink)' : 'var(--crit-ink)',
+    status: lineStatus(x),
+    statusFg: x === active || x.state === 'stopped' ? 'var(--text-3)' : x.state === 'done' && x.code === 0 ? 'var(--ok-ink)' : 'var(--crit-ink)',
   }));
   out.termDraft = term.draft;
-  out.termRunning = term.lines.some((x: any) => x.running);
-  out.onTermInput = (ev: any) => {
-    e.term = { ...term, draft: String(ev.target.value || '') };
-    st.changed();
-  };
+  out.termRunning = !!active;
+  out.termCanClear = term.lines.some((x) => x !== active);
+  out.onTermInput = (ev: any) => terminal.edit(String(ev.target.value || ''));
   out.onTermKey = (ev: any) => {
+    if (ev.isComposing) return;
+    // Up and Down recall earlier commands; with no history the caret moves as usual
+    if ((ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && !ev.shiftKey && !ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+      if (terminal.recall(ev.key === 'ArrowUp' ? -1 : 1)) ev.preventDefault();
+      return;
+    }
     if (ev.key !== 'Enter' || ev.shiftKey) return;
     ev.preventDefault();
     void st.runTerminal(term.draft);
   };
   out.onTermStop = () => st.stopTerminal();
+  out.onTermClear = () => terminal.clear();
+  out.onTermScroll = (ev: any) => {
+    const el = ev.currentTarget;
+    term.follow = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+  };
+  if (out.tTermE) {
+    // on screen: a running command's output is read again, from where the last read stopped
+    terminal.resume();
+    // new output scrolls into view unless the user scrolled up to read
+    const last = term.lines[term.lines.length - 1];
+    const key = term.lines.length + ' ' + (last ? last.id + ' ' + last.out.length + ' ' + last.state : '');
+    if (term.follow && st._termKey !== key && typeof requestAnimationFrame === 'function') {
+      st._termKey = key;
+      requestAnimationFrame(() => {
+        const el = document.getElementById('opendevv-term-out');
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    }
+  } else st._termKey = null;
 }
 
 /** Every panel-shell value, applied last so it sees the rail state Extras computed. */

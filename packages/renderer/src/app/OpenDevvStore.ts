@@ -25,6 +25,7 @@ import { shellMethods, type ShellMethods } from './shell';
 import { graphStoreMethods, gxDefault, type GraphStoreMethods } from './graphStore';
 import { BP, loadLayout } from './views/layout';
 import type { CodeGraph } from '../../../graph/src/indexer';
+import type { Terminal } from './terminal';
 
 export class OpenDevvStore extends Store {
   /** Removes the Extras message listener (set in init). */
@@ -81,6 +82,8 @@ export class OpenDevvStore extends Store {
   declare sdrag: { side: 'left' | 'right'; x: number; w: number } | null;
   /** Panel shortcuts (shell.ts onShellKey), added in init and removed in dispose. */
   declare _onShellKey?: (ev: KeyboardEvent) => void;
+  /** The workbench's Terminal tab (terminal.ts), created on first use by shell.ts terminal(). */
+  declare _term?: Terminal;
   declare mmCramped: boolean;
   /* OpenDevv-Graph wiring (graphStore.ts) */
   declare _gxWs?: { workspace: NonNullable<Store['ws']>; graph: CodeGraph; dispose: () => void };
@@ -229,7 +232,10 @@ export class OpenDevvStore extends Store {
   }
   /** Opening a repo also indexes it with OpenDevv-Graph when the graph is on. */
   async useWorkspace(ws?: any, o: any = {}): Promise<void> {
+    const before = this.ws;
     await super.useWorkspace(ws, o);
+    // A Terminal command belongs to the folder it started in: closing that workspace stops it.
+    if (this.ws !== before) this._term?.close();
     if (this.disposed || this.ws !== ws) return;
     if (this.eui.workflowReview?.workspace !== this.ws) this.eui.workflowReview = undefined;
     // Lost folder access during a run (localfs.ts AccessLostError): show the Reconnect banner.
@@ -554,6 +560,7 @@ export class OpenDevvStore extends Store {
   }
   dispose() {
     this.preCtl?.abort();
+    this._term?.close();
     this.providerSecrets.dispose();
     this.eui.keyDraft = {};
     this.eui.connect = null;

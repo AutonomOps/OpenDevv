@@ -335,9 +335,10 @@ export function shellJobs(files, approve, lifetime, limits = {}, scratch = null)
     return info(job)
   }
 
-  function read(id, offset = 0) {
+  function read(id, offset = 0, limit) {
     const job = find(id)
     if (!Number.isSafeInteger(offset) || offset < 0) throw new Error('Provide a byte offset of zero or more.')
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new Error('Provide a read limit of one byte or more.')
     const end = job.total
     const from = Math.min(offset, end)
     const first = Buffer.concat(job.head), last = Buffer.concat(job.tail)
@@ -345,15 +346,23 @@ export function shellJobs(files, approve, lifetime, limits = {}, scratch = null)
     // One read returns at most `chunk` bytes: the start of the unread output and
     // its newest end, so polling a busy job always shows the latest lines.
     const half = Math.floor(chunk / 2)
-    const spans = end - from <= chunk ? [[from, end]] : [[from, from + half], [end - half, end]]
+    // A `limit` (the workbench terminal) asks for one stretch in order instead, of
+    // at most `limit` bytes and never more than the host keeps; the caller reads
+    // again from `next` while bytes remain. Bytes the host no longer keeps are
+    // skipped without counting against it.
+    const kept = from >= first.length && from < tailStart ? tailStart : from
+    const spans = limit !== undefined ? [[from, Math.min(end, kept + Math.min(limit, head + tail))]]
+      : end - from <= chunk ? [[from, end]] : [[from, from + half], [end - half, end]]
     const pieces = []
     for (const [a, b] of spans) {
       if (a < first.length) pieces.push([a, first.subarray(a, Math.min(b, first.length))])
       if (b > tailStart) pieces.push([Math.max(a, tailStart), last.subarray(Math.max(a, tailStart) - tailStart, b - tailStart)])
     }
-    // Hold back a character that is still being written. The next read starts with it.
+    // Hold back a character that is still being written, or that a limit cut in
+    // two. The next read starts with it.
     const newest = pieces.at(-1)
-    if (job.child && newest && newest[0] + newest[1].length === end) newest[1] = newest[1].subarray(0, whole(newest[1]))
+    const stop = newest ? newest[0] + newest[1].length : end
+    if (newest && ((job.child && stop === end) || (limit !== undefined && stop < end))) newest[1] = newest[1].subarray(0, whole(newest[1]))
     // Adjacent pieces (the end of the kept head and the start of the tail) are
     // decoded together, so a character split between them stays whole.
     let output = '', cursor = from, shown = 0, run = []

@@ -14,7 +14,7 @@ import { savedNote } from './shell';
 /** Job methods of the native bridge (runtime/host/bridge.ts). Hosts released before background jobs lack them. */
 export type JobBridge = NativeProject['bridge'] & {
   jobStart?(root: string, command: string, requestId?: string): Promise<JobInfo>;
-  jobRead?(id: string, offset?: number): Promise<JobOutput>;
+  jobRead?(id: string, offset?: number, limit?: number): Promise<JobOutput>;
   jobKill?(id: string): Promise<boolean>;
 };
 

@@ -128,6 +128,36 @@ test('output keeps its head and newest tail, and one read is bounded', posix, as
   assert.equal((await bounded.call('jobRead', long.id, 34)).output, 'yzABCD')
 })
 
+test('a read with a limit returns one stretch in order and skips only bytes the host dropped', posix, async t => {
+  const { token, call } = await setup(t, { limits: { chunk: 8 } })
+  const job = await call('jobStart', token, "printf '0123456789abcdefghijklmnopqrstuvwxyzABCD'")
+  await settle(call, job.id)
+  const parts = []
+  for (let next = 0, reads = 0; next < 40 && reads < 10; reads++) {
+    const r = await call('jobRead', job.id, next, 16)
+    assert.equal(r.omitted, 0)
+    parts.push(r.output)
+    next = r.next
+  }
+  assert.deepEqual(parts, ['0123456789abcdef', 'ghijklmnopqrstuv', 'wxyzABCD'], 'no byte is left out between reads')
+  // Bytes the host no longer keeps are marked once and do not use up the limit.
+  const kept = await setup(t, { limits: { head: 8, tail: 16 } })
+  const big = await kept.call('jobStart', kept.token, "printf 'HEADHEAD%0100dTAILTAILTAILTAIL' 0")
+  await settle(kept.call, big.id)
+  const head = await kept.call('jobRead', big.id, 0, 8)
+  assert.deepEqual([head.output, head.next, head.omitted], ['HEADHEAD', 8, 0])
+  const gap = await kept.call('jobRead', big.id, 8, 8)
+  assert.deepEqual([gap.output, gap.next, gap.omitted], ['\n[… 100 bytes not shown …]\nTAILTAIL', 116, 100])
+  // A limit never cuts a character in two: the next read starts with it.
+  const text = await setup(t)
+  const euro = await text.call('jobStart', text.token, "printf 'ab\\342\\202\\254c'")
+  await settle(text.call, euro.id)
+  const cut = await text.call('jobRead', euro.id, 0, 4)
+  assert.deepEqual([cut.output, cut.next], ['ab', 2])
+  assert.equal((await text.call('jobRead', euro.id, 2, 4)).output, '€c')
+  await assert.rejects(text.call('jobRead', euro.id, 0, 0), /Provide a read limit of one byte or more/)
+})
+
 test('a character split between the kept head and the tail stays whole', posix, async t => {
   const { token, call } = await setup(t, { limits: { head: 4, tail: 16 } })
   const job = await call('jobStart', token, "printf 'abc\\342\\202\\254d'")
