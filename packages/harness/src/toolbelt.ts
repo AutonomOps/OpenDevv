@@ -395,7 +395,7 @@ export const toolbeltMethods = {
       }
     }
     // OpenDevv-Graph tools (Settings → OpenDevv-Graph → Give agents graph tools), once the repository is indexed
-    const graph = graphConfig.enabled && graphConfig.tools ? graphFor(ws.id) : null;
+    const graph = graphConfig.enabled && graphConfig.tools ? graphFor(ws) : null;
     if (graph && graph.status === 'ready') {
       T.push(...graphAgentTools(graph));
       // graph_rename: plan by default; apply sends every file through the usual approval first, then writes them all

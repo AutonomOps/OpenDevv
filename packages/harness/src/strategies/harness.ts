@@ -31,8 +31,7 @@ export const harnessMethods = {
     const maxRounds = rounds + (on('reask') ? 1 : 0);
     const threshold = this.s.threshold ?? 7;
     // OpenDevv-Graph impact check after each build round (Settings → OpenDevv-Graph); needs an indexed repo
-    const gImpact = graphConfig.enabled && graphConfig.impact && !!graphFor(this.ws.id);
-    let gi: ImpactCheck | null = null;
+    const gImpact = graphConfig.enabled && graphConfig.impact && !!graphFor(this.ws);
     this.emit({
       type: 'graph',
       strategy: 'harness',
@@ -157,9 +156,10 @@ export const harnessMethods = {
       }
       this.node('build', 'done', repair ? 'auto-repair' : `round ${round}`);
       // OpenDevv-Graph: what this round changed and what that can break, before any judge looks at it
+      let gi: ImpactCheck | null = null;
       let graphNote = '';
       if (gImpact) {
-        const g = graphFor(this.ws.id);
+        const g = graphFor(this.ws);
         if (g && g.status === 'ready') {
           this.node('impact', 'running', 'detect_changes');
           const chg: any[] = typeof this.ws.changes === 'function' ? this.ws.changes() : [];
