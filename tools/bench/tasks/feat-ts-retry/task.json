@@ -1,0 +1,18 @@
+{
+  "id": "feat-ts-retry",
+  "title": "Add retries with exponential backoff",
+  "category": "feature",
+  "language": "ts",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "Add a new module src/retry.ts that exports `retry(fn, options)` and the `RetryOptions` interface. `fn` receives the attempt number (starting at 1) and may return a value or a promise. Options, all optional: `retries` (extra attempts after the first, default 3), `delayMs` (wait before the first retry, default 100), `factor` (multiplier for each later wait, default 2), `shouldRetry(error, attempt)` (default: `isTransient` from src/errors.ts) and `sleep(ms)` (default: `sleep` from src/sleep.ts). `retry` resolves with the first successful result. When an attempt fails, it rejects with that same error object if `shouldRetry` returns false or no retries are left; otherwise it awaits `sleep(delayMs * factor ** (attempt - 1))` and tries again, so with the defaults the waits are 100, 200 and 400 ms. Invalid options reject with a RangeError before `fn` is called: `retries` must be an integer of at least 0, `delayMs` a number of at least 0 and `factor` a number of at least 1. The project runs TypeScript directly with Node's type stripping, so use only erasable syntax and import with .ts extensions. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "__hidden__/retry.hidden.test.ts"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "test/*.test.ts"],
+    "timeout": 60
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "test-ts-roman",
+  "title": "Write tests for the Roman numeral converter",
+  "category": "tests",
+  "language": "ts",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "src/roman.ts has no tests yet. Write a thorough test suite for toRoman and fromRoman in test/roman.test.ts using node:test and node:assert/strict. Cover every rule documented in the comment at the top of the module, including the supported range, the subtractive forms and the strict parsing of invalid numerals, so that a change to any documented rule makes a test fail. Do not change src/roman.ts, and make sure `npm test` passes.",
+  "hidden": {
+    "kind": "mutation",
+    "target": "src/roman.ts",
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "test/roman.test.ts"],
+    "mutants": ["allows-zero.ts", "allows-4000.ts", "allows-fractions.ts", "no-xl.ts", "accepts-iiii.ts", "accepts-lower-case.ts", "accepts-empty.ts"],
+    "timeout": 30
+  },
+  "visible": {
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "test/*.test.ts"],
+    "timeout": 60
+  }
+}

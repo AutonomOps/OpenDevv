@@ -1,0 +1,18 @@
+{
+  "id": "feat-py-units",
+  "title": "Temperatures and unit categories for the converter",
+  "category": "feature",
+  "language": "py",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "Extend units.py with temperatures and unit categories. (1) Add the temperature units \"c\" (Celsius), \"f\" (Fahrenheit) and \"k\" (kelvin). Their scales have different zero points, so they cannot use the factor tables: c = k - 273.15 and f = c * 9 / 5 + 32. `convert` must handle every pair of them, the same unit included, and raise ValueError when the temperature is below absolute zero (below 0 k). (2) Add `category(unit)`, which returns \"length\", \"mass\" or \"temperature\" and raises ValueError for an unknown unit. (3) `convert` must raise ValueError when the two units belong to different categories, for example metres to kilograms or Celsius to metres, instead of returning a number. (4) `units()` must include the new units and stay sorted. As today, the value must be an int or a float (TypeError otherwise, booleans included), unknown units raise ValueError, and length and mass conversions give the same results. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "__hidden__", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  }
+}

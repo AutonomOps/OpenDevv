@@ -1,0 +1,18 @@
+{
+  "id": "ref-py-rename",
+  "title": "Rename dist to haversine_km and deprecate the old name",
+  "category": "refactor",
+  "language": "py",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "Rename geo.dist() to geo.haversine_km() across the code base. Define the distance function as haversine_km(a, b) in geo.py and update every caller to the new name: geo.within, route_length, nearest and legs in routes.py, the tests and the README. Keep geo.dist(a, b) as a deprecated alias for old callers: it must return exactly what haversine_km returns and emit a DeprecationWarning whose message mentions haversine_km, with stacklevel=2 so the warning points at the code that called dist. Nothing in the code base may call dist any more, so using within or the routes functions must not emit that warning. Results must not change. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "__hidden__", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  }
+}

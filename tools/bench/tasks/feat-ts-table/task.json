@@ -1,0 +1,18 @@
+{
+  "id": "feat-ts-table",
+  "title": "Column alignment and width limits for text tables",
+  "category": "feature",
+  "language": "ts",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "Extend `renderTable(columns, rows)` in src/table.ts with two optional settings on each column, keeping today's output when they are absent. (1) `align`: 'left' (the default), 'right' or 'center'. It applies to the title and to every cell of that column. Right alignment pads on the left; center alignment splits the padding, and when it is odd the extra space goes on the right. (2) `maxWidth`: a positive integer. A title or cell longer than maxWidth is cut to its first maxWidth - 1 characters followed by \"…\" (U+2026), so it is exactly maxWidth characters long; the column is then as wide as its longest title or cell after cutting. An unknown `align` value, or a `maxWidth` that is not a positive integer, throws a RangeError. Trailing spaces are still removed from every line. For example, columns item, qty (align right) and price (align right) with rows {item: 'apple', qty: 3, price: '1.25'} and {item: 'kiwi', qty: 12, price: '0.5'} render as the four lines `item  | qty | price`, `------+-----+------`, `apple |   3 |  1.25` and `kiwi  |  12 |   0.5`. Export the new `Align` type ('left' | 'right' | 'center') and add the fields to the `Column` interface. The project runs TypeScript directly with Node's type stripping, so use only erasable syntax. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "__hidden__/table.hidden.test.ts"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "test/*.test.ts"],
+    "timeout": 60
+  }
+}

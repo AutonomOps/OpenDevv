@@ -1,0 +1,18 @@
+{
+  "id": "ref-ts-pricing",
+  "title": "Move the pricing rules into their own module",
+  "category": "refactor",
+  "language": "ts",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "src/app.ts mixes the checkout's pricing rules with receipt printing. Move the pricing helpers into a new module src/pricing.ts: TAX_RATES, applyDiscount, taxFor and lineTotal, together with the Category and Line types they use. app.ts must import them from ./pricing.ts instead of defining its own copies, and it must re-export them so code that imports them from app.ts keeps working. formatCents, the Receipt type and receipt stay in app.ts. Behaviour must not change at all, including rounding and error messages. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "__hidden__/pricing.hidden.test.ts"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "test/*.test.ts"],
+    "timeout": 60
+  }
+}

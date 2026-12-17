@@ -1,0 +1,18 @@
+{
+  "id": "fix-js-debounce",
+  "title": "Debounced search uses stale arguments and cannot be cancelled",
+  "category": "bugfix",
+  "language": "js",
+  "timeout": 600,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "The search box sends requests with stale text. `debounce(fn, wait)` in src/debounce.js should call `fn` once, `wait` milliseconds after the last call of a burst, with the arguments and `this` of that last call, but it passes the arguments and `this` of the first call instead. `cancel()` is broken too: after `cancel()` the pending call still runs later and `pending()` still reports true. Fix both so the module behaves as its comment describes: every call restarts the wait, `cancel()` drops the pending call so that `fn` does not run (a later call starts a fresh one), `flush()` runs a pending call at once and returns what `fn` returns, and `pending()` tells whether a call is waiting. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--test", "--test-reporter=tap", "__hidden__/debounce.hidden.test.js"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--test", "--test-reporter=tap", "test/*.test.js"],
+    "timeout": 60
+  }
+}

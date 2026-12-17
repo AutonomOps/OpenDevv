@@ -1,0 +1,18 @@
+{
+  "id": "fix-ts-money",
+  "title": "Negative amounts print badly and bill splits lose cents",
+  "category": "bugfix",
+  "language": "ts",
+  "timeout": 600,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "Two bugs in src/money.ts, where amounts are integer cents. First, `formatCents` puts the minus sign after the currency symbol: `formatCents(-5)` returns \"$-0.05\" but must return \"-$0.05\", and `formatCents(-123456)` must return \"-$1,234.56\". The sign always comes before the symbol, including a symbol passed as the second argument, and zero is never shown with a sign. Second, `splitEvenly(total, parts)` loses cents: splitting 1000 cents three ways gives [333, 333, 333]. It must return `parts` whole numbers that add up to exactly `total` and differ by at most one cent, with the larger parts first: `splitEvenly(1000, 3)` is [334, 333, 333] and `splitEvenly(10, 4)` is [3, 3, 2, 2]. A negative total is split as the mirror image of the positive one: `splitEvenly(-1000, 3)` is [-334, -333, -333]. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "__hidden__/money.hidden.test.ts"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "test/*.test.ts"],
+    "timeout": 60
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "feat-ts-schema",
+  "title": "Object and array schemas with error paths",
+  "category": "feature",
+  "language": "ts",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "src/schema.ts can only validate strings and numbers. Add and export two schema builders so request bodies can be checked as a whole. (1) `object(shape, options?)`, where `shape` maps keys to schemas and `options.strict` defaults to false. A value that is not a plain object (null, an array or any non-object) gives only the error `<path>: expected object`. Otherwise each key of `shape`, in the shape's order, is checked at the path `<path>.<key>`; a key that is missing or undefined gives `<path>.<key>: required` instead. With `strict: true`, each key of the value that is not in the shape also gives `<path>.<key>: unexpected key`, after the shape's errors, in the value's key order. (2) `array(item, options?)` with optional `min` and `max` lengths. A value that is not an array gives only `<path>: expected array`. Otherwise length problems come first (`<path>: fewer than N items`, `<path>: more than N items`), then every element is checked at `<path>[<index>]`, and all errors are reported in order. Builders nest, so `validate(object({ tags: array(string()) }), { tags: ['a', 2] }, 'user')` returns `['user.tags[1]: expected string']`. The project runs TypeScript directly with Node's type stripping, so use only erasable syntax. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "__hidden__/schema.hidden.test.ts"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "test/*.test.ts"],
+    "timeout": 60
+  }
+}

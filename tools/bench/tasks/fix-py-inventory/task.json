@@ -1,0 +1,18 @@
+{
+  "id": "fix-py-inventory",
+  "title": "Stock can go negative and low-stock misses the threshold",
+  "category": "bugfix",
+  "language": "py",
+  "timeout": 600,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "There are two bugs in inventory.py. First, `Inventory.remove` lets stock go negative: removing more than is in stock, or removing a SKU that was never added, must raise ValueError and leave the inventory exactly as it was. Second, `low_stock(threshold)` misses SKUs whose quantity equals the threshold, although its docstring says \"at or below\". Fix both and keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "__hidden__", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  }
+}

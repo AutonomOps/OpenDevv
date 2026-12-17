@@ -1,0 +1,18 @@
+{
+  "id": "fix-js-csv",
+  "title": "CSV import splits quoted fields and drops empty ones",
+  "category": "bugfix",
+  "language": "js",
+  "timeout": 600,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "The contact import mangles some rows. `parseLine` in src/csv.js should follow the rules in the comment at the top of the file, but it gets three things wrong. It splits quoted fields that contain the delimiter: `parseLine('Ada,\"London, UK\",42')` returns four fields instead of `['Ada', 'London, UK', '42']`. It leaves escaped quotes doubled: inside a quoted field `\"\"` stands for one `\"`, so `parseLine('\"say \"\"hi\"\"\",x')` must return `['say \"hi\"', 'x']`. And it drops empty fields: `parseLine('a,,c')` must return `['a', '', 'c']`, `parseLine('a,b,')` must return `['a', 'b', '']` and `parseLine('')` must return `['']`. Fix `parseLine` for any one-character delimiter; `parseCsv` and `toObjects` build on it. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--test", "--test-reporter=tap", "__hidden__/csv.hidden.test.js"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--test", "--test-reporter=tap", "test/*.test.js"],
+    "timeout": 60
+  }
+}

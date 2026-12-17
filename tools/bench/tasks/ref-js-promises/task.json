@@ -1,0 +1,18 @@
+{
+  "id": "ref-js-promises",
+  "title": "Move the user store from callbacks to promises",
+  "category": "refactor",
+  "language": "js",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "src/users.js has a callback-style API: createUserStore(initialUsers) returns { loadUser(id, cb), listUsers(cb), saveUser(user, cb) }, and src/report.js builds on it with userReport(store, ids, cb) and countByDomain(store, domain, cb). Convert all five functions to async functions that return promises and take no callback: loadUser(id), listUsers(), saveUser(user), userReport(store, ids) and countByDomain(store, domain). Each one resolves with what its callback used to receive as the result and rejects with the same Error message its callback used to receive. Keep every other behaviour unchanged (sorting, id assignment, name trimming, validation, returning copies). Update the tests in test/ to the new API and keep them passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--test", "--test-reporter=tap", "__hidden__/promises.hidden.test.js"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--test", "--test-reporter=tap", "test/*.test.js"],
+    "timeout": 60
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "fix-ts-semver",
+  "title": "Version comparison sorts 1.10.0 before 1.9.0",
+  "category": "bugfix",
+  "language": "ts",
+  "timeout": 600,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "Plugin updates pick the wrong version. `compare(a, b)` in src/semver.ts compares versions as text, so it says 1.9.0 is newer than 1.10.0, and it treats a pre-release such as 1.0.0-beta as equal to 1.0.0. Fix `compare` so it follows the precedence rules in the comment at the top of the file: MAJOR, MINOR and PATCH compare as numbers; a version with a pre-release is lower than the same version without one; pre-release identifiers compare one by one, numeric identifiers as numbers and the others as text, a numeric identifier is lower than a text one, and when all shared identifiers are equal the shorter list is lower. So 1.0.0-alpha < 1.0.0-alpha.1 < 1.0.0-alpha.beta < 1.0.0-beta < 1.0.0-beta.2 < 1.0.0-beta.11 < 1.0.0-rc.1 < 1.0.0. `compare` must keep returning exactly -1, 0 or 1, and `sortVersions` and `latest`, which use it, must give the right answers too. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "__hidden__/semver.hidden.test.ts"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "test/*.test.ts"],
+    "timeout": 60
+  }
+}

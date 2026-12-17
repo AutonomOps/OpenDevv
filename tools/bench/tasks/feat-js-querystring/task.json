@@ -1,0 +1,18 @@
+{
+  "id": "feat-js-querystring",
+  "title": "Add stringify as the inverse of the query-string parser",
+  "category": "feature",
+  "language": "js",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "src/query.js can parse a query string but cannot build one. Add a `stringify(params)` function, exported from src/query.js next to `parse`, that turns an object into a query string that `parse` reads back. Rules: the result has no leading `?`; keys appear in the object's own key order, joined with `&`; keys and values are encoded with encodeURIComponent, except that spaces become `+`; numbers and booleans are written with String(); an array value becomes the key repeated once per element, in order; keys whose value is undefined or null are left out, as are undefined or null array elements, and an empty array contributes nothing; an empty string is written as `key=`; an empty object gives an empty string. For example `stringify({ q: 'hello world', tag: ['a', 'b'], page: 2 })` returns `q=hello+world&tag=a&tag=b&page=2`. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--test", "--test-reporter=tap", "__hidden__/query.hidden.test.js"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--test", "--test-reporter=tap", "test/*.test.js"],
+    "timeout": 60
+  }
+}

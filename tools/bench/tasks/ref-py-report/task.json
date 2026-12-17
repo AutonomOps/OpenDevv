@@ -1,0 +1,18 @@
+{
+  "id": "ref-py-report",
+  "title": "Split the daily report into parse, summarize and format",
+  "category": "refactor",
+  "language": "py",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "build_report(rows) in report.py is one long function that parses the orders export, totals it and formats the text. Split it into three functions in report.py and make build_report(rows) return format_report(summarize(parse_orders(rows))). parse_orders(rows) returns a list of dicts, in input order, with exactly the keys order_id (str), customer (str), amount_cents (int) and status (str), and raises ValueError with exactly the messages build_report raises today. summarize(orders) returns a dict with exactly these keys: count (number of orders), by_status (a dict with the keys paid, pending and refunded mapped to counts), revenue_cents, refund_cents, top_customer (the name with the most paid revenue, ties to the alphabetically first name, or None when nothing is paid) and top_customer_cents (0 when top_customer is None). format_report(summary) returns the report text. The output of build_report must stay byte-for-byte identical for every input. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "__hidden__", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  }
+}

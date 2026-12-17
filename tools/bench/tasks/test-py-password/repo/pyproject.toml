@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+[project]
+name = "account-signup"
+version = "1.0.0"
+requires-python = ">=3.10"
+license = { text = "PolyForm-Noncommercial-1.0.0" }

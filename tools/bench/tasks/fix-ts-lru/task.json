@@ -1,0 +1,18 @@
+{
+  "id": "fix-ts-lru",
+  "title": "LRU cache evicts entries that were just used",
+  "category": "bugfix",
+  "language": "ts",
+  "timeout": 600,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "The thumbnail cache in src/lru.ts evicts the wrong entries. `LruCache` is documented as least-recently-used, where both `get` and `set` count as a use, but `get` does not mark an entry as recently used, so a thumbnail that was just read can be the next one evicted. Updating an existing key with `set` has the same problem: the value changes, but the entry keeps its old place in the eviction order. Fix both so that a `get` that finds the key and every `set` make that key the most recently used, while `has`, `delete` and a `get` for a missing key do not change the order of the other entries. `keys()` must keep listing keys from least to most recently used. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "__hidden__/lru.hidden.test.ts"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "test/*.test.ts"],
+    "timeout": 60
+  }
+}

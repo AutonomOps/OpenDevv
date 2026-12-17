@@ -1,0 +1,18 @@
+{
+  "id": "feat-js-args",
+  "title": "Support short flags, negation and the -- terminator",
+  "category": "feature",
+  "language": "js",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "`parseArgs(argv)` in src/args.js understands `--flag` and `--key=value` and treats everything else as a positional. Extend it, keeping the result shape `{ flags, positionals }`: (1) a short flag such as `-v` sets `flags.v = true`; (2) grouped short flags such as `-abc` set `a`, `b` and `c` to true; (3) `--no-<name>` sets `flags[name] = false`; (4) the first `--` is not stored itself, and every token after it is a positional, even when it starts with a dash; (5) a lone `-` and negative numbers such as `-5` or `-2.5` stay positionals. When a flag is given more than once, the last one wins, as today. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--test", "--test-reporter=tap", "__hidden__/args.hidden.test.js"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--test", "--test-reporter=tap", "test/*.test.js"],
+    "timeout": 60
+  }
+}

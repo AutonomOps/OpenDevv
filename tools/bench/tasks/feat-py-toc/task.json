@@ -1,0 +1,18 @@
+{
+  "id": "feat-py-toc",
+  "title": "Generate a table of contents for Markdown",
+  "category": "feature",
+  "language": "py",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "Add `toc(markdown, max_depth=3)` to mdutil.py. It returns a table of contents as a Markdown list, one line per heading, joined with \"\\n\" and without a trailing newline, or \"\" when there are no headings. Rules: (1) use the same ATX headings `headings()` finds, but ignore headings inside fenced code blocks: a line whose first non-space characters are ``` or ~~~ opens a fence, which closes at the next line that starts the same way (``` closes only ```, ~~~ closes only ~~~); (2) leave out headings deeper than `max_depth`; `max_depth` must be an int from 1 to 6, otherwise raise ValueError; (3) each line is `- [text](#anchor)`, indented by two spaces for each level below the smallest level among the listed headings; (4) the anchor is GitHub's: lower-case the text, remove every character that is not a letter, digit, underscore, hyphen or space, then turn each space into a hyphen (runs are not collapsed); (5) when an anchor repeats, the second one gets \"-1\", the third \"-2\" and so on, counting every heading outside code fences in document order, including headings deeper than `max_depth`. For example, \"# Guide\\n## Install\\n## Install\" gives \"- [Guide](#guide)\\n  - [Install](#install)\\n  - [Install](#install-1)\". Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "__hidden__", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  }
+}

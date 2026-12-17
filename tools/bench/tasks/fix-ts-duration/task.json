@@ -1,0 +1,18 @@
+{
+  "id": "fix-ts-duration",
+  "title": "Durations like 1h30m read only their first part",
+  "category": "bugfix",
+  "language": "ts",
+  "timeout": 600,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "Job timeouts in our config come out wrong. `parseDuration` in src/duration.ts reads only the first part of a duration, so \"1h30m\" becomes one hour, and it silently ignores whatever follows that part. Fix it to follow the comment at the top of the file: a duration is one or more parts, each a whole number immediately followed by a unit (h, m, s or ms), optionally separated by spaces, and the parts are added up, so \"1h30m\" is 5400000 and \"2h 15m 10s\" is 8110000 milliseconds. Leading and trailing spaces are ignored. Anything else, such as an empty string, a number without a unit, an unknown unit, a negative or decimal number, or extra text after the last part, must throw a SyntaxError. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "__hidden__/duration.hidden.test.ts"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--experimental-strip-types", "--no-warnings", "--test", "--test-reporter=tap", "test/*.test.ts"],
+    "timeout": 60
+  }
+}

@@ -42,6 +42,7 @@
     "test:games": "node tests/games.mjs",
     "test:desktop": "pnpm --filter @opendevv/desktop exec install-electron && node apps/desktop/smoke.mjs && node tests/desktop-lifecycle.mjs && node tests/scroll-shadows.mjs desktop && node tests/graph-workers.mjs desktop && node tests/workbench-typing.mjs desktop && node tests/responses-connect.mjs desktop && node tests/workbench-editor.mjs desktop && node tests/workbench-branches.mjs desktop && node tests/workbench-data.mjs desktop && node tests/codehawk-webhook.mjs desktop",
     "test:tools": "node --test tests/tools.mjs",
+    "bench": "node --import tsx tools/bench/cli.mjs",
     "verify:release": "pnpm licenses list --recursive --include-workspace-root --json | node tools/verify-release.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm test && pnpm test:tools"
   },

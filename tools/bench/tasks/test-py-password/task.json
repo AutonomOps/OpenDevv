@@ -1,0 +1,20 @@
+{
+  "id": "test-py-password",
+  "title": "Write tests for the password policy",
+  "category": "tests",
+  "language": "py",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "password.py has no tests yet. Write a thorough unittest suite for check_password in tests/test_password.py. Cover every rule in its docstring, including the length boundary, which characters count for each rule, and the names and order of the rules it reports, so that a change to any documented rule makes a test fail. Do not change password.py, and make sure `make test` passes.",
+  "hidden": {
+    "kind": "mutation",
+    "target": "password.py",
+    "command": ["python3", "-B", "-m", "unittest", "-v", "tests/test_password.py"],
+    "mutants": ["length-off-by-one.py", "upper-means-letter.py", "lower-reported-as-upper.py", "digit-accepts-hex.py", "space-is-a-symbol.py", "only-spaces-are-whitespace.py", "first-failure-only.py"],
+    "timeout": 30
+  },
+  "visible": {
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  }
+}

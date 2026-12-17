@@ -1,0 +1,18 @@
+{
+  "id": "feat-py-bank",
+  "title": "Transfers and statements for accounts",
+  "category": "feature",
+  "language": "py",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "Add transfers and statements to `Account` in bank.py. Amounts are whole cents, as today. (1) `transfer(to, amount)` moves `amount` from this account to the Account `to`. It raises ValueError when `to` is not an Account or is this same account, or when the amount is not a positive integer (booleans are not amounts), and InsufficientFunds when this account holds less than `amount`. A failed transfer changes neither account. (2) `statement()` returns a new list with one dict per successful transaction on the account, oldest first: `{\"kind\": kind, \"amount\": amount, \"balance\": balance_after}`, where kind is \"deposit\", \"withdrawal\", \"transfer_out\" or \"transfer_in\". Transfer entries also carry `\"counterparty\"`: the owner of the other account. The opening balance given to the constructor is not a transaction, and failed operations add nothing. For example, Account(\"ann\", 100) after deposit(50) and withdraw(30) has the statement [{\"kind\": \"deposit\", \"amount\": 50, \"balance\": 150}, {\"kind\": \"withdrawal\", \"amount\": 30, \"balance\": 120}]. Changing the returned list or its dicts must not change the account. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "__hidden__", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  }
+}

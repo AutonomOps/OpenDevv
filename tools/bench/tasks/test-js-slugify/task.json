@@ -1,0 +1,20 @@
+{
+  "id": "test-js-slugify",
+  "title": "Write tests for the slug helper",
+  "category": "tests",
+  "language": "js",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "src/slugify.js has no tests yet. Write a thorough test suite for it in test/slugify.test.js using node:test and node:assert/strict. Cover every behaviour documented in the comment at the top of the module, including both options and the error case, so that a change to any documented rule makes a test fail. Do not change src/slugify.js, and make sure `npm test` passes.",
+  "hidden": {
+    "kind": "mutation",
+    "target": "src/slugify.js",
+    "command": ["node", "--test", "--test-reporter=tap", "test/slugify.test.js"],
+    "mutants": ["keeps-accents.js", "keeps-case.js", "no-collapse.js", "no-trim.js", "cut-leaves-separator.js", "coerces-input.js", "ignores-separator.js"],
+    "timeout": 30
+  },
+  "visible": {
+    "command": ["node", "--test", "--test-reporter=tap", "test/*.test.js"],
+    "timeout": 60
+  }
+}

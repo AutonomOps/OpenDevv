@@ -1,0 +1,20 @@
+{
+  "id": "test-py-cart",
+  "title": "Write tests for the shopping cart",
+  "category": "tests",
+  "language": "py",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "cart.py has no tests yet. Write a thorough unittest suite for Cart in tests/test_cart.py. Cover every behaviour described in the class docstring, including the accepted price types, how adding and removing change the lines, the discount codes and the rounding of the total, so that a change to any documented rule makes a test fail. Do not change cart.py, and make sure `make test` passes.",
+  "hidden": {
+    "kind": "mutation",
+    "target": "cart.py",
+    "command": ["python3", "-B", "-m", "unittest", "-v", "tests/test_cart.py"],
+    "mutants": ["rounds-half-even.py", "accepts-floats.py", "ignores-price-change.py", "add-replaces-quantity.py", "keeps-empty-lines.py", "case-sensitive-codes.py", "codes-stack.py"],
+    "timeout": 30
+  },
+  "visible": {
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  }
+}

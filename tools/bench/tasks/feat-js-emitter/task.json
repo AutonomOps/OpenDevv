@@ -1,0 +1,18 @@
+{
+  "id": "feat-js-emitter",
+  "title": "Add once and off to the event emitter",
+  "category": "feature",
+  "language": "js",
+  "timeout": 900,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "The `Emitter` class in src/emitter.js only has `on`, `emit` and `listenerCount`. Add three things. (1) `once(event, fn)` registers a listener that runs at most once: it is removed before it is called, so emitting the same event from inside it does not call it again. Like `on`, it returns the emitter and throws a TypeError when `fn` is not a function. (2) `off(event, fn)` removes one registration of `fn` for `event` (the earliest one if it was added several times) and returns the emitter. It must also remove a listener added with `once` when given the original function, and removing a function that is not registered does nothing. `off(event)` without a function removes every listener for that event. (3) `emit(event, ...args)` returns true when at least one listener ran and false otherwise. Listeners still run in the order they were added, whether added with `on` or `once`, and `listenerCount` counts a `once` listener until it has run. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--test", "--test-reporter=tap", "__hidden__/emitter.hidden.test.js"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--test", "--test-reporter=tap", "test/*.test.js"],
+    "timeout": 60
+  }
+}

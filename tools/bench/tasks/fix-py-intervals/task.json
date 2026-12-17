@@ -1,0 +1,18 @@
+{
+  "id": "fix-py-intervals",
+  "title": "Merging bookings needs sorted input and keeps touching ones apart",
+  "category": "bugfix",
+  "language": "py",
+  "timeout": 600,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "The room planner double-books rooms. `merge_intervals` in intervals.py only works when its input is already sorted, and it keeps intervals that touch apart: (1, 3) and (3, 5) must become (1, 5). Fix it so it follows its docstring: it accepts (start, end) pairs, as tuples or lists, in any order and from any iterable; it returns a new list of (start, end) tuples sorted by start in which no two intervals overlap or touch; it never modifies its input; and it raises ValueError for a pair whose start is after its end. `total_length` and `free_slots` build on it and must give correct results for unsorted input too. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "__hidden__", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  }
+}

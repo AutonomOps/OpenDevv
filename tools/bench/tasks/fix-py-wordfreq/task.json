@@ -1,0 +1,18 @@
+{
+  "id": "fix-py-wordfreq",
+  "title": "Word counts split Hello from hello and order ties randomly",
+  "category": "bugfix",
+  "language": "py",
+  "timeout": 600,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "The \"most used words\" box in the newsletter lists \"Hello\" and \"hello,\" as different words. In wordfreq.py, `words(text)` must follow its docstring: words are lower-cased, a word is a run of letters and digits that may contain apostrophes between them (don't, it's, 2024's), and everything else, including punctuation, dashes and underscores, separates words. `count_words` and `top_words` build on it. `top_words(text, n)` must also order its (word, count) pairs by count, highest first, and break ties alphabetically; at the moment ties come out in the order the words first appeared. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "__hidden__", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py", "-v"],
+    "timeout": 60
+  }
+}

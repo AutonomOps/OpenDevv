@@ -1,0 +1,18 @@
+{
+  "id": "fix-js-paginate",
+  "title": "Pagination skips the first page and miscounts pages",
+  "category": "bugfix",
+  "language": "js",
+  "timeout": 600,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "prompt": "Users report two problems with `paginate` in src/paginate.js. First, asking for page 1 shows the second page of results. Second, `totalPages` is one too high whenever the number of items divides evenly by the page size, and an empty list reports 1 page instead of 0. Pages are numbered from 1, and a page outside 1..totalPages returns an empty `items` list. Fix both problems without changing the function's signature or the shape of its result; `hasPrev` and `hasNext` must agree with the corrected numbers. Keep the existing tests passing.",
+  "hidden": {
+    "kind": "tests",
+    "command": ["node", "--test", "--test-reporter=tap", "__hidden__/paginate.hidden.test.js"],
+    "timeout": 60
+  },
+  "visible": {
+    "command": ["node", "--test", "--test-reporter=tap", "test/*.test.js"],
+    "timeout": 60
+  }
+}
