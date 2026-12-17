@@ -27,6 +27,7 @@
       "main.mjs",
       "build/preload.cjs",
       "protocol.mjs",
+      "window-size.mjs",
       "package.json"
     ],
     "extraResources": [

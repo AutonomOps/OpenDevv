@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, safeStorage, screen, session, shell } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ENTRY, prepareRenderer, trustedPage } from './protocol.mjs'
+import { defaultWindowSize } from './window-size.mjs'
 
 const base = import.meta.dirname
 const root = app.isPackaged ? path.join(process.resourcesPath, 'renderer') : path.join(base, '../web/dist')
@@ -37,7 +38,7 @@ function dimensions() {
     if (Number.isInteger(width) && Number.isInteger(height) && width >= 900 && height >= 600 &&
         width <= 8192 && height <= 8192) return { width, height }
   } catch { /* No previous window size. */ }
-  return { width: 1480, height: 940 }
+  return defaultWindowSize(screen.getPrimaryDisplay().workAreaSize)
 }
 
 function services(win, createHost) {
