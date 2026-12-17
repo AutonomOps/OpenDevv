@@ -38,13 +38,16 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 export function Stage(props: StageProps) {
   const R = react();
   const canvasRef = R.useRef(null) as { current: HTMLCanvasElement | null };
+  const wheelTimer = R.useRef(0);
   const st = R.useRef({ rec: null as ViewRec | null, sig: '', t: 0, last: 0, raf: 0, timer: 0 as any, dirty: true, drag: null as null | { x: number; y: number; yaw: number; pitch: number }, orbit: null as null | { yaw: number; pitch: number; zoom: number }, frames: 0, fpsAt: 0, props }).current;
   st.props = props;
   const [err, setErr] = R.useState('');
   const [retry, setRetry] = R.useState(0);
   const ok = webglOk();
 
-  const look = (): Look => (st.orbit ? { ...props.look, camera: 'orbit', yaw: st.orbit.yaw, pitch: st.orbit.pitch, zoom: st.orbit.zoom } : props.look);
+  // A paused viewer may get only one frame. Even a callback scheduled by
+  // the previous render must paint the current preset or reset position.
+  const look = (): Look => (st.orbit ? { ...st.props.look, camera: 'orbit', ...st.orbit } : st.props.look);
 
   const draw = () => {
     const c = canvasRef.current, rec = st.rec;
@@ -123,6 +126,14 @@ export function Stage(props: StageProps) {
     return () => { alive = false; };
   }, [sig]);
 
+  // The controller now owns the camera. An earlier gesture must not override
+  // its preset or write a delayed zoom into another asset's share link.
+  R.useEffect(() => {
+    st.orbit = null;
+    st.drag = null;
+    return () => clearTimeout(wheelTimer.current);
+  }, [sig, props.look]);
+
   // apply look / clip / play changes
   R.useEffect(() => {
     if (st.rec) applyLook(st.rec, look());
@@ -144,8 +155,13 @@ export function Stage(props: StageProps) {
     const d = st.rec.v.d;
     st.orbit = { yaw: cam.yaw != null ? cam.yaw : d.yaw == null ? -0.32 : d.yaw, pitch: cam.tilt != null ? cam.tilt : st.rec.v.fit[2], zoom: props.look.zoom || 1 };
   };
-  const endOrbit = () => { if (st.orbit && props.onOrbit) props.onOrbit(st.orbit.yaw, st.orbit.pitch, st.orbit.zoom); };
+  const endOrbit = () => {
+    clearTimeout(wheelTimer.current);
+    if (st.orbit && st.props.onOrbit) st.props.onOrbit(st.orbit.yaw, st.orbit.pitch, st.orbit.zoom);
+  };
   const onPointerDown = (e: PointerEvent) => {
+    // Pointer-up now owns the entire gesture, including any pending zoom.
+    clearTimeout(wheelTimer.current);
     startOrbit();
     if (!st.orbit) return;
     st.drag = { x: e.clientX, y: e.clientY, yaw: st.orbit.yaw, pitch: st.orbit.pitch };
@@ -164,8 +180,8 @@ export function Stage(props: StageProps) {
     if (!st.orbit) return;
     st.orbit.zoom = clamp(st.orbit.zoom * Math.exp(e.deltaY * 0.0012), 0.45, 2.4);
     kick();
-    clearTimeout((st as any).wheelT);
-    (st as any).wheelT = setTimeout(endOrbit, 250);
+    clearTimeout(wheelTimer.current);
+    if (!st.drag) wheelTimer.current = window.setTimeout(endOrbit, 250);
   };
   const onKey = (e: KeyboardEvent) => {
     const k = e.key;
