@@ -189,6 +189,9 @@ export class StudioController {
   async run(action: string, force = false) {
     if (this.busy) return;
     const cfg = this.cfg;
+    // A user can prepare another analysis while this answer streams.
+    const opts = { ...this.opts };
+    const project = this.projectName();
     const files = this.proj.files.map((f) => ({ path: f.path, text: f.text }));
     const text = this.input.trim();
     if (!text && !files.length) {
@@ -227,7 +230,7 @@ export class StudioController {
       // Experts Chat with the code graph attached: OpenDevv-Graph evidence for this question joins the system prompt.
       const extra = chat && this.contextHook ? await Promise.resolve(this.contextHook(text)).catch(() => null) : null;
       // Code tools tell the prompt which language the code looks like, so improvements follow its idioms.
-      const runOpts = cfg.codeInput ? { ...this.opts, _lang: detectLanguage(text) } : this.opts;
+      const runOpts = cfg.codeInput ? { ...opts, _lang: detectLanguage(text) } : opts;
       const system = cfg.system(runOpts, action, this.personaObj) + (extra && extra.text ? `\n\n${extra.text}` : '') + this.extraSystem();
       // A selection in the code input focuses the answer on those lines; the whole input stays as context.
       const focus = cfg.codeInput && this.selection.end > this.selection.start ? this.input.slice(this.selection.start, this.selection.end) : '';
@@ -241,7 +244,7 @@ export class StudioController {
         model: (() => { try { return localStorage.getItem(`opendevv.extras.${this.featureId}.model`) || undefined; } catch { return undefined; } })(),
         onDelta: (t) => {
           if (live) live.text = t;
-          else this.output = { text: t, model: '', ms: 0, cost: null, action, at: Date.now() };
+          else this.output = { text: t, model: '', ms: 0, cost: null, action, at: Date.now(), opts };
           this.status = 'Writing…';
           // Repaint at most every 40 ms so long answers stay smooth.
           const now = performance.now();
@@ -258,9 +261,9 @@ export class StudioController {
         },
       });
       if (live) live.text = r.text;
-      else this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action, at: Date.now(), label: 'Answer', input: text, opts: { ...this.opts } });
+      else this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action, at: Date.now(), label: 'Answer', input: text, opts });
       this.liveMsg = `${cfg.outputTitle} ready.`;
-      this.history = pushHistory<Saved>(this.featureId, text || files.map((f) => f.path).join(', ') || action, { input: text, opts: this.opts, action, output: r.text, files: files.map((f) => f.path), project: this.projectName() });
+      this.history = pushHistory<Saved>(this.featureId, text || files.map((f) => f.path).join(', ') || action, { input: text, opts, action, output: r.text, files: files.map((f) => f.path), project });
     } catch (e) {
       if (e instanceof NotConnectedError || (e && (e as any).notConnected)) this.notConnected = true;
       else if (!this.ctl.signal.aborted) this.error = String((e && (e as Error).message) || e);
@@ -329,6 +332,8 @@ export class StudioController {
     const prev = this.output;
     if (this.busy || !prev || !prev.text.trim() || !instruction.trim() || this.cfg.mode === 'chat') return;
     const cfg = this.cfg;
+    const opts = { ...this.opts };
+    const project = this.projectName();
     const files = this.proj.files.map((f) => ({ path: f.path, text: f.text }));
     const input = prev.input ?? this.input.trim();
     const ctl = (this.ctl = new AbortController());
@@ -341,12 +346,12 @@ export class StudioController {
     try {
       const r = await askStream({
         model: (() => { try { return localStorage.getItem(`opendevv.extras.${this.featureId}.model`) || undefined; } catch { return undefined; } })(),
-        system: cfg.system(cfg.codeInput ? { ...this.opts, _lang: detectLanguage(input) } : this.opts, prev.action) + '\n\nYou are revising an answer you already gave. Apply the change request, keep everything else that was right, and return the complete revised answer in the same format, with no preamble about what changed.',
-        prompt: `${cfg.prompt(input, files, this.opts, prev.action)}\n\n<previous_answer>\n${prev.text}\n</previous_answer>\n\nChange request: ${instruction.trim()}`,
+        system: cfg.system(cfg.codeInput ? { ...opts, _lang: detectLanguage(input) } : opts, prev.action) + '\n\nYou are revising an answer you already gave. Apply the change request, keep everything else that was right, and return the complete revised answer in the same format, with no preamble about what changed.',
+        prompt: `${cfg.prompt(input, files, opts, prev.action)}\n\n<previous_answer>\n${prev.text}\n</previous_answer>\n\nChange request: ${instruction.trim()}`,
         maxTokens: cfg.maxTokens || 4096,
         signal: ctl.signal,
         onDelta: (t) => {
-          this.output = { ...prev, text: t, model: '', ms: 0, cost: null, at: Date.now(), label };
+          this.output = { ...prev, opts, text: t, model: '', ms: 0, cost: null, at: Date.now(), label };
           this.status = 'Writing…';
           const now = performance.now();
           if (now - painted > 40) { painted = now; this.changed(); }
@@ -356,10 +361,10 @@ export class StudioController {
           this.changed();
         },
       });
-      this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action: prev.action, at: Date.now(), label, input, opts: { ...this.opts } });
+      this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action: prev.action, at: Date.now(), label, input, opts });
       this.liveMsg = `${label}: revision ready.`;
       this.ask = '';
-      this.history = pushHistory<Saved>(this.featureId, `${label}: ${input || prev.action}`, { input, opts: this.opts, action: prev.action, output: r.text, files: files.map((f) => f.path), project: this.projectName() });
+      this.history = pushHistory<Saved>(this.featureId, `${label}: ${input || prev.action}`, { input, opts, action: prev.action, output: r.text, files: files.map((f) => f.path), project });
     } catch (e) {
       if (e instanceof NotConnectedError || (e && (e as any).notConnected)) this.notConnected = true;
       else if (!ctl.signal.aborted) this.error = String((e && (e as Error).message) || e);
@@ -376,6 +381,8 @@ export class StudioController {
   /** Blueprint's Complete suite: every document type in turn, PRD first (see suite.ts). */
   private async runSuite(text: string, files: StudioFile[]) {
     const cfg = this.cfg;
+    const opts = { ...this.opts };
+    const project = this.projectName();
     const s = cfg.suite!;
     const opt = cfg.options.find((o) => o.id === s.option);
     // "Choose documents" in the workshop narrows the set; the first chosen one is written first and given to the rest.
@@ -391,10 +398,10 @@ export class StudioController {
       const wrapped = { ...cfg, system: (o: Record<string, string>, a: string) => cfg.system(o, a) + this.extraSystem(), prompt: (t: string, f: StudioFile[], o: Record<string, string>, a: string) => cfg.prompt(t, f, o, a) + this.extraPrompt(f) };
       const resume = this.suiteResume;
       this.suiteResume = false;
-      const combined = await this.suite.run(wrapped as typeof cfg, text, files, this.opts, s.option, steps, { parallel: this.suiteParallel, resume, onSave: (docs) => { if (this.onSuiteSave) this.onSuiteSave(text, docs); } });
+      const combined = await this.suite.run(wrapped as typeof cfg, text, files, opts, s.option, steps, { parallel: this.suiteParallel, resume, onSave: (docs) => { if (this.onSuiteSave) this.onSuiteSave(text, docs); } });
       if (combined.trim()) {
-        this.pushVersion({ text: combined, model: '', ms: Date.now() - this.suite.startedAt, cost: null, action: 'suite', at: Date.now(), label: 'Complete suite', input: text });
-        this.history = pushHistory<Saved>(this.featureId, `Suite: ${text || 'blueprint'}`, { input: text, opts: this.opts, action: 'suite', output: combined, files: files.map((f) => f.path), project: this.projectName() });
+        this.pushVersion({ text: combined, model: '', ms: Date.now() - this.suite.startedAt, cost: null, action: 'suite', at: Date.now(), label: 'Complete suite', input: text, opts });
+        this.history = pushHistory<Saved>(this.featureId, `Suite: ${text || 'blueprint'}`, { input: text, opts, action: 'suite', output: combined, files: files.map((f) => f.path), project });
       }
     } catch (e) {
       if (e instanceof NotConnectedError || (e && (e as any).notConnected)) this.notConnected = true;
