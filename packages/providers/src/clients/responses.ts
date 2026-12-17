@@ -2,7 +2,7 @@ import type { ModelClient } from '../../../protocol/src/domain';
 import { ProviderError, failureKind } from '../../../protocol/src/errors';
 import { xstream } from '../../../workspaces/src/net';
 import { normalizeBase, providerById, validEndpoint } from '../providers';
-import { uniqueToolCalls } from './toolCalls';
+import { toolErrorText, uniqueToolCalls } from './toolCalls';
 
 type Item = {
   type: string;
@@ -209,7 +209,7 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
           try { result = await onTool!(tool, args); }
           catch (error) {
             if (failureKind(error) === 'cancelled') throw error;
-            result = 'Error: ' + (error instanceof Error ? error.message : String(error));
+            result = toolErrorText(error);
           }
           signal?.throwIfAborted();
           input.push({ type: 'function_call_output', call_id: id, output: typeof result === 'string' ? result : JSON.stringify(result) });

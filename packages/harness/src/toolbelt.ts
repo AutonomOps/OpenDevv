@@ -11,6 +11,8 @@ import { normPath } from '../../workspaces/src/paths';
 import { nativeProject } from '../../workspaces/src/sources';
 import { buildPreview } from '../../workspaces/src/preview';
 import type { Engine } from './Engine';
+import type { CallState } from './loop';
+import { checkInput, coerceInput, RepeatGuard } from './tools/validate';
 import { graphAgentTools, graphConfig, graphFor, graphSearchHint } from '../../graph/src';
 import { applyRename, planRename, renameText } from '../../graph/src/refactor';
 import { knowledgeOf } from '../../graph/src/knowledge';
@@ -18,28 +20,45 @@ import { knowledgeOf } from '../../graph/src/knowledge';
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
 export const toolbeltMethods = {
   /* ---------------- tools */
-  async runTool(this: Engine, agent?: any, tool?: any, input?: any) {
+  /** @param at where the call came from: its model response (batch, seq) and the model call's state (call) */
+  async runTool(this: Engine, agent?: any, tool?: any, input?: any, at: { batch?: string; seq?: number; call?: CallState } = {}) {
     this.checkAbort();
     const id = 't' + ++this.toolCount + '_' + Math.random().toString(36).slice(2, 6);
     const t0 = Date.now();
     this.usage.tools++;
+    if (at.call) at.call.tools++;
     if (this.toolCount > (this.s.stepBudget || 80)) {
       this.budgetHit = true;
       this.emit({ type: 'budget', agent, limit: this.s.stepBudget });
       throw new Error('Step budget exhausted. Stop calling tools and write your final summary now.');
     }
-    this.emit({ type: 'tool', id, agent, name: tool.name, input, state: 'running' });
+    // The call's place in the execution graph: its model response (one batch per call when the client reports none),
+    // its position in that response and the agent that made it.
+    const place = { batch: at.batch ?? id, seq: at.seq ?? 0, parent: agent };
+    this.emit({ type: 'tool', id, agent, name: tool.name, input, state: 'running', ...place });
+    const repeats = (this.repeats ||= new RepeatGuard());
+    // Near misses such as "5" for a number are repaired first, so they neither fail the check nor count as new calls.
+    const ready: any = coerceInput(tool.input_schema, input);
+    const key = JSON.stringify([agent, tool.name, ready, this.ws?.revision]);
     try {
-      const res = await tool.run(input, agent);
+      // Refused calls go back to the model through the usual error path: a loop first, then input that does not fit.
+      const looping = repeats.before(key, tool.name);
+      if (looping) throw Object.assign(new Error(looping), { looping: true });
+      const invalid = checkInput(tool.input_schema, ready);
+      if (invalid) throw new Error(invalid);
+      const res = await tool.run(ready, agent);
       this.checkAbort();
       const out =
         res && typeof res === 'object' && 'output' in res
           ? res
           : { output: typeof res === 'string' ? res : JSON.stringify(res) };
-      this.readChars += String(out.output).length;
-      (this.observed = this.observed || []).push(
-        `${tool.name} ${JSON.stringify(input).slice(0, 200)} → ${String(out.output).slice(0, 1200)}`,
-      );
+      if (at.call) {
+        at.call.readChars += String(out.output).length;
+        at.call.observed.push(
+          `${tool.name} ${JSON.stringify(input).slice(0, 200)} → ${String(out.output).slice(0, 1200)}`,
+        );
+      }
+      const note = repeats.after(key, String(out.output));
       this.emit({
         type: 'tool',
         id,
@@ -47,13 +66,17 @@ export const toolbeltMethods = {
         name: tool.name,
         input,
         state: 'done',
+        // The repeat note is for the model; the card shows the tool's own output, which check_preview's parses as JSON.
         output: String(out.output).slice(0, 4000),
         diff: out.diff,
+        meta: out.meta,
         ms: Date.now() - t0,
+        ...place,
       });
-      return String(out.output).slice(0, 60000);
+      return String(out.output).slice(0, 60000) + note;
     } catch (e) {
       if (e.aborted || this.signal.aborted) throw e;
+      if (!e.looping && e instanceof Error) e.message += repeats.after(key, e.message);
       this.emit({
         type: 'tool',
         id,
@@ -63,6 +86,7 @@ export const toolbeltMethods = {
         state: e.rejected ? 'rejected' : 'error',
         output: String(e.message || e),
         ms: Date.now() - t0,
+        ...place,
       });
       throw e;
     }
@@ -107,6 +131,7 @@ export const toolbeltMethods = {
     const T = [];
     T.push({
       name: 'list_files',
+      readOnly: true,
       description: 'List workspace files (optionally under a directory prefix). Returns one path per line with sizes.',
       input_schema: {
         type: 'object',
@@ -125,6 +150,7 @@ export const toolbeltMethods = {
     });
     T.push({
       name: 'read_file',
+      readOnly: true,
       description: 'Read a text file. Use offset/limit (line numbers, 1-based) for big files.',
       input_schema: {
         type: 'object',
@@ -143,6 +169,7 @@ export const toolbeltMethods = {
     });
     T.push({
       name: 'search',
+      readOnly: true,
       description:
         'Search file contents with a JavaScript regular expression (case-insensitive). Returns path:line: text matches.',
       input_schema: {
@@ -379,6 +406,7 @@ export const toolbeltMethods = {
         if (access !== 'write' && !ro) continue;
         T.push({
           name: `mcp__${srv.slug}__${t.name}`.slice(0, 64),
+          readOnly: ro,
           description: `[MCP · ${srv.name}] ${t.description || t.name}`.slice(0, 1000),
           input_schema: t.inputSchema || { type: 'object', properties: {} },
           run: async (input?: any, agent?: any) => {
@@ -397,7 +425,7 @@ export const toolbeltMethods = {
     // OpenDevv-Graph tools (Settings → OpenDevv-Graph → Give agents graph tools), once the repository is indexed
     const graph = graphConfig.enabled && graphConfig.tools ? graphFor(ws) : null;
     if (graph && graph.status === 'ready') {
-      T.push(...graphAgentTools(graph));
+      T.push(...graphAgentTools(graph).map((t) => ({ ...t, readOnly: true })));
       // graph_rename: plan by default; apply sends every file through the usual approval first, then writes them all
       if (access === 'write' && !qa)
         T.push({

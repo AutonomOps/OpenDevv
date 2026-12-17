@@ -9,6 +9,20 @@ import { est, priceFor } from './models';
 import type { Engine } from './Engine';
 import { failureKind } from '../../protocol/src/errors';
 import type { StoppedError } from '../../protocol/src/domain';
+import { stripThinking } from '../../providers/src/clients/toolCalls';
+
+/** Bookkeeping for one model-call attempt. Every attempt owns one, so swarm workers calling the model side by side
+ * never mix up each other's file reads, evidence or retry decision. */
+export interface CallState {
+  /** Characters of tool output read in this attempt; the token estimate when a provider reports no usage. */
+  readChars: number;
+  /** "tool input → output" lines; json() hands the latest back when a reply does not parse. */
+  observed: string[];
+  /** Tool calls dispatched in this attempt. */
+  tools: number;
+  /** Set when another model call ran at the same time, so the global tool count also moved for other agents. */
+  shared: boolean;
+}
 
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
 export const loopMethods = {
@@ -27,8 +41,11 @@ export const loopMethods = {
       // A retry restarts the entire provider loop. Do not replay an edit
       // when a later request fails after tool dispatch.
       const toolsBefore = this.toolCount;
-      this.readChars = 0;
-      this.observed = [];
+      const state: CallState = { readChars: 0, observed: [], tools: 0, shared: false };
+      const live = (this.live ||= new Set<CallState>());
+      for (const other of live) other.shared = state.shared = true;
+      live.add(state);
+      (this.calls ||= {})[agent] = state;
       this.emit({ type: 'context', agent, parts });
       this.emit({ type: 'thinking', agent, on: true });
       try {
@@ -38,7 +55,7 @@ export const loopMethods = {
           tools,
           max_tokens,
           signal: this.signal,
-          onTool: (t?, input?) => this.runTool(agent, t, input),
+          onTool: (t?, input?, at?) => this.runTool(agent, t, input, { ...at, call: state }),
           onText: (t?) => this.emit({ type: 'text', agent, text: t, interim: true }),
         });
         this.emit({ type: 'thinking', agent, on: false });
@@ -59,7 +76,7 @@ export const loopMethods = {
         } else {
           this.usage.estimated = true;
           this.usage.in +=
-            parts.system + parts.instructions + parts.tools + parts.history + Math.ceil(this.readChars / 4);
+            parts.system + parts.instructions + parts.tools + parts.history + Math.ceil(state.readChars / 4);
           this.usage.out += est(r.text) + 120;
         }
         // Price this call's tokens at this call's model and provider: the router can switch models between rounds,
@@ -71,7 +88,7 @@ export const loopMethods = {
         this.emit({
           type: 'context',
           agent,
-          parts: { ...parts, files: Math.ceil(this.readChars / 4) },
+          parts: { ...parts, files: Math.ceil(state.readChars / 4) },
           actual: r.lastInput || null,
         });
         return r;
@@ -84,8 +101,9 @@ export const loopMethods = {
           throw err;
         }
         const msg = String((e && e.message) || e);
+        // This attempt's own count is exact. While no other call overlapped it, the global count must not move either.
         if (
-          attempt < delays.length && this.toolCount === toolsBefore &&
+          attempt < delays.length && !state.tools && (state.shared || this.toolCount === toolsBefore) &&
           (kind === 'retryable' || (kind === 'unknown' &&
             /rate|429|too many|overload|529|503|502|timeout|network|failed to fetch/i.test(msg)))
         ) {
@@ -99,6 +117,8 @@ export const loopMethods = {
           continue;
         }
         throw e;
+      } finally {
+        live.delete(state);
       }
     }
   },
@@ -106,10 +126,10 @@ export const loopMethods = {
   async json(this: Engine, agent?: any, system?: any, prompt?: any, { tools, max_tokens = 4000 }: any = {}) {
     const r = await this.call({ agent, system, messages: [{ role: 'user', content: prompt }], tools, max_tokens });
     try {
-      return parseJSON(r.text);
+      return parseJSON(stripThinking(r.text));
     } catch {}
     // Second attempt without tools: hand back the evidence gathered so far and ask for the JSON only.
-    const evidence = (this.observed || []).slice(-8).join('\n\n');
+    const evidence = (this.calls?.[agent]?.observed || []).slice(-8).join('\n\n');
     const r2 = await this.call({
       agent,
       system,
@@ -123,7 +143,7 @@ export const loopMethods = {
       max_tokens: Math.max(max_tokens, 6000),
     });
     try {
-      return parseJSON(r2.text);
+      return parseJSON(stripThinking(r2.text));
     } catch (e) {
       throw new Error(`${agent} did not return valid JSON: ${e.message}`);
     }
@@ -153,14 +173,14 @@ export const loopMethods = {
     let messages = [...history, { role: 'user', content: prompt }];
     let text = '';
     for (let pass = 0; pass < passes; pass++) {
-      const before = this.toolCount;
       const r = await this.call({ agent, system, messages, tools, max_tokens });
       text = r.text || '';
       const clean = text.replace(/\n?STATUS:\s*(DONE|CONTINUE)\s*$/i, '').trim();
       if (clean) this.emit({ type: 'text', agent, text: clean });
       const open = (this.todos[agent] || []).filter((t: any) => t.status !== 'completed').length;
       const said = /STATUS:\s*DONE/i.test(text) ? 'done' : /STATUS:\s*CONTINUE/i.test(text) ? 'continue' : null;
-      const worked = this.toolCount > before;
+      // This agent's own calls: the global count also moves for swarm workers running alongside.
+      const worked = (this.calls?.[agent]?.tools || 0) > 0;
       if (r.exhausted && !said && (!open || pass === passes - 1 || this.budgetHit))
         return this.wrapUp(agent, system, prompt, clean);
       if (said === 'done' || (!said && !r.exhausted && (!open || !worked)) || pass === passes - 1 || this.budgetHit)

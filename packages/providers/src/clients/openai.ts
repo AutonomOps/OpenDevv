@@ -17,7 +17,7 @@ import type { ModelClient } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
 import { parseJSON } from '../../../harness/src/json';
 import { ProviderError } from '../../../protocol/src/errors';
-import { uniqueToolCalls } from './toolCalls';
+import { batchId, runToolCalls, stripThinking, toolArguments, toolErrorText, unknownToolText, uniqueToolCalls } from './toolCalls';
 import { PROVIDERS, fetchHints, isLocalBase, normalizeBase, providerById, validEndpoint } from '../providers';
 
 /** Every OpenAI-dialect provider: label, default base URL and whether the key may be empty. Derived from the registry. */
@@ -77,20 +77,75 @@ export function jsonToolPrompt(tools: any[]): string {
   ].join('\n');
 }
 
-/** Finds a JSON tool call in a model reply: a ```tool fence, a ```json fence or a bare {"name":…, "input":…} object. */
-export function parseToolCall(text: string, names: string[]): { name: string; input: Record<string, any> } | null {
-  const s = String(text || '');
-  const fence = s.match(/```(?:tool|json)?\s*\n?([\s\S]*?)```/);
-  const candidates = [fence ? fence[1] : '', s.trim()];
-  for (const c of candidates) {
-    if (!c || c.indexOf('{') < 0) continue;
-    const j = parseJSON(c.slice(c.indexOf('{'))) as any;
-    if (j && typeof j === 'object' && typeof j.name === 'string' && names.includes(j.name)) {
-      const input = j.input ?? j.arguments ?? j.parameters ?? {};
-      return { name: j.name, input: typeof input === 'string' ? (parseJSON(input) as any) || {} : input };
-    }
+/** The protocol's reply for a tool block that holds no call; the model gets it back instead of the run ending. */
+const TOOL_BLOCK_ERROR =
+  'Error [E_ARGS]: the tool block is not a JSON object with a "name". Expected: {"name": "<tool name>", "input": { ... }} inside a ```tool fence';
+
+/** Exact parse from the first "{" to the last "}". A well-formed ```tool block takes this path, so code fences inside
+ * a file's content cannot cut the call short. Never throws. */
+const exactObject = (s: string): any => {
+  const start = s.indexOf('{');
+  if (start < 0) return undefined;
+  try {
+    return JSON.parse(s.slice(start, s.lastIndexOf('}') + 1));
+  } catch {
+    return undefined;
   }
-  return null;
+};
+
+/** Tolerant parse (repairs almost-JSON) from the first "{". Never throws. */
+const looseObject = (s: string): any => {
+  const start = s.indexOf('{');
+  if (start < 0) return undefined;
+  try {
+    return parseJSON(s.slice(start));
+  } catch {
+    return undefined;
+  }
+};
+
+/** True when the entire reply, inside at most one fence, is one {"name", "input" | "arguments" | "parameters"} object. */
+function wholeReplyIsCall(s: string): boolean {
+  const body = s.trim().replace(/^```[\w-]*\s*([\s\S]*?)\s*```$/, '$1').trim();
+  if (!body.startsWith('{') || !body.endsWith('}')) return false;
+  const j = looseObject(body);
+  return !!j && typeof j === 'object' && typeof j.name === 'string' && ['input', 'arguments', 'parameters'].some((k) => Object.hasOwn(j, k));
+}
+
+/**
+ * Reads a JSON tool mode reply after removing <think> blocks. Returns the call to run; `{ name, error }` when the reply
+ * is clearly a tool call that cannot run (an unknown tool, input that is not an object, a ```tool block without a
+ * call), so the error goes back to the model instead of ending the run; or null for an ordinary answer, which ends the
+ * run. An unknown name counts as a call only inside a ```tool fence or when the whole reply is the call object, so an
+ * answer that shows JSON (a package.json, say) still ends the run. Never throws.
+ */
+export function readToolReply(
+  text: string,
+  tools: { name: string; input_schema?: unknown }[],
+): { name: string; input: Record<string, any> } | { name: string; error: string } | null {
+  const s = stripThinking(text);
+  const fence = s.search(/```tool/i);
+  const candidates = [
+    fence >= 0 ? exactObject(s.slice(fence)) : undefined,
+    looseObject((s.match(/```(?:tool|json)?\s*\n?([\s\S]*?)```/) || [])[1] || ''),
+    looseObject(s.trim()),
+  ];
+  for (const j of candidates) {
+    if (!j || typeof j !== 'object' || typeof j.name !== 'string') continue;
+    const tool = tools.find((t) => t.name === j.name);
+    if (tool) {
+      const args = toolArguments(j.input ?? j.arguments ?? j.parameters, tool);
+      return 'error' in args ? { name: j.name, error: args.error } : { name: j.name, input: args.input };
+    }
+    if (fence >= 0 || wholeReplyIsCall(s)) return { name: j.name, error: unknownToolText(j.name, tools.map((t) => t.name)) };
+  }
+  return fence >= 0 ? { name: '', error: TOOL_BLOCK_ERROR } : null;
+}
+
+/** Finds a runnable JSON tool call in a model reply: a ```tool fence, a ```json fence or a bare {"name":…, "input":…} object. */
+export function parseToolCall(text: string, names: string[]): { name: string; input: Record<string, any> } | null {
+  const reply = readToolReply(text, names.map((name) => ({ name })));
+  return reply && 'input' in reply ? reply : null;
 }
 
 /** A readable error for a request that never reached the server (network, CORS, Chrome's local network prompt). */
@@ -192,21 +247,24 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
         } else usage = null;
         const content = typeof msg.content === 'string' ? msg.content : flat(msg.content);
         if (json) {
-          const call = parseToolCall(content, names);
+          const call = readToolReply(content, list);
           if (!call) {
             text = content;
             if (onText && content) onText(content);
             return { text, usage };
           }
-          const t = list.find((x: any) => x.name === call.name);
           let out;
-          try {
-            out = await onTool(t, call.input || {});
-          } catch (e: any) {
-            out = 'Error: ' + ((e && e.message) || e);
+          if ('error' in call) out = call.error;
+          else {
+            const t = list.find((x: any) => x.name === call.name);
+            try {
+              out = await onTool(t, call.input, { batch: batchId(), seq: 0 });
+            } catch (e: any) {
+              out = toolErrorText(e);
+            }
           }
           msgs.push({ role: 'assistant', content });
-          msgs.push({ role: 'user', content: `Result of ${call.name}:\n${typeof out === 'string' ? out : JSON.stringify(out)}` });
+          msgs.push({ role: 'user', content: `Result of ${call.name || 'the tool block'}:\n${typeof out === 'string' ? out : JSON.stringify(out)}` });
           continue;
         }
         if (content) {
@@ -216,27 +274,24 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
         const calls = uniqueToolCalls(msg.tool_calls || [], (call: any) => call.id);
         if (!calls.length) return { text, usage };
         msgs.push({ role: 'assistant', content: content || null, tool_calls: calls, ...(keepReasoning && msg.reasoning_content ? { reasoning_content: msg.reasoning_content } : {}) });
-        for (const c of calls) {
+        const batch = batchId();
+        const find = (c: any) => list.find((x: any) => x.name === (c.function && c.function.name));
+        // Read-only calls run side by side, every other call alone and in order; replies keep the call order. An
+        // unknown tool or arguments that are not one JSON object go back to the model as errors it can correct.
+        const outs = await runToolCalls(calls, (c: any) => find(c)?.readOnly === true, async (c: any, seq: number) => {
+          const t = find(c);
+          if (!t) return unknownToolText(c.function && c.function.name, names);
           // Some local servers return arguments as an object instead of a JSON string.
-          const raw = c.function && c.function.arguments;
-          let input: Record<string, any> = {};
-          if (raw && typeof raw === 'object') input = raw;
-          else {
-            try {
-              input = JSON.parse(raw || '{}');
-            } catch {
-              input = (parseJSON(String(raw || '')) as any) || {};
-            }
-          }
-          const t = list.find((x: any) => x.name === (c.function && c.function.name));
-          let out;
+          const args = toolArguments(c.function && c.function.arguments, t);
+          if ('error' in args) return args.error;
           try {
-            out = t ? await onTool(t, input) : `Unknown tool ${c.function && c.function.name}`;
+            const out = await onTool(t, args.input, { batch, seq });
+            return typeof out === 'string' ? out : JSON.stringify(out);
           } catch (e: any) {
-            out = 'Error: ' + ((e && e.message) || e);
+            return toolErrorText(e);
           }
-          msgs.push({ role: 'tool', tool_call_id: c.id, content: typeof out === 'string' ? out : JSON.stringify(out) });
-        }
+        }, signal);
+        calls.forEach((c: any, i: number) => msgs.push({ role: 'tool', tool_call_id: c.id, content: outs[i] }));
       }
       return { text, usage, exhausted: true };
     },

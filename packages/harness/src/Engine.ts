@@ -24,7 +24,8 @@ import type {
   Settings,
 } from '../../protocol/src/domain';
 import { mixin } from '../../runtime/src/shared/mixin';
-import { loopMethods, type LoopMethods } from './loop';
+import { loopMethods, type CallState, type LoopMethods } from './loop';
+import type { RepeatGuard } from './tools/validate';
 import { toolbeltMethods, type ToolbeltMethods } from './toolbelt';
 import { planMethods, type PlanMethods } from './strategies/plan';
 import { soloMethods, type SoloMethods } from './strategies/solo';
@@ -45,12 +46,16 @@ export class Engine {
   declare todos: Record<string, any>;
   declare approveAll: boolean;
   declare toolCount: number;
-  declare readChars: number;
   declare mode: string;
   declare t0: number;
   declare agentsMd: string;
   private preparedContext = '';
-  declare observed: any;
+  /** The latest model call of each agent (loop.ts CallState), kept per agent because swarm workers run side by side. */
+  declare calls?: Record<string, CallState>;
+  /** Model calls in flight; a second one marks both as shared for the retry rule in loop.ts. */
+  declare live?: Set<CallState>;
+  /** Repeated identical tool calls in this run (tools/validate.ts RepeatGuard, used by runTool). */
+  declare repeats?: RepeatGuard;
   declare _fallbackNoted: boolean;
   declare budgetHit: boolean;
 
@@ -77,7 +82,6 @@ export class Engine {
     this.todos = {};
     this.approveAll = false;
     this.toolCount = 0;
-    this.readChars = 0;
   }
   emit(ev?: any) {
     try {

@@ -74,6 +74,8 @@ export interface Tool {
   /** MCP servers describe tools with camelCase inputSchema and behaviour hints. */
   inputSchema?: Record<string, unknown>;
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; [k: string]: unknown };
+  /** Reads only: no writes, approvals or preview. Consecutive read-only calls from one response run side by side. */
+  readOnly?: boolean;
 }
 export interface Usage {
   in: number;
@@ -92,8 +94,9 @@ export interface CompleteRequest {
   messages: ChatMessage[];
   tools?: Tool[];
   max_tokens?: number;
-  /** Runs a tool call and returns its result; clients loop until the model stops calling tools. */
-  onTool?: (tool: Tool, input: Record<string, unknown>) => Promise<string | object>;
+  /** Runs a tool call and returns its result; clients loop until the model stops calling tools. `at` places the call
+   * in its model response: calls that share a batch were requested together, and seq is the position among them. */
+  onTool?: (tool: Tool, input: Record<string, unknown>, at?: { batch: string; seq: number }) => Promise<string | object>;
   /** Receives intermediate assistant text, so the stream shows thoughts between tool calls. */
   onText?: (text: string) => void;
   signal?: AbortSignal;
@@ -125,10 +128,19 @@ export type EngineEvent = { at?: number; [k: string]: any } & (
       agent: string;
       name: string;
       input: Record<string, unknown>;
-      state: 'running' | 'done' | 'failed' | 'rejected';
+      /** The engine emits 'error' for a failed call; 'failed' marks calls a stopped or failed run left running. */
+      state: 'running' | 'done' | 'error' | 'failed' | 'rejected';
       output?: string;
       ms?: number;
       diff?: { path: string; before: string | null; after: string | null };
+      /** The model response the call came from; calls with the same batch were requested together. */
+      batch?: string;
+      /** Position of the call within its batch, from 0. */
+      seq?: number;
+      /** The agent that made the call: its parent node in the execution graph. */
+      parent?: string;
+      /** Structured facts a tool returns beside its text (`{ output, diff, meta }`), for tool rows and graph labels. */
+      meta?: Record<string, unknown>;
     }
   | { type: 'todos'; agent: string; todos: { content: string; status: 'pending' | 'in_progress' | 'completed' }[] }
   | { type: 'usage'; in: number; out: number; calls: number; tools: number; cost: number; estimated: boolean; unpriced?: boolean }

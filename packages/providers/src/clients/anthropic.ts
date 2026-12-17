@@ -6,7 +6,7 @@
 import type { ModelClient } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
 import { ProviderError } from '../../../protocol/src/errors';
-import { uniqueToolCalls } from './toolCalls';
+import { batchId, runToolCalls, unknownToolText, uniqueToolCalls } from './toolCalls';
 
 /** Direct Messages API with the user's key; our own tool loop so every intermediate thought is visible. */
 export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): ModelClient {
@@ -60,31 +60,35 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): Model
         if (j.stop_reason !== 'tool_use' || !uses.length)
           return { text, usage, lastInput: j.usage && j.usage.input_tokens };
         msgs.push({ role: 'assistant', content });
-        const results = [];
-        for (const u of uses) {
+        const list = tools || [];
+        const batch = batchId();
+        const find = (u: any) => list.find((t: any) => t.name === u.name);
+        // Read-only calls run side by side, every other call alone and in order; results keep the call order.
+        const results = await runToolCalls(uses, (u: any) => find(u)?.readOnly === true, async (u: any, seq: number) => {
           let out;
           let isErr = false;
           try {
             out = await onTool(
-              tools.find((t: any) => t.name === u.name) || {
+              find(u) || {
                 name: u.name,
                 run: async () => {
-                  throw new Error('Unknown tool ' + u.name);
+                  throw new Error(unknownToolText(u.name, list.map((t: any) => t.name)));
                 },
               },
               u.input || {},
+              { batch, seq },
             );
           } catch (e) {
             out = String((e && e.message) || e);
             isErr = true;
           }
-          results.push({
+          return {
             type: 'tool_result',
             tool_use_id: u.id,
             content: (typeof out === 'string' ? out : JSON.stringify(out)).slice(0, 60000),
             is_error: isErr,
-          });
-        }
+          };
+        }, signal);
         msgs.push({ role: 'user', content: results });
       }
       return { text: text || '', usage, exhausted: true };
