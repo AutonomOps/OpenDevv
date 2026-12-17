@@ -1,19 +1,23 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { Readable } from 'node:stream'
 import { createCompanion } from './index.mjs'
 
-function fixture(t) {
+function fixture(t, port) {
   let code
-  const companion = createCompanion({ announce: line => { code = line.split(' ').at(-1) } })
+  const companion = createCompanion({ port, announce: line => { code = line.split(' ').at(-1) } })
   t.after(() => companion.close())
+  const address = '127.0.0.1:' + (port ?? 3001)
   const send = async (route, body = {}, token, headers, remoteAddress = '127.0.0.1') => {
     const req = Readable.from([Buffer.from(JSON.stringify(body))])
     req.url = '/__opendevv/' + route
     req.method = 'POST'
     req.socket = { remoteAddress }
     req.headers = {
-      host: '127.0.0.1:3001', origin: 'http://127.0.0.1:3001', 'sec-fetch-site': 'same-origin',
+      host: address, origin: 'http://' + address, 'sec-fetch-site': 'same-origin',
       'content-type': 'application/json', authorization: 'Bearer ' + token, ...headers,
     }
     let status, data
@@ -66,9 +70,31 @@ test('a new pairing revokes old access and clears ephemeral credentials', async 
 })
 
 test('failed pairing attempts are throttled without opening another listener', async t => {
-  assert.throws(() => createCompanion({ port: 9000 }), /3001/)
+  assert.throws(() => createCompanion({ port: 3000 }), /3000/)
+  assert.throws(() => createCompanion({ port: 80 }), /1024/)
   const { send, companion } = fixture(t)
   for (let n = 0; n < 5; n++) assert.equal((await send('pair', { code: '' })).status, 401)
   assert.equal((await send('pair', { code: '' })).status, 429)
   assert.equal(await companion.handle({ url: '/' }, {}), false)
+})
+
+test('a launcher port gets its own host allowlist and bridge location', async t => {
+  const { send, pair, code } = fixture(t, 3055)
+  for (const headers of [
+    { host: '127.0.0.1:3001', origin: 'http://127.0.0.1:3001' }, { host: 'localhost:3055', origin: 'http://127.0.0.1:3055' },
+  ]) assert.equal((await send('pair', { code }, null, headers)).status, 403)
+  const { token } = (await pair()).value
+  assert.equal((await send('resume', {}, token, { host: 'localhost:3055', origin: 'http://localhost:3055' })).status, 401)
+  assert.equal((await send('disconnect', {}, token)).value, true)
+
+  const folder = await mkdtemp(join(tmpdir(), 'opendevv-bridge-'))
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  await writeFile(join(folder, 'bridge.js'), '// bridge')
+  const companion = createCompanion({ port: 3055, announce() {}, bridge: join(folder, 'bridge.js') })
+  t.after(() => companion.close())
+  let status, script
+  await companion.handle({
+    url: '/__opendevv/bridge.js', method: 'GET', socket: { remoteAddress: '127.0.0.1' }, headers: { host: '127.0.0.1:3055' },
+  }, { setHeader() {}, writeHead(value) { status = value }, end(value) { script = String(value) } })
+  assert.deepEqual([status, script], [200, '// bridge'])
 })

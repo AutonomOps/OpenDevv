@@ -82,7 +82,16 @@ To watch offline, open `docs/tour/index.html` in Chrome after cloning, or [use t
 
 ## Quick start
 
-Clone [AutonomOps/OpenDevv](https://github.com/AutonomOps/OpenDevv) and run these commands from its root with **Node.js 22.13+** and **pnpm 12.29.0**.
+With **Node.js 22.13+**, run OpenDevv without cloning:
+
+```sh
+npx @autonomops/opendevv          # open the desktop app
+npx @autonomops/opendevv --web    # serve the browser app and open it
+```
+
+The [install guide](docs/install/README.md) covers ports, local access and Linux.
+
+To work from source, clone [AutonomOps/OpenDevv](https://github.com/AutonomOps/OpenDevv) and run these commands from its root with **Node.js 22.13+** and **pnpm 12.29.0**.
 
 ```sh
 pnpm install --frozen-lockfile

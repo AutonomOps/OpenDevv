@@ -10,8 +10,9 @@ import { createStore } from './store.mjs'
 /** One host per desktop window or authenticated browser session. Inputs to
  * pickFolder and confirm are supplied by trusted host code, never an RPC.
  * `limits` (also trusted) can shorten the command timeout and the background
- * job caps: { timeout, jobs, kept, head, tail, chunk }. */
-export function createHost({ pickFolder, confirm, vault, transport, streaming = false, home = path.join(os.homedir(), '.opendevv'), limits = {} }) {
+ * job caps: { timeout, jobs, kept, head, tail, chunk }. A companion passes
+ * its own `companionPort` so the network relay never targets it. */
+export function createHost({ pickFolder, confirm, vault, transport, streaming = false, home = path.join(os.homedir(), '.opendevv'), limits = {}, companionPort }) {
   const lifetime = new AbortController()
   const { signal } = lifetime
   const files = workspaceFiles(pickFolder, signal)
@@ -24,7 +25,7 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
     if (answer !== true) throw new Error('The operator declined this request.')
   }
 
-  const request = gateway(approve, transport)
+  const request = gateway(approve, transport, companionPort)
   const shell = shellJobs(files, approve, signal, limits)
   function reserve(requestId) {
     if (typeof requestId !== 'string' || !requestId || requestId.length > 128 || jobs.has(requestId)) {

@@ -120,3 +120,58 @@ jobs:
           executable=apps/desktop/dist/mac-arm64/OpenDevv.app/Contents/MacOS/OpenDevv
           node apps/desktop/smoke.mjs "$executable"
           node tests/desktop-lifecycle.mjs "$executable"
+
+  launcher:
+    name: npx launcher
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # Read the exact pnpm version from the root packageManager field.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - name: Pack the launcher and check the tarball
+        working-directory: apps/cli
+        run: |
+          # prepack builds the app and stages the payload. Its progress goes
+          # to stderr, so stdout holds only the JSON report.
+          mkdir -p "$RUNNER_TEMP/pack" ../../test-results
+          npm pack --json --pack-destination "$RUNNER_TEMP/pack" > ../../test-results/pack.json
+          node verify-pack.mjs ../../test-results/pack.json
+      - name: Install the tarball with npx and serve every route
+        env:
+          npm_config_cache: ${{ runner.temp }}/npm-cache
+        run: |
+          google-chrome --version
+          version=$(node -p 'require("./package.json").version')
+          # npm refuses to run in the repository root, which requires pnpm.
+          # npx reads a ./ path as a package and an absolute path as a command.
+          cd "$RUNNER_TEMP/pack"
+          tarball=./autonomops-opendevv-$version.tgz
+          test "$(npx --yes "$tarball" --version)" = "$version"
+          npx --yes "$tarball" --help
+          if npx --yes "$tarball" --port 3000; then exit 1; fi
+          # Own the launcher PID and keep pairing codes out of the log.
+          npx --yes "$tarball" --browser-only --no-open --port 3001 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --head --retry 20 --retry-connrefused \
+            --retry-delay 1 --max-time 5 http://127.0.0.1:3001/
+          kill -0 "$server"
+          # A second launch in the same mode finds the running app on port 3001 and exits.
+          npx --yes "$tarball" --browser-only --no-open | grep -F 'Already running at http://127.0.0.1:3001/'
+          # The browser app never downloads the Electron runtime.
+          test -z "$(find "$npm_config_cache/_npx" -path '*/node_modules/electron/dist' -print -quit)"
+          cd "$GITHUB_WORKSPACE"
+          pnpm test:routes
+          kill -TERM "$server"
+          wait "$server"

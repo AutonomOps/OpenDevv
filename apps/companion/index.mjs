@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createHost } from '../../packages/runtime/host/index.mjs'
+import { checkPort, DEFAULT_PORT } from '../cli/lib/ports.mjs'
 import * as operator from './operator.mjs'
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
@@ -23,10 +24,14 @@ async function body(req) {
 }
 
 /** Installed ahead of static file serving on the loopback web listener. The
- * companion deliberately opens no second port, including for development. */
-export function createCompanion({ port = 3001, announce = console.info, controls = operator } = {}) {
-  if (port !== 3001) throw new Error('The local companion uses port 3001.')
-  const allowed = new Set(['localhost:3001', '127.0.0.1:3001', '[::1]:3001'])
+ * companion deliberately opens no second port, including for development.
+ * The launcher passes its own port and the location of the compiled bridge. */
+export function createCompanion({
+  port = DEFAULT_PORT, announce = console.info, controls = operator,
+  bridge = new URL('./build/bridge.js', import.meta.url),
+} = {}) {
+  checkPort(port)
+  const allowed = new Set(['localhost', '127.0.0.1', '[::1]'].map(name => name + ':' + port))
   let pairingHash, session, closed = false, failures = 0, blockedUntil = 0
 
   function announceCode() {
@@ -66,7 +71,7 @@ export function createCompanion({ port = 3001, announce = console.info, controls
     if (closed || !LOOPBACK.has(req.socket.remoteAddress) || !allowed.has(host)) return reply(403, 'Local access only.')
     if (route === 'bridge.js' && req.method === 'GET') {
       try {
-        const script = await readFile(new URL('./build/bridge.js', import.meta.url))
+        const script = await readFile(bridge)
         res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' })
         res.end(script)
         return true
@@ -90,7 +95,7 @@ export function createCompanion({ port = 3001, announce = console.info, controls
         }
         failures = 0
         revoke()
-        session = { origin, host: createHost(controls), expires: Date.now() + IDLE }
+        session = { origin, host: createHost({ ...controls, companionPort: port }), expires: Date.now() + IDLE }
         announceCode()
         return reply(200, rotate())
       }

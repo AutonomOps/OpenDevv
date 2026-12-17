@@ -14,6 +14,12 @@ dist/
 .output/
 *.tsbuildinfo
 
+# npx launcher payload, copied notices and packed tarballs
+/apps/cli/payload/
+/apps/cli/LICENSE
+/apps/cli/THIRD_PARTY_NOTICES.md
+/apps/cli/*.tgz
+
 # Test reports and browser sessions
 coverage/
 playwright-report/

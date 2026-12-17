@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, safeStorage, 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { alreadyRunning, devProfile } from './profile.mjs'
 import { ENTRY, prepareRenderer, trustedPage } from './protocol.mjs'
 import { defaultWindowSize } from './window-size.mjs'
 
@@ -13,8 +14,18 @@ const hostModule = app.isPackaged
 const preload = path.join(base, 'build/preload.cjs')
 const windows = new Map()
 const mac = process.platform === 'darwin'
+// The npx launcher starts this unpackaged app with --opendevv-launcher. Treat
+// it as installed: no DevTools menu and reinstall guidance if startup fails.
+const installed = app.isPackaged || process.argv.includes('--opendevv-launcher')
 
 app.setName('OpenDevv')
+// Choose the profile before the lock, which belongs to the profile folder.
+const profile = devProfile({
+  installed, customProfile: app.commandLine.hasSwitch('user-data-dir'), appData: app.getPath('appData'),
+})
+if (profile) app.setPath('userData', profile)
+// One process owns each profile. Another launch focuses the running app.
+const primary = app.requestSingleInstanceLock()
 app.enableSandbox()
 protocol.registerSchemesAsPrivileged([{
   scheme: 'app',
@@ -138,16 +149,25 @@ async function start() {
     { role: 'editMenu' },
     { label: 'View', submenu: [
       { role: 'reload' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' },
-      ...(!app.isPackaged ? [{ role: 'toggleDevTools' }] : []),
+      ...(!installed ? [{ role: 'toggleDevTools' }] : []),
     ] },
     { role: 'windowMenu' },
   ]))
   openWindow()
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) openWindow() })
+  app.on('second-instance', () => {
+    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+    if (!win) return openWindow()
+    if (win.isMinimized()) win.restore()
+    win.focus()
+  })
 }
 
-app.whenReady().then(start).catch(error => {
-  const recovery = app.isPackaged ? 'Reinstall OpenDevv to restore the application files.' : 'Run pnpm build and try again.'
+if (!primary) {
+  console.error(alreadyRunning({ installed, profile: app.getPath('userData') }))
+  app.quit()
+} else app.whenReady().then(start).catch(error => {
+  const recovery = installed ? 'Reinstall OpenDevv to restore the application files.' : 'Run pnpm build and try again.'
   dialog.showErrorBox('OpenDevv could not start', error.message + '\n' + recovery)
   app.exit(1)
 })

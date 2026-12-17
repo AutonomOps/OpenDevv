@@ -1,0 +1,46 @@
+{
+  "name": "@autonomops/opendevv",
+  "version": "1.0.0",
+  "description": "Open the OpenDevv AI software engineer workspace as a desktop app or in your browser",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "AutonomOps",
+  "homepage": "https://github.com/AutonomOps/OpenDevv#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AutonomOps/OpenDevv.git",
+    "directory": "apps/cli"
+  },
+  "bugs": "https://github.com/AutonomOps/OpenDevv/issues",
+  "keywords": [
+    "opendevv",
+    "ai",
+    "coding",
+    "code-review",
+    "code-graph",
+    "electron"
+  ],
+  "type": "module",
+  "bin": {
+    "opendevv": "bin/opendevv.mjs"
+  },
+  "files": [
+    "bin",
+    "lib/*.mjs",
+    "payload",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "optionalDependencies": {
+    "electron": "45.7.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -10,8 +10,11 @@ const LOOPBACK = new Set(['localhost', '[::1]', '127.0.0.1'])
 const BLOCKED = /^(?:host|cookie2?|connection|content-length|transfer-encoding|upgrade|origin|referer|forwarded|te|trailer|via|expect|sec-.*|proxy-.*|x-forwarded-.*)$/i
 const LIMIT = 16 * 1024 * 1024
 
-export function gateway(approve, transport = fetch) {
+// The development companion listens on 3001. A launcher companion can use
+// another port, which is refused as well.
+export function gateway(approve, transport = fetch, companionPort = 3001) {
   const allowed = new Set(SERVICES)
+  const companions = new Set(['3001', String(companionPort)])
   return async function request(url, { body, headers, method = 'GET' }, signal, stream = false) {
     if (typeof url !== 'string' || url.length > 8192 || !['GET', 'POST', 'DELETE', 'PATCH', 'PUT'].includes(method)) {
       throw new Error('Invalid network operation.')
@@ -21,7 +24,7 @@ export function gateway(approve, transport = fetch) {
         !(target.protocol === 'https:' || (target.protocol === 'http:' && LOOPBACK.has(target.hostname)))) {
       throw new Error('Use HTTPS or an explicit loopback address, without embedded credentials.')
     }
-    if (LOOPBACK.has(target.hostname) && target.port === '3001') throw new Error('Cannot relay to the local companion.')
+    if (LOOPBACK.has(target.hostname) && companions.has(target.port)) throw new Error('Cannot relay to the local companion.')
     if (body != null && (typeof body !== 'string' || Buffer.byteLength(body) > LIMIT)) throw new Error('Invalid network payload.')
     const outgoing = new Headers(headers)
     for (const name of outgoing.keys()) {

@@ -234,6 +234,13 @@ test('the network gateway restricts custom origins, credentials, redirects and f
   assert.equal(result.headers['x-request'], 'a')
 })
 
+test('the network gateway refuses the port of the companion that owns the host', async t => {
+  const { call } = await setup(t, { companionPort: 3055, transport: async () => new Response('unreachable') })
+  for (const url of ['http://127.0.0.1:3055/__opendevv/pair', 'http://localhost:3055/', 'http://127.0.0.1:3001/']) {
+    await assert.rejects(call('fetch', url), /companion/)
+  }
+})
+
 test('custom model and MCP approvals apply only to one exact origin', async t => {
   const origins = []
   const { call } = await setup(t, {

@@ -15,6 +15,9 @@ const write = async (file, body) => {
   await writeFile(join(root, file), body)
 }
 const version = JSON.parse(await readFile('package.json', 'utf8')).version
+// The npx launcher publishes this build, so its package carries the same version.
+const launcher = JSON.parse(await readFile('apps/cli/package.json', 'utf8')).version
+if (launcher !== version) throw Error('Set the version in apps/cli/package.json to ' + version + ', not ' + launcher)
 
 // Preserve relative URLs across the standalone pages, embedded tools and docs.
 const layouts = [

@@ -7,5 +7,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["server.ts"]
+  "include": ["server.ts", "../cli/trial-stub.ts"]
 }

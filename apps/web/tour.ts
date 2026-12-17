@@ -1,12 +1,12 @@
 import { createReadStream } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 
 // Serve the same offline player the README links to. Keep the movie and
 // authoring assets out of desktop builds and the initial workspace payload.
-const directory = resolve(import.meta.dirname, '../../docs/tour')
+// The directory must be a real path, normally docs/tour in a checkout.
 const resources = new Map([
   ['index.html', 'text/html; charset=utf-8'],
   ['tour.js', 'text/javascript; charset=utf-8'],
@@ -18,7 +18,7 @@ const resources = new Map([
   ['intro.mp4', 'video/mp4'],
 ])
 
-export async function serveTour(url: string, req: IncomingMessage, res: ServerResponse) {
+export async function serveTour(directory: string, url: string, req: IncomingMessage, res: ServerResponse) {
   if (url === '/tour') {
     res.writeHead(302, { Location: '/tour/' })
     return res.end()

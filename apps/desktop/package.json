@@ -26,6 +26,7 @@
     "files": [
       "main.mjs",
       "build/preload.cjs",
+      "profile.mjs",
       "protocol.mjs",
       "window-size.mjs",
       "package.json"
