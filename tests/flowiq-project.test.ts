@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { toFile } from '../packages/extras/src/files'
 import { FlowIQController } from '../packages/extras/src/flowiq/controller'
+import { flowIqPlus } from '../packages/extras/src/flowiq/plus'
 import { takeFlowIqHandoff } from '../packages/extras/src/handoffs'
 import { flowView } from '../packages/extras/src/flowiq/view'
 
@@ -176,4 +177,40 @@ test('an OpenAPI handoff draws from the specification alone, even after switchin
   assert.equal(received.error, '')
   assert.match(prompts[2], /Current diagram/)
   assert.equal(received.history[0].data.sourceProject?.name, 'portal')
+})
+
+test('Share link never substitutes the saved database schema for an empty OpenAPI canvas', async t => {
+  const c = open()
+  capturePrompts(c)
+  const copies: string[] = []
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'navigator', original)
+    else Reflect.deleteProperty(globalThis, 'navigator')
+  })
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
+    clipboard: { async writeText(text: string) { copies.push(text) } },
+  } })
+  const messages: string[] = []
+  c.flashMsg = message => { messages.push(message) }
+  c.importSqlText(schema, 'profiles.sql')
+  assert.match(c.erCode, /profiles/)
+  localStorage.setItem('opendevv.flowiq.handoff', JSON.stringify({
+    kind: 'openapi', title: 'Orders', text: 'openapi: 3.1.0\npaths:\n  /orders: {}', at: Date.now(),
+  }))
+  takeFlowIqHandoff(c)
+  await flowIqPlus(c).onFqShare()
+  assert.equal(copies.length, 0)
+  assert.match(messages.at(-1)!, /draw or restore/i)
+
+  await c.run()
+  assert.equal(c.error, '')
+  await flowIqPlus(c).onFqShare()
+  c.setTab('db-schema')
+  await flowIqPlus(c).onFqShare()
+  const payloads = copies.map(link => JSON.parse(Buffer.from(link.split('#flow=')[1], 'base64url').toString()))
+  assert.deepEqual(payloads, [
+    { tab: 'api', mermaid: c.docs.api!.mermaid },
+    { tab: 'db-schema', mermaid: c.erCode },
+  ])
 })
