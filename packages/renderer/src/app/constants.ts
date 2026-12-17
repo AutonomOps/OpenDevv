@@ -5,7 +5,7 @@
  */
 export const ESET_KEY = 'opendevv.settings';
 
-export const EDEF = { testMode: false, provider: '', keys: {}, models: {}, enhance: true, skills: true, memory: true, workflow: false, graph: false, graphOverlay: true, graphTools: true, graphImpact: true, bases: {}, toolModes: {}, connectView: 'graph' as 'graph' | 'classic' };
+export const EDEF = { testMode: false, provider: '', keys: {}, models: {}, enhance: true, skills: true, memory: true, workflow: false, graph: true, graphOverlay: true, graphTools: true, graphImpact: true, bases: {}, toolModes: {}, connectView: 'graph' as 'graph' | 'classic' };
 
 export const PREPARATION_STEPS = ['memory', 'enhance', 'graph', 'skills', 'workflow'] as const;
 

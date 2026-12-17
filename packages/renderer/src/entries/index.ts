@@ -17,12 +17,15 @@ import * as graph from '../../../graph/src';
 import { AskAnswer } from '../../../ask-code/src/AskAnswer';
 import { CodeWidget } from '../../../ask-code/src/view/CodeWidget';
 import { GlossyObject } from '../../../ask-code/src/view/GlossyObject';
+import { BuildUp } from '../../../graph/src/BuildUp';
 
 /** Build stamp, replaced by the build script. */
 export const VERSION = '__OPENDEVV_VERSION__';
 
 window.OpenDevvModules = { app, v0, graph, version: VERSION };
 (window as unknown as Record<string, unknown>).OpenDevvGraphCanvas = graph.GraphCanvas;
+// The first index of a repository, drawn live (opendevv-graph/BuildUp.tsx)
+(window as unknown as Record<string, unknown>).OpenDevvGraphBuildUp = BuildUp;
 // Ask Code's answer renderer (Markdown + citation chips + AIMinds visual cards)
 (window as unknown as Record<string, unknown>).OpenDevvAskAnswer = AskAnswer;
 // The code-widget renderer (light and glossy skins), shared with dist/present.js

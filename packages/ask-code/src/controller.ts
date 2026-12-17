@@ -84,6 +84,8 @@ export class AskCode {
   busy = false;
   abort: AbortController | null = null;
   sel: string | null = null;
+  /** Another view of the same graph that follows the selection: the AI Coding graph overlay while its Ask drawer is open. */
+  onSelect: ((id: string | null) => void) | null = null;
   lit: string[] = [];
   litFrom = '';
   mode: 'answer' | 'repo' = 'answer';
@@ -302,7 +304,10 @@ export class AskCode {
     const g = this.g;
     if (!q || this.busy || !ws || !this.current()) return;
     if (!g || g.status !== 'ready') {
-      this.st.notify('Ask Code needs the repository graph: turn on OpenDevv-Graph and wait for indexing to finish.');
+      // A cancelled index never finishes on its own, so waiting would not help.
+      this.st.notify(g && g.status === 'cancelled'
+        ? 'Indexing was cancelled, so Ask Code has no repository graph. To index again, open the graph from the header or choose Re-index in Settings.'
+        : 'Ask Code needs the repository graph: turn on OpenDevv-Graph and wait for indexing to finish.');
       return;
     }
     const user: AskMsg = { id: uid(), role: 'user', text: q, at: Date.now() };
@@ -446,6 +451,7 @@ export class AskCode {
   pick(id: string | null): void {
     if (this.sel !== id && this.ren.open) this.renameClose();
     this.sel = id;
+    this.onSelect?.(id);
     this.changed();
   }
 

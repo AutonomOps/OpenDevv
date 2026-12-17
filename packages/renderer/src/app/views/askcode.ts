@@ -4,6 +4,8 @@
  * Template values for the Ask Code page: the repository graph on the left (lit by the current question, its
  * citations and widget picks; click a node for its card), the grounded chat on the right, and the widget library
  * (100 code widgets in 10 categories + the AIMinds chat-widget library). State lives in src/askcode/controller.ts.
+ * The chat markup is AskChat.dc.html, shared with the Ask drawer of the AI Coding graph overlay: the chat values are
+ * also collected into `askChat`, and they are computed while either surface is open, on the same thread.
  */
 import { AskCode } from '../../../../ask-code/src/controller';
 import { CATEGORIES, WIDGETS } from '../../../../ask-code/src/widgets';
@@ -44,6 +46,8 @@ const compact = (n: number): [string, string] => (n >= 1e6 ? [(n / 1e6).toFixed(
 const KINDS: NodeKind[] = ['File', 'Class', 'Interface', 'Function', 'Method', 'Component', 'Hook', 'Route'];
 const TAG_COLORS: Record<string, [string, string]> = { EXTRACTED: ['var(--e-green-soft)', 'var(--e-green-ink)'], INFERRED: ['var(--e-blue-soft)', 'var(--e-blue-ink)'], AMBIGUOUS: ['#FEF3C7', '#92400E'] };
 const STARTERS = ['agent.graph-stats', 'arch.subsystems', 'arch.hubs', 'quality.health'];
+/** The values AskChat.dc.html reads. */
+const CHAT_KEYS = ['askAimBg', 'askAimCount', 'askAimItems', 'askAimLoading', 'askAnswerSkin', 'askAvatarBg', 'askAvatarRadius', 'askAvatarSh', 'askBusy', 'askConn', 'askConnShort', 'askCorrection', 'askEmpty', 'askGlossy', 'askHalfBg', 'askHalfOn', 'askIdle', 'askInput', 'askInputRef', 'askKpis', 'askLibBlurb', 'askLibCats', 'askLibFilter', 'askLibIsAim', 'askLibIsCode', 'askLibItems', 'askLibOpen', 'askLibTitle', 'askMsgs', 'askPresentOpacity', 'askRegular', 'askRepo', 'askScrollRef', 'askSendBg', 'askSendFg', 'askStarters', 'askSuggestions', 'askUserBg', 'askUserFg', 'askUserSh', 'askWideBg', 'askWideOn', 'askWidthOn', 'onAskAim', 'onAskAnalysis', 'onAskCancelCorrection', 'onAskCorrection', 'onAskHalf', 'onAskInput', 'onAskKey', 'onAskLib', 'onAskLibClose', 'onAskLibFilter', 'onAskNew', 'onAskPdf', 'onAskSend', 'onAskSlides', 'onAskStop', 'onAskSubmitCorrection', 'onAskWide'];
 
 export function askCode(st: any): AskCode {
   return (st.askCode ||= new AskCode(st));
@@ -52,8 +56,12 @@ export function askCode(st: any): AskCode {
 export function askCodeSection(st: any, out: Record<string, any>): void {
   const page = st.eui.page;
   out.pgAsk = page === 'ask';
-  if (!out.pgAsk) return cancelLayout(st, 'ask');
-  out.pageTitle = 'Ask Code';
+  // the graph overlay's Ask drawer (views/graphOverlay.ts) runs this chat too, over the glossy graph
+  const gx = st.eui.gx;
+  const drawer = !out.pgAsk && !!(gx && gx.open && gx.glossy && gx.ask && st.es && st.es.graph);
+  if (!out.pgAsk) cancelLayout(st, 'ask');
+  if (!out.pgAsk && !drawer) return;
+  if (out.pgAsk) out.pageTitle = 'Ask Code';
   const a = askCode(st);
   // Keep text entry synchronous. Graph and answer updates can still wait for a frame.
   const inputChanged = () => {
@@ -72,7 +80,7 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
   out.askStats = ready ? `${g!.stats.files} files · ${g!.stats.symbols} symbols · ${g!.stats.edges} relations · ${g!.communities.length} subsystems` : '';
   out.askConn = a.connection;
   // the graph style (Settings → OpenDevv-Graph, or any graph toolbar): glossy turns the whole page dark teal
-  const skin = graphSkin();
+  const skin = drawer ? 'glossy' : graphSkin();
   const glossy = skin === 'glossy';
   const light = skin === 'light';
   out.askGlossy = glossy;
@@ -113,7 +121,7 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
   // graph panel
   const lookup = a.mode === 'answer' && a.lit.length > 0;
   if (!ready) cancelLayout(st, 'ask');
-  const scene = ready ? sceneFor(st, 'ask', g!, lookup ? 'lookup' : 'full', a.lit, KINDS) : null;
+  const scene = ready && out.pgAsk ? sceneFor(st, 'ask', g!, lookup ? 'lookup' : 'full', a.lit, KINDS) : null;
   out.askScene = typeof scene === 'string' ? null : scene;
   if (typeof scene === 'string') {
     out.askReady = false;
@@ -267,9 +275,9 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
       evChips: !glossy && m.role === 'assistant' && !!(m.evidence && m.evidence.length) && !m.busy,
       evCard: glossy && m.role === 'assistant' && !!(m.evidence && m.evidence.length) && !m.busy,
       evCount: String((m.evidence || []).length),
-      evRows: (m.evidence || []).slice(0, 6).map((e, i) => ({ key: m.id + 'r' + e.n, name: e.name, at: e.at, title: `S${e.n} · ${e.at}`, bg: a.sel === e.id ? 'linear-gradient(100deg, rgba(233,194,123,.22), rgba(233,194,123,.06))' : 'rgba(255,255,255,.04)', sh: a.sel === e.id ? 'inset 0 0 0 1.5px rgba(233,194,123,.75), 0 0 18px rgba(233,194,123,.18)' : 'inset 0 0 0 1px rgba(140,240,225,.08)', onClick: () => (a.light([e.id, ...a.lit.filter((x) => x !== e.id)], 'source'), (a.sel = e.id), a.changed()) })),
+      evRows: (m.evidence || []).slice(0, 6).map((e, i) => ({ key: m.id + 'r' + e.n, name: e.name, at: e.at, title: `S${e.n} · ${e.at}`, bg: a.sel === e.id ? 'linear-gradient(100deg, rgba(233,194,123,.22), rgba(233,194,123,.06))' : 'rgba(255,255,255,.04)', sh: a.sel === e.id ? 'inset 0 0 0 1.5px rgba(233,194,123,.75), 0 0 18px rgba(233,194,123,.18)' : 'inset 0 0 0 1px rgba(140,240,225,.08)', onClick: () => (a.light([e.id, ...a.lit.filter((x) => x !== e.id)], 'source'), a.pick(e.id)) })),
       ...relatedFor(m),
-      evidence: (m.evidence || []).map((e) => ({ key: m.id + e.n, label: `S${e.n} ${e.at.split('/').pop()}`, title: `${e.name} · ${e.at}`, onClick: () => (a.light([e.id, ...a.lit.filter((x) => x !== e.id)], 'source'), (a.sel = e.id), a.changed()) })),
+      evidence: (m.evidence || []).map((e) => ({ key: m.id + e.n, label: `S${e.n} ${e.at.split('/').pop()}`, title: `${e.name} · ${e.at}`, onClick: () => (a.light([e.id, ...a.lit.filter((x) => x !== e.id)], 'source'), a.pick(e.id)) })),
       onLightAll: () => (a.light(m.lit || m.focus || [], 'answer'), (a.mode = 'answer'), a.changed()),
       showFb: m.role === 'assistant' && !m.busy && !m.error && !!m.memoryId,
       fbUseful: fb('useful'),
@@ -338,4 +346,7 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
           .slice(0, 80)
           .map((x: any) => ({ key: x.id, name: x.name, blurb: `${x.category} · ${x.archetype}`, onClick: () => a.pinVisual(x.name, x.spec) }))
       : [];
+  // the shared chat markup (AskChat.dc.html): the width switch belongs to this page's split, not to the drawer
+  out.askWidthOn = out.pgAsk;
+  out.askChat = Object.fromEntries(CHAT_KEYS.map((k) => [k, out[k]]));
 }

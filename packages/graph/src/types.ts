@@ -168,8 +168,19 @@ export interface GraphStats {
 }
 
 export interface GraphProgress {
-  phase: 'listing' | 'reading' | 'resolving' | 'clustering' | 'flows' | 'search' | 'done' | 'error';
+  phase: 'listing' | 'reading' | 'resolving' | 'clustering' | 'flows' | 'search' | 'done' | 'error' | 'cancelled';
   done: number;
   total: number;
   note: string;
+  /** Running totals of this index run: symbols found, files parsed now and files reused from the parse cache. */
+  symbols?: number;
+  parsed?: number;
+  cached?: number;
+  /** Files left out of this run (binary, too large, generated, or over the file cap). */
+  skipped?: number;
+  /** Paths handled in the latest batch of reads (up to 24), oldest first. */
+  recent?: string[];
+  /** Preview IMPORTS edges (file → file) from the latest batch: relative specifiers joined to the importing file's
+   * folder, nothing resolved. The finished graph replaces them. */
+  links?: [string, string][];
 }

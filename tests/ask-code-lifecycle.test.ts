@@ -128,6 +128,20 @@ test('switching a hidden Ask Code tab aborts the old stream without changing the
   assert.deepEqual(memoryEntries('second').map(x => x.q), ['Who calls loadProfile?'])
 })
 
+test('a question after indexing was cancelled says so and how to index again', async () => {
+  const { ask, ws, graph, notes } = await open()
+  const stop = new AbortController()
+  stop.abort()
+  await assert.rejects(graph.index(ws, stop.signal), { name: 'AbortError' })
+  assert.equal(graph.status, 'cancelled')
+  await ask.send('Where is loadProfile?')
+  assert.deepEqual(ask.msgs, [])
+  assert.equal(notes.length, 1)
+  assert.match(notes[0], /^Indexing was cancelled/)
+  assert.match(notes[0], /open the graph from the header or choose Re-index in Settings/)
+  assert.doesNotMatch(notes[0], /wait for indexing/)
+})
+
 test('clearing a conversation cancels a pending answer and keeps it out of storage', { timeout: 3000 }, async () => {
   const { ask } = await open()
   const reply = stream()

@@ -146,6 +146,11 @@ async function folderPicker(page) {
 export const expectations = {
   '3D Assets.dc.html': search('Search 3D assets', 'Laptop', 'Laptop'),
   'Animation Picker.dc.html': search('Search animations', 'Bounce In', 'Bounce In Down'),
+  // Shared by the Ask Code page and the graph overlay's Ask drawer; standalone it shows the empty chat.
+  'AskChat.dc.html': async page => {
+    await visible(text(page, 'Ask about the code'))
+    await visible(control(page, 'Send'))
+  },
   'Beat Boredom.dc.html': reveal('All games', 'Play while OpenDevv works'),
   'BeatBoredom.dc.html': launcher,
   'BeatBoredomSettings.dc.html': reveal('Reset progress', 'Click again to reset'),

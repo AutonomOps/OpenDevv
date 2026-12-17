@@ -23,7 +23,7 @@ import {
   openNativeFolder,
   saveChangesToFolder,
 } from '../../../workspaces/src/sources';
-import { dropGraph } from '../../../graph/src';
+import { dropGraph, graphCacheKeys } from '../../../graph/src';
 
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
 export const workspacesMethods = {
@@ -262,7 +262,7 @@ export const workspacesMethods = {
     this.savingFile = true;
     try {
       savedHandle = browserFolder ? activeHandle || await kv.get('handle:' + id) : null;
-      const keys = ['sessions:' + id, 'handle:' + id, 'graph:' + id];
+      const keys = ['sessions:' + id, 'handle:' + id, ...graphCacheKeys(id)];
       if (rec.kind === 'cloud') keys.push('ws:' + id);
       await kv.update<typeof this.workspaces>('workspaces', current =>
         (current ?? this.workspaces).filter(w => w.id !== id), keys);

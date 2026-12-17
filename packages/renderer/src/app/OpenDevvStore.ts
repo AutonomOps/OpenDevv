@@ -312,6 +312,16 @@ export class OpenDevvStore extends Store {
     if (this.preCtl) this.preCtl.abort();
     super.stop();
   }
+  /**
+   * An approval card must stay reachable. The graph overlay a run opened by itself (the lookup, not pinned) covers the
+   * transcript, so it closes when an approval appears in this session, even while the pointer rests on it.
+   */
+  requestApproval(s?: any, req?: any) {
+    const answer = super.requestApproval(s, req);
+    const gx = this.eui && this.eui.gx;
+    if (s && s.id === this.activeId && gx && gx.open && !gx.pinned) this.closeGraph();
+    return answer;
+  }
   async startRun(s?: any, prompt?: any, o?: any) {
     const opts = o.opts || {};
     const user = [...s.blocks].reverse().find((b) => b.type === 'user' && b.cpId === o.cpId);

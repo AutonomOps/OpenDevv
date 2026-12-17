@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<!-- Ask Code chat: header, thread and composer. Used by the Ask Code page and by the Ask drawer of the AI Coding
+     graph overlay, with the values from views/askcode.ts (askChat), on the same conversation. -->
+<div data-ask-chat="1" style="position:absolute;inset:0;display:flex;flex-direction:column;min-width:0;min-height:0">
+  <div style="flex:none;display:flex;flex-wrap:wrap;row-gap:8px;align-items:center;gap:10px;padding:12px 14px 12px 16px;border-bottom:1px solid var(--e-line);background:radial-gradient(360px 120px at 100% 0%, var(--e-blue-soft), transparent 70%)">
+    <div style="flex:1 1 120px;min-width:120px">
+      <div style="font-size:15px;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Ask about the code</div>
+      <div title="Model used for answers" style="font-size:12px;color:var(--e-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px"><span style="width:6px;height:6px;border-radius:9px;background:#22C55E;flex:none"></span>{{ askConn }} · cites path:line</div>
+    </div>
+    <sc-if value="{{ askWidthOn }}">
+    <div role="group" aria-label="Chat width" style="display:flex;gap:2px;padding:2px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card)">
+      <button onClick="{{ onAskHalf }}" aria-pressed="{{ askHalfOn }}" title="Graph ½ · chat ½" aria-label="Half-width chat" style="width:30px;height:28px;border-radius:8px;border:0;background:{{ askHalfBg }};color:var(--e-text);cursor:pointer;display:grid;place-items:center" style-hover="background:var(--e-chip)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2"></rect><path d="M12 5.5v13"></path></svg></button>
+      <button onClick="{{ onAskWide }}" aria-pressed="{{ askWideOn }}" title="Graph ¾ · chat ¼" aria-label="Narrow chat" style="width:30px;height:28px;border-radius:8px;border:0;background:{{ askWideBg }};color:var(--e-text);cursor:pointer;display:grid;place-items:center" style-hover="background:var(--e-chip)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2"></rect><path d="M16 5.5v13"></path></svg></button>
+    </div>
+    </sc-if>
+    <div role="group" aria-label="Present this conversation" style="display:flex;gap:2px;padding:2px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card)">
+      <button onClick="{{ onAskSlides }}" title="Quick PPT: a deck of this conversation, with every export format" style="height:28px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:var(--e-text);font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;opacity:{{ askPresentOpacity }}" style-hover="background:var(--e-chip)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg>Slides</button>
+      <button onClick="{{ onAskPdf }}" title="Quick PDF: a designed summary of this conversation, downloaded as PDF" style="height:28px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:var(--e-text);font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;opacity:{{ askPresentOpacity }}" style-hover="background:var(--e-chip)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h4"></path></svg>PDF</button>
+    </div>
+    <button onClick="{{ onAskNew }}" title="New conversation" aria-label="New conversation" style="width:32px;height:32px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;display:grid;place-items:center;flex:none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+  </div>
+
+  <div ref="{{ askScrollRef }}" style="flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 16px 8px;display:flex;flex-direction:column;gap:14px">
+    <sc-if value="{{ askEmpty }}">
+      <div style="display:flex;flex-direction:column;gap:14px;padding:10px 2px 4px">
+        <sc-if value="{{ askGlossy }}"><div aria-hidden="true" style="display:flex;align-items:center;gap:4px;margin:-6px 0 -4px -10px"><x-import component-from-global-scope="OpenDevvGlossyObject" object="gx-constellation" size="{{ 150 }}" loop="{{ true }}" hint-size="150px,150px"></x-import><x-import component-from-global-scope="OpenDevvGlossyObject" object="gx-crystals" size="{{ 110 }}" hint-size="110px,110px"></x-import></div></sc-if>
+        <div style="font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.25;text-wrap:balance">What do you want to know about <span style="color:var(--e-accent)">{{ askRepo }}</span>?</div>
+        <div style="font-size:13.5px;line-height:1.55;color:var(--e-text-2);text-wrap:pretty">Ask how something works, what a change would break, how two parts connect or where to add a test. The graph lights the code it uses, and answers come with visuals you can trust because they are built from the graph.</div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <sc-for list="{{ askSuggestions }}" as="sg" hint-placeholder-count="4"><button onClick="{{ sg.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);font-size:13px;line-height:1.4" style-hover="border-color:var(--e-accent);background:var(--e-blue-soft)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--e-accent)" stroke-width="2.2" stroke-linecap="round" style="flex:none"><path d="M5 12h14M13 6l6 6-6 6"></path></svg><span style="flex:1;min-width:0">{{ sg.label }}</span></button></sc-for>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3);margin-right:4px">Quick look</span>
+          <sc-for list="{{ askStarters }}" as="qs" hint-placeholder-count="4"><button onClick="{{ qs.onClick }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-chip);color:var(--e-text);font-size:12px;cursor:pointer">{{ qs.label }}</button></sc-for>
+        </div>
+      </div>
+    </sc-if>
+    <sc-for list="{{ askMsgs }}" as="m" hint-placeholder-count="0">
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <sc-if value="{{ m.isUser }}"><div style="align-self:flex-end;max-width:86%;padding:10px 14px;border-radius:16px 16px 4px 16px;background:{{ askUserBg }};color:{{ askUserFg }};box-shadow:{{ askUserSh }};font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word">{{ m.text }}</div></sc-if>
+        <sc-if value="{{ m.isAnswer }}">
+          <div style="display:flex;gap:10px;align-items:flex-start">
+            <div style="width:30px;height:30px;border-radius:{{ askAvatarRadius }};background:{{ askAvatarBg }};box-shadow:{{ askAvatarSh }};display:grid;place-items:center;flex:none;margin-top:2px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"></circle><circle cx="18" cy="7" r="2.5"></circle><circle cx="12" cy="18" r="2.5"></circle><path d="M8 7l7.5.5M7 8l4 8M16.5 9l-3.5 7"></path></svg></div>
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+              <sc-if value="{{ m.thinking }}"><div style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--e-text-3);padding:6px 0"><span style="width:8px;height:8px;border-radius:9px;background:var(--e-accent);animation:opendevv-pulse 1s ease-in-out infinite"></span>Reading the graph and writing the answer…</div></sc-if>
+              <x-import component-from-global-scope="OpenDevvAskAnswer" blocks="{{ m.blocks }}" on-cite="{{ m.onCite }}" known="{{ m.known }}" skin="{{ askAnswerSkin }}" hint-size="100%,24px"></x-import>
+              <sc-if value="{{ m.hasError }}"><div role="alert" style="padding:10px 12px;border-radius:12px;background:#FEF2F2;color:#991B1B;font-size:13px;line-height:1.45">{{ m.error }}</div></sc-if>
+              <sc-if value="{{ m.evCard }}">
+                <div style="border-radius:16px;padding:12px 12px 10px;background:linear-gradient(160deg, rgba(30,62,64,.72), rgba(10,28,30,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.07), inset 0 0 0 1px rgba(140,240,225,.14);display:flex;flex-direction:column;gap:6px">
+                  <div style="display:flex;align-items:center;gap:10px;padding:0 2px 4px"><span style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:600 13px/1 'Barlow',var(--font-sans);color:#1A1405;background:radial-gradient(circle at 34% 28%, #FFF6DD, #E9C27B 50%, #8A6420);box-shadow:0 0 14px rgba(233,194,123,.45)">{{ m.evCount }}</span><span style="flex:1;font:500 15px/1.2 'Barlow',var(--font-sans);color:#EAF5F3">Sources in the graph</span><button onClick="{{ m.onLightAll }}" style="height:28px;padding:0 12px;border-radius:999px;border:0;background:rgba(71,220,203,.16);color:#A6F5EC;font:600 12px/1 'Barlow',var(--font-sans);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(71,220,203,.35)">Light all</button></div>
+                  <sc-for list="{{ m.evRows }}" as="er" hint-placeholder-count="3"><button onClick="{{ er.onClick }}" title="{{ er.title }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:{{ er.bg }};box-shadow:{{ er.sh }};font:500 13.5px/1.3 'Barlow',var(--font-sans);color:#EAF5F3" style-hover="background:rgba(255,255,255,.09)"><span style="color:#47DCCB;flex:none">›</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ er.name }}</span><span style="font-family:var(--font-mono);font-size:11px;color:#8DA9A5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ er.at }}</span></span><span style="color:#A6F5EC;flex:none">↗</span></button></sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{ m.evChips }}">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">Sources</span>
+                  <sc-for list="{{ m.evidence }}" as="ev" hint-placeholder-count="3"><button onClick="{{ ev.onClick }}" title="{{ ev.title }}" style="height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text-2);font-family:var(--font-mono);font-size:11px;cursor:pointer;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ ev.label }}</button></sc-for>
+                  <button onClick="{{ m.onLightAll }}" style="height:24px;padding:0 9px;border-radius:7px;border:0;background:var(--e-blue-soft);color:var(--e-blue-ink);font-size:11.5px;font-weight:600;cursor:pointer">Light on graph</button>
+                </div>
+              </sc-if>
+              <sc-if value="{{ m.hasRelated }}">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">See it as</span>
+                  <sc-for list="{{ m.related }}" as="rw" hint-placeholder-count="3"><button onClick="{{ rw.onClick }}" title="{{ rw.blurb }}" style="height:26px;padding:0 10px 0 6px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-chip);color:var(--e-text);font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px" style-hover="border-color:var(--e-accent)"><span style="width:14px;height:14px;border-radius:50%;background:{{ rw.dot }}"></span>{{ rw.name }}</button></sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{ m.showFb }}">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <button onClick="{{ m.onUseful }}" title="These sources answered it: rank them higher next time" style="height:26px;padding:0 10px;border-radius:999px;border:0;background:{{ m.fbUseful.bg }};color:{{ m.fbUseful.fg }};font-size:12px;cursor:pointer;display:flex;align-items:center;gap:5px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12l5 5L20 7"></path></svg>Useful</button>
+                  <button onClick="{{ m.onDead }}" title="This went nowhere: do not lean on these sources" style="height:26px;padding:0 10px;border-radius:999px;border:0;background:{{ m.fbDead.bg }};color:{{ m.fbDead.fg }};font-size:12px;cursor:pointer">Dead end</button>
+                  <button onClick="{{ m.onCorrect }}" title="Save the right answer as a lesson" style="height:26px;padding:0 10px;border-radius:999px;border:0;background:{{ m.fbCorrect.bg }};color:{{ m.fbCorrect.fg }};font-size:12px;cursor:pointer">Correct it</button>
+                  <span style="flex:1"></span>
+                  <span style="font-family:var(--font-mono);font-size:11px;color:var(--e-text-3)">{{ m.meta }}</span>
+                </div>
+              </sc-if>
+              <sc-if value="{{ m.isCorrecting }}">
+                <div style="display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-chip)">
+                  <textarea value="{{ askCorrection }}" onInput="{{ onAskCorrection }}" placeholder="What is the right answer? It is saved to this repository's lessons." rows="3" style="width:100%;box-sizing:border-box;resize:vertical;border:1px solid var(--e-line);border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;background:var(--e-card);color:var(--e-text)"></textarea>
+                  <div style="display:flex;gap:6px;justify-content:flex-end"><button onClick="{{ onAskCancelCorrection }}" style="height:28px;padding:0 12px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);font-size:12px;cursor:pointer">Cancel</button><button onClick="{{ onAskSubmitCorrection }}" style="height:28px;padding:0 12px;border-radius:9px;border:0;background:var(--e-accent);color:var(--e-on-accent);font-size:12px;font-weight:600;cursor:pointer">Save lesson</button></div>
+                </div>
+              </sc-if>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ m.isWidget }}">
+          <div style="padding-left:40px"><x-import component-from-global-scope="OpenDevvAskAnswer" blocks="{{ m.blocks }}" on-cite="{{ m.onCite }}" known="{{ m.known }}" skin="{{ askAnswerSkin }}" hint-size="100%,120px"></x-import></div>
+        </sc-if>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="position:relative;flex:none;padding:10px 14px 14px">
+    <sc-if value="{{ askLibOpen }}">
+      <div onClick="{{ onAskLibClose }}" aria-hidden="true" style="position:fixed;inset:0;z-index:40"></div>
+      <div role="dialog" aria-label="Widget library" style="position:absolute;left:14px;right:14px;bottom:calc(100% - 4px);z-index:41;max-height:min(460px,62vh);display:grid;grid-template-columns:minmax(150px,200px) minmax(0,1fr);border-radius:20px;overflow:hidden;background:linear-gradient(165deg,#13245F,#0A1236 60%);box-shadow:0 24px 60px rgba(8,14,40,.45);color:#EAF0FF">
+        <div style="display:flex;flex-direction:column;gap:2px;padding:12px 8px;overflow-y:auto;border-right:1px solid rgba(255,255,255,.08)">
+          <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;color:rgba(200,214,255,.7);padding:2px 8px 8px">WIDGET LIBRARY</div>
+          <sc-for list="{{ askLibCats }}" as="lc" hint-placeholder-count="10"><button onClick="{{ lc.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:10px;background:{{ lc.bg }};font-size:12.5px" style-hover="background:rgba(255,255,255,.08)"><span style="width:24px;height:24px;border-radius:8px;background:rgba(140,182,255,.18);display:grid;place-items:center;flex:none"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#B9CCFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ lc.icon }}"></path></svg></span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ lc.label }}</span><span style="font-family:var(--font-mono);font-size:10.5px;color:rgba(200,214,255,.6)">{{ lc.count }}</span></button></sc-for>
+          <div style="height:1px;background:rgba(255,255,255,.08);margin:6px 4px"></div>
+          <button onClick="{{ onAskAim }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:10px;background:{{ askAimBg }};font-size:12.5px" style-hover="background:rgba(255,255,255,.08)"><span style="width:24px;height:24px;border-radius:8px;background:linear-gradient(160deg,#2DD4BF,#0E9F8E);display:grid;place-items:center;flex:none"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v11H8l-4 4zM8 9h8M8 12h5"></path></svg></span><span style="flex:1;min-width:0">OpenDevv chat widgets</span><span style="font-family:var(--font-mono);font-size:10.5px;color:rgba(200,214,255,.6)">{{ askAimCount }}</span></button>
+        </div>
+        <div style="display:flex;flex-direction:column;min-height:0">
+          <div style="padding:14px 16px 8px;display:flex;flex-direction:column;gap:3px">
+            <div style="font-size:14px;font-weight:650">{{ askLibTitle }}</div>
+            <div style="font-size:12px;line-height:1.45;color:rgba(214,224,255,.72)">{{ askLibBlurb }}</div>
+            <sc-if value="{{ askLibIsAim }}"><input value="{{ askLibFilter }}" onInput="{{ onAskLibFilter }}" placeholder="Filter 1,000 widgets" aria-label="Filter widgets" style="margin-top:6px;height:30px;padding:0 10px;border-radius:9px;border:0;background:rgba(255,255,255,.95);color:#0B1220;font-size:12.5px"></sc-if>
+          </div>
+          <div style="flex:1;min-height:0;overflow-y:auto;padding:0 8px 10px;display:flex;flex-direction:column;gap:2px">
+            <sc-if value="{{ askLibIsCode }}"><sc-for list="{{ askLibItems }}" as="li" hint-placeholder-count="10"><button onClick="{{ li.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px" style-hover="background:rgba(255,255,255,.08)"><span style="flex:1;min-width:0"><span style="display:block;font-size:13px;font-weight:600">{{ li.name }}</span><span style="display:block;font-size:11.5px;color:rgba(214,224,255,.66);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ li.blurb }}</span></span><span style="flex:none;font-family:var(--font-mono);font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(140,182,255,.16);color:#B9CCFF">{{ li.type }}</span></button></sc-for></sc-if>
+            <sc-if value="{{ askAimLoading }}"><div style="padding:16px;font-size:12.5px;color:rgba(214,224,255,.7)">Loading the widget library…</div></sc-if>
+            <sc-if value="{{ askLibIsAim }}"><sc-for list="{{ askAimItems }}" as="ai" hint-placeholder-count="0"><button onClick="{{ ai.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:10px" style-hover="background:rgba(255,255,255,.08)"><span style="font-size:13px;font-weight:600">{{ ai.name }}</span><span style="font-family:var(--font-mono);font-size:10.5px;color:rgba(214,224,255,.6)">{{ ai.blurb }}</span></button></sc-for></sc-if>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ askRegular }}">
+    <div style="border-radius:18px;border:1px solid var(--e-line);background:var(--e-card);box-shadow:0 1px 2px rgba(15,21,34,.04);padding:10px 10px 8px 14px;display:flex;flex-direction:column;gap:8px" style-focus-within="border-color:var(--e-accent)">
+      <textarea ref="{{ askInputRef }}" value="{{ askInput }}" onInput="{{ onAskInput }}" onKeyDown="{{ onAskKey }}" rows="2" placeholder="Ask about the code: how it works, what breaks, how two parts connect…" aria-label="Question" style="width:100%;box-sizing:border-box;resize:none;border:0;outline:none;background:transparent;font:inherit;font-size:14px;line-height:1.5;color:var(--e-text);min-height:44px;max-height:160px"></textarea>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button onClick="{{ onAskLib }}" aria-expanded="{{ askLibOpen }}" title="Widget library: 100 code widgets and the OpenDevv chat widgets" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-chip);color:var(--e-text);font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"></path></svg>Widgets</button>
+        <span style="font-size:11.5px;color:var(--e-text-3)">Enter to send · Shift+Enter for a new line</span>
+        <span style="flex:1"></span>
+        <sc-if value="{{ askBusy }}"><button onClick="{{ onAskStop }}" aria-label="Stop" style="width:36px;height:36px;border-radius:12px;border:0;background:#EF4444;color:#fff;cursor:pointer;display:grid;place-items:center"><svg width="12" height="12" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="#fff"></rect></svg></button></sc-if>
+        <sc-if value="{{ askIdle }}"><button onClick="{{ onAskSend }}" aria-label="Send" style="width:36px;height:36px;border-radius:12px;border:0;background:{{ askSendBg }};color:{{ askSendFg }};cursor:pointer;display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button></sc-if>
+      </div>
+    </div>
+    </sc-if>
+    <sc-if value="{{ askGlossy }}">
+      <div style="border-radius:26px;padding:10px 10px 10px;background:linear-gradient(180deg, rgba(22,52,54,.94), rgba(8,24,26,.96));box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 0 0 0 1px rgba(140,240,225,.16), 0 24px 56px -26px rgba(0,0,0,.85);display:flex;flex-direction:column;gap:10px">
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr))">
+          <sc-for list="{{ askKpis }}" as="kp" hint-placeholder-count="4"><div style="position:relative;min-width:0;padding:8px 12px 6px;border-left:{{ kp.sep }}"><span style="position:absolute;left:12px;top:0;width:30px;height:2px;border-radius:2px;background:{{ kp.bar }};box-shadow:{{ kp.glow }}"></span><div style="font:500 11.5px/1.2 'Barlow',var(--font-sans);color:{{ kp.labelFg }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ kp.label }}</div><div style="display:flex;align-items:baseline;gap:4px;margin-top:5px"><span style="font:500 20px/1 'Barlow Semi Condensed','Barlow',var(--font-sans);color:#F2FAF8;font-variant-numeric:tabular-nums">{{ kp.value }}</span><span style="font:500 10.5px/1 'Barlow',var(--font-sans);color:#7F9C98">{{ kp.unit }}</span></div></div></sc-for>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 6px 6px 20px;border-radius:999px;background:linear-gradient(180deg,#FFFFFF 0%,#E3EFEE 100%);box-shadow:inset 0 -3px 8px rgba(0,70,66,.16), 0 10px 28px -12px rgba(71,220,203,.55)">
+          <textarea ref="{{ askInputRef }}" value="{{ askInput }}" onInput="{{ onAskInput }}" onKeyDown="{{ onAskKey }}" rows="1" placeholder="Ask a question about the code" aria-label="Question" style="flex:1;min-width:0;box-sizing:border-box;resize:none;border:0;outline:none;background:transparent;font:500 15px/1.45 'Barlow',var(--font-sans);color:#0B2224;min-height:24px;max-height:140px;padding:6px 0"></textarea>
+          <sc-if value="{{ askBusy }}"><button onClick="{{ onAskStop }}" aria-label="Stop" style="width:42px;height:42px;border-radius:50%;border:0;background:#F2555A;color:#fff;cursor:pointer;display:grid;place-items:center;flex:none"><svg width="12" height="12" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="#fff"></rect></svg></button></sc-if>
+          <sc-if value="{{ askIdle }}"><button onClick="{{ onAskSend }}" aria-label="Send" style="width:42px;height:42px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%, #2A4446, #0B1B1D 70%);color:#47DCCB;cursor:pointer;display:grid;place-items:center;flex:none;box-shadow:0 6px 16px -6px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12)"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4.5l16.5 7.5L4 19.5l2.6-7.5z"></path></svg></button></sc-if>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button onClick="{{ onAskLib }}" aria-expanded="{{ askLibOpen }}" title="Widget library: 100 code widgets and the OpenDevv chat widgets" style="height:34px;padding:0 14px 0 10px;border-radius:999px;border:0;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(140,240,225,.18);color:#D9ECE9;font:500 13px/1 'Barlow',var(--font-sans);cursor:pointer;display:flex;align-items:center;gap:7px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#47DCCB" stroke-width="2" stroke-linecap="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"></path></svg>Widgets<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+          <span title="Model used for answers" style="height:34px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(140,240,225,.14);color:#BFD6D2;font:500 12.5px/1 'Barlow',var(--font-sans);display:flex;align-items:center;gap:7px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="width:7px;height:7px;border-radius:50%;background:#3FD99A;box-shadow:0 0 8px #3FD99A;flex:none"></span>{{ askConnShort }}</span>
+          <span style="flex:1"></span>
+          <button onClick="{{ onAskAnalysis }}" title="A graph analysis of the repository: critical concerns and what to refactor" style="height:36px;padding:0 16px 0 12px;border-radius:999px;border:0;background:linear-gradient(180deg,#9AF3E9,#3FCFC0);color:#052A29;font:600 13.5px/1 'Barlow',var(--font-sans);cursor:pointer;display:flex;align-items:center;gap:8px;box-shadow:0 0 24px rgba(71,220,203,.45), inset 0 1px 0 rgba(255,255,255,.6)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5z"></path></svg>Graph analysis</button>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;askRegular&quot;: {&quot;default&quot;: true}, &quot;askEmpty&quot;: {&quot;default&quot;: true}, &quot;askIdle&quot;: {&quot;default&quot;: true}, &quot;askInput&quot;: {&quot;default&quot;: &quot;&quot;}, &quot;askRepo&quot;: {&quot;default&quot;: &quot;No repository&quot;}, &quot;askConn&quot;: {&quot;default&quot;: &quot;Not connected&quot;}, &quot;askConnShort&quot;: {&quot;default&quot;: &quot;Not connected&quot;}, &quot;askSendBg&quot;: {&quot;default&quot;: &quot;var(--e-chip)&quot;}, &quot;askSendFg&quot;: {&quot;default&quot;: &quot;var(--e-text-3)&quot;}, &quot;$preview&quot;: {&quot;width&quot;: 460, &quot;height&quot;: 760}}"></script>
+</body>
+</html>

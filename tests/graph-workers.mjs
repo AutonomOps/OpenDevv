@@ -26,7 +26,7 @@ const { outputFiles } = await build({
       const unsubscribe = graph.on(() => {
         if (graph.progress.phase === 'reading') cancel.abort()
       })
-      const stopped = await first.then(() => false, () => graph.status === 'error' && graph.version === 0)
+      const stopped = await first.then(() => false, () => graph.status === 'cancelled' && graph.version === 0)
       unsubscribe()
       let replacement
       const watch = graph.on(() => {

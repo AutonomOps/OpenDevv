@@ -28,14 +28,14 @@ function fixture(t: TestContext, files: Record<string, string>) {
   return { graph, ws, denied, writes }
 }
 
-test('an aborted index reports failure without publishing a cache and can restart', async t => {
+test('an aborted index reports a cancellation without publishing a cache and can restart', async t => {
   const { graph, ws, writes } = fixture(t, { 'login.ts': 'export function signIn() {}' })
   const events: string[] = []
   const detach = graph.on(e => { if (e.type !== 'progress') events.push(e.type) })
-  await assert.rejects(graph.index(ws, AbortSignal.abort()), /Indexing stopped/)
-  assert.equal(graph.status, 'error')
-  assert.equal(graph.progress.phase, 'error')
-  assert.match(graph.error, /Indexing stopped/)
+  await assert.rejects(graph.index(ws, AbortSignal.abort()), { name: 'AbortError', message: 'Indexing cancelled' })
+  assert.equal(graph.status, 'cancelled')
+  assert.equal(graph.progress.phase, 'cancelled')
+  assert.equal(graph.error, '')
   assert.deepEqual(writes, [])
   assert.equal(graph.version, 0)
 
@@ -45,7 +45,7 @@ test('an aborted index reports failure without publishing a cache and can restar
   assert.equal(graph.progress.phase, 'done')
   assert.equal(graph.error, '')
   assert.equal(graph.version, 1)
-  assert.deepEqual(events, ['error', 'ready'])
+  assert.deepEqual(events, ['cancelled', 'ready'])
   assert.deepEqual(writes, ['graph:session'])
   assert.ok(graph.node('login.ts#signIn'))
 })

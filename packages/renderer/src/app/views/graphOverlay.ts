@@ -4,8 +4,10 @@
  * View values for OpenDevv-Graph in the OpenDevv shell:
  *   gx*      the overlay window over the flow canvas: explorer (left), canvas (centre), lookup / node details (right)
  *   gs*      the Settings section (switches, index status, re-index, open)
- *   gchip*   the header chip that shows the index state and opens the full graph
- * Data comes from the CodeGraph of the open workspace (opendevv-graph) and the turn's stored lookup.
+ *   gchip*   the header graph icon (always on AI Coding) with its status dot; it opens the glossy graph view
+ *   gb*      the build-up view of a repository's first index (opendevv-graph/BuildUp.tsx)
+ * Data comes from the CodeGraph of the open workspace (opendevv-graph) and the turn's stored lookup. In the glossy
+ * view the Ask drawer shows the Ask Code chat (views/askcode.ts, AskChat.dc.html) on the same thread.
  */
 import { paperColor } from '../../../../graph/src/paint';
 import { knowledgeOf } from '../../../../graph/src/knowledge';
@@ -17,6 +19,7 @@ import { GX_KINDS } from '../graphStore';
 import { allGraphs, isShared, shareGraph } from '../../../../graph/src/indexer';
 import { crossQuery } from '../../../../graph/src/multi';
 import { cancelLayout, sceneFor } from '../../../../graph/src/layout';
+import { askCode } from './askcode';
 import { KIND_COLOR, PALETTE, graphSkin, setGraphSkin, graphReport, wikiPages, areaSkills, toNodeLink, toGraphML, toMermaid, toCypher, reflectMarkdown, tokenBenchmark, type CodeGraph, type NodeKind } from '../../../../graph/src';
 
 const fmt = (n: number): string => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n));
@@ -38,15 +41,16 @@ export function graphOverlaySection(ctx: ViewCtx): void {
   const on = !!es.graph;
   const ready = !!g && g.status === 'ready';
   const indexing = !!g && g.status === 'indexing';
+  const stopped = !!g && g.status === 'cancelled';
   const pct = g && g.progress.total ? Math.round((g.progress.done / g.progress.total) * 100) : 0;
 
-  /* ── header chip ── */
-  out.gchipShow = on && !!st.ws;
-  out.gchipLabel = !g ? 'Graph' : indexing ? `Indexing ${pct}%` : g.status === 'error' ? 'Graph error' : g.stats.symbols ? `${fmt(g.stats.symbols)} symbols` : `${fmt(g.stats.files)} files`;
-  // narrow windows: the chip keeps its dot and icon, the header keeps the workspace name
-  if (typeof window !== 'undefined' && window.innerWidth < 1100 && !indexing) out.gchipLabel = '';
-  out.gchipDot = !g ? 'var(--e-text-4)' : indexing ? 'var(--e-amber)' : g.status === 'error' ? 'var(--e-red)' : 'var(--e-green)';
-  out.onGchip = () => st.openGraph(null, 'full');
+  /* ── header graph icon: always on AI Coding; with the graph off, a click turns it on ── */
+  out.gchipShow = true;
+  out.gchipLabel = !on ? 'Graph off' : !st.ws ? 'No repository' : !g ? 'Graph' : indexing ? `Indexing ${pct}%` : g.status === 'error' ? 'Graph error' : stopped ? 'Indexing cancelled' : g.stats.symbols ? `${fmt(g.stats.symbols)} symbols` : `${fmt(g.stats.files)} files`;
+  out.gchipTitle = `Code graph: ${out.gchipLabel}. Open the graph of this repository`;
+  out.gchipDot = !on || !g ? 'var(--e-text-4)' : indexing ? 'var(--e-amber)' : g.status === 'error' ? 'var(--e-red)' : stopped ? 'var(--e-text-3)' : 'var(--e-green)';
+  out.gchipPulse = indexing ? 'opendevv-pulse 1.4s ease-in-out infinite' : 'none';
+  out.onGchip = () => st.openGraphView();
 
   /* ── settings ── */
   out.gsOn = on;
@@ -67,7 +71,9 @@ export function graphOverlaySection(ctx: ViewCtx): void {
           ? `Indexing ${st.ws.name}: ${g.progress.phase} ${g.progress.total ? `${g.progress.done} of ${g.progress.total} files` : ''}`
           : g.status === 'error'
             ? `Could not index: ${g.error}`
-            : `${st.ws.name}: ${g.stats.files.toLocaleString()} files, ${g.stats.symbols.toLocaleString()} symbols, ${g.stats.edges.toLocaleString()} relations, ${g.stats.communities} clusters, ${g.stats.processes} flows · ${(g.stats.ms / 1000).toFixed(1)} s${g.stats.cached ? ` (${g.stats.cached} from cache)` : ''}${g.stats.truncated ? ' · capped at 4,000 files' : ''}${g.dirty.size ? ` · ${g.dirty.size} changed since` : ''}`;
+            : stopped
+              ? 'Indexing cancelled. Choose Re-index to start again.'
+              : `${st.ws.name}: ${g.stats.files.toLocaleString()} files, ${g.stats.symbols.toLocaleString()} symbols, ${g.stats.edges.toLocaleString()} relations, ${g.stats.communities} clusters, ${g.stats.processes} flows · ${(g.stats.ms / 1000).toFixed(1)} s${g.stats.cached ? ` (${g.stats.cached} from cache)` : ''}${g.stats.truncated ? ` · capped at 4,000 files, ${g.stats.skipped.toLocaleString()} files skipped` : ''}${g.dirty.size ? ` · ${g.dirty.size} changed since` : ''}`;
   // the app-wide graph style (opendevv-graph/skin.ts); Ask Code follows it too
   const skin = graphSkin();
   const light = skin === 'light';
@@ -185,8 +191,26 @@ export function graphOverlaySection(ctx: ViewCtx): void {
       ]
     : [];
 
+  /* ── build-up: the first index drawn live; BuildUp.tsx follows the graph's events itself ── */
+  const gbOwner = ((st as any)._gbOwner ||= { changed: () => st.changed() });
+  out.gbOpen = !!(gx && gx.build && on && g);
+  out.gbGraph = out.gbOpen ? g : null;
+  // A separate layout owner, so closing or switching the overlay never cancels this arrangement (same scene cache).
+  const gbScene = out.gbOpen && ready ? sceneFor(gbOwner, 'overlay', g!, 'full', [], GX_KINDS) : null;
+  if (!out.gbOpen) cancelLayout(gbOwner, 'overlay');
+  out.gbScene = gbScene && typeof gbScene !== 'string' ? gbScene : null;
+  out.onGbCancel = () => st.gbCancel();
+  out.onGbClose = () => st.gbClose();
+  out.onGbAsk = () => st.gbOpen(true);
+  out.onGbExplore = () => st.gbOpen(false);
+
   /* ── overlay ── */
   out.gxOpen = !!(gx && gx.open && on);
+  // The Ask drawer selects through the shared Ask Code thread; follow its picks while the drawer is open.
+  const glossyView = !!(gx && gx.glossy);
+  const askOpen = out.gxOpen && glossyView && !!gx.ask;
+  const chat = st.askCode ? askCode(st) : null;
+  if (chat) chat.onSelect = askOpen ? (id: string | null) => { if (st.eui.gx.open && st.eui.gx.ask) st.eui.gx.sel = id; } : null;
   if (!out.gxOpen) {
     cancelLayout(st, 'overlay');
     out.gxScene = null;
@@ -199,14 +223,27 @@ export function graphOverlaySection(ctx: ViewCtx): void {
   out.gxFull = !lookup;
   // side panels give way to the canvas on narrow windows
   const W = typeof window !== 'undefined' ? window.innerWidth : 1440;
-  out.gxShowLeft = W >= 900;
-  out.gxShowRight = W >= 1100;
-  out.gxCols = `${out.gxShowLeft ? '220px ' : ''}minmax(0,1fr)${out.gxShowRight ? ' 310px' : ''}`;
+  // the glossy view keeps the canvas alone unless Details is on, and the Ask drawer takes the right column
+  out.gxShowLeft = W >= 900 && (!glossyView || !!gx.details);
+  out.gxShowRight = W >= 1100 && (!glossyView || !!gx.details) && !askOpen;
+  out.gxAskOpen = askOpen;
+  out.gxCols = `${out.gxShowLeft ? '220px ' : ''}minmax(0,1fr)${out.gxShowRight ? ' 310px' : ''}${askOpen ? ` minmax(320px,${W >= 1280 ? 420 : 360}px)` : ''}`;
+  out.gxGlossy = glossyView;
+  out.gxRegularChrome = !glossyView;
+  out.gxCanvasSkin = glossyView ? 'glossy' : undefined;
+  if (glossyView) out.gxSkin = 'glossy';
+  out.gxSurface = glossyView ? 'radial-gradient(900px 500px at 30% -10%, #14423F, rgba(20,66,63,0) 60%), #061416' : '';
+  out.gxBorder = glossyView ? 'rgba(140,240,225,.16)' : '';
+  out.gxDetailsOn = !!gx.details;
+  out.gxDetailsBg = gx.details ? 'rgba(140,240,225,.16)' : 'transparent';
+  out.gxAskBg = askOpen ? 'linear-gradient(180deg,#9FF5EA,#47DCCB)' : 'linear-gradient(180deg,#7FF0E2,#2FB8A8)';
+  out.onGxDetails = () => st.gxOpen({ details: !gx.details, pinned: true });
+  out.onGxAsk = () => st.gxOpen({ ask: !gx.ask, pinned: true });
   out.gxNoSelLookup = lookup && !gx.sel;
   out.gxNoSelFull = !lookup && !gx.sel;
   out.gxReady = ready;
   out.gxIndexing = !ready;
-  out.gxIndexNote = !g ? 'Starting the index…' : g.status === 'error' ? 'Indexing failed: ' + g.error : `Indexing ${g.repoName}: ${g.progress.phase}${g.progress.total ? ` · ${g.progress.done}/${g.progress.total} files` : ''}`;
+  out.gxIndexNote = !g ? 'Starting the index…' : g.status === 'error' ? 'Indexing failed: ' + g.error : stopped ? 'Indexing cancelled. Open the graph from the header to index again.' : `Indexing ${g.repoName}: ${g.progress.phase}${g.progress.total ? ` · ${g.progress.done}/${g.progress.total} files` : ''}`;
   out.gxTitle = lookup ? 'OpenDevv-Graph lookup' : 'OpenDevv-Graph';
   out.gxSub = lookup ? `“${look.prompt.slice(0, 110)}${look.prompt.length > 110 ? '…' : ''}”` : g ? `${g.repoName} · ${fmt(g.stats.files)} files · ${fmt(g.stats.symbols)} symbols · ${fmt(g.stats.edges)} relations` : '';
   out.gxLive = !!(st.running && turn && turn.status === 'running');
@@ -214,7 +251,9 @@ export function graphOverlaySection(ctx: ViewCtx): void {
   out.gxPinLabel = gx.pinned ? 'Pinned' : 'Pin';
   out.onGxPin = () => st.gxOpen({ pinned: !gx.pinned });
   out.onGxClose = () => st.closeGraph();
-  out.onGxEnter = () => {
+  // Only a pointer that moves over the overlay keeps an auto-opened one open. The browser also reports an enter
+  // when the panel pops up under a resting pointer (still on Send), which is not interest in the graph.
+  out.onGxMove = () => {
     gx.hover = true;
   };
   out.onGxLeave = () => {
@@ -242,6 +281,7 @@ export function graphOverlaySection(ctx: ViewCtx): void {
   }
   if (!g || !scene || typeof scene === 'string') {
     out.gxScene = null;
+    out.gxCountOn = false;
     out.gxCount = '';
     out.gxColorLabel = '';
     out.gxKinds = [];
@@ -256,9 +296,14 @@ export function graphOverlaySection(ctx: ViewCtx): void {
   }
   const liveLit = g.lit.at > (look ? look.at : 0) && g.lit.source !== 'lookup' ? g.lit.ids : [];
   out.gxScene = scene;
+  // the glossy view's canvas draws its own legend there; its minimal chrome leaves the count out
+  out.gxCountOn = !glossyView;
   out.gxLit = lookup ? [...look.lit.slice(0, gx.litN || 0), ...(out.gxLive ? liveLit : [])] : g.lit.ids;
   out.gxSel = gx.sel;
-  out.onGxPick = (id: string | null) => st.gxOpen({ sel: id, pinned: true });
+  out.onGxPick = (id: string | null) => {
+    st.gxOpen({ sel: id, pinned: true });
+    if (askOpen) askCode(st).pick(id);
+  };
   out.gxCount = `${scene.nodes.length.toLocaleString()} of ${scene.total.toLocaleString()} nodes${lookup ? ` · ${Math.min(gx.litN || 0, look.lit.length)} lit` : ''}`;
   out.gxColorLabel = gx.colorBy === 'kind' ? 'Colour: type' : 'Colour: cluster';
   out.onGxColor = () => st.gxOpen({ colorBy: gx.colorBy === 'kind' ? 'cluster' : 'kind' });

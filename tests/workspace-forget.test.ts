@@ -36,6 +36,29 @@ function setup(t: TestContext) {
   return { handle, saved, store, remove: () => workspacesMethods.removeWorkspace.call(store, id) }
 }
 
+test('removing a project deletes its whole graph cache with the project record', async t => {
+  const { saved, store, remove } = setup(t)
+  const log: string[] = []
+  const own = ['graph:local:aa', 'graph:local:aa:0', 'graph:local:aa:9']
+  for (const key of [...own, 'graph:local:bb', 'graph:local:bb:0']) saved.set(key, { v: 5 })
+  setKvBackend({
+    async get(key) { return saved.get(key) },
+    async set(key, value) { log.push('set ' + key); saved.set(key, value) },
+    async del(key) { log.push('del ' + key); saved.delete(key) },
+  })
+  await remove()
+  await remove()
+  // in the removal transaction itself, not only in the best-effort cleanup that follows it
+  const listed = log.indexOf('set workspaces')
+  for (const key of own) {
+    const at = log.indexOf('del ' + key)
+    assert.ok(at >= 0 && at < listed, key)
+    assert.ok(!saved.has(key), key)
+  }
+  assert.ok(saved.has('graph:local:bb') && saved.has('graph:local:bb:0'))
+  assert.deepEqual(store.workspaces.map((w: { id: string }) => w.id), ['local:bb'])
+})
+
 test('a failed removal cannot expire a later confirmation for the same project', async t => {
   const { store, saved, remove } = setup(t)
   setKvBackend({

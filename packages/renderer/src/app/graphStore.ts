@@ -8,6 +8,10 @@
  *                            overlay, stores the lookup on the turn and returns the context section for the agents
  *   openGraph / closeGraph   the overlay window over the flow canvas (lookup of a turn, or the full graph), with
  *                            auto-close a few seconds after a lookup unless the user pinned or is hovering it
+ *   openGraphView            the header graph icon: the whole repository in the glossy style, with Ask (a chat drawer
+ *                            on the Ask Code thread) and a details toggle
+ *   gb*                      the build-up view (opendevv-graph/BuildUp.tsx) shown while a new repository is first
+ *                            indexed, and its Cancel, Close, Ask and Explore actions
  * The overlay's view values live in views/graphOverlay.ts.
  */
 import type { OpenDevvStore } from './OpenDevvStore';
@@ -30,8 +34,19 @@ export interface GxState {
   litN: number;
   kinds: NodeKind[];
   colorBy: 'cluster' | 'kind';
+  /** Opened from the header icon: glossy canvas, minimal chrome, the Ask drawer and a details toggle. */
+  glossy: boolean;
+  details: boolean;
+  ask: boolean;
+  /** The build-up view of the first index is showing. */
+  build: boolean;
 }
-export const gxDefault = (): GxState => ({ open: false, mode: 'lookup', turnId: null, pinned: false, hover: false, sel: null, litN: 0, kinds: [...GX_KINDS], colorBy: 'cluster' });
+export const gxDefault = (): GxState => ({ open: false, mode: 'lookup', turnId: null, pinned: false, hover: false, sel: null, litN: 0, kinds: [...GX_KINDS], colorBy: 'cluster', glossy: false, details: false, ask: false, build: false });
+
+/** A first index slower than this, and mostly not from the cache, is shown building up. */
+const BUILD_UP_AFTER_MS = 500;
+/** Graphs whose first index this page has already considered for the build-up view. */
+const BUILD_UP_SEEN = new WeakSet<CodeGraph>();
 
 const sleep = (ms: number, signal?: AbortSignal): Promise<void> =>
   new Promise((res, rej) => {
@@ -65,7 +80,9 @@ export const graphStoreMethods = {
         if (response && e.source) (e.source as Window).postMessage({ type: 'opendevv:mcp:response', id: d.id, response }, e.origin === 'null' ? '*' : e.origin);
       };
       const key = (e: KeyboardEvent) => {
-        if (e.key === 'Escape' && this.eui.gx && this.eui.gx.open) this.closeGraph();
+        if (e.key !== 'Escape' || !this.eui.gx) return;
+        if (this.eui.gx.build) this.gbClose();
+        else if (this.eui.gx.open) this.closeGraph();
       };
       window.addEventListener('message', message);
       window.addEventListener('keydown', key);
@@ -118,26 +135,51 @@ export const graphStoreMethods = {
   graphSync(this: OpenDevvStore, force = false): Promise<CodeGraph | null> {
     const ws = this.ws;
     if (!ws || !this.graphOn() || this.disposed) return Promise.resolve(null);
+    // Every wait of this store on one index run shares a controller, so Cancel ends them together. Other callers of
+    // the run keep their own waits (ensureGraph), and the run stops only when none of them still needs it.
+    const was = graphFor(ws);
+    let stop: AbortController | undefined = (this as any)._gxStop;
+    if (!stop || stop.signal.aborted || !was || was.status !== 'indexing') stop = (this as any)._gxStop = new AbortController();
     // A workspace may have changed while the watcher was disabled.
-    const run = ensureGraph(ws, { force: force || this._gxWs?.workspace !== ws });
+    const run = ensureGraph(ws, { force: force || this._gxWs?.workspace !== ws, signal: stop.signal });
     const g = graphFor(ws);
     if (g && this._gxWs?.graph !== g) {
       this._gxWs?.dispose();
       (this as any)._ctBuilt = '';
       const unwatch = watchWorkspace(ws);
       let raf = 0;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let last = 0;
+      const render = () => {
+        raf = 0;
+        last = performance.now();
+        if (this.graphNow() === g) this.changed();
+      };
       const unsubscribe = g.on((ev) => {
         if (this.graphNow() !== g) return;
         if (ev.type === 'lit' && this.eui.gx.open) this.eui.gx.litN = Math.max(this.eui.gx.litN, 0);
+        if (ev.type === 'progress') {
+          // The build-up view follows progress on its own canvas. Otherwise the chip needs a few updates a second.
+          if (this.eui.gx.build || raf || timer) return;
+          timer = setTimeout(() => {
+            timer = undefined;
+            raf = requestAnimationFrame(render);
+          }, Math.max(0, 200 - (performance.now() - last)));
+          return;
+        }
+        clearTimeout(timer);
+        timer = undefined;
         cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(() => { if (this.graphNow() === g) this.changed(); });
+        raf = requestAnimationFrame(render);
       });
       this._gxWs = { workspace: ws, graph: g, dispose: () => {
         unwatch();
         unsubscribe();
         cancelAnimationFrame(raf);
+        clearTimeout(timer);
       } };
     }
+    if (g && g.status === 'indexing' && !g.builtAt && !BUILD_UP_SEEN.has(g)) this.gbConsider(g);
     const owner = this._gxWs;
     const current = () => this._gxWs === owner && this.graphNow() === g;
     return run.then(
@@ -156,6 +198,10 @@ export const graphStoreMethods = {
       },
       (e) => {
         if (!current()) return null;
+        if (g && g.status === 'cancelled') {
+          this.changed();
+          return null;
+        }
         this.notify('OpenDevv-Graph could not index this repo: ' + ((e && e.message) || e));
         this.changed();
         return null;
@@ -173,7 +219,8 @@ export const graphStoreMethods = {
     if (this.es.graphOverlay !== false) this.gxOpen({ open: true, mode: 'lookup', turnId: turn.id, pinned: false, sel: null, litN: 0 });
     try {
       const g = await Promise.race([this.graphSync(false), sleep(25000, signal).then(() => null)]);
-      if (!g || g.status !== 'ready') throw new Error(g && g.error ? g.error : 'the index is not ready yet (still building)');
+      const now = g || this.graphNow();
+      if (!g || g.status !== 'ready') throw new Error(now && now.status === 'cancelled' ? 'indexing was cancelled' : g && g.error ? g.error : 'the index is not ready yet (still building)');
       const r = graphLookup(g, text, { keywords: (turn.brief && (turn.brief as any).keywords) || [] });
       turn.graphLookup = r;
       g.light(r.lit, 'lookup');
@@ -214,13 +261,51 @@ export const graphStoreMethods = {
     const s = this.session;
     const turn = turnId && s ? (s.turns || []).find((t: Turn) => t.id === turnId) : null;
     const lit = turn && turn.graphLookup ? turn.graphLookup.lit.length : 0;
-    this.gxOpen({ open: true, mode: mode || (turn && turn.graphLookup ? 'lookup' : 'full'), turnId: turn ? turn.id : null, pinned: true, sel: null, litN: lit });
+    this.gxOpen({ open: true, mode: mode || (turn && turn.graphLookup ? 'lookup' : 'full'), turnId: turn ? turn.id : null, pinned: true, sel: null, litN: lit, glossy: false, ask: false });
     if (!this.graphNow()) this.graphSync(false);
+  },
+  /** The header graph icon: the whole repository in the glossy style. Turns the graph on first when it is off. */
+  openGraphView(this: OpenDevvStore): void {
+    if (!this.ws) {
+      this.notify('Open a repository to see its code graph');
+      return;
+    }
+    if (!this.es.graph) this.setE('graph', true);
+    this.gxOpen({ open: true, mode: 'full', turnId: null, pinned: true, sel: null, litN: 0, glossy: true, details: false, ask: false, build: false });
+    const g = this.graphNow();
+    if (!g || g.status === 'cancelled') this.graphSync(false);
   },
   closeGraph(this: OpenDevvStore): void {
     clearTimeout(this._gxTimer);
-    this.eui.gx = { ...this.eui.gx, open: false, pinned: false, hover: false };
+    this.eui.gx = { ...this.eui.gx, open: false, pinned: false, hover: false, glossy: false, ask: false, details: false };
     this.changed();
+  },
+  /**
+   * Decides, half a second into the first index of a repository, whether to show it building up: only while it is
+   * still running, on AI Coding, and when fewer than 80% of the files read so far came from the parse cache.
+   */
+  gbConsider(this: OpenDevvStore, g: CodeGraph): void {
+    BUILD_UP_SEEN.add(g);
+    setTimeout(() => {
+      if (this.disposed || this.graphNow() !== g || g.status !== 'indexing' || this.eui.page !== 'code') return;
+      const p = g.progress;
+      if ((p.done || 0) >= 24 && (p.cached || 0) / p.done > 0.8) return;
+      this.eui.gx = { ...this.eui.gx, build: true };
+      this.changed();
+    }, BUILD_UP_AFTER_MS);
+  },
+  /** Cancel in the build-up view: stops this store's wait on the index (and the run, when nothing else needs it). */
+  gbCancel(this: OpenDevvStore): void {
+    (this as any)._gxStop?.abort();
+    this.gbClose();
+  },
+  gbClose(this: OpenDevvStore): void {
+    this.eui.gx = { ...this.eui.gx, build: false };
+    this.changed();
+  },
+  /** Ask or Explore from the finished build-up: the glossy graph view, with the chat drawer open for Ask. */
+  gbOpen(this: OpenDevvStore, ask: boolean): void {
+    this.gxOpen({ open: true, mode: 'full', turnId: null, pinned: true, sel: null, litN: 0, glossy: true, details: !ask, ask, build: false });
   },
   /** Closes an auto-opened overlay after `ms`, unless it was pinned or the pointer is on it. */
   gxAutoClose(this: OpenDevvStore, ms: number): void {

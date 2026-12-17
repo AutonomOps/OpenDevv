@@ -19,7 +19,8 @@ await exerciseHost(process.argv[2], async (page, host) => {
   await page.getByText('What OpenDevv would load for this task').waitFor()
 
   await nav('Ask Code')
-  await page.getByText('Index this repository', { exact: true }).click()
+  // Indexing is on by default, so the repository indexes by itself and the opt-in button stays away.
+  assert.equal(await page.getByText('Index this repository', { exact: true }).count(), 0)
   await page.getByText(/3 files · \d+ symbols · \d+ relations/).waitFor()
   await type(page.getByRole('textbox', { name: 'Question', exact: true }), 'Who uses the profile after sign-in?')
   await nav('Settings')

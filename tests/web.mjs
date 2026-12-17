@@ -97,7 +97,8 @@ try {
   await nav('AI Coding')
   await visible('Execution graph')
   await nav('Ask Code')
-  await page.getByText('Index this repository', { exact: true }).click()
+  // Indexing is on by default, so the repository indexes by itself and the opt-in button stays away.
+  assert.equal(await page.getByText('Index this repository', { exact: true }).count(), 0)
   await visible(/3 files · \d+ symbols · \d+ relations/)
   const graphStyle = async style => {
     await page.getByRole('button', { name: 'Switch to the ' + style + ' graph' }).click()
@@ -121,8 +122,9 @@ try {
   await graphStyle('regular')
   await graphStyle('light')
   await nav('AI Coding')
-  await page.getByTitle(/^OpenDevv-Graph:/).click()
-  await page.locator('[data-gx-skin="light"] [data-graph-skin="light"] canvas').waitFor()
+  await page.getByTitle(/^Code graph:/).click()
+  // The graph icon opens the glossy graph whatever the chosen style, which still applies to Ask Code and run lookups.
+  await page.locator('[data-gx-skin="glossy"] [data-graph-skin="glossy"] canvas').waitFor()
   await page.getByRole('button', { name: 'Close the graph (Esc)' }).click()
   for (const [name, text] of [
     ['Skills', /skills your agents can pull in/], ['Memory', /remembers about My sandbox/],
