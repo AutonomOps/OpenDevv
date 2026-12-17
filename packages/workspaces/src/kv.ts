@@ -128,13 +128,18 @@ export const kv = {
 
   /** Keep the read, synchronous validation and write in one transaction.
    * A successful put request can still be rolled back before commit. */
-  async update<T>(k: string, apply: (current: T | undefined) => T): Promise<void> {
+  async update<T>(k: string, apply: (current: T | undefined) => T, remove: readonly string[] = []): Promise<void> {
     const backend = BACKEND;
     if (backend) {
       // The Node backend has no transactions. Serialize updates in this process.
       const update = backendUpdate.then(async () => {
         const current = await backend.get(k);
-        await backend.set(k, apply(current as T | undefined));
+        const next = apply(current as T | undefined);
+        for (const key of remove) {
+          if (!backend.del) throw new Error('This store cannot remove records.');
+          await backend.del(key);
+        }
+        await backend.set(k, next);
       });
       backendUpdate = update.catch(() => {});
       return update;
@@ -150,6 +155,7 @@ export const kv = {
       request.onsuccess = () => {
         try {
           store.put(apply(request.result), k);
+          for (const key of remove) store.delete(key);
         } catch (error) {
           failure = error;
           transaction.abort();

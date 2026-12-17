@@ -249,20 +249,36 @@ export const workspacesMethods = {
       return;
     }
     ui.confirmRemove = null;
+    // Keep the Recent entry, drafts and open project intact on abort.
+    // Read the current list in the transaction to preserve other tabs' entries.
+    const browserFolder = rec.kind === 'local' && (!rec.meta?.access || rec.meta.access === 'fs-access');
+    const activeHandle = this.ws?.id === id && (this.ws as any).handle;
+    let savedHandle;
+    this.savingFile = true;
+    try {
+      savedHandle = browserFolder ? activeHandle || await kv.get('handle:' + id) : null;
+      const keys = ['sessions:' + id, 'handle:' + id, 'graph:' + id];
+      if (rec.kind === 'cloud') keys.push('ws:' + id);
+      await kv.update<typeof this.workspaces>('workspaces', current =>
+        (current ?? this.workspaces).filter(w => w.id !== id), keys);
+    } catch {
+      this.notify('Could not remove this project. Check browser storage and try again.');
+      return;
+    } finally {
+      this.savingFile = false;
+      if (this.queueWaitingForSave) {
+        this.queueWaitingForSave = false;
+        this.drainQueue();
+      }
+      this.changed();
+    }
     if (this.ws?.id === id) {
       this.clearPending();
       clearTimeout(this._saveT);
       this._saveT = 0;
     }
     this.workspaces = this.workspaces.filter((w) => w.id !== id);
-    await kv.set('workspaces', this.workspaces);
-    kv.del('sessions:' + id);
-    const browserFolder = rec.kind === 'local' && (!rec.meta?.access || rec.meta.access === 'fs-access');
-    const activeHandle = this.ws?.id === id && (this.ws as any).handle;
-    const savedHandle = browserFolder ? activeHandle || await kv.get('handle:' + id) : null;
-    kv.del('handle:' + id);
     if (savedHandle?.isSameEntry) await forgetLastFolder(savedHandle);
-    if (rec.kind === 'cloud') kv.del('ws:' + id);
     try {
       localStorage.removeItem('opendevv.memory.' + id);
     } catch {

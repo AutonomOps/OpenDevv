@@ -66,6 +66,25 @@ await exerciseHost(process.argv[2], async (page, host) => {
   await button('Remove from OpenDevv').click()
   await button('Click again to remove').waitFor()
   assert.deepEqual(await record(target), original)
+  // Abort the final deletion after the other writes have been requested.
+  // IndexedDB must roll them all back and the UI must still offer a retry.
+  await page.evaluate(id => {
+    const remove = IDBObjectStore.prototype.delete
+    IDBObjectStore.prototype.delete = function (key) {
+      const request = remove.call(this, key)
+      if (key === 'ws:' + id) {
+        IDBObjectStore.prototype.delete = remove
+        this.transaction.abort()
+      }
+      return request
+    }
+  }, target)
+  await button('Click again to remove').click()
+  await page.getByText(/Could not remove this project/).waitFor()
+  assert.equal(await page.evaluate(() => window.__opendevv.ws.id), target)
+  assert.deepEqual(await record(target), original)
+  assert.deepEqual(await record(adjacent), before)
+  await button('Remove from OpenDevv').click()
   await button('Click again to remove').click()
   await page.waitForFunction(id => window.__opendevv.ws.id === id, adjacent)
   assert.deepEqual(await record(target), [undefined, undefined, null, false])
