@@ -22,7 +22,7 @@ import { askStream } from '../stream';
 import { filesBlock } from '../studio/types';
 import { DIAGRAM_TYPES, typeById, type DiagramType } from './diagrams';
 import { layoutContract, parseDiagram, unquoteSequence } from './parse';
-import { crudSql, rowTypes } from './schema/crud';
+import { crudSql, placeholder, rowTypes } from './schema/crud';
 import { sqlDDL, type SqlDialect } from './schema/dialects';
 import * as E from './schema/edit';
 import { importSql } from './schema/importSql';
@@ -288,6 +288,13 @@ export class FlowIQController {
     if (!s || !q || this.queryBusy) return;
     const d = DIALECTS.find((x) => x.id === this.dialect) || DIALECTS[0];
     const target = isSqlDialect(this.dialect) ? `${d.label} SQL` : this.dialect === 'mongodb' ? 'a MongoDB (mongosh) aggregation pipeline or find() call' : this.dialect === 'prisma' ? 'Prisma Client code (TypeScript)' : 'Drizzle ORM query-builder code (TypeScript)';
+    // Keep bind markers consistent with the CRUD deck. Document and ORM
+    // targets bind values through their APIs instead of SQL placeholders.
+    const bindings = isSqlDialect(this.dialect)
+      ? `Use unquoted placeholders (${placeholder(this.dialect, 1)}, ${placeholder(this.dialect, 2)}, ...) in binding order.`
+      : this.dialect === 'mongodb'
+        ? 'Use validated scalar variables in structured filters and pipelines. Reject user-supplied operators.'
+        : 'Pass typed variables through the ORM query API. Avoid raw SQL.';
     this.queryBusy = true;
     this.queryOut = '';
     this.error = '';
@@ -295,7 +302,8 @@ export class FlowIQController {
     this.changed();
     try {
       await askStream({
-        system: `You write correct, efficient ${target} for the schema below. Reply in Markdown: one fenced code block (language ${d.lang}) with the query, then 2 to 4 short bullets: what it returns, which indexes it relies on (and one to add if needed), and one caveat (NULLs, ties, time zones or performance).`,
+        system: `You write correct, efficient ${target} for the schema below. Write parameterized queries only. Never inline, interpolate or concatenate values from the question into query text. Choose identifiers from the schema. ${bindings}
+Reply in Markdown: one fenced code block (language ${d.lang}) with the query, then 2 to 4 short bullets covering the type and purpose of each parameter, what the query returns, which indexes it relies on (and one to add if needed), and one caveat (NULLs, ties, time zones or performance).`,
         prompt: `Schema (PostgreSQL DDL for reference):\n${sqlDDL(s, 'postgres')}\n\nQuestion: ${q}`,
         maxTokens: 1800,
         onDelta: (txt) => { this.queryOut = txt; this.changed(); },

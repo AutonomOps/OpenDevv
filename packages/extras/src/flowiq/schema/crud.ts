@@ -9,7 +9,7 @@
 import { quoteIdent, type SqlDialect } from './dialects';
 import { parseType, pkCols, type Column, type Schema, type Table } from './model';
 
-const placeholder = (d: SqlDialect, i: number) => (d === 'postgres' ? `$${i}` : d === 'mssql' ? `@p${i}` : d === 'oracle' ? `:${i}` : '?');
+export const placeholder = (d: SqlDialect, i: number) => (d === 'postgres' ? `$${i}` : d === 'mssql' ? `@p${i}` : d === 'oracle' ? `:${i}` : '?');
 const generated = (c: Column) => /^(big)?serial$/.test(parseType(c.type).base) || c.default === 'uuid' || c.default === 'now';
 const nowExpr = (d: SqlDialect) => ({ postgres: 'now()', mysql: 'CURRENT_TIMESTAMP(3)', sqlite: 'CURRENT_TIMESTAMP', mssql: 'SYSUTCDATETIME()', oracle: 'SYSTIMESTAMP' }[d]);
 
