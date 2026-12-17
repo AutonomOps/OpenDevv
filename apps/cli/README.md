@@ -7,7 +7,7 @@ npx @autonomops/opendevv          # open the desktop app
 npx @autonomops/opendevv --web    # serve the browser app and open it
 ```
 
-You need **Node.js 22.13** or newer. The first desktop launch downloads the Electron 45.7.0 runtime once, about 120 MB on macOS. The browser app needs no download beyond this package.
+You need **Node.js 22.13** or newer. The first desktop launch downloads the Electron 45.7.0 runtime once: 121 to 125 MB on macOS, 124 to 125 MB on Linux and 156 to 159 MB on Windows, depending on the processor. The browser app needs no download beyond this package.
 
 ## Options
 
