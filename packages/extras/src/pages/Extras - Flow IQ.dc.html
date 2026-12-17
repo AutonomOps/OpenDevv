@@ -91,7 +91,7 @@
 
   <section style="position:relative;border-radius:24px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);overflow:hidden">
     <div style="position:relative;height:clamp(480px, 64vh, 760px);background:var(--e-card-2);background-image:radial-gradient(circle, var(--e-line-2) 1px, transparent 1.3px);background-size:18px 18px">
-      <sc-if value="{{ hasCanvas }}"><x-import component-from-global-scope="OpenDevvMermaid" code="{{ canvasCode }}" live="{{ canvasLive }}" on-rendered="{{ onRendered }}" pad-bottom="{{ 150 }}" min-height="{{ 480 }}" hint-size="100%,100%" style="position:absolute;inset:0"></x-import></sc-if>
+      <sc-if value="{{ hasCanvas }}"><x-import component-from-global-scope="OpenDevvMermaid" code="{{ canvasCode }}" minimap="{{ true }}" live="{{ canvasLive }}" on-rendered="{{ onRendered }}" pad-bottom="{{ 150 }}" min-height="{{ 480 }}" hint-size="100%,100%" style="position:absolute;inset:0"></x-import></sc-if>
       <div style="position:absolute;top:12px;left:12px;z-index:3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 210px)">
         <div style="display:flex;align-items:center;gap:9px;height:34px;padding:0 13px;border-radius:12px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);min-width:0">
           <sc-if value="{{ busy }}"><span style="width:7px;height:7px;border-radius:50%;background:var(--e-accent);animation:x-blink 1s infinite;flex:none"></span></sc-if>

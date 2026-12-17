@@ -13,6 +13,7 @@
  * Renders are serialised through one queue because mermaid.initialize() is global.
  */
 import { h, react } from '../../../runtime/src/shared/react';
+import { Minimap } from '../flowiq/minimap';
 import { presenting, togglePresentation } from './presentCanvas';
 
 const MERMAID_URL = '/vendor/mermaid.js';
@@ -94,6 +95,8 @@ export interface MermaidProps {
   theme?: 'auto' | 'light' | 'dark';
   /** Hide the zoom / fit / fullscreen buttons. */
   toolbar?: boolean;
+  /** Show a navigable overview of the active drawing. */
+  minimap?: boolean;
   /** Pixels at the bottom covered by an overlay (a prompt dock); fitting keeps the diagram above them. */
   padBottom?: number;
 }
@@ -102,7 +105,7 @@ export function Mermaid(props: MermaidProps) {
   const R = react();
   const frame = R.useRef(null) as { current: HTMLDivElement | null };
   const host = R.useRef(null) as { current: HTMLDivElement | null };
-  const size = R.useRef({ w: 0, h: 0 });
+  const size = R.useRef({ w: 0, h: 0, id: '' });
   const drag = R.useRef(null) as { current: { x: number; y: number; vx: number; vy: number } | null };
   const [state, setState] = R.useState({ busy: false, error: '' });
   const [view, setView] = R.useState({ x: 0, y: 0, k: 1 });
@@ -133,7 +136,7 @@ export function Mermaid(props: MermaidProps) {
     const code = String(props.code || '').trim();
     if (!code) {
       if (host.current) host.current.innerHTML = '';
-      size.current = { w: 0, h: 0 };
+      size.current = { w: 0, h: 0, id: '' };
       setState({ busy: false, error: '' });
       return;
     }
@@ -152,7 +155,7 @@ export function Mermaid(props: MermaidProps) {
           el.setAttribute('height', String(hh));
           el.style.maxWidth = 'none';
           el.style.display = 'block';
-          size.current = { w, h: hh };
+          size.current = { w, h: hh, id: el.id };
         }
         setState({ busy: false, error: '' });
         fit();
@@ -162,7 +165,7 @@ export function Mermaid(props: MermaidProps) {
         if (!alive) return;
         if (props.live) { setState((s: { busy: boolean; error: string }) => ({ ...s, busy: false })); return; }
         if (host.current) host.current.innerHTML = '';
-        size.current = { w: 0, h: 0 };
+        size.current = { w: 0, h: 0, id: '' };
         setState({ busy: false, error: String((e && e.message) || e).split('\n').slice(0, 5).join('\n') });
       },
     );
@@ -234,6 +237,10 @@ export function Mermaid(props: MermaidProps) {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={full ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} /></svg>
           </button>
         </div>
+      )}
+      {props.minimap && size.current.id && frame.current && (
+        <Minimap drawing={size.current} view={view} onMove={setView}
+          viewport={{ w: frame.current.clientWidth, h: frame.current.clientHeight - (full ? 0 : props.padBottom || 0) }} />
       )}
       {state.busy && !props.live && <div style={{ position: 'absolute', left: 16, bottom: 14, fontSize: 12, color: dark ? '#93A0B8' : 'var(--e-text-3)' }}>Rendering…</div>}
       {state.error && !props.live && (
