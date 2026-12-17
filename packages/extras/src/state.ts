@@ -120,7 +120,6 @@ export function syncTheme(onChange?: (theme: 'light' | 'dark') => void): () => v
   };
 }
 
-/** True when this page runs inside the OpenDevv app (Extras menu) rather than on its own. */
 /**
  * Switches to another Extras tool. Inside the OpenDevv app the parent swaps its Extras frame (message
  * opendevv:open-extras); when no parent handles it within half a second (another host page, a design preview), or the
@@ -135,11 +134,15 @@ export function openTool(id: string): void {
   } else location.href = featureUrl(f);
 }
 
+/** The browser serves the workspace at / and the desktop loads /index.html. */
+const workspacePaths = new Set(['/', '/index.html', '/OpenDevv.dc.html', '/OpenDevv.html']);
 export const isEmbedded = (): boolean => {
+  if (window.parent === window || new URLSearchParams(window.location.search).get('embed') !== '1') return false;
   try {
-    return window.parent !== window && /OpenDevv\.dc\.html|OpenDevv\.html/.test(window.parent.location.pathname);
+    const parent = window.parent.location;
+    return parent.origin !== 'null' && parent.origin === window.location.origin && workspacePaths.has(parent.pathname);
   } catch {
-    return window.parent !== window;
+    return false;
   }
 };
 
@@ -147,8 +150,10 @@ export const isEmbedded = (): boolean => {
 
 /** Sends text to OpenDevv's composer. Inside the app it switches to AI Coding; standalone it opens the app. */
 export function sendToAICoding(text: string): void {
-  if (isEmbedded()) {
-    window.parent.postMessage({ type: 'opendevv:compose', text }, '*');
+  if (window.parent !== window) {
+    // A foreign frame must neither receive project text nor leave a draft
+    // for an unrelated workspace to consume on its next launch.
+    if (isEmbedded()) window.parent.postMessage({ type: 'opendevv:compose', text }, window.location.origin);
     return;
   }
   localStorage.setItem('opendevv.handoff', JSON.stringify({ text, at: Date.now() }));
