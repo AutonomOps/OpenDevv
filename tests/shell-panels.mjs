@@ -52,6 +52,8 @@ try {
   record('Sidebar is expanded on a wide window', [await rail(page), await navWidth(page)], ['sidebar', 232])
   const groups = await page.locator('nav [data-nav-group]').allTextContents()
   record('Navigation groups', groups.map(g => g.trim()), ['Build', 'Review', 'Library'])
+  const cases = await page.locator('nav [data-nav-group]').evaluateAll(els => els.map(el => getComputedStyle(el).textTransform + ' ' + getComputedStyle(el).letterSpacing))
+  record('Group labels read in sentence case', [...new Set(cases)], ['none normal'])
   for (const name of ['Home', 'AI Coding', 'Ask Code', 'CodeHawk AI', 'Experts Chat', 'CodeInsights AI', 'Skills', 'Memory', 'MCP', 'Extras', 'Settings']) {
     assert.equal(await nav(page, name).count(), 1, name + ' keeps its aria-label')
     assert.equal(await nav(page, name).getAttribute('title'), name, name + ' keeps its title')
