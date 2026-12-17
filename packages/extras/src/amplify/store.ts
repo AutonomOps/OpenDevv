@@ -32,8 +32,19 @@ const put = (key: string, value: unknown): void => {
 
 export const uid = (): string => Math.random().toString(36).slice(2, 10);
 
-/** A stable key for a project across sessions (kind and name; file counts change as the project grows). */
-export const projectKey = (p: Pick<XProject, 'kind' | 'name'>): string => `${p.kind}:${p.name}`;
+// A plain file input cannot prove that the same folder was picked twice.
+// Keep its choices with the open import instead of trusting its display name.
+const imports = new WeakMap<object, string>();
+export function projectKey(p: Pick<XProject, 'kind' | 'name' | 'handle' | 'projectId'>): string {
+  if (p.kind === 'sample') return `sample:${p.name}`;
+  const source = p.handle ?? p;
+  let id = p.projectId || imports.get(source);
+  if (!id) {
+    id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+    imports.set(source, id);
+  }
+  return `v2:${p.kind}:${id}`;
+}
 
 export interface Snippet {
   id: string;

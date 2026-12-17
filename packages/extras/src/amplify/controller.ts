@@ -237,6 +237,7 @@ export class AmplifyController {
   async enhance(qa = '') {
     const draft = this.instructions.trim();
     if (!draft || this.busy) return;
+    const project = this.proj.project;
     this.busy = true;
     this.status = t('enhance.status');
     this.error = '';
@@ -250,6 +251,7 @@ export class AmplifyController {
         maxTokens: 900,
         onRetry: (m) => { this.status = m; this.changed(); },
       });
+      if (project !== this.proj.project) return;
       this.enhancedFrom = draft;
       this.instructions = r.text.trim();
       if (this.proj.project) bumpStats(projectKey(this.proj.project), { enhances: 1 });

@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { AmplifyController } from '../packages/extras/src/amplify/controller.ts'
-import { loadMemory, saveMemory } from '../packages/extras/src/amplify/store.ts'
-import { readFolder } from '../packages/extras/src/files.ts'
+import { loadMemory, saveMemory, projectKey } from '../packages/extras/src/amplify/store.ts'
+import { readFolder, rememberedFolder } from '../packages/extras/src/files.ts'
+import { setKvBackend } from '../packages/workspaces/src/kv.ts'
 
 class OfflineAmplify extends AmplifyController {
   async boot() {}
@@ -29,11 +30,49 @@ async function setup(t) {
   app.proj.togglePin('one.js')
   app.plus.testCommand = 'npm test'
   app.plus.remember()
-  const key = 'folder:' + handle.name
+  const key = projectKey(app.proj.project)
   const stored = () => loadMemory(key)
   const change = (paths) => saveMemory(key, { ...stored(), selected: paths, pinned: paths })
   return { app, handle, files, stored, change }
 }
+
+test('Amplify restores commands and pins only for the same directory entry, even when names and files match', async t => {
+  const { app, handle, stored } = await setup(t)
+  const data = new Map([['xhandle:feature', handle]])
+  setKvBackend({ get: async k => data.get(k), set: async (k, v) => { data.set(k, v) } })
+  t.after(() => setKvBackend(null))
+  assert.equal((await rememberedFolder(handle.name)).handle, handle)
+  app.proj.setProject(await readFolder(handle), false)
+  app.instructions = 'Private instructions'
+  app.plus.criteria = 'Private acceptance checks'
+  const initial = projectKey(app.proj.project)
+  assert.doesNotMatch(initial, /feature|one\.js|two\.js/)
+  saveMemory('folder:feature', { ...stored(), testCommand: 'obsolete' })
+  const same = { ...handle, isSameEntry: async previous => previous === handle }
+  const different = { ...handle, isSameEntry: async () => false }
+  app.proj.setProject(await readFolder(different), false, false)
+  assert.notEqual(projectKey(app.proj.project), initial)
+  assert.deepEqual([...app.proj.selected], [])
+  assert.deepEqual([...app.proj.pinned], [])
+  assert.equal(app.plus.testCommand, '')
+  assert.equal(app.instructions, '')
+  assert.equal(app.plus.criteria, '')
+  app.plus.testCommand = 'pnpm check'
+  app.plus.remember()
+  app.proj.setProject(await readFolder(same), false, false)
+  assert.equal(projectKey(app.proj.project), initial)
+  assert.deepEqual([...app.proj.pinned], ['one.js'])
+  assert.equal(app.plus.testCommand, 'npm test')
+  assert.equal(stored().testCommand, 'npm test')
+  assert.equal(app.instructions, 'Private instructions')
+  assert.equal(app.plus.criteria, 'Private acceptance checks')
+  app.proj.setProject(await readFolder({ ...handle, name: 'another' }), false, false)
+  assert.equal(app.plus.testCommand, '')
+  assert.equal(app.instructions, '')
+  const input = { kind: 'files', name: 'feature' }
+  assert.equal(projectKey(input), projectKey(input))
+  assert.notEqual(projectKey(input), projectKey({ ...input }))
+})
 
 test('Amplify defers selection writes across access loss and reconciles the latest saved files without losing instructions', async t => {
   const { app, handle, files, stored, change } = await setup(t)

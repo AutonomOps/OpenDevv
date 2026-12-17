@@ -72,6 +72,10 @@ export class AmplifyPlus {
   resetArm = false;
   showExcluded = false;
   drawer = false;
+  // Unsent drafts stay in this tab only. Switching folders must not silently
+  // combine one project's instructions or acceptance checks with another's files.
+  private activeKey = '';
+  private drafts = new Map<string, { instructions: string; criteria: string; enhancedFrom: string; attachments: AmplifyPlus['attachments'] }>();
   private symCache = new WeakMap<XFile, { path: string; text: string; syms: FileSymbol[] }>();
   private repoCache: { project: XProject | null; text: string } = { project: null, text: '' };
 
@@ -85,6 +89,19 @@ export class AmplifyPlus {
 
   /** A project was shown: forget per-file choices, restore the remembered selection, index big projects. */
   onProject(p: XProject): void {
+    const key = S.projectKey(p);
+    if (this.activeKey && key !== this.activeKey) {
+      const { instructions, enhancedFrom } = this.c;
+      this.drafts.set(this.activeKey, { instructions, enhancedFrom, criteria: this.criteria, attachments: this.attachments });
+      const draft = this.drafts.get(key);
+      this.c.instructions = draft?.instructions ?? '';
+      this.c.enhancedFrom = draft?.enhancedFrom ?? '';
+      this.criteria = draft?.criteria ?? '';
+      this.attachments = draft?.attachments ?? [];
+      this.c.mention = this.clarify = null;
+      this.lastCopied = '';
+    }
+    this.activeKey = key;
     this.strip.clear();
     this.parts.clear();
     this.related = [];
@@ -92,7 +109,8 @@ export class AmplifyPlus {
     this.split = null;
     this.note = null;
     this.indexNote = '';
-    const m = S.loadMemory(S.projectKey(p));
+    this.testCommand = '';
+    const m = S.loadMemory(key);
     if (m) {
       const now = p.files.map((f) => f.path);
       const sel = reconcile(m.selected, now);
@@ -230,6 +248,7 @@ export class AmplifyPlus {
   askFirst(): Promise<void> {
     const draft = this.c.instructions.trim();
     if (!draft) return Promise.resolve();
+    const project = this.c.proj.project;
     return this.withModel(t('clarify.status'), async () => {
       const r = await askJSON<{ questions: string[] }>({
         system: 'You help a developer sharpen a request for a coding model. Ask the three questions whose answers would change the implementation most. Short, concrete, one line each.',
@@ -237,6 +256,7 @@ export class AmplifyPlus {
         shape: '{"questions": ["…", "…", "…"]}',
         maxTokens: 500,
       });
+      if (project !== this.c.proj.project) return;
       const q = (r.data && Array.isArray(r.data.questions) ? r.data.questions : []).map(String).filter(Boolean).slice(0, 3);
       this.clarify = q.length ? { q, a: q.map(() => '') } : null;
     });
@@ -254,12 +274,14 @@ export class AmplifyPlus {
   writeCriteria(): Promise<void> {
     const draft = this.c.instructions.trim();
     if (!draft) return Promise.resolve();
+    const project = this.c.proj.project;
     return this.withModel(t('criteria.status'), async () => {
       const r = await ask({
         system: 'Write acceptance criteria for a coding request: 3 to 6 short, testable lines, each starting with "- ". Only the list.',
         prompt: `Request:\n${draft}${this.testCommand ? `\nTest command: ${this.testCommand}` : ''}`,
         maxTokens: 400,
       });
+      if (project !== this.c.proj.project) return;
       this.criteria = r.text.split('\n').map((l) => l.trim()).filter((l) => /^[-*\u2022]|\d+[.)]/.test(l)).map((l) => '- ' + l.replace(/^([-*\u2022]|\d+[.)])\s*(\[ \]\s*)?/, '')).join('\n') || r.text.trim();
       this.c.toast(t('criteria.done'));
     });
