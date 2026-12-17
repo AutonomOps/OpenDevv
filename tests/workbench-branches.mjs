@@ -57,7 +57,8 @@ await exerciseHost(process.argv[2], async (page, host, driver) => {
   })
   await page.getByText('Compare GitHub branches', { exact: true }).click()
   const input = page.getByLabel('Head branch')
-  await input.fill('patch/retry')
+  await input.pressSequentially('patch/retry')
+  assert.equal(await input.inputValue(), 'patch/retry')
   const compare = page.getByRole('button', { name: 'Compare', exact: true })
   const verify = async () => {
     await page.getByText('aaaaaaaaaa → cccccccccc · 4 changed paths').waitFor()

@@ -24,7 +24,8 @@ export function branchValues(st: Store) {
     if (!active()) return;
     state[field] = (event.target as HTMLInputElement).value;
     state.pending = state.result = state.message = undefined;
-    st.changed();
+    // React must receive the next controlled value before the input event ends.
+    st.onChange();
   };
   return {
     branchBase: state.base, branchHead: state.head,
