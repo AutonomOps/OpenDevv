@@ -240,6 +240,12 @@ try {
     if (!docked) await open.click()
     const tabs = page.locator('section > div > div:first-child button')
     await tabs.first().click({ trial: true })
+    // The first tab can be clickable while the trailing tabs are still
+    // outside the viewport. Wait for the panel itself before measuring.
+    await page.waitForFunction(() => {
+      const panel = document.querySelector('section > div > div:first-child button')?.closest('section')
+      return panel && !panel.getAnimations().some(a => a.transitionProperty === 'transform')
+    })
     await reachable(tabs, docked ? 5 : 6)
     await reachable(page.locator('section button[title="tablet"]').locator('..').locator('button'), 6)
     await tabs.filter({ hasText: 'Code' }).click()
