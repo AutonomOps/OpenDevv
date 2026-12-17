@@ -9,6 +9,8 @@ import { kv } from './kv';
 import { exportText, type TextFormat } from './localfs';
 import { MAX_FILE, normPath, skipPath } from './paths';
 
+type Sandbox = { id: string; kind: string; revision?: string; files: Record<string, string> };
+
 /* ================================================================ Workspace */
 /**
  * A Workspace keeps three maps so every kind of source can be diffed, checkpointed and undone the same way:
@@ -33,6 +35,8 @@ export class Workspace {
   private restoring = false;
   private writes = 0;
   private savingDraft = false;
+  private newSandbox: boolean;
+  private sandboxTail = Promise.resolve();
   // Live sources can drop a file's format on deletion or replace it on conflict.
   // Keep the original format with the baseline that a downloaded patch will target.
   private baseFormats = new Map<string, TextFormat>();
@@ -40,6 +44,9 @@ export class Workspace {
   declare gh?: any;
 
   constructor({ id, kind, name, source, meta = {} }: any) {
+    // Only a newly allocated ID may create a record. A reopened ID must
+    // never resurrect a sandbox another window has removed.
+    this.newSandbox = kind === 'cloud' && !id;
     this.id = id || 'ws_' + Math.random().toString(36).slice(2, 9);
     this.kind = kind;
     this.name = name;
@@ -74,9 +81,12 @@ export class Workspace {
 
   async scan() {
     if (this.restoring) throw new Error('A restore is in progress');
+    // Sandbox contents already are the complete index. Scanning the empty
+    // memory source would discard a published baseline and invent a revision.
+    if (this.kind === 'cloud') return this.list().length;
     const revision = this.revision;
     const entries = await this.source.scan();
-    if (this.restoring || this.savingDraft || this.revision !== revision) throw new Error('Files changed while scanning. Scan again.');
+    if (this.restoring || this.revision !== revision) throw new Error('Files changed while scanning. Scan again.');
     this.paths = new Map();
     for (const e of entries) if (!skipPath(e.path)) this.paths.set(e.path, e.size || 0);
     this.emit({ type: 'scan' });
@@ -146,6 +156,7 @@ export class Workspace {
   async write(p?: any, text?: any) {
     if (this.restoring) throw new Error('A restore is in progress');
     if (this.savingDraft) throw new Error('A file is being saved');
+    if (this.kind === 'cloud') return this.queueSandbox(() => this.writeFile(p, text));
     this.writes++;
     try {
       await this.writeFile(p, text);
@@ -158,36 +169,26 @@ export class Workspace {
   async saveDraft(path: string, text: string, base: string) {
     if (this.kind !== 'cloud') return this.write(path, text);
     if (this.restoring || this.writes) throw new Error('Wait for pending file changes before saving');
-    const revision = crypto.randomUUID();
     const p = normPath(path);
-    type Sandbox = { id: string; kind: string; revision?: string; files: Record<string, string> };
+    if ((this.cur.has(p) ? this.cur.get(p) : this.base.get(p)) !== base)
+      throw new Error('Sandbox changed. Review the current file before saving.');
     this.savingDraft = true;
-    this.writes++;
     try {
-      await kv.update<Sandbox>('ws:' + this.id, stored => {
-        if (!stored || stored.id !== this.id || stored.kind !== 'cloud' || !stored.files) {
-          throw new Error('Sandbox unavailable. Check browser storage and retry.');
-        }
-        // Legacy records have no revision. Upgrade only if every file still matches.
-        const matches = stored.revision === undefined
-          ? Object.keys(stored.files).length === this.cur.size &&
-            [...this.cur].every(([key, value]) => Object.hasOwn(stored.files, key) && stored.files[key] === value)
-          : stored.revision === this.revision;
-        if (!matches || this.cur.get(p) !== base || stored.files[p] !== base) {
-          throw new Error('Sandbox changed. Switch projects and reopen this sandbox to review your draft.');
-        }
-        return { ...stored, revision, files: { ...stored.files, [p]: text } };
-      });
-      this.cur.set(p, text);
-      this.emit({ type: 'write', path: p }, revision);
+      await this.queueSandbox(() => this.writeFile(p, text, base));
     } finally {
       this.savingDraft = false;
-      this.writes--;
     }
   }
-  private async writeFile(p: string, text: string) {
+  private async writeFile(p: string, text: string, expected?: string) {
     p = normPath(p);
     if (!p) throw new Error('Empty path');
+    if (this.kind === 'cloud') {
+      const next = this.snapshot().set(p, String(text));
+      const revision = await this.saveSandbox(next, expected === undefined ? undefined : { path: p, expected });
+      this.cur = next;
+      this.emit({ type: 'write', path: p }, revision);
+      return;
+    }
     if (this.paths.has(p) && !this.base.has(p)) await this.original(p);
     const t = String(text);
     // Live folders: disk first. A refused or failed write leaves the workspace exactly as it was, so the changes list
@@ -195,11 +196,11 @@ export class Workspace {
     if (this.live) await this.toDisk(p, () => this.source.save(p, t));
     this.cur.set(p, t);
     this.emit({ type: 'write', path: p });
-    await this.persist();
   }
   async remove(p?: any) {
     if (this.restoring) throw new Error('A restore is in progress');
     if (this.savingDraft) throw new Error('A file is being saved');
+    if (this.kind === 'cloud') return this.queueSandbox(() => this.removeFile(p));
     this.writes++;
     try {
       await this.removeFile(p);
@@ -210,6 +211,15 @@ export class Workspace {
   private async removeFile(p: string) {
     p = normPath(p);
     if (!this.has(p)) throw new Error(`File not found: ${p}`);
+    if (this.kind === 'cloud') {
+      const next = this.snapshot();
+      if (this.paths.has(p)) next.set(p, null);
+      else next.delete(p);
+      const revision = await this.saveSandbox(next);
+      this.cur = next;
+      this.emit({ type: 'delete', path: p }, revision);
+      return;
+    }
     if (this.paths.has(p) && !this.base.has(p)) await this.original(p);
     if (this.live) {
       if (!this.source.remove) throw new Error('This workspace cannot remove files');
@@ -222,7 +232,6 @@ export class Workspace {
     if (this.paths.has(p)) this.cur.set(p, null);
     else this.cur.delete(p);
     this.emit({ type: 'delete', path: p });
-    await this.persist();
   }
   /**
    * Runs a disk operation of a live source. A ConflictError (the file changed outside OpenDevv) makes the disk version
@@ -294,6 +303,12 @@ export class Workspace {
   private async restoreFiles(snap: Map<string, string | null>, signal?: AbortSignal) {
     const touched = new Set([...this.cur.keys(), ...snap.keys()]);
     const skipped: { path: string; reason: string }[] = [];
+    if (this.kind === 'cloud') {
+      const revision = await this.saveSandbox(snap, undefined, signal);
+      this.cur = snap;
+      this.emit({ type: 'restore' }, revision);
+      return { skipped };
+    }
     const conflicts = new Map<string, string | null>();
     for (const p of touched) {
       const want = snap.has(p) ? snap.get(p) : this.base.has(p) ? this.base.get(p) : undefined;
@@ -325,13 +340,20 @@ export class Workspace {
     this.cur = next;
     for (const [p, disk] of conflicts) this.acceptDisk(p, disk);
     this.emit({ type: 'restore' });
-    await this.persist();
     return { skipped };
   }
   /** Advance only the published snapshot. A writer can edit or revert a file while a remote push is pending. */
   commitBaseline(published: ReadonlyMap<string, string | null> = this.cur) {
     if (this.restoring) throw new Error('A restore is in progress');
     if (this.savingDraft) throw new Error('A file is being saved');
+    if (this.kind === 'cloud') {
+      const snapshot = new Map(published);
+      return this.queueSandbox(async () => this.advanceBaseline(snapshot, await this.saveSandbox(this.cur)));
+    }
+    this.advanceBaseline(published);
+    return Promise.resolve();
+  }
+  private advanceBaseline(published: ReadonlyMap<string, string | null>, revision?: string) {
     const pending = new Map(this.cur);
     for (const [p, v] of published) {
       const local = this.cur.has(p) ? this.cur.get(p) : this.base.get(p) ?? null;
@@ -347,21 +369,60 @@ export class Workspace {
       }
     }
     this.cur = pending;
-    this.emit({ type: 'baseline' });
-    return this.persist();
+    this.emit({ type: 'baseline' }, revision);
   }
+
+  // Concurrent calls from one workspace see their predecessor's committed
+  // bytes. Other windows are coordinated by the readwrite transaction below.
+  private queueSandbox(task: () => Promise<void>) {
+    this.writes++;
+    const result = this.sandboxTail.then(task).finally(() => { this.writes--; });
+    this.sandboxTail = result.catch(() => {});
+    return result;
+  }
+
+  private sandboxFiles(overlay: ReadonlyMap<string, string | null>) {
+    const files = new Map<string, string>();
+    for (const path of this.paths.keys()) files.set(path, this.base.get(path) ?? '');
+    for (const [path, text] of overlay) {
+      if (text === null) files.delete(path);
+      else files.set(path, text);
+    }
+    return Object.fromEntries(files);
+  }
+
+  /** Stage a snapshot without exposing it to readers until the transaction commits. */
+  private async saveSandbox(next: ReadonlyMap<string, string | null>, draft?: { path: string; expected: string }, signal?: AbortSignal) {
+    const revision = crypto.randomUUID();
+    await kv.update<Sandbox>('ws:' + this.id, stored => {
+      signal?.throwIfAborted();
+      if (this.newSandbox) {
+        if (stored !== undefined) throw new Error('Sandbox already exists. Create a new sandbox.');
+      } else {
+        if (!stored || stored.id !== this.id || stored.kind !== 'cloud' || !stored.files) {
+          throw new Error('Sandbox unavailable. Check browser storage and retry.');
+        }
+        let matches = stored.revision === this.revision;
+        // Legacy records have no revision. Upgrade only if all original bytes still match.
+        if (stored.revision === undefined) {
+          const current = this.sandboxFiles(this.cur);
+          matches = Object.keys(stored.files).length === Object.keys(current).length &&
+            Object.entries(current).every(([key, value]) => stored.files[key] === value);
+        }
+        if (!matches || (draft && stored.files[draft.path] !== draft.expected)) {
+          throw new Error('Sandbox changed. Switch projects and reopen this sandbox to review your changes.');
+        }
+      }
+      return { ...stored, id: this.id, revision, kind: this.kind, name: this.name, meta: this.meta, files: this.sandboxFiles(next) };
+    });
+    this.newSandbox = false;
+    return revision;
+  }
+
   async persist() {
     if (this.kind !== 'cloud') return;
-    await kv.set('ws:' + this.id, {
-      id: this.id,
-      revision: this.revision,
-      kind: this.kind,
-      name: this.name,
-      meta: this.meta,
-      files: Object.fromEntries(
-        this.list().map((f) => [f.path, this.cur.has(f.path) ? this.cur.get(f.path) : (this.base.get(f.path) ?? '')]),
-      ),
-    });
+    if (this.restoring) throw new Error('A restore is in progress');
+    await this.queueSandbox(async () => { this.revision = await this.saveSandbox(this.cur); });
   }
   describe() {
     const files = this.list();

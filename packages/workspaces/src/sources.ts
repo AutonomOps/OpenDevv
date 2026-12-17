@@ -23,13 +23,20 @@ export async function createCloud(name = 'Untitled sandbox', template = 'web') {
   const files = ((TEMPLATES as any)[template] || TEMPLATES.web).files;
   const ws = new Workspace({ kind: 'cloud', name, source: memorySource({}) });
   for (const [p, t] of Object.entries(files)) ws.cur.set(p, t);
-  await ws.persist();
+  try {
+    await ws.persist();
+  } catch (error) {
+    // The first-run UI can still show the starter when storage is blocked.
+    // Mutations must later commit successfully before reporting a save.
+    if (!(error instanceof DOMException)) throw error;
+    console.warn('[opendevv-v0] could not persist starter sandbox', error);
+  }
   return ws;
 }
 
 export async function loadCloud(id?: any) {
   const rec = await kv.get('ws:' + id);
-  if (!rec) return null;
+  if (!rec || !id || rec.id !== id || rec.kind !== 'cloud' || !rec.files) return null;
   const ws = new Workspace({
     id: rec.id,
     kind: 'cloud',

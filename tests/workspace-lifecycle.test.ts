@@ -7,7 +7,7 @@ import { editorValues } from '../packages/renderer/src/store/editor'
 import { Store } from '../packages/renderer/src/store/Store'
 import { setKvBackend } from '../packages/workspaces/src/kv'
 import { PreviewHost } from '../packages/workspaces/src/preview'
-import { loadCloud } from '../packages/workspaces/src/sources'
+import { createCloud, loadCloud } from '../packages/workspaces/src/sources'
 import { Workspace } from '../packages/workspaces/src/Workspace'
 
 function folder(source = {}) {
@@ -71,6 +71,63 @@ test('a manual save rejects a stale or deleted sandbox, including changes to unr
   await draft.onEditSave!()
   assert.match(editorValues(store).editStatus!, /Sandbox unavailable/)
   assert.equal(await loadCloud(ws.id), null)
+})
+
+test('a second window cannot roll back a saved edit or recreate a removed sandbox', async t => {
+  const { records } = setup(t)
+  const first = await createCloud('shared', 'blank')
+  await first.write('notes.js', 'one')
+  const snapshot = first.snapshot()
+  const revision = first.revision
+  const peer = await loadCloud(first.id)
+  await peer!.saveDraft('notes.js', 'two', 'one')
+  const key = 'ws:' + first.id
+  const committed = structuredClone(records.get(key))
+  const events: unknown[] = []
+  first.on((event: unknown) => events.push(event))
+  const refuse = async (reason: RegExp) => {
+    await assert.rejects(first.restore(snapshot), reason)
+    await assert.rejects(first.write('a.ts', 'stale'), reason)
+    await assert.rejects(first.remove('notes.js'), reason)
+    await assert.rejects(first.persist(), reason)
+    await assert.rejects(first.commitBaseline(), reason)
+    assert.equal(first.revision, revision)
+    assert.deepEqual(first.snapshot(), snapshot)
+    assert.deepEqual(events, [])
+  }
+  await refuse(/Sandbox changed/)
+  assert.deepEqual(records.get(key), committed)
+  assert.equal(await (await loadCloud(first.id))!.read('notes.js'), 'two')
+  records.delete(key)
+  await refuse(/Sandbox unavailable/)
+  await assert.rejects(peer!.write('new.js', 'after removal'), /Sandbox unavailable/)
+  assert.equal(records.has(key), false)
+})
+
+test('concurrent writes in one sandbox serialize, and failed writes do not leak into later commits', async t => {
+  const { records } = setup(t)
+  const ws = await createCloud('concurrent', 'blank')
+  const revision = ws.revision
+  const original = ws.snapshot()
+  assert.equal(await ws.scan(), original.size)
+  let blocked = true
+  setKvBackend({
+    async get(key) { return structuredClone(records.get(key)) },
+    async set(key, value) {
+      if (blocked) throw Error('storage full')
+      records.set(key, structuredClone(value))
+    },
+  })
+  await assert.rejects(ws.remove('index.html'), /storage full/)
+  await assert.rejects(ws.restore(new Map()), /storage full/)
+  await assert.rejects(ws.write('failed.js', 'discarded'), /storage full/)
+  assert.deepEqual(ws.snapshot(), original)
+  assert.equal(ws.revision, revision)
+  blocked = false
+  await Promise.all([ws.write('a', 'one'), ws.write('b', 'two'), ws.remove('a'), ws.write('c', 'three')])
+  const reopened = await loadCloud(ws.id)
+  assert.equal(reopened!.revision, ws.revision)
+  assert.deepEqual(reopened!.snapshot(), original.set('b', 'two').set('c', 'three'))
 })
 
 test('rejected storage reads and writes leave the draft dirty and the previous revision intact', async t => {
