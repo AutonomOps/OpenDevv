@@ -155,3 +155,39 @@ test('every page that loads the utility pack loads the shared stage first', () =
   const utility = readFileSync('packages/visuals/assets/3d/opendevv-gl-utility.js', 'utf8')
   assert.ok(!/function (kit|stage)\(/.test(utility), 'kit() and stage() live only in opendevv-gl-stage.js')
 })
+
+test('scene builds keep to the frame budget, and a slow one leaves the page as long again before the next', () => {
+  const X = engine()
+  const real = performance.now
+  let now = real.call(performance)
+  let cost = 0
+  performance.now = () => now
+  const build = X.view
+  X.view = (id: string) => { now += cost; return build(id) }
+  const stills = (at: number) => [1, 2, 3, 4, 5].map((i) => mount({ obj: 'b', still: at + i / 100 }))
+  try {
+    // Builds on a GPU take a few milliseconds: four a frame, as before.
+    let rs = stills(0.1)
+    flush()
+    assert.equal(X.built, 4)
+    rs.forEach((r) => S.detach(r))
+    // A frame starts no new build past its 12 ms.
+    X.built = 0; cost = 10; rs = stills(0.2)
+    flush()
+    assert.equal(X.built, 2)
+    rs.forEach((r) => S.detach(r))
+    // Software WebGL: a 400 ms build is followed by 400 ms without one, however many frames run meanwhile.
+    X.built = 0; cost = 400; rs = stills(0.3)
+    flush(3)
+    assert.equal(X.built, 1)
+    now += 399
+    flush()
+    assert.equal(X.built, 1)
+    now += 2
+    flush()
+    assert.equal(X.built, 2)
+    rs.forEach((r) => S.detach(r))
+  } finally {
+    performance.now = real
+  }
+})

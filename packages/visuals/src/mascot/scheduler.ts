@@ -18,9 +18,11 @@
  * Still poses are drawn at t = 0, so they never depend on earlier play, and are baked once into a bitmap per
  * (object, state, framing, tint, pose, pixel size). A still record then holds no WebGL scene at all: an icon
  * that is not animating costs one 2D blit. At most LIVE_LIMIT records animate at once; older ones hold their rest
- * bitmap until a slot frees. Bitmaps are only baked once document fonts are ready (text decals), never while the
- * WebGL context is lost, and are dropped when an object's late asset arrives ('x3g-asset-ready'). If the engine
- * cannot start (X3G.failed), records report onError once and the loop stops instead of spinning.
+ * bitmap until a slot frees. New scenes are built within a frame budget, and a slow build (software WebGL) is
+ * followed by an equal pause, so the page keeps answering input while icons bake. Bitmaps are only baked once
+ * document fonts are ready (text decals), never while the WebGL context is lost, and are dropped when an object's
+ * late asset arrives ('x3g-asset-ready'). If the engine cannot start (X3G.failed), records report onError once and
+ * the loop stops instead of spinning.
  */
 import { accentOf, tintObject } from '../../../runtime/src/shared/tint3d';
 
@@ -115,6 +117,14 @@ export const LIVE_LIMIT = 6;
 const BITMAP_LIMIT = 160;
 /** Scenes built per frame to bake stills, so mounting a page of icons does not stall one frame. */
 const BUILD_BUDGET = 4;
+/** A frame starts another scene only this many milliseconds into its builds; its first build always runs. */
+const BUILD_MS = 12;
+/**
+ * A build slower than this (software WebGL compiles every shader on the CPU, often for hundreds of milliseconds) is
+ * followed by as long again with no build, so typing, clicks and the page's own frames run in between.
+ */
+const SLOW_BUILD_MS = 50;
+let buildAfter = 0;
 const bitmaps = new Map<string, HTMLCanvasElement>();
 let waiting = false;
 const fonts = typeof document !== 'undefined' ? (document as any).fonts : null;
@@ -166,6 +176,30 @@ function draw(r: MascotRecord, t: number, progress: number): boolean {
   }
 }
 
+/** This frame's scene builds: how many are left and when its time for them ends. */
+interface BuildBudget {
+  n: number;
+  until: number;
+}
+
+/** Takes a build from the frame's budget. False once the frame has none left, or while a slow build's pause runs. */
+function mayBuild(build: BuildBudget): boolean {
+  const now = performance.now();
+  if (build.n <= 0 || now < buildAfter || (build.n < BUILD_BUDGET && now > build.until)) return false;
+  build.n--;
+  return true;
+}
+
+/** Draws with a new scene from the budget; a slow build pauses later builds for as long as it took. */
+function drawNew(r: MascotRecord, build: BuildBudget, t: number, progress: number): boolean {
+  if (!mayBuild(build)) return false;
+  const start = performance.now();
+  const ok = draw(r, t, progress);
+  const end = performance.now();
+  if (end - start > SLOW_BUILD_MS) buildAfter = end + (end - start);
+  return ok;
+}
+
 /** Frees the record's WebGL scene (a still record keeps only its bitmap). */
 function release(r: MascotRecord): void {
   if (r.view) r.view.dispose();
@@ -200,7 +234,7 @@ function copyInto(to: HTMLCanvasElement, from: HTMLCanvasElement): boolean {
  * Draws the record's still pose at t = 0: from its baked bitmap when there is one, otherwise it renders the pose,
  * bakes it and frees the scene. `build` is this frame's budget of new scenes. Returns false to retry next frame.
  */
-function still(r: MascotRecord, X: X3GRenderer, build: { n: number }): boolean {
+function still(r: MascotRecord, X: X3GRenderer, build: BuildBudget): boolean {
   const id = drawnId(r.id);
   if (!X.defs[id]) return draw(r, 0, r.still); // unknown id: draw() reports it once
   const [w, h] = pixelSize(r.canvas, X);
@@ -213,11 +247,7 @@ function still(r: MascotRecord, X: X3GRenderer, build: { n: number }): boolean {
     release(r);
     return true;
   }
-  if (!r.view) {
-    if (build.n <= 0) return false;
-    build.n--;
-  }
-  if (!draw(r, 0, r.still)) return false;
+  if (!(r.view ? draw(r, 0, r.still) : drawNew(r, build, 0, r.still))) return false;
   // Bake only a real, final picture: fonts loaded (text decals) and the context alive.
   if (r.painted && fontsReady && !X.lost && r.canvas.width === w && r.canvas.height === h) {
     const b = document.createElement('canvas');
@@ -260,7 +290,7 @@ function frame(now: number): void {
   let settled = false; // a live loop finished its take this frame and freed its slot
   const X = renderer();
   const motion = !reducedMotion();
-  const build = { n: BUILD_BUDGET };
+  const build: BuildBudget = { n: BUILD_BUDGET, until: performance.now() + BUILD_MS };
   // The newest LIVE_LIMIT loops animate; older ones hold their rest bitmap until a slot frees.
   const live = new Set(
     [...records]
@@ -302,7 +332,9 @@ function frame(now: number): void {
         settled = true;
       } else {
         const k = within / duration; // emotion, then a short breath at rest before the next take
-        if (now - r.drawn >= 1000 / r.fps && draw(r, r.t, Math.min(1, k))) r.drawn = now;
+        // A loop that still needs its scene waits for the frame's build budget like a still does.
+        const pose = Math.min(1, k);
+        if (now - r.drawn >= 1000 / r.fps && (r.view ? draw(r, r.t, pose) : drawNew(r, build, r.t, pose))) r.drawn = now;
         again = true;
         return;
       }
