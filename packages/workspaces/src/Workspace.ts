@@ -176,7 +176,14 @@ export class Workspace {
     p = normPath(p);
     if (!this.has(p)) throw new Error(`File not found: ${p}`);
     if (this.paths.has(p) && !this.base.has(p)) await this.original(p);
-    if (this.live && this.source.remove) await this.toDisk(p, () => this.source.remove(p));
+    if (this.live) {
+      if (!this.source.remove) throw new Error('This workspace cannot remove files');
+      // A missing or lossy baseline cannot be recovered by Undo.
+      if (this.paths.has(p) && typeof this.base.get(p) !== 'string')
+        throw new Error(`Cannot delete ${p}: the original file could not be read.`);
+      if (this.baseFormats.get(p)?.lossy) throw new Error(`Cannot delete ${p}: the original is not UTF-8.`);
+      await this.toDisk(p, () => this.source.remove(p));
+    }
     if (this.paths.has(p)) this.cur.set(p, null);
     else this.cur.delete(p);
     this.emit({ type: 'delete', path: p });
@@ -264,7 +271,7 @@ export class Workspace {
         if (want === null || want === undefined) {
           if (!this.source.remove) throw new Error('This workspace cannot remove files');
           await this.source.remove(p);
-        } else await this.source.save(p, want);
+        } else await this.source.save(p, want, this.baseFormats.get(p));
       } catch (e: any) {
         skipped.push({ path: p, reason: (e && e.message) || String(e) });
         if (e && e.name === 'ConflictError') conflicts.set(p, e.disk);

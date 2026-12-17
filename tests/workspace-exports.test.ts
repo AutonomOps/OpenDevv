@@ -9,6 +9,8 @@ import JSZip from 'jszip'
 import { filesMethods } from '../packages/renderer/src/store/files'
 import type { Store } from '../packages/renderer/src/store/Store'
 import { toPatch } from '../packages/workspaces/src/diff'
+import { nativeSource } from '../packages/workspaces/src/localfs'
+import { Workspace } from '../packages/workspaces/src/Workspace'
 import { localFromFileList, localFromHandle, openNativeFolder } from '../packages/workspaces/src/sources'
 import { MAX_FILE } from '../packages/workspaces/src/paths'
 import { exportZip, zip } from '../packages/workspaces/src/zip'
@@ -226,6 +228,90 @@ test('a live deletion keeps its original format in the patch after disk metadata
   assert.equal(ws.source.formatOf('gone.txt'), null)
   await roundTrip([{ path: 'gone.txt', before, after: null }], toPatch(ws.patchChanges()))
 })
+
+// The two sources use different conflict checks. Exercise both with the same
+// bytes and make a failed read distinguishable from a successful deletion.
+async function liveNote(kind: 'browser' | 'native', content: BlobPart) {
+  const name = 'note.txt'
+  const disk = {
+    note: new File([content], name) as File | null,
+    denied: false,
+    deletes: 0,
+    async read() {
+      if (disk.denied) throw new Error('Read denied')
+      if (!disk.note) throw new DOMException('Missing', 'NotFoundError')
+      return disk.note
+    },
+    async remove() { disk.deletes++; disk.note = null },
+  }
+  if (kind === 'native') {
+    const source = nativeSource({
+      scan: async () => [{ path: name, size: disk.note!.size }],
+      readFile: async () => new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await (await disk.read()).arrayBuffer()),
+      deleteFile: disk.remove,
+      writeFile: async (_root, _path, text) => { disk.note = new File([text], name) },
+    }, 'live')
+    const ws = new Workspace({ kind: 'local', name: 'live', source })
+    await ws.scan()
+    return { ws, disk }
+  }
+  const handle = {
+    kind: 'file', getFile: disk.read,
+    async createWritable() {
+      let pending = ''
+      return {
+        async write(text: string) { pending = text },
+        async close() { disk.note = new File([pending], name) },
+      }
+    },
+  }
+  const ws = await localFromHandle({
+    name: 'live', async *entries() { yield [name, handle] },
+    async getFileHandle(_path: string, options?: { create?: boolean }) {
+      if (!disk.note && !options?.create) throw new DOMException('Missing', 'NotFoundError')
+      return handle
+    },
+    removeEntry: disk.remove,
+  }, { remember: false })
+  return { ws, disk }
+}
+
+for (const kind of ['browser', 'native'] as const) {
+  test(kind + ' refuses to delete unreadable or non-UTF-8 originals', async () => {
+    const legacy = Uint8Array.from([99, 97, 102, 233, 10])
+    const { ws, disk } = await liveNote(kind, legacy)
+    const revision = ws.revision
+    disk.denied = true
+    await assert.rejects(ws.remove('note.txt'), /note\.txt/)
+    disk.denied = false
+    await assert.rejects(ws.remove('note.txt'), /note\.txt/)
+    assert.equal(disk.deletes, 0)
+    assert.equal(ws.revision, revision)
+    assert.deepEqual(ws.changes(), [])
+    assert.deepEqual(new Uint8Array(await disk.note!.arrayBuffer()), legacy)
+  })
+
+  test(kind + ' restores deleted bytes and rejects a competing recreation', async () => {
+    const bytes = new TextEncoder().encode('\uFEFFone\r\ntwo\nthree\r\n')
+    const { ws, disk } = await liveNote(kind, bytes)
+    const snapshot = ws.snapshot()
+    await ws.remove('note.txt')
+    assert.equal(disk.note, null)
+    assert.deepEqual(await ws.restore(snapshot), { skipped: [] })
+    assert.deepEqual(ws.changes(), [])
+    assert.deepEqual(new Uint8Array(await (await disk.read()).arrayBuffer()), bytes)
+    const archive = await JSZip.loadAsync(await (await exportZip(ws)).arrayBuffer(), { checkCRC32: true })
+    assert.deepEqual(await archive.file('live/note.txt')!.async('uint8array'), bytes)
+    await ws.write('note.txt', 'next\n')
+    assert.deepEqual(new Uint8Array(await (await disk.read()).arrayBuffer()), new TextEncoder().encode('\uFEFFnext\r\n'))
+    await ws.remove('note.txt')
+    disk.note = new File(['external'], 'note.txt')
+    const result = await ws.restore(snapshot)
+    assert.deepEqual(result.skipped.map(entry => entry.path), ['note.txt'])
+    assert.equal(await disk.note.text(), 'external')
+    assert.equal(await ws.read('note.txt'), 'external')
+  })
+}
 
 test('lossy edits stop ZIP and patch downloads instead of exporting replacement characters', async t => {
   const ws = await localFromFileList([imported('legacy.txt', Uint8Array.from([0xe9]))])

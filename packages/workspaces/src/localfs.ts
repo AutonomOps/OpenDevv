@@ -242,11 +242,12 @@ export function fsAccessSource(handle: any) {
       return !fh || !same(known, stampOf(await fh.getFile()));
     },
     formatOf: (p: string) => formats.get(p) || null,
-    save(p: string, text: string) {
+    save(p: string, text: string, restoreFormat?: TextFormat) {
       return serial(async () => {
         assertWritable(p);
-        const fmt = formats.get(p);
-        if (fmt && fmt.lossy) throw new Error(`OpenDevv will not overwrite ${p}: it is not UTF-8 text, and writing it back would corrupt its characters.`);
+        const current = formats.get(p);
+        if (current?.lossy || restoreFormat?.lossy) throw new Error(`OpenDevv will not overwrite ${p}: it is not UTF-8 text, and writing it back would corrupt its characters.`);
+        const fmt = restoreFormat ?? current ?? { ...LF, eol: dominantEol(formats) };
         let fh: any;
         try {
           fh = await fileHandle(p);
@@ -261,14 +262,14 @@ export function fsAccessSource(handle: any) {
           }
           const w = await fh.createWritable();
           try {
-            await w.write(encodeText(text, fmt || { ...LF, eol: dominantEol(formats) }));
+            await w.write(exportText(p, text, fmt, !!restoreFormat));
             await w.close(); // the swap file replaces the original here, in one step
           } catch (e) {
             await w.abort().catch(() => undefined); // the original stays as it was
             throw e;
           }
           stamps.set(p, stampOf(await fh.getFile()));
-          if (!fmt) formats.set(p, { ...LF, eol: dominantEol(formats) });
+          formats.set(p, fmt);
         } catch (e: any) {
           if (e instanceof ConflictError) throw e;
           throw describeFsError(e, folder, p);
@@ -278,6 +279,7 @@ export function fsAccessSource(handle: any) {
     remove(p: string) {
       return serial(async () => {
         assertWritable(p);
+        if (formats.get(p)?.lossy) throw new Error(`Cannot delete ${p}: the file is not UTF-8.`);
         try {
           const fh = await fileHandle(p);
           if (!fh) {
@@ -285,7 +287,7 @@ export function fsAccessSource(handle: any) {
             return;
           }
           const f = await fh.getFile();
-          if (stamps.has(p) && !same(stamps.get(p), stampOf(f))) throw await conflict(p, f);
+          if (!same(stamps.get(p), stampOf(f))) throw await conflict(p, f);
           const { dir, file } = await locate(p, false);
           await dir.removeEntry(file);
           stamps.delete(p);
@@ -372,26 +374,24 @@ export function nativeSource(n: NativeFs, root: string) {
       return (await readRaw(p)) !== raw.get(p);
     },
     formatOf: (p: string) => formats.get(p) || null,
-    save(p: string, text: string) {
+    save(p: string, text: string, restoreFormat?: TextFormat) {
       return serial(async () => {
         assertWritable(p);
         const now = await readRaw(p);
         if (raw.has(p) ? now !== raw.get(p) : now != null) throw conflict(p, now);
-        const out = encodeText(text, formats.get(p) || { ...LF, eol: dominantEol(formats) });
+        const fmt = restoreFormat ?? formats.get(p) ?? { ...LF, eol: dominantEol(formats) };
+        const out = exportText(p, text, fmt, !!restoreFormat);
         await n.writeFile(root, p, out);
         raw.set(p, out);
-        if (!formats.has(p)) formats.set(p, { ...LF, eol: dominantEol(formats) });
+        formats.set(p, fmt);
       });
     },
     remove(p: string) {
       return serial(async () => {
         assertWritable(p);
-        const now = await readRaw(p);
-        if (now == null) {
-          raw.delete(p);
-          return;
-        }
-        if (raw.has(p) && now !== raw.get(p)) throw conflict(p, now);
+        // A denied or undecodable read is not confirmation of deletion.
+        const now = await n.readFile(root, p);
+        if (!raw.has(p) || now !== raw.get(p)) throw conflict(p, now);
         await n.deleteFile(root, p);
         raw.delete(p);
         formats.delete(p);
