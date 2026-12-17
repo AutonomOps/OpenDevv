@@ -16,6 +16,7 @@
 import type { ModelClient } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
 import { parseJSON } from '../../../harness/src/json';
+import { uniqueToolCalls } from './toolCalls';
 import { PROVIDERS, fetchHints, isLocalBase, normalizeBase, providerById, validEndpoint } from '../providers';
 
 /** Every OpenAI-dialect provider: label, default base URL and whether the key may be empty. Derived from the registry. */
@@ -200,7 +201,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
           text = content;
           if (onText) onText(content);
         }
-        const calls = msg.tool_calls || [];
+        const calls = uniqueToolCalls(msg.tool_calls || [], (call: any) => call.id);
         if (!calls.length) return { text, usage };
         msgs.push({ role: 'assistant', content: content || null, tool_calls: calls, ...(keepReasoning && msg.reasoning_content ? { reasoning_content: msg.reasoning_content } : {}) });
         for (const c of calls) {

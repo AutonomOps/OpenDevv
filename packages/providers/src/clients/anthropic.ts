@@ -5,6 +5,7 @@
  */
 import type { ModelClient } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
+import { uniqueToolCalls } from './toolCalls';
 
 /** Direct Messages API with the user's key; our own tool loop so every intermediate thought is visible. */
 export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): ModelClient {
@@ -49,10 +50,11 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): Model
           text = said;
           onText && onText(said);
         }
-        const uses = j.content.filter((c: any) => c.type === 'tool_use');
+        const content = uniqueToolCalls(j.content, (c: any) => c.type === 'tool_use' ? c.id : undefined);
+        const uses = content.filter((c: any) => c.type === 'tool_use');
         if (j.stop_reason !== 'tool_use' || !uses.length)
           return { text, usage, lastInput: j.usage && j.usage.input_tokens };
-        msgs.push({ role: 'assistant', content: j.content });
+        msgs.push({ role: 'assistant', content });
         const results = [];
         for (const u of uses) {
           let out;
