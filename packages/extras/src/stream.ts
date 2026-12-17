@@ -66,6 +66,9 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
   // A per-tool model (Studio's model picker) on the same connection.
   const want = s0.provider === 'builtin' ? '' : (o.model && o.model.trim()) || currentProjectModel();
   const s = want ? { ...s0, model: want } : s0;
+  if (o.reservedProvider && (s.provider !== o.reservedProvider || s.model !== o.model)) {
+    throw new Error('The connection changed. Check your spending limit and try again.');
+  }
   const messages = [...(o.history || []), ...(o.prompt != null ? [{ role: 'user' as const, content: o.prompt }] : [])];
   const t0 = Date.now();
   let text = '';
@@ -160,7 +163,8 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
       return done();
     }
   } catch (e) {
-    if (o.signal?.aborted || text) throw e; // a stop, or a failure after text arrived, is reported as is
+    // A capped request has no reservation for a second transport.
+    if (o.reservedProvider || o.signal?.aborted || text) throw e;
     o.onRetry?.('Streaming was not available, waiting for the full answer…');
   }
   const r = await untilAborted(ask(o, s, project), o.signal);

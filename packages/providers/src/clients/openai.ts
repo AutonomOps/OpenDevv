@@ -26,6 +26,8 @@ export const OPENAI_COMPAT: Record<string, { label: string; base: string; keyOpt
 );
 
 export interface OpenAIClientOptions {
+  /** Never resend a request reserved for just one provider call. */
+  singleAttempt?: boolean;
   /** Hosted engines: send no Authorization header when the key is empty. */
   keyOptional?: boolean;
   /** Start in JSON tool mode (the connection test found no native tool calls). */
@@ -151,7 +153,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
         }
         if (!r.ok) {
           const t = await r.text();
-          const client4xx = r.status >= 400 && r.status < 500 && retries < 4;
+          const client4xx = !opts.singleAttempt && r.status >= 400 && r.status < 500 && retries < 4;
           if (client4xx && tokenParam === 'max_tokens' && WANTS_COMPLETION_TOKENS.test(t)) {
             tokenParam = 'max_completion_tokens';
             retries++;
@@ -168,7 +170,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
             continue;
           }
           // The server does not take native tools: retry this step in JSON tool mode.
-          if (fns.length && !json && r.status >= 400 && r.status < 500 && TOOL_REJECTED.test(t)) {
+          if (!opts.singleAttempt && fns.length && !json && r.status >= 400 && r.status < 500 && TOOL_REJECTED.test(t)) {
             toolMode = 'json';
             step--;
             continue;

@@ -111,6 +111,8 @@ export interface AskOptions {
   onRetry?: (reason: string) => void;
   /** Another model id on the connected provider (Prompt Lab's A/B test of two routes). */
   model?: string;
+  /** An existing reservation restricts the route and permits only one attempt. */
+  reservedProvider?: string;
 }
 
 export interface AskResult {
@@ -176,9 +178,9 @@ export function askParent(o: AskOptions, onDelta?: (text: string) => void): Prom
       if (data.error) reject(data.notConnected ? new NotConnectedError() : new Error(data.error));
       else resolve(data.result);
     };
-    const { system, prompt, history, maxTokens, model } = o;
+    const { system, prompt, history, maxTokens, model, reservedProvider } = o;
     window.parent.postMessage({
-      type: 'opendevv:ask', stream: !!onDelta, options: { system, prompt, history, maxTokens, model },
+      type: 'opendevv:ask', stream: !!onDelta, options: { system, prompt, history, maxTokens, model, reservedProvider },
     }, location.origin, [port2]);
   });
 }
@@ -213,7 +215,10 @@ export async function ask(o: AskOptions, route?: Settings, project?: NativeProje
   // A model named by the call (per-tool picker) wins; otherwise the open project's default model (Workspaces), if any.
   const want = connected.provider === 'builtin' ? '' : (o.model && o.model.trim()) || currentProjectModel();
   const settings = want ? { ...connected, model: want } : connected;
-  const client = makeClient(settings, project);
+  if (o.reservedProvider && (settings.provider !== o.reservedProvider || settings.model !== o.model)) {
+    throw new Error('The connection changed. Check your spending limit and try again.');
+  }
+  const client = makeClient(settings, project, !!o.reservedProvider);
   const messages: ChatMessage[] = [...(o.history || []), ...(o.prompt != null ? [{ role: 'user' as const, content: o.prompt }] : [])];
   const t0 = Date.now();
   for (let attempt = 0; ; attempt++) {
@@ -229,7 +234,7 @@ export async function ask(o: AskOptions, route?: Settings, project?: NativeProje
       return { text: r.text, model: client.model, ms: Date.now() - t0, cost: costOf(client.model, inTok, outTok), fallbackFrom: client.fallbackFrom };
     } catch (e) {
       const msg = String((e && (e as Error).message) || e);
-      if (connected.provider === 'builtin') throw e;
+      if (o.reservedProvider || connected.provider === 'builtin') throw e;
       if (attempt < 1 && /no data for|timed? ?out|network|failed to fetch/i.test(msg) && !o.signal?.aborted) {
         o.onRetry?.('The model was slow to answer, asking again…');
         continue;
