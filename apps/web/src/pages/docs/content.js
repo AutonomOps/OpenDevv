@@ -112,7 +112,7 @@ window.OPENDEVV_DOCS = {
         { h: 'The floating preview', p: 'When the app becomes runnable a small card appears at the bottom right of the graph. Drag it, minimise it, or expand it into the Preview panel. It is one frame, so switching does not reload your app.' },
         { h: 'Isolation', p: 'The preview runs scripts in a sandboxed frame with a separate origin. It cannot read OpenDevv storage or call the native bridge. Its policy blocks form submissions and external resource requests. Use local assets when previewing a project.' },
       ],
-      code: { label: 'preview sandbox', text: 'sandbox="allow-scripts"' },
+      code: { label: 'preview sandbox', text: 'sandbox="allow-scripts allow-forms"' },
       facts: [['Devices', 'desktop, tablet, phone'], ['Console', 'errors badge on the dock'], ['Export', 'download the workspace as a zip']] },
     github: { file: 'GitHub', title: 'GitHub repositories', kicker: 'Branch, commit, pull request', obj: 'u-branch', robot: 'bot-shipper',
       lead: 'Open any repository by owner/name. Without a token OpenDevv reads public repos; with a token it creates a branch, commits every change in one commit and opens a pull request.',

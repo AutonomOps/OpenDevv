@@ -151,7 +151,9 @@ export class PreviewHost {
     const navigate = () => {
       if (this.activeTicket !== ticket || this.getFrame() !== frame) return;
       this.recentStarts.push(performance.now());
-      frame.setAttribute('sandbox', 'allow-scripts');
+      // allow-forms lets a form's submit event reach the page's own handlers; the preview policy (form-action 'none')
+      // still blocks every submission that would leave the page.
+      frame.setAttribute('sandbox', 'allow-scripts allow-forms');
       // A fragment-only change reuses the previous document, whose one-shot
       // receiver has already gone away. Keep the ticket out of the HTTP request.
       frame.src = 'preview.html?load=' + crypto.randomUUID() + '#' + ticket;

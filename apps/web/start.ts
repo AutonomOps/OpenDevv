@@ -44,7 +44,7 @@ const routes = new Map([
   ['/games', 'Beat Boredom.dc.html'], ['/graph', 'Graph Guide.dc.html'],
 ])
 const previewPolicy = [
-  "sandbox allow-scripts", "default-src 'none'", "worker-src blob:", "script-src 'unsafe-inline' 'unsafe-eval' blob:",
+  "sandbox allow-scripts allow-forms", "default-src 'none'", "worker-src blob:", "script-src 'unsafe-inline' 'unsafe-eval' blob:",
   "style-src 'unsafe-inline'", "img-src data: blob:", "font-src data:", "media-src data: blob:",
   "frame-ancestors 'self'", "base-uri 'none'", "form-action 'none'",
 ].join('; ')

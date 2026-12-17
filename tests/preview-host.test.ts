@@ -205,3 +205,16 @@ test('agent probes reject edits before dispatch and during evaluation, then reco
   answer('After')
   assert.deepEqual(JSON.parse(await current), { result: 'After', console: [] })
 })
+
+// A generated app's form (a Gemini run typed a name and clicked "Add Student") must reach its submit handler:
+// without allow-forms the browser drops the submit event, so the preview looked broken while the code was right.
+test('the preview frame allows scripts and form handlers but not its own origin', async t => {
+  const { host, frame, message, complete } = sandbox(t)
+  const attributes: string[][] = []
+  ;(frame as any).setAttribute = (name: string, value: string) => { attributes.push([name, value]) }
+  const loading = host.load('<form><input id="student-name"><button type="submit">Add Student</button></form>')
+  message('preview-host')
+  await complete()
+  assert.equal((await loading).ok, true)
+  assert.deepEqual(attributes, [['sandbox', 'allow-scripts allow-forms']])
+})

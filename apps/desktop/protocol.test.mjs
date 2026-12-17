@@ -41,7 +41,7 @@ test('a partial distribution fails startup, links are rejected and documents get
   assert.equal(renderer.canNavigate(preview), false)
   assert.equal(trustedPage(preview), false)
   const frame = await renderer.handle({ method: 'GET', url: preview })
-  assert.match(frame.headers.get('content-security-policy'), /^sandbox allow-scripts; default-src 'none';/)
+  assert.match(frame.headers.get('content-security-policy'), /^sandbox allow-scripts allow-forms; default-src 'none';.*form-action 'none'/)
   assert.equal((await renderer.handle({ method: 'POST', url: ENTRY })).status, 403)
   assert.equal((await renderer.handle({ method: 'GET', url: 'app://opendevv/alias/react.js' })).status, 404)
 })

@@ -8,7 +8,7 @@ const BRIDGE_PAGES = new Set(['/index.html', '/OpenDevv.dc.html', '/OpenDevv-v0.
 // The preview runs generated code in an opaque origin with no native bridge,
 // network, subframes or access to the renderer's origin-bound storage.
 const PREVIEW_POLICY = [
-  "sandbox allow-scripts", "default-src 'none'", "worker-src blob:", "script-src 'unsafe-inline' 'unsafe-eval' blob:",
+  "sandbox allow-scripts allow-forms", "default-src 'none'", "worker-src blob:", "script-src 'unsafe-inline' 'unsafe-eval' blob:",
   "style-src 'unsafe-inline'", "img-src data: blob:", "font-src data:", "media-src data: blob:",
   "frame-ancestors 'self'", "base-uri 'none'", "form-action 'none'",
 ].join('; ')
