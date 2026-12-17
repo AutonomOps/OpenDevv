@@ -61,6 +61,7 @@ export class CodeGraph {
   ambiguous = 0;
   /** Files changed in the workspace since the graph last saw them. */
   dirty = new Set<string>();
+  private inputRevision = 0;
   /** The nodes most recently lit by a lookup or an agent's graph tool. */
   lit: { ids: string[]; at: number; source: string } = { ids: [], at: 0, source: '' };
   private listeners = new Set<(e: GraphEvent) => void>();
@@ -94,6 +95,12 @@ export class CodeGraph {
     this.emit('lit');
   }
 
+  /** An edit can invalidate a pending read even if this path was already dirty. */
+  invalidate(path?: string): void {
+    this.inputRevision++;
+    if (path) this.dirty.add(path);
+  }
+
   /** Files worth parsing, code first, within the caps. */
   private pick(all: { path: string; size: number }[]): { keep: { path: string; size: number }[]; skipped: number; truncated: boolean } {
     const ok = all.filter((f) => INDEXABLE.test(f.path) && !LOCKFILE.test(f.path) && !/\.min\.(js|css)$|(^|\/)(dist|build|out|coverage|vendor)\//.test(f.path) && f.size <= MAX_BYTES);
@@ -103,6 +110,7 @@ export class CodeGraph {
 
   async index(ws: WorkspaceLike, signal?: AbortSignal): Promise<void> {
     const t0 = performance.now();
+    const revision = ++this.inputRevision;
     this.status = 'indexing';
     this.error = '';
     this.step('listing', 0, 0, 'listing files');
@@ -175,7 +183,7 @@ export class CodeGraph {
       this.stats = { ...this.stats, parsed, cached: reused, skipped, truncated, ms: Math.round(performance.now() - t0) };
       this.status = 'ready';
       this.builtAt = Date.now();
-      this.dirty.clear();
+      if (revision === this.inputRevision) this.dirty.clear();
       this.step('done', code.length, code.length, '');
       this.emit('ready');
       const sizeOf = new Map(keep.map((k) => [k.path, k.size]));
@@ -195,23 +203,31 @@ export class CodeGraph {
   async refresh(ws: WorkspaceLike, paths: string[]): Promise<void> {
     if (this.status !== 'ready') return;
     const t0 = performance.now();
-    this.files = this.pick(ws.list()).keep;
-    const keep = new Set(this.files.map((f) => f.path));
-    for (const p of paths) {
+    // A newer pass takes over all outstanding paths. Stage facts locally so
+    // a slower read can neither overwrite that pass nor clear a later edit.
+    const revision = ++this.inputRevision;
+    paths.forEach(p => this.dirty.add(p));
+    const files = this.pick(ws.list()).keep;
+    const keep = new Set(files.map((f) => f.path));
+    const facts = new Map(this.facts);
+    for (const p of this.dirty) {
       if (!ws.has(p) || !keep.has(p)) {
-        this.facts.delete(p);
+        facts.delete(p);
         continue;
       }
       if (langOf(p) === 'other') continue;
       try {
-        this.facts.set(p, parseFile(p, await ws.read(p)));
+        facts.set(p, parseFile(p, await ws.read(p)));
       } catch {
-        this.facts.delete(p);
+        facts.delete(p);
       }
+      if (revision !== this.inputRevision || RETIRED.has(this)) return;
     }
-    for (const p of [...this.facts.keys()]) if (!keep.has(p)) this.facts.delete(p);
+    for (const p of facts.keys()) if (!keep.has(p)) facts.delete(p);
+    this.files = files;
+    this.facts = facts;
     this.rebuild();
-    paths.forEach((p) => this.dirty.delete(p));
+    if (revision === this.inputRevision) this.dirty.clear();
     this.stats.ms = Math.round(performance.now() - t0);
     this.builtAt = Date.now();
     this.emit('ready');
@@ -343,37 +359,48 @@ export function ensureGraph(ws: WorkspaceLike, o: { force?: boolean; signal?: Ab
 export function watchWorkspace(ws: WorkspaceLike): () => void {
   if (!ws.on) return () => {};
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const pending = new Set<string>();
+  let stopWaiting: (() => void) | undefined;
   let full = false;
   const flush = (): void => {
     timer = null;
     const g = graphFor(ws);
-    if (!g || g.status !== 'ready') return;
+    if (!g) return;
+    if (g.status !== 'ready') {
+      // A slow index can outlive the debounce. Defer until the next task
+      // after ready, when a forced rescan can start a new indexing promise.
+      stopWaiting?.();
+      stopWaiting = g.on(event => {
+        if (event.type !== 'ready' && event.type !== 'dropped') return;
+        stopWaiting?.();
+        stopWaiting = undefined;
+        if (!timer && graphFor(ws) === g) timer = setTimeout(flush, 0);
+      });
+      return;
+    }
     if (full) {
       full = false;
-      pending.clear();
       ensureGraph(ws, { force: true }).catch(() => {});
       return;
     }
-    const paths = [...pending];
-    pending.clear();
+    const paths = [...g.dirty];
     if (paths.length) g.refresh(ws, paths).catch((e) => console.warn('[opendevv-graph] refresh failed', e));
   };
   const unsubscribe = ws.on((ch: any) => {
     const g = graphFor(ws);
     if (!g) return;
     if (ch && (ch.type === 'write' || ch.type === 'delete' || ch.type === 'disk') && ch.path) {
-      pending.add(ch.path);
-      g.dirty.add(ch.path);
-    } else if (ch && (ch.type === 'restore' || ch.type === 'scan')) full = true;
-    else return;
+      g.invalidate(ch.path);
+    } else if (ch && (ch.type === 'restore' || ch.type === 'scan')) {
+      full = true;
+      g.invalidate();
+    } else return;
     if (timer) clearTimeout(timer);
     timer = setTimeout(flush, 900);
   });
   return () => {
     unsubscribe();
+    stopWaiting?.();
     if (timer) clearTimeout(timer);
-    pending.clear();
   };
 }
 
