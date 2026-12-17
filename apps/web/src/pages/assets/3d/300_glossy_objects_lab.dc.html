@@ -50,7 +50,7 @@
     </div>
   </nav>
   <div style="position:relative; flex:1; min-width:0; height:100%;">
-    <x-import component-from-global-scope="GlossyLab300" from="./animations-v3.jsx ./explainer-gl.js ./explainer-gl-sections.js ./explainer-gl-sections-2.js ./explainer-gl-structures.js ./explainer-gl-ideas.js ./explainer-gl-ideas-2.js ./explainer-gl-sections-3.js ./explainer-gl-sections-4.js ./explainer-gl-sections-5.js ./explainer-gl-sections-6.js ./explainer-gl-sections-7.js ./explainer-gl-sections-8.js ./explainer-gl-sections-9.js ./explainer-gl-sections-10.js ./explainer-gl-sections-11.js ./explainer-gl-structures-2.js ./explainer-gl-structures-3.js ./explainer-gl-structures-4.js ./explainer-gl-structures-5.js ./explainer-gl-structures-6.js ./explainer-gl-structures-7.js ./explainer-gl-structures-8.js ./explainer-gl-structures-9.js ./explainer-gl-structures-10.js ./explainer-gl-ideas-3.js ./explainer-gl-ideas-4.js ./explainer-gl-ideas-5.js ./explainer-gl-ideas-6.js ./explainer-gl-ideas-7.js ./explainer-gl-ideas-8.js ./explainer-gl-ideas-9.js ./explainer-gl-ideas-10.js ./300_glossy_objects_lab.scenes.jsx" style="position:absolute; inset:0;" hint-size="100%,100%"></x-import>
+    <x-import component-from-global-scope="GlossyLab300" from="./animations-v3.jsx ./explainer-gl.js ./explainer-gl-sections.js ./explainer-gl-sections-2.js ./explainer-gl-structures.js ./explainer-gl-ideas.js ./explainer-gl-ideas-2.js ./explainer-gl-sections-3.js ./explainer-gl-sections-4.js ./explainer-gl-sections-5.js ./explainer-gl-sections-6.js ./explainer-gl-sections-7.js ./explainer-gl-sections-8.js ./explainer-gl-sections-9.js ./explainer-gl-sections-10.js ./explainer-gl-sections-11.js ./explainer-gl-structures-2.js ./explainer-gl-structures-3.js ./explainer-gl-structures-4.js ./explainer-gl-structures-5.js ./explainer-gl-structures-6.js ./explainer-gl-structures-7.js ./explainer-gl-structures-8.js ./explainer-gl-structures-9.js ./explainer-gl-structures-10.js ./explainer-gl-ideas-3.js ./explainer-gl-ideas-4.js ./explainer-gl-ideas-5.js ./explainer-gl-ideas-6.js ./explainer-gl-ideas-7.js ./explainer-gl-ideas-8.js ./explainer-gl-ideas-9.js ./explainer-gl-ideas-10.js ./opendevv-gl-stage.js ./opendevv-gl-tools.js ./opendevv-gl-tools-b.js ../logos/logos.js ./opendevv-gl-mcp.js ./300_glossy_objects_lab.scenes.jsx" style="position:absolute; inset:0;" hint-size="100%,100%"></x-import>
   </div>
 </div>
 </x-dc>
@@ -59,7 +59,7 @@ class Component extends DCLogic {
   state = {
     cur: -1, ready: !!window.X3G_CATALOG,
     mode: (() => { try { return localStorage.getItem('wincode-3d/theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; } })(),
-    group: (() => { let g = null; try { g = localStorage.getItem('wincode-3d/lab-group'); } catch (e) {} return ['section', 'structure', 'idea'].includes(g) ? g : 'section'; })(),
+    group: (() => { let g = null; try { g = localStorage.getItem('wincode-3d/lab-group'); } catch (e) {} return ['section', 'structure', 'idea', 'tool', 'mcp'].includes(g) ? g : 'section'; })(),
   };
   listRef = React.createRef();
   componentDidMount() {
@@ -67,7 +67,7 @@ class Component extends DCLogic {
     // on other pages (gallery, 50 lab) or by the stage.
     const read = () => {
       let m = 'light', g = 'section';
-      try { m = localStorage.getItem('wincode-3d/theme') === 'dark' ? 'dark' : 'light'; const sg = localStorage.getItem('wincode-3d/lab-group'); if (['section', 'structure', 'idea'].includes(sg)) g = sg; } catch (e) {}
+      try { m = localStorage.getItem('wincode-3d/theme') === 'dark' ? 'dark' : 'light'; const sg = localStorage.getItem('wincode-3d/lab-group'); if (['section', 'structure', 'idea', 'tool', 'mcp'].includes(sg)) g = sg; } catch (e) {}
       return { m, g };
     };
     const s = read();
@@ -99,8 +99,8 @@ class Component extends DCLogic {
       if (this.listRef.current) this.listRef.current.scrollTop = 0;
       this.seek(0); this.setState({ group: g, cur: -1 });
     };
-    const DOT = { section: dark ? '#ff6a5a' : '#C23324', structure: dark ? '#8fb2ff' : '#1F4FA3', idea: acc };
-    const tabs = [['section', 'Section starters'], ['structure', 'Structures'], ['idea', 'Ideas']].map(([g, label]) => {
+    const DOT = { section: dark ? '#ff6a5a' : '#C23324', structure: dark ? '#8fb2ff' : '#1F4FA3', idea: acc, tool: dark ? '#a48bff' : '#6A4BE8', mcp: dark ? '#5cc8f5' : '#0E7490' };
+    const tabs = [['section', 'Section starters'], ['structure', 'Structures'], ['idea', 'Ideas'], ['tool', 'Tools'], ['mcp', 'MCP servers']].map(([g, label]) => {
       const on = g === gk;
       return { label, on, dot: DOT[g], n: CAT.filter((o) => o.group === g).length, pick: pickGroup(g), bg: on ? (dark ? '#F4ECDF' : '#161412') : 'transparent', ink: on ? (dark ? '#161412' : '#FBF7EF') : (dark ? '#F4ECDF' : '#161412') };
     });

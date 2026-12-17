@@ -68,8 +68,8 @@ export function studio3dView(c: Studio3DController, reduced: boolean) {
     ...(recent.length ? [{ id: 'recent', label: 'Recent', n: recent.length }] : []),
     ...cols.map((x) => ({ id: 'col:' + x.id, label: x.name, n: x.ids.length })),
   ].map((k) => ({ key: k.id, label: k.label, n: String(k.n), ...bandChip(c.kit === k.id), pressed: c.kit === k.id, onClick: () => c.setKit(k.id) }));
-  // families of the selected kit (collections of robots, categories of utility objects)
-  const famKit = c.kit === 'robots' || c.kit === 'utility' ? c.kit : c.kit.startsWith('fam:') ? (all.find((a) => 'fam:' + a.family === c.kit) || { kit: '' }).kit : '';
+  // families of the selected kit (collections of robots, categories of utility objects, tools and MCP servers)
+  const famKit = c.kit === 'robots' || c.kit === 'utility' || c.kit === 'tool' || c.kit === 'mcp' ? c.kit : c.kit.startsWith('fam:') ? (all.find((a) => 'fam:' + a.family === c.kit) || { kit: '' }).kit : '';
   const fams: { id: string; label: string; color: string; n: number }[] = [];
   all.filter((a) => a.kit === famKit).forEach((a) => { const f = fams.find((x) => x.id === a.family); if (f) f.n++; else fams.push({ id: a.family, label: a.familyLabel, color: a.color, n: 1 }); });
   // grid sections

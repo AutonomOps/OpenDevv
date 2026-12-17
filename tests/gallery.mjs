@@ -73,6 +73,9 @@ try {
   await preview.waitFor({ state: 'detached' })
 
   await page.goto(new URL('Extras - 3D Studio.dc.html', base).href)
+  // The tool icons and the MCP server tiles are kits of their own, listed like the others.
+  for (const [kit, n] of [['Tools', 20], ['MCP servers', 50]])
+    await page.getByRole('button', { name: new RegExp('^' + kit + '\\s*' + n + '$') }).waitFor()
   await page.getByLabel('Search assets', { exact: true }).fill('Planner')
   await page.locator('button[data-tile="bot-planner"]').click()
   const canvas = page.locator('canvas[data-stage3d="bot-planner"]')
@@ -110,6 +113,13 @@ try {
   await page.getByRole('button', { name: 'Side', exact: true, pressed: true }).waitFor()
   assert.notEqual(await pixels(), beforePreset, 'The Side preset should replace the orbit')
   await checkArLinks(page)
+
+  // The lab lists the tool icons and the MCP server tiles as groups, then goes back to its first group.
+  await page.goto(new URL('assets/3d/300_glossy_objects_lab.dc.html', base).href)
+  for (const [group, name] of [['Tools', 'Read file'], ['MCP servers', 'GitHub'], ['Section starters', null]]) {
+    await page.getByRole('radio', { name: new RegExp('^' + group + '\\s*\\d+$') }).click()
+    if (name) await page.getByRole('button', { name: new RegExp('^\\d{3}\\s*' + name + '$') }).waitFor()
+  }
   assert.deepEqual(errors, [])
   console.info('Graph evidence, library tab persistence and 3D inspection passed.', info.totalTriangleCount, 'triangles exported.')
 } finally {

@@ -1,15 +1,17 @@
 /* 300_glossy_objects_lab.scenes.jsx: the lab video for all 300 glossy objects (explainer-gl*.js), one group at a time
- * (100 section starters, 100 structures or 100 ideas). Fifty scenes show two objects each: they pop in on their plates,
- * play their emotion on cue (left first, then right) and rest while the number, name, emotion and main use sit under
- * them. The timeline engine takes at most 50 scenes, so the intro lives at the start of P01 and the outro at the end of
- * P50. Reads window.X3G_CATALOG; the page picks the group (window.GLOSSY_GROUP and a 'glossy-group' event) and seeks
- * with window.GLOSSY_NAV. Light or dark follows the shared 'wincode-3d/theme' setting. Exposes window.GlossyLab300. */
+ * (100 section starters, 100 structures or 100 ideas), plus the 20 tool icons (opendevv-gl-tools*.js) and the 50 MCP
+ * server tiles (opendevv-gl-mcp.js). Up to fifty scenes show two objects each: they pop in on their plates, play their
+ * emotion on cue (left first, then right) and rest while the number, name, emotion and main use sit under them. The
+ * timeline engine takes at most 50 scenes, so the intro lives at the start of P01 and the outro at the end of the
+ * group's last scene (P50 for a group of 100); a shorter group holds its outro to the end. Reads window.X3G_CATALOG;
+ * the page picks the group (window.GLOSSY_GROUP and a 'glossy-group' event) and seeks with window.GLOSSY_NAV. Light or
+ * dark follows the shared 'wincode-3d/theme' setting. Exposes window.GlossyLab300. */
 (function () {
 const { CompositionStage, useComposition, Easing } = window;
 const R = React;
 const PAL = {
-  dark: { bg: '#120e0b', ink: '#f4ecdf', mute: '#b8aa97', red: '#ff6a5a', blue: '#8fb2ff', yellow: '#F2B705', plate: 'radial-gradient(closest-side, rgba(255,214,150,0.16), rgba(255,214,150,0) 72%)', bar: 'rgba(244,236,223,0.12)', grad: 'radial-gradient(1400px 820px at 50% 40%, #3a2a1e 0%, #1c1510 50%, #120e0b 100%)' },
-  light: { bg: '#F2EBDD', ink: '#161412', mute: '#5A5248', red: '#C23324', blue: '#1F4FA3', yellow: '#7A5200', plate: 'radial-gradient(closest-side, rgba(255,255,255,0.95), rgba(255,255,255,0) 72%)', bar: 'rgba(22,20,18,0.1)', grad: 'radial-gradient(1400px 820px at 50% 40%, #ffffff 0%, #f7f1e6 50%, #ebe1cf 100%)' },
+  dark: { bg: '#120e0b', ink: '#f4ecdf', mute: '#b8aa97', red: '#ff6a5a', blue: '#8fb2ff', yellow: '#F2B705', violet: '#a48bff', teal: '#5cc8f5', plate: 'radial-gradient(closest-side, rgba(255,214,150,0.16), rgba(255,214,150,0) 72%)', bar: 'rgba(244,236,223,0.12)', grad: 'radial-gradient(1400px 820px at 50% 40%, #3a2a1e 0%, #1c1510 50%, #120e0b 100%)' },
+  light: { bg: '#F2EBDD', ink: '#161412', mute: '#5A5248', red: '#C23324', blue: '#1F4FA3', yellow: '#7A5200', violet: '#6A4BE8', teal: '#0E7490', plate: 'radial-gradient(closest-side, rgba(255,255,255,0.95), rgba(255,255,255,0) 72%)', bar: 'rgba(22,20,18,0.1)', grad: 'radial-gradient(1400px 820px at 50% 40%, #ffffff 0%, #f7f1e6 50%, #ebe1cf 100%)' },
 };
 let C = PAL.light;
 const readMode = () => { try { return localStorage.getItem('wincode-3d/theme') === 'dark' ? 'dark' : 'light'; } catch (e) { return 'light'; } };
@@ -17,7 +19,9 @@ function useMode() { const [m, setM] = R.useState(readMode); R.useEffect(() => {
 const GROUPS = {
   section: { title: 'section starters', label: 'SECTION STARTERS', key: 'red', sub: 'They open a chapter: big and centred, then the camera dives in', next: 'structures' },
   structure: { title: 'structures', label: 'STRUCTURES', key: 'blue', sub: 'They stand in for the data structure the scene is about', next: 'ideas' },
-  idea: { title: 'ideas', label: 'IDEAS', key: 'yellow', sub: 'Accents that pop in next to the line they belong to', next: 'section starters' },
+  idea: { title: 'ideas', label: 'IDEAS', key: 'yellow', sub: 'Accents that pop in next to the line they belong to', next: 'tool icons' },
+  tool: { title: 'tool icons', label: 'TOOL ICONS', key: 'violet', sub: 'One for each tool the agent calls: read, edit, run, search, ask', next: 'MCP server tiles' },
+  mcp: { title: 'MCP server tiles', label: 'MCP SERVER TILES', key: 'teal', sub: 'One shared tile body per MCP server. Marks belong to their owners', next: 'section starters' },
 };
 const readGroup = () => { let g = window.GLOSSY_GROUP; if (!g) { try { g = localStorage.getItem('wincode-3d/lab-group'); } catch (e) { g = null; } } return GROUPS[g] ? g : 'section'; };
 function useGroup() { const [g, setG] = R.useState(readGroup); R.useEffect(() => { const h = (e) => setG(GROUPS[e.detail] ? e.detail : 'section'); window.addEventListener('glossy-group', h); return () => window.removeEventListener('glossy-group', h); }, []); return g; }
@@ -59,9 +63,11 @@ function Lab() {
   const tl = window.useTimeline ? window.useTimeline() : null;
   window.GLOSSY_NAV = { seek: (t) => { if (!tl) return; tl.setTime(t); if (tl.setPlaying) tl.setPlaying(true); } };
   const g = GROUPS[gk], rows = rowsOf(gk);
-  let cur = -1; for (let i = 0; i < 50; i++) { const w = pairWin(CUES, i); if (w && T >= w[0] && T < w[1]) { cur = i; break; } }
+  // The group's last scene: P50 for a group of 100, earlier for the tool icons and MCP tiles.
+  const last = rows.length ? Math.min(50, Math.ceil(rows.length / 2)) : 50;
+  let cur = -1; for (let i = 0; i < last; i++) { const w = pairWin(CUES, i); if (w && T >= w[0] && T < w[1]) { cur = i; break; } }
   R.useEffect(() => { window.dispatchEvent(new CustomEvent('glossy-scene', { detail: cur })); }, [cur]);
-  const out = [], col = C[g.key], p1 = CUES.P01, p50 = CUES.P50;
+  const out = [], col = C[g.key], p1 = CUES.P01, pEnd = CUES['P' + String(last).padStart(2, '0')];
   if (p1 != null && T < p1 + INTRO + 0.1) {
     const a = p1, b = p1 + INTRO, k = MOTION.enter(T, a + 0.3, 0.9), o = MOTION.exit(T, b - 0.6, 0.6);
     out.push(<div key="intro" style={{ position: 'absolute', inset: 0, opacity: 1 - o }}>
@@ -73,7 +79,7 @@ function Lab() {
       </div>
     </div>);
   }
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < last; i++) {
     const n = 'P' + String(i + 1).padStart(2, '0'), w = pairWin(CUES, i); if (!w) continue;
     const a = w[0], b = w[1]; if (T < a - 0.1 || T > b + 0.1) continue;
     const L = rows[2 * i], Rr = rows[2 * i + 1];
@@ -84,15 +90,15 @@ function Lab() {
     const k = MOTION.enter(T, a, 0.4);
     out.push(<div key={n + 'tag'} style={{ position: 'absolute', left: 90, top: 76, display: 'flex', alignItems: 'center', gap: 14, font: `600 26px/1 ${F.mono}`, letterSpacing: '0.18em', color: C.mute, opacity: k }}><span style={{ width: 14, height: 14, borderRadius: 7, background: col }} />{g.label} · {2 * i + 1}{Rr ? '–' + (2 * i + 2) : ''} OF {rows.length}</div>);
   }
-  if (p50 != null && T >= p50 + PAIR - 0.1) {
-    const a = p50 + PAIR, k = MOTION.enter(T, a + 0.2, 0.8);
+  if (pEnd != null && T >= pEnd + PAIR - 0.1) {
+    const a = pEnd + PAIR, k = MOTION.enter(T, a + 0.2, 0.8);
     out.push(<div key="outro" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 24, opacity: k }}>
       <div style={{ font: `800 100px/1.05 ${F.disp}`, textAlign: 'center' }}>{rows.length} {g.title}.</div>
       <div style={{ font: `500 42px/1.3 ${F.body}`, color: C.mute }}>Same object, same meaning, every time.</div>
       <div style={{ font: `600 28px/1 ${F.mono}`, letterSpacing: '0.18em', color: col }}>NEXT · {g.next.toUpperCase()}</div>
     </div>);
   }
-  const fA = p1 == null ? null : p1 + INTRO, fB = p50 == null ? null : p50 + PAIR, prog = fA == null || fB == null ? 0 : c01((T - fA) / (fB - fA));
+  const fA = p1 == null ? null : p1 + INTRO, fB = pEnd == null ? null : pEnd + PAIR, prog = fA == null || fB == null ? 0 : c01((T - fA) / (fB - fA));
   out.push(<div key="bar" style={{ position: 'absolute', left: 90, right: 90, bottom: 44, height: 6, borderRadius: 3, background: C.bar, overflow: 'hidden' }}><div style={{ width: (prog * 100).toFixed(2) + '%', height: '100%', background: col }} /></div>);
   return <div data-screen-label={'300 glossy objects lab, t=' + Math.floor(T) + 's'} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: C.grad, color: C.ink, fontFamily: F.body }}>{out}</div>;
 }

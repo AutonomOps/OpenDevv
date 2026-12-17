@@ -10,6 +10,8 @@ const KIT_FILES: Record<string, string[]> = {
   robots: ['explainer-gl.js', 'opendevv-gl-motion.js', 'opendevv-gl-robots.js'],
   utility: ['explainer-gl.js', 'opendevv-gl-motion.js', 'opendevv-gl-stage.js', 'opendevv-gl-utility.js'],
   glossy: ['explainer-gl.js', 'opendevv-gl-glossy.js'],
+  tool: ['explainer-gl.js', 'opendevv-gl-stage.js', 'opendevv-gl-tools.js', 'opendevv-gl-tools-b.js'],
+  mcp: ['explainer-gl.js', 'opendevv-gl-stage.js', '../logos/logos.js', 'opendevv-gl-mcp.js'],
   import: [],
 };
 

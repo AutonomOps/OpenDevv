@@ -26,6 +26,10 @@
   <script src="assets/3d/opendevv-gl-robots.js"></script>
   <script src="assets/3d/opendevv-gl-stage.js"></script>
   <script src="assets/3d/opendevv-gl-utility.js"></script>
+  <script src="assets/3d/opendevv-gl-tools.js"></script>
+  <script src="assets/3d/opendevv-gl-tools-b.js"></script>
+  <script src="assets/logos/logos.js"></script>
+  <script src="assets/3d/opendevv-gl-mcp.js"></script>
   <script src="dist/mascot.js"></script>
   <script src="dist/extras.js"></script>
   <style>
@@ -465,7 +469,7 @@ class Component extends DCLogic {
       this.untheme = X.syncTheme(() => this.forceUpdate());
       this.ctl = new X.Studio3DController(() => this.setState((s) => ({ v: s.v + 1 })));
       const tab = q.get('tab');
-      if (tab && ['robots', 'utility', 'glossy'].includes(tab)) this.ctl.kit = tab;
+      if (tab && ['robots', 'utility', 'glossy', 'tool', 'mcp'].includes(tab)) this.ctl.kit = tab;
       window.__studio3d = this.ctl;
       this._reduced = matchMedia('(prefers-reduced-motion: reduce)');
       this._resize = () => this.forceUpdate();

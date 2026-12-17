@@ -2,8 +2,9 @@
  * extras/studio3d/catalog.ts
  *
  * The 3D Studio's asset list. Rows come from the kit files themselves (assets/3d/opendevv-gl-*.js): robots and utility
- * objects publish window.OPENDEVV_3D, the glossy kit adds window.X3G_CATALOG rows, and every object registers its spec
- * in window.X3G.defs. Imported GLB files (importGlb.ts) join the list as kit "import".
+ * objects publish window.OPENDEVV_3D, the glossy kit adds window.X3G_CATALOG rows, the tool and MCP packs publish their
+ * objects and categories on window.OPENDEVV_3D too, and every object registers its spec in window.X3G.defs. Imported
+ * GLB files (importGlb.ts) join the list as kit "import".
  *
  * Also here: colour buckets for "search by colour", similar assets, the asset of the week, the clip list per asset,
  * and where OpenDevv itself uses an asset.
@@ -13,17 +14,17 @@ import { EXPERTS } from '../studio/create';
 import { AGENTS } from '../testpilot/catalog';
 import { ROBOT, PROP } from '../../../renderer/src/app/constants';
 
-export type KitId = 'robots' | 'utility' | 'glossy' | 'import';
+export type KitId = 'robots' | 'utility' | 'glossy' | 'tool' | 'mcp' | 'import';
 
 export interface Asset {
   id: string;
   /** Position inside its kit, 1-based. */
   n: number;
-  /** Short code shown on tiles: R001, U001, G01, I1. */
+  /** Short code shown on tiles: R001, U001, G01, T01, M01, I1. */
   code: string;
   name: string;
   kit: KitId;
-  /** Collection (robots) or category (utility) id, 'glossy' or 'import'. */
+  /** Collection (robots) or category (utility) id, 'tool:' or 'mcp:' plus a category id, 'glossy' or 'import'. */
   family: string;
   familyLabel: string;
   /** Accent colour, '#rrggbb'. */
@@ -43,6 +44,8 @@ export const KITS: { id: KitId; label: string; file: string; blurb: string }[] =
   { id: 'robots', label: 'Robots', file: 'opendevv-gl-robots.js', blurb: 'Agent mascots: one rig, 100 roles, five agent states' },
   { id: 'utility', label: 'Utility', file: 'opendevv-gl-utility.js', blurb: 'Objects agents touch: harness, code, infra, data, tests' },
   { id: 'glossy', label: 'Glossy', file: 'opendevv-gl-glossy.js', blurb: 'The teal control-room set of the glossy graph style' },
+  { id: 'tool', label: 'Tools', file: 'opendevv-gl-tools.js', blurb: 'One object for each tool an agent calls: read, edit, run, search, ask' },
+  { id: 'mcp', label: 'MCP servers', file: 'opendevv-gl-mcp.js', blurb: 'One tile body per MCP server, with its mark or a monogram' },
   { id: 'import', label: 'Imported', file: '(your files)', blurb: 'GLB files you opened in the Studio (this browser only)' },
 ];
 
@@ -68,6 +71,16 @@ export function loadCatalog(): Asset[] {
   const glossy = ((w.X3G_CATALOG || []) as any[]).filter((r) => r && r[2] === 'glossy' && defs[r[0]]);
   glossy.forEach((r, i) => {
     out.push({ id: r[0], n: i + 1, code: 'G' + pad(i + 1, 2), name: r[1], kit: 'glossy', family: 'glossy', familyLabel: 'Glossy graph', color: '#47DCCB', emotion: r[3] || '', use: r[4] || '', story: '', act: '', prop: '', dur: (defs[r[0]] && defs[r[0]].dur) || 2.6, file: 'opendevv-gl-glossy.js' });
+  });
+  // Tool objects and MCP tiles: families are namespaced, as their category ids can repeat utility ones ('infra').
+  const fileOf = (id: string, file: string) => (((w.X3G_CATALOG || []) as any[]).find((r) => r && r[0] === id) || [])[5] || file;
+  (A.tools || []).filter((t: any) => defs[t.id]).forEach((t: any) => {
+    const c = (A.toolCategories || {})[t.cat] || {};
+    out.push({ id: t.id, n: t.n, code: 'T' + pad(t.n, 2), name: t.name, kit: 'tool', family: 'tool:' + t.cat, familyLabel: c.label || t.cat, color: c.color || '#2F6BFF', emotion: t.emotion || '', use: t.use || '', story: '', act: '', prop: '', dur: defs[t.id].dur || 2.6, file: fileOf(t.id, 'opendevv-gl-tools.js') });
+  });
+  (A.mcp || []).filter((m: any) => defs[m.id]).forEach((m: any) => {
+    const c = (A.mcpCategories || {})[m.cat] || {};
+    out.push({ id: m.id, n: m.n, code: 'M' + pad(m.n, 2), name: m.name, kit: 'mcp', family: 'mcp:' + m.cat, familyLabel: c.label || m.cat, color: c.color || '#2F6BFF', emotion: defs[m.id].emotion || '', use: m.use || '', story: '', act: '', prop: '', dur: defs[m.id].dur || 2.6, file: 'opendevv-gl-mcp.js' });
   });
   return out.concat(IMPORTED.filter((a) => defs[a.id]));
 }
@@ -218,6 +231,7 @@ export function kitStamps(): KitStamp[] {
 }
 
 export const CHANGELOG: { date: string; title: string; items: string[] }[] = [
+  { date: '2026-12-17', title: 'Tool icons and MCP tiles', items: ['20 tool objects (t-) for the tools an agent calls', '50 MCP server tiles (m-) on one tile body, with the vendor mark or a monogram', 'Shared stage helpers in opendevv-gl-stage.js'] },
   { date: '2026-12-14', title: '3D Studio', items: ['Studio page with orbit preview, clips, looks, poses and exports', 'X3G engine 1.1.0: exact-size renders, camera options, post-pose hook, renderer info', 'Robots 1.1.0: expression presets (opts.face)', 'Version stamps on every kit file'] },
   { date: '2026-12-06', title: 'Glossy kit', items: ['16 gx- objects for the glossy graph style (hub, spheres, crystals, tablet, stat card, battery, radar, composer, legend, knob, constellation)'] },
   { date: 'First release', title: 'Robots, utility objects and motion', items: ['100 robots on one parametric rig with five agent states', '100 utility objects in 13 categories', 'Hand-written choreography for all 200 (opendevv-gl-motion.js)'] },
@@ -233,6 +247,7 @@ export const CREDITS: { what: string; who: string; licence: string; url: string 
 
 /** Licence line per asset. */
 export function licenceOf(a: Asset): string {
+  if (a.kit === 'mcp') return `Made in code for OpenDevv (assets/3d/${a.file}). The vendor marks belong to their owners; no affiliation is implied.`;
   return a.kit === 'import'
     ? 'Your file: its own licence applies. It stays in this browser.'
     : `Made in code for OpenDevv (assets/3d/${a.file}). Use it in the apps, docs and marketing you build with OpenDevv. Rendered by three.js (MIT).`;
