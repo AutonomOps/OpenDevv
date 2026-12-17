@@ -45,6 +45,23 @@ function showPlayer() {
 document.getElementById('replay').addEventListener('click', () => playAt(0))
 // Native controls fade while the film plays. Keep a keyboard and pointer
 // target visible even then, preserving the viewer's paused/playing state.
+let drag
+seek.addEventListener('pointerdown', event => {
+  if (!film || drag || event.button !== 0 || !event.isPrimary) return
+  drag = { pointer: event.pointerId, resume: !video.paused }
+  seek.setPointerCapture(event.pointerId)
+  // Keep the chosen frame still while the viewer holds the thumb.
+  video.pause()
+})
+function releaseSeek(event) {
+  if (drag?.pointer !== event.pointerId) return
+  const { resume } = drag
+  drag = undefined
+  if (resume && video.currentTime < film.duration) video.play().catch(() => {})
+}
+seek.addEventListener('pointerup', releaseSeek)
+seek.addEventListener('pointercancel', releaseSeek)
+seek.addEventListener('lostpointercapture', releaseSeek)
 seek.addEventListener('input', () => {
   seekTo(seek.valueAsNumber)
   sync()
@@ -186,6 +203,7 @@ video.addEventListener('error', () => {
 // A hash keeps both films addressable from the server and an offline copy.
 // Older links and unknown hashes continue to open the sign-in walkthrough.
 function selectFilm() {
+  drag = undefined
   const [name, query] = location.hash.slice(1).split('?')
   const id = name === 'intro' ? 'intro' : 'sign-in'
   const offset = new URLSearchParams(query).get('t')
@@ -232,7 +250,10 @@ function selectFilm() {
 }
 
 reducedMotion.addEventListener('change', event => {
-  if (event.matches) video.pause()
+  if (event.matches) {
+    drag = undefined
+    video.pause()
+  }
 })
 // The two links work without scripting or a film catalog, including offline.
 if (window.tourFilms?.intro && window.tourFilms['sign-in']) {
