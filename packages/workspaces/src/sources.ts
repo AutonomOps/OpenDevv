@@ -62,6 +62,30 @@ export async function openLocalFolder() {
   return localFromHandle(handle);
 }
 
+// A directory handle read from IndexedDB is a clone, so comparing entries
+// takes an asynchronous call. Serialize that check and deletion with writers
+// in other tabs, or with this document's writes on hosts without Web Locks.
+let lastFolderTask = Promise.resolve();
+function withLastFolderLock(task: () => Promise<void>): Promise<void> {
+  const run = async () => {
+    const locks = globalThis.navigator?.locks;
+    if (locks) await locks.request('opendevv.local:last', task);
+    else await task();
+  };
+  lastFolderTask = lastFolderTask.then(run).catch(() => {
+    // Restricted origins can deny locks as well as persistent storage.
+  });
+  return lastFolderTask;
+}
+
+/** Forget only the last-folder shortcut owned by this project. */
+export function forgetLastFolder(handle: FileSystemDirectoryHandle): Promise<void> {
+  return withLastFolderLock(async () => {
+    const last = await kv.get<FileSystemDirectoryHandle>('local:last');
+    if (last && await handle.isSameEntry(last)) await kv.del('local:last');
+  });
+}
+
 /**
  * Opens a folder handle as a live workspace: every agent write goes to disk through localfs.ts (atomic swap-file
  * writes, conflict detection, CRLF / BOM round-trip, no writes inside .git). Call it from a click: a handle restored
@@ -86,7 +110,7 @@ export async function localFromHandle(handle?: any, { remember = true }: { remem
   ws.meta.scannedAt = Date.now();
   ws.meta.capped = ws.paths.size >= 4000;
   Object.defineProperty(ws, 'handle', { value: handle, enumerable: false }); // for the store's per-folder save
-  if (remember) kv.set('local:last', handle); // lets the user re-open the folder after a reload
+  if (remember) await withLastFolderLock(() => kv.set('local:last', handle));
   return ws;
 }
 

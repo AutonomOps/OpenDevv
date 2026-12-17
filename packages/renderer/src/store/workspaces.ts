@@ -13,6 +13,7 @@ import {
   canPickDirectory,
   createCloud,
   folderAccessBlock,
+  forgetLastFolder,
   loadCloud,
   localFromFileList,
   localFromHandle,
@@ -255,7 +256,11 @@ export const workspacesMethods = {
     this.workspaces = this.workspaces.filter((w) => w.id !== id);
     await kv.set('workspaces', this.workspaces);
     kv.del('sessions:' + id);
+    const browserFolder = rec.kind === 'local' && (!rec.meta?.access || rec.meta.access === 'fs-access');
+    const activeHandle = this.ws?.id === id && (this.ws as any).handle;
+    const savedHandle = browserFolder ? activeHandle || await kv.get('handle:' + id) : null;
     kv.del('handle:' + id);
+    if (savedHandle?.isSameEntry) await forgetLastFolder(savedHandle);
     if (rec.kind === 'cloud') kv.del('ws:' + id);
     try {
       localStorage.removeItem('opendevv.memory.' + id);
