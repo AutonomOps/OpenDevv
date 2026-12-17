@@ -1,14 +1,13 @@
 /**
  * extras/review/dashboard.ts
  *
- * CodeHawk's pull request dashboard: every open pull request of a repository at once (knowledge graph `knowledge graph prs`
- * triage, CodeRabbit's PR overview). For each pull request: size, files, areas, CI state, reviews and a risk score;
- * across them: which pull requests touch the same files (merge-conflict risk) and a suggested merge order.
+ * CodeHawk reads one page of open pull requests at a time. The page shows
+ * size, files, areas, CI state and reviews for each change, shared files
+ * across the current page and a suggested merge order for scored rows.
  *
  * Risk (0-100) adds up what makes a change hard to land: lines changed (log scale), files, sensitive paths (auth,
  * payments, security, migrations, config, CI), no test files touched, failing CI, requested changes, and overlap
- * with other open pull requests. Uses the GitHub REST API; a token (Settings → GitHub, or the field on the page)
- * raises the rate limit from 60 to 5,000 requests an hour and opens private repositories.
+ * with other open pull requests. Private repositories require a GitHub token.
  */
 import { savedToken } from './github';
 
@@ -32,8 +31,9 @@ export interface PrRow {
   changesRequested: number;
   testsTouched: boolean;
   sensitive: string[];
-  risk: number;
-  riskLabel: 'low' | 'medium' | 'high';
+  unavailable: string[];
+  risk: number | null;
+  riskLabel: 'low' | 'medium' | 'high' | 'unknown';
   reasons: string[];
   collidesWith: number[];
 }
@@ -43,7 +43,10 @@ export interface Dashboard {
   rows: PrRow[];
   order: number[];
   collisions: { a: number; b: number; files: string[] }[];
+  /** Counts, collisions and order are scoped to the loaded page. */
   total: number;
+  page: number;
+  hasNext: boolean;
   fetchedAt: number;
   rateLeft: string;
 }
@@ -60,21 +63,24 @@ const TEST = /(^|\/)(__tests__|tests?|spec)(\/|$)|\.(test|spec)\.[a-z]+$|_test\.
 /** "owner/name" from "owner/name", "github.com/owner/name" or a pull request URL. */
 export function parseRepo(s: string): { owner: string; repo: string } | null {
   const t = String(s || '').trim().replace(/\.git$/, '');
-  const m = /github\.com\/([\w.-]+)\/([\w.-]+)/i.exec(t) || /^([\w.-]+)\/([\w.-]+)$/.exec(t);
+  const m = /^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)([\w.-]+)\/([\w.-]+)(?:[/?#]|$)/i.exec(t) || /^([\w.-]+)\/([\w.-]+)$/.exec(t);
+  if (m && [m[1], m[2]].some(part => part === '.' || part === '..')) return null;
   return m ? { owner: m[1], repo: m[2] } : null;
 }
 
-let rateLeft = '';
-async function api(path: string, token: string): Promise<any> {
+async function api(path: string, token: string, onRate: (remaining: string) => void) {
   const res = await fetch('https://api.github.com' + path, { redirect: token ? 'error' : 'follow', headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', ...(token ? { authorization: 'Bearer ' + token } : {}) } });
-  rateLeft = res.headers.get('x-ratelimit-remaining') || rateLeft;
+  const rateLeft = res.headers.get('x-ratelimit-remaining') || '';
+  onRate(rateLeft);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     if (res.status === 403 && rateLeft === '0') throw new Error('GitHub rate limit reached. Add a token (Settings → GitHub) or wait an hour.');
     if (res.status === 404) throw new Error('Repository not found, or it is private: add a token with read access.');
     throw new Error(`GitHub ${res.status}: ${(body && body.message) || res.statusText}`);
   }
-  return res.json();
+  // Read the relation, never follow an external URL carrying the user's token.
+  const hasNext = /;\s*rel="next"/i.test(res.headers.get('link') || '');
+  return { data: await res.json(), hasNext };
 }
 
 /** Runs fn over items with at most `n` in flight. */
@@ -98,32 +104,77 @@ const areaOf = (p: string): string => {
   return s.length > 2 ? s.slice(0, 2).join('/') : s.length === 2 ? s[0] : '(root)';
 };
 
-/** Loads and scores every open pull request (newest first, up to `max`). */
-export async function loadDashboard(repoText: string, token = savedToken(), max = token ? 30 : 12): Promise<Dashboard> {
+/** Read one page of pull requests. Expand paged file and review details before scoring. */
+export async function loadDashboard(repoText: string, token = savedToken(), max = token ? 30 : 12, page = 1): Promise<Dashboard> {
   const ref = parseRepo(repoText);
   if (!ref) throw new Error('Enter a repository as owner/name or a GitHub link.');
   const base = `/repos/${ref.owner}/${ref.repo}`;
-  const pulls: any[] = await api(`${base}/pulls?state=open&sort=updated&direction=desc&per_page=${max}`, token);
+  if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(max) || max < 1 || max > 100) {
+    throw new Error('Invalid pull request page or page size.');
+  }
+  let rateLeft = '';
+  async function read(path: string) {
+    if (rateLeft === '0') throw new Error('GitHub rate limit reached.');
+    return api(base + path, token, remaining => {
+      if (remaining && (!rateLeft || Number(remaining) < Number(rateLeft))) rateLeft = remaining;
+    });
+  }
+  // Bound work per PR. A failed page, an invalid body or a possible GitHub
+  // file cap leaves the entire signal unavailable rather than scoring a prefix.
+  async function details(path: string, kind: 'files' | 'reviews') {
+    const all: any[] = [];
+    for (let i = 1; i <= 30; i++) {
+      const { data, hasNext } = await read(path + '?per_page=100' + (i === 1 ? '' : '&page=' + i));
+      if (!Array.isArray(data) || data.some(item => kind === 'files'
+        ? !item || typeof item.filename !== 'string' || !item.filename ||
+          !Number.isSafeInteger(item.additions) || item.additions < 0 ||
+          !Number.isSafeInteger(item.deletions) || item.deletions < 0
+        : !item || !['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED', 'PENDING'].includes(item.state) ||
+          typeof item.user?.login !== 'string' || !item.user.login)) return null;
+      all.push(...data);
+      if (!hasNext) {
+        // A changing diff can shift a filename onto two consecutive pages.
+        if (kind === 'files' && (all.length >= 3000 || new Set(all.map(f => f.filename)).size !== all.length)) return null;
+        return all;
+      }
+    }
+    return null;
+  }
+  const listing = await read(`/pulls?state=open&sort=updated&direction=desc&per_page=${max}` + (page === 1 ? '' : '&page=' + page));
+  const pulls: any[] = listing.data;
+  if (!Array.isArray(pulls) || new Set(pulls.map(p => p?.number)).size !== pulls.length ||
+      pulls.some(p => !Number.isSafeInteger(p?.number) || p.number <= 0 || typeof p.title !== 'string' ||
+        typeof p.head?.sha !== 'string' || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(p.head.sha) || (p.user && typeof p.user.login !== 'string'))) {
+    throw new Error('GitHub returned an incomplete pull request list. Reload to try again.');
+  }
   const rows = await pool(pulls, 4, async (p: any): Promise<PrRow> => {
-    const [files, status, reviews] = await Promise.all([
-      api(`${base}/pulls/${p.number}/files?per_page=100`, token).catch(() => []),
-      api(`${base}/commits/${p.head.sha}/status`, token).catch(() => null),
-      api(`${base}/pulls/${p.number}/reviews?per_page=100`, token).catch(() => []),
+    const [fileData, check, reviewData] = await Promise.all([
+      details(`/pulls/${p.number}/files`, 'files').catch(() => null),
+      read(`/commits/${p.head.sha}/status`).catch(() => null),
+      details(`/pulls/${p.number}/reviews`, 'reviews').catch(() => null),
     ]);
+    const status = check?.data;
+    const unavailable: string[] = [];
+    if (!fileData) unavailable.push('files');
+    if (!reviewData) unavailable.push('reviews');
+    if (!Number.isSafeInteger(status?.total_count) || status.total_count < 0 ||
+        (status.total_count > 0 && !['success', 'failure', 'error', 'pending'].includes(status.state))) unavailable.push('CI');
+    const files = fileData || [];
+    const reviews = reviewData || [];
     const paths: string[] = (files as any[]).map((f) => f.filename);
     const additions = (files as any[]).reduce((s, f) => s + (f.additions || 0), 0);
     const deletions = (files as any[]).reduce((s, f) => s + (f.deletions || 0), 0);
     // the latest review per reviewer counts
     const last = new Map<string, string>();
-    for (const r of reviews as any[]) if (r.user && r.state !== 'COMMENTED') last.set(r.user.login, r.state);
+    for (const r of reviews as any[]) if (r.user && r.state !== 'COMMENTED' && r.state !== 'PENDING') last.set(r.user.login, r.state);
     const states = [...last.values()];
-    const ci: PrRow['ci'] = !status || !status.total_count ? 'none' : status.state === 'success' ? 'success' : status.state === 'failure' || status.state === 'error' ? 'failure' : 'pending';
+    const ci: PrRow['ci'] = unavailable.includes('CI') || !status.total_count ? 'none' : status.state === 'success' ? 'success' : status.state === 'failure' || status.state === 'error' ? 'failure' : 'pending';
     const sensitive = [...new Set(SENSITIVE.filter(([re]) => paths.some((x) => re.test(x))).map(([, l]) => l))];
     return {
       number: p.number,
       title: p.title,
       author: p.user ? p.user.login : '',
-      url: p.html_url,
+      url: `https://github.com/${ref.owner}/${ref.repo}/pull/${p.number}`,
       draft: !!p.draft,
       updated: p.updated_at,
       base: p.base ? p.base.ref : '',
@@ -139,6 +190,7 @@ export async function loadDashboard(repoText: string, token = savedToken(), max 
       changesRequested: states.filter((s) => s === 'CHANGES_REQUESTED').length,
       testsTouched: paths.some((x) => TEST.test(x)),
       sensitive,
+      unavailable,
       risk: 0,
       riskLabel: 'low',
       reasons: [],
@@ -167,13 +219,14 @@ export async function loadDashboard(repoText: string, token = savedToken(), max 
     if (r.ci === 'failure') (s += 20), reasons.push('CI failing');
     if (r.changesRequested) (s += 10), reasons.push('changes requested');
     if (r.collidesWith.length) (s += 6 * Math.min(3, r.collidesWith.length)), reasons.push(`overlaps #${r.collidesWith.slice(0, 3).join(', #')}`);
-    if (r.approved && r.ci === 'success') s -= 10;
+    if (r.approved && !r.changesRequested && r.ci === 'success') s -= 10;
     r.risk = Math.max(0, Math.min(100, s));
-    r.riskLabel = r.risk >= 60 ? 'high' : r.risk >= 35 ? 'medium' : 'low';
+    if (r.unavailable.length) r.risk = null;
+    r.riskLabel = r.risk === null ? 'unknown' : r.risk >= 60 ? 'high' : r.risk >= 35 ? 'medium' : 'low';
     r.reasons = reasons;
   }
   // merge order: ready and green first, then by risk and size; drafts last; overlapping pairs land smaller first
-  const ready = (r: PrRow) => (r.draft ? 3 : r.ci === 'failure' || r.changesRequested ? 2 : r.approved && r.ci !== 'pending' ? 0 : 1);
-  const order = [...rows].sort((a, b) => ready(a) - ready(b) || a.risk - b.risk || a.additions + a.deletions - (b.additions + b.deletions)).map((r) => r.number);
-  return { repo: `${ref.owner}/${ref.repo}`, rows, order, collisions, total: pulls.length, fetchedAt: Date.now(), rateLeft };
+  const ready = (r: PrRow) => (r.draft ? 3 : r.ci === 'failure' || r.changesRequested ? 2 : r.approved && r.ci === 'success' ? 0 : 1);
+  const order = rows.filter((r): r is PrRow & { risk: number } => r.risk !== null).sort((a, b) => ready(a) - ready(b) || a.risk - b.risk || a.additions + a.deletions - (b.additions + b.deletions)).map((r) => r.number);
+  return { repo: `${ref.owner}/${ref.repo}`, rows, order, collisions, total: pulls.length, page, hasNext: listing.hasNext, fetchedAt: Date.now(), rateLeft };
 }

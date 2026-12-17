@@ -20,6 +20,23 @@
   <style>
     html, body { margin: 0; background: var(--e-page); color: var(--e-text); font-family: var(--font-sans, 'Geist', system-ui, sans-serif); -webkit-font-smoothing: antialiased; }
     a { color: var(--e-accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    .prd-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:14px; }
+    .prd-tools :is(input,select,button) { border:1px solid var(--e-line); background:var(--e-card); color:var(--e-text); border-radius:8px; font:inherit; padding:0 12px; min-height:44px; min-width:0; }
+    .prd-tools input { flex:1 1 240px; }
+    .prd-tools button:enabled { cursor:pointer; transition:background-color .2s; }
+    .prd-tools button:hover:enabled { background:var(--e-card-2); }
+    .prd-tools button:disabled { opacity:.55; }
+    .prd-tools :focus-visible { outline:2px solid var(--e-accent); outline-offset:2px; }
+    .prd-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-left:auto; }
+    .prd-page { margin:0; color:var(--e-text-2); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
+    @media (max-width:720px) {
+      .prd-stats { grid-template-columns:repeat(2,minmax(0,1fr)) !important; overflow-wrap:anywhere; }
+      .prd-stats > :last-child { grid-column:1 / -1; }
+      .prd-head { display:none !important; }
+      .prd-row { grid-template-columns:auto 1fr !important; font-size:12px; overflow-wrap:anywhere; }
+      .prd-row > div:first-child { grid-column:1 / -1; }
+      .prd-controls { margin-left:0; }
+    }
     @keyframes prd-spin { to { transform: rotate(360deg); } }
   </style>
 </helmet>
@@ -29,11 +46,11 @@
     <div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:6px">
       <a href="Extras - CodeHawk AI.dc.html" style="font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--e-text-3)">← CodeHawk AI</a>
       <h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em">Pull request dashboard</h1>
-      <p style="margin:0;font-size:14px;line-height:1.55;color:var(--e-text-2);max-width:720px;text-wrap:pretty">Every open pull request of a repository at once: size, CI, reviews, risk, which ones change the same files, and the order to merge them in.</p>
+      <p style="margin:0;font-size:14px;line-height:1.55;color:var(--e-text-2);max-width:720px;text-wrap:pretty">See which pull requests touch the same files, what the checks found and which changes to review first.</p>
     </div>
     <form onSubmit="{{ onLoad }}" style="flex:0 1 520px;min-width:0;display:flex;gap:8px;align-items:center">
-      <input value="{{ repo }}" onInput="{{ onRepo }}" placeholder="owner/name or a GitHub link" aria-label="Repository" style="flex:1;min-width:0;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);font:inherit;font-size:14px">
-      <button type="submit" style="height:42px;padding:0 18px;border-radius:12px;border:0;background:var(--e-accent);color:var(--e-on-accent);font:inherit;font-size:14px;font-weight:600;cursor:pointer;opacity:{{ loadOpacity }}">{{ loadLabel }}</button>
+      <input disabled="{{ busy }}" value="{{ repo }}" onInput="{{ onRepo }}" placeholder="owner/name or a GitHub link" aria-label="Repository" style="flex:1;min-width:0;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);font:inherit;font-size:14px">
+      <button disabled="{{ busy }}" type="submit" style="height:42px;padding:0 18px;border-radius:12px;border:0;background:var(--e-accent);color:var(--e-on-accent);font:inherit;font-size:14px;font-weight:600;cursor:pointer;opacity:{{ loadOpacity }}">{{ loadLabel }}</button>
     </form>
   </header>
 
@@ -42,35 +59,53 @@
   <sc-if value="{{ empty }}"><div style="padding:28px;border-radius:18px;border:1px dashed var(--e-line);text-align:center;color:var(--e-text-3);font-size:14px">{{ emptyText }}</div></sc-if>
 
   <sc-if value="{{ ready }}">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+    <p class="prd-page" role="status">{{ summary }}</p>
+    <div class="prd-tools">
+      <input type="search" aria-label="Filter pull requests" placeholder="Title, author, number or path" value="{{ query }}" onInput="{{ onQuery }}">
+      <select aria-label="Risk level" value="{{ risk }}" onChange="{{ onRisk }}">
+        <option value="all">All risks</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+        <option value="unknown">Unknown</option>
+      </select>
+      <button type="button" onClick="{{ onClear }}">Clear filters</button>
+      <nav class="prd-controls" aria-label="Pull request pages">
+        <button type="button" disabled="{{ noPrev }}" aria-label="Previous page" onClick="{{ onPrev }}">Previous</button>
+        <span>{{ pageLabel }}</span>
+        <button type="button" disabled="{{ noNext }}" aria-label="Next page" onClick="{{ onNext }}">Next</button>
+      </nav>
+    </div>
+    <div class="prd-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
       <sc-for list="{{ stats }}" as="s" hint-placeholder-count="5"><div style="padding:14px 16px;border-radius:16px;background:var(--e-card);border:1px solid var(--e-line);display:flex;flex-direction:column;gap:6px"><span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)">{{ s.label }}</span><span style="font-size:26px;font-weight:600;letter-spacing:-.02em;color:{{ s.color }};font-variant-numeric:tabular-nums">{{ s.value }}</span></div></sc-for>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));grid-auto-flow:dense;gap:14px;align-items:start">
       <section aria-label="Open pull requests" style="grid-column:1 / -1;border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);overflow:hidden">
-        <div style="display:grid;grid-template-columns:minmax(0,2.4fr) 70px 90px 90px minmax(120px,1fr);gap:10px;padding:10px 16px;border-bottom:1px solid var(--e-line);font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)"><span>Pull request</span><span>Size</span><span>CI</span><span>Reviews</span><span>Risk</span></div>
+        <div class="prd-head" style="display:grid;grid-template-columns:minmax(0,2.4fr) 70px 90px 90px minmax(120px,1fr);gap:10px;padding:10px 16px;border-bottom:1px solid var(--e-line);font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3)"><span>Pull request</span><span>Size</span><span>CI</span><span>Reviews</span><span>Risk</span></div>
+        <sc-if value="{{ noRows }}"><div style="padding:20px;color:var(--e-text-2)">{{ noRowsText }}</div></sc-if>
         <sc-for list="{{ rows }}" as="r" hint-placeholder-count="6">
-          <div style="display:grid;grid-template-columns:minmax(0,2.4fr) 70px 90px 90px minmax(120px,1fr);gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--e-line)" style-hover="background:var(--e-card-2)">
+          <div class="prd-row" style="display:grid;grid-template-columns:minmax(0,2.4fr) 70px 90px 90px minmax(120px,1fr);gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--e-line)" style-hover="background:var(--e-card-2)">
             <div style="min-width:0;display:flex;flex-direction:column;gap:5px">
               <div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-family:var(--font-mono);font-size:12px;color:var(--e-text-3);flex:none">#{{ r.number }}</span><a href="{{ r.url }}" target="_blank" rel="noopener" style="font-size:14px;font-weight:600;color:var(--e-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.title }}</a><sc-if value="{{ r.draft }}"><span style="flex:none;padding:1px 7px;border-radius:999px;background:var(--e-chip);font-size:11px;color:var(--e-text-3)">draft</span></sc-if></div>
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--e-text-3)"><span>{{ r.author }}</span><span>·</span><span style="font-family:var(--font-mono)">+{{ r.additions }} −{{ r.deletions }} · {{ r.fileCount }} files</span><sc-for list="{{ r.areas }}" as="ar"><span style="padding:1px 7px;border-radius:6px;background:var(--e-chip);font-family:var(--font-mono);font-size:11px;color:var(--e-text-2)">{{ ar.label }}</span></sc-for></div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--e-text-3)"><span>{{ r.author }}</span><span>·</span><span style="font-family:var(--font-mono)">{{ r.changes }}</span><sc-for list="{{ r.areas }}" as="ar"><span style="padding:1px 7px;border-radius:6px;background:var(--e-chip);font-family:var(--font-mono);font-size:11px;color:var(--e-text-2)">{{ ar.label }}</span></sc-for></div>
               <sc-if value="{{ r.hasReasons }}"><div style="font-size:12px;line-height:1.45;color:var(--e-text-2)">{{ r.reasons }}</div></sc-if>
             </div>
             <span style="justify-self:start;padding:3px 9px;border-radius:8px;background:{{ r.sizeBg }};color:{{ r.sizeFg }};font-family:var(--font-mono);font-size:12px;font-weight:600">{{ r.size }}</span>
             <span style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--e-text-2)"><span style="width:8px;height:8px;border-radius:50%;background:{{ r.ciDot }}"></span>{{ r.ci }}</span>
             <span style="font-size:12.5px;color:var(--e-text-2)">{{ r.reviews }}</span>
-            <div style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:7px;border-radius:7px;background:var(--e-chip);overflow:hidden"><span style="display:block;height:100%;width:{{ r.riskPct }};border-radius:7px;background:{{ r.riskColor }}"></span></span><span style="font-size:12.5px;font-weight:600;color:{{ r.riskColor }};width:52px">{{ r.riskLabel }}</span></div>
+            <div style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:7px;border-radius:7px;background:var(--e-chip);overflow:hidden"><span style="display:block;height:100%;width:{{ r.riskPct }};border-radius:7px;background:{{ r.riskColor }}"></span></span><span style="font-size:12.5px;font-weight:600;color:{{ r.riskColor }};min-width:52px">{{ r.riskLabel }}</span></div>
           </div>
         </sc-for>
       </section>
       <aside style="display:flex;flex-direction:column;gap:14px">
         <section aria-label="Merge order" style="padding:14px 16px;border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);display:flex;flex-direction:column;gap:8px">
           <div style="font-size:15px;font-weight:600">Merge order</div>
-          <div style="font-size:12px;line-height:1.45;color:var(--e-text-3)">Ready and green first, then lower risk and smaller; drafts last.</div>
+          <div style="font-size:12px;line-height:1.45;color:var(--e-text-3)">Ranked across this page. Pull requests with unknown risk are excluded.</div>
           <sc-for list="{{ order }}" as="o" hint-placeholder-count="5"><a href="{{ o.url }}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px;color:var(--e-text);text-decoration:none" style-hover="background:var(--e-card-2)"><span style="width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;background:{{ o.badgeBg }};color:{{ o.badgeFg }};font-size:12px;font-weight:700">{{ o.rank }}</span><span style="flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">#{{ o.number }} {{ o.title }}</span></a></sc-for>
         </section>
         <section aria-label="Overlapping pull requests" style="padding:14px 16px;border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);display:flex;flex-direction:column;gap:8px">
           <div style="font-size:15px;font-weight:600">Same files, different pull requests</div>
-          <sc-if value="{{ noCollisions }}"><div style="font-size:13px;color:var(--e-text-3)">No two open pull requests change the same file.</div></sc-if>
+          <sc-if value="{{ noCollisions }}"><div style="font-size:13px;color:var(--e-text-3)">{{ collisionNote }}</div></sc-if>
           <sc-for list="{{ collisions }}" as="c" hint-placeholder-count="3"><div style="padding:9px 10px;border-radius:12px;background:var(--e-amber-soft);display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;font-weight:600;color:var(--e-amber-ink)">#{{ c.a }} and #{{ c.b }}</span><span style="font-family:var(--font-mono);font-size:11px;line-height:1.5;color:var(--e-text-2);word-break:break-all">{{ c.files }}</span></div></sc-for>
         </section>
         <div style="font-size:12px;line-height:1.5;color:var(--e-text-3)">{{ footnote }}</div>
@@ -83,25 +118,29 @@
 <script type="text/x-dc" data-dc-script>
 const KEY = "opendevv.prdash.repo";
 class Component extends DCLogic {
-  // CodeHawk's pull request dashboard: window.OpenDevv.extras.loadDashboard (src/extras/review/dashboard.ts) reads every
-  // open pull request of a repository from the GitHub API and scores it; this class only holds the page state.
-  state = { repo: "", busy: false, error: "", data: null };
+  // CodeHawk's pull request dashboard: window.OpenDevv.extras.loadDashboard (src/extras/review/dashboard.ts) reads one page
+  // and scores it with available GitHub details; this class only holds the page state.
+  state = { repo: "", query: "", risk: "all", busy: false, error: "", data: null };
   componentDidMount() {
     let repo = "";
     try { repo = localStorage.getItem(KEY) || ""; } catch (e) { /* storage off */ }
     const q = new URLSearchParams(location.search).get("repo");
     this.setState({ repo: q || repo || "" });
   }
-  async load(e) {
+  async load(e, page) {
     if (e && e.preventDefault) e.preventDefault();
     const X = window.OpenDevv && window.OpenDevv.extras;
     if (!X || !X.loadDashboard) { this.setState({ error: "The CodeHawk runtime (dist/extras.js) did not load." }); return; }
     if (this.state.busy) return;
-    this.setState({ busy: true, error: "", data: null });
+    // Keep the current page available after a failed navigation. Typing
+    // another repository must never send a page request for the wrong one.
+    const previous = page && this.state.data;
+    const repo = previous ? previous.repo : this.state.repo;
+    this.setState({ busy: true, error: "", data: previous || null });
     try {
-      const data = await X.loadDashboard(this.state.repo);
+      const data = await X.loadDashboard(repo, undefined, undefined, page || 1);
       try { localStorage.setItem(KEY, data.repo); } catch (err) { /* storage off */ }
-      this.setState({ data, busy: false });
+      this.setState({ data, busy: false, query: previous ? this.state.query : "", risk: previous ? this.state.risk : "all" });
     } catch (err) {
       this.setState({ error: String((err && err.message) || err), busy: false });
     }
@@ -109,36 +148,57 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.state, d = s.data;
     const byNum = new Map((d ? d.rows : []).map((r) => [r.number, r]));
-    const riskColor = (r) => (r.riskLabel === "high" ? "var(--e-red)" : r.riskLabel === "medium" ? "var(--e-amber)" : "var(--e-green)");
+    const riskColor = (r) => (r.risk === null ? "var(--e-text-2)" : r.riskLabel === "high" ? "var(--e-red)" : r.riskLabel === "medium" ? "var(--e-amber)" : "var(--e-green)");
     const SIZE = { XS: ["var(--e-green-soft)", "var(--e-green-ink)"], S: ["var(--e-green-soft)", "var(--e-green-ink)"], M: ["var(--e-blue-soft)", "var(--e-blue-ink)"], L: ["var(--e-amber-soft)", "var(--e-amber-ink)"], XL: ["var(--e-red-soft)", "var(--e-red-ink)"] };
-    const rows = d ? d.rows.slice().sort((a, b) => b.risk - a.risk) : [];
+    const query = s.query.trim().toLowerCase();
+    const rows = d ? d.rows.filter(r =>
+      (s.risk === "all" || s.risk === r.riskLabel) &&
+      (!query || [r.title, r.author, "#" + r.number, ...r.areas, ...r.files].some(value => value.toLowerCase().includes(query)))
+    ).sort((a, b) => (b.risk ?? -1) - (a.risk ?? -1)) : [];
+    const incomplete = d && d.rows.some(r => r.unavailable.includes("files"));
     return {
       repo: s.repo,
-      onRepo: (e) => this.setState({ repo: e.target.value }),
+      onRepo: (e) => this.setState({ repo: e.target.value, data: null, error: "" }),
+      query: s.query, risk: s.risk,
+      onQuery: (e) => this.setState({ query: e.target.value }),
+      onRisk: (e) => this.setState({ risk: e.target.value }),
+      onClear: () => this.setState({ query: "", risk: "all" }),
+      pageLabel: d ? "Page " + d.page : "",
+      noPrev: s.busy || !d || d.page <= 1,
+      noNext: s.busy || !d || !d.hasNext,
+      onPrev: () => { if (d && d.page > 1) this.load(null, d.page - 1); },
+      onNext: () => { if (d && d.hasNext) this.load(null, d.page + 1); },
+      summary: d ? `${d.repo} · Showing ${rows.length} of ${d.total} on this page. Filters apply to the list. Totals and merge order cover this page.${incomplete ? " File overlap data is incomplete." : ""}` : "",
+      noRows: !rows.length,
+      noRowsText: d && !d.rows.length ? "This page is empty. Go back or reload the repository." : "No matches on this page. Try another filter.",
+      collisionNote: incomplete ? "No overlap found in the available files." : "No shared files on this page.",
       onLoad: (e) => this.load(e),
       loadLabel: s.busy ? "Loading…" : d ? "Reload" : "Load",
       loadOpacity: s.busy ? ".6" : "1",
       busy: s.busy,
       hasError: !!s.error,
       error: s.error,
-      ready: !!d && d.rows.length > 0,
-      empty: !s.busy && !s.error && (!d || !d.rows.length),
-      emptyText: d ? `${d.repo} has no open pull requests.` : "Enter a repository and press Load. Without a token GitHub allows 60 requests an hour (about four dashboards); add one in Settings → GitHub for more and for private repositories.",
+      ready: !!d && (d.rows.length > 0 || d.page > 1),
+      empty: !s.busy && !s.error && (!d || (!d.rows.length && d.page === 1)),
+      emptyText: d ? `${d.repo} has no open pull requests.` : "Enter a repository and press Load. Without a token GitHub allows 60 requests an hour. Each pull request needs at least three additional requests. Add a token in Settings → GitHub to access private repositories.",
       stats: d ? [
-        { key: "open", label: "Open", value: String(d.total), color: "var(--e-text)" },
+        { key: "open", label: "On this page", value: String(d.total), color: "var(--e-text)" },
         { key: "high", label: "High risk", value: String(d.rows.filter((r) => r.riskLabel === "high").length), color: "var(--e-red)" },
         { key: "ci", label: "CI failing", value: String(d.rows.filter((r) => r.ci === "failure").length), color: "var(--e-amber)" },
         { key: "ov", label: "Overlapping pairs", value: String(d.collisions.length), color: "var(--e-amber)" },
-        { key: "ready", label: "Approved and green", value: String(d.rows.filter((r) => r.approved && r.ci === "success").length), color: "var(--e-green)" },
+        { key: "ready", label: "Approved and green", value: String(d.rows.filter((r) => r.risk !== null && r.approved && !r.changesRequested && r.ci === "success").length), color: "var(--e-green)" },
       ] : [],
       rows: rows.map((r) => ({
-        key: r.number, number: r.number, title: r.title, url: r.url, draft: r.draft, author: r.author, additions: r.additions, deletions: r.deletions, fileCount: r.files.length,
+        key: r.number, number: r.number, title: r.title, url: r.url, draft: r.draft, author: r.author, changes: r.unavailable.includes("files") ? "Files unavailable" : `+${r.additions} −${r.deletions} · ${r.files.length} ${r.files.length === 1 ? "file" : "files"}`,
         areas: r.areas.slice(0, 4).map((a) => ({ key: a, label: a })),
-        hasReasons: r.reasons.length > 0, reasons: r.reasons.join(" · "),
-        size: r.size, sizeBg: SIZE[r.size][0], sizeFg: SIZE[r.size][1],
-        ci: r.ci === "none" ? "no checks" : r.ci, ciDot: r.ci === "success" ? "var(--e-green)" : r.ci === "failure" ? "var(--e-red)" : r.ci === "pending" ? "var(--e-amber)" : "var(--e-text-4)",
-        reviews: r.changesRequested ? `${r.changesRequested} change request${r.changesRequested > 1 ? "s" : ""}` : r.approved ? `${r.approved} approved` : "none yet",
-        riskPct: `${Math.max(4, r.risk)}%`, riskColor: riskColor(r), riskLabel: `${r.risk} ${r.riskLabel}`,
+        hasReasons: r.reasons.length > 0 || r.unavailable.length > 0,
+        reasons: r.reasons.concat(r.unavailable.length ? ["Unavailable — " + r.unavailable.join(", ")] : []).join(" · "),
+        size: r.unavailable.includes("files") ? "—" : r.size,
+        sizeBg: r.unavailable.includes("files") ? "var(--e-chip)" : SIZE[r.size][0],
+        sizeFg: r.unavailable.includes("files") ? "var(--e-text-2)" : SIZE[r.size][1],
+        ci: r.unavailable.includes("CI") ? "CI unavailable" : r.ci === "none" ? "no checks" : r.ci, ciDot: r.ci === "success" ? "var(--e-green)" : r.ci === "failure" ? "var(--e-red)" : r.ci === "pending" ? "var(--e-amber)" : "var(--e-text-4)",
+        reviews: r.unavailable.includes("reviews") ? "Reviews unavailable" : r.changesRequested ? `${r.changesRequested} change request${r.changesRequested > 1 ? "s" : ""}` : r.approved ? `${r.approved} approved` : "none yet",
+        riskPct: r.risk === null ? "0%" : `${Math.max(4, r.risk)}%`, riskColor: riskColor(r), riskLabel: r.risk === null ? "Unknown" : `${r.risk} ${r.riskLabel}`,
       })),
       order: d ? d.order.map((n, i) => { const r = byNum.get(n); return { key: n, rank: String(i + 1), number: n, title: r ? r.title : "", url: r ? r.url : "#", badgeBg: i === 0 ? "var(--e-accent)" : "var(--e-chip)", badgeFg: i === 0 ? "#fff" : "var(--e-text-2)" }; }) : [],
       collisions: d ? d.collisions.slice(0, 12).map((c) => ({ key: `${c.a}-${c.b}`, a: c.a, b: c.b, files: c.files.join(", ") })) : [],
