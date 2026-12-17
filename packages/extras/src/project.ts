@@ -5,10 +5,9 @@
  * or the OpenDevv sandbox), keeps the set of selected files, filters the list, and can "smart pick" the files most
  * relevant to a request (BM25, see rank.ts). view() returns flat values for the Design Component templates.
  */
-import { buildTree, fromFileList, LIMITS, openFolder, openSandbox, readFolder, sampleProject, sortFiles, type Limits, type TreeNode, type XFile, type XProject } from './files';
+import { buildTree, fromFileList, LIMITS, openFolder, openSandbox, readFolder, rememberedFolder, sampleProject, sortFiles, type Limits, type TreeNode, type XFile, type XProject } from './files';
 import { rankDocs, rankFiles, type Doc } from './rank';
 import { recordProject, takeProjectHandoff } from './workspace/registry';
-import { kv } from '../../workspaces/src/kv';
 import { fmtTokens } from './tokens';
 import { patternSet, type IgnoreSet } from './ignore';
 
@@ -92,7 +91,7 @@ export class ProjectState {
    * false when it cannot; with a handle but no access, `reconnectTo` is set so the picker shows Reconnect.
    */
   async openRemembered(name: string, selectAll = false): Promise<boolean> {
-    const handle = await kv.get<FileSystemDirectoryHandle>('xhandle:' + name);
+    const handle = (await rememberedFolder(name))?.handle;
     if (!handle) return false;
     const perm = handle as unknown as { queryPermission?: (o: { mode: string }) => Promise<string> };
     const state = perm.queryPermission ? await perm.queryPermission({ mode: 'read' }).catch(() => 'prompt') : 'prompt';

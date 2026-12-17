@@ -9,7 +9,7 @@
  */
 import { kv } from '../../../workspaces/src/kv';
 import { ask, NotConnectedError } from '../ai';
-import { openSandbox, readFolder, sampleProject, type XProject } from '../files';
+import { openSandbox, readFolder, rememberedFolder, sampleProject, type XProject } from '../files';
 import { ProjectState } from '../project';
 import { featureById } from '../registry';
 import { copyText, downloadText, isEmbedded, openTool } from '../state';
@@ -128,7 +128,7 @@ export class WorkspacesController {
   /** Read access of every remembered folder (no prompt; Reconnect asks on click). */
   async checkAccess(): Promise<void> {
     for (const p of this.projects.filter((x) => x.kind === 'folder')) {
-      const h = await kv.get<FileSystemDirectoryHandle>('xhandle:' + p.name);
+      const h = (await rememberedFolder(p.name))?.handle;
       const q = h && (h as unknown as { queryPermission?: (o: { mode: string }) => Promise<string> }).queryPermission;
       this.access[p.name] = !h ? 'none' : q ? await q.call(h, { mode: 'read' }).catch(() => 'prompt') : 'prompt';
     }
@@ -207,7 +207,7 @@ export class WorkspacesController {
   async rescan(key: string): Promise<void> {
     const p = this.find(key);
     if (!p || p.kind !== 'folder') return;
-    const h = await kv.get<FileSystemDirectoryHandle>('xhandle:' + p.name);
+    const h = (await rememberedFolder(p.name))?.handle;
     if (!h) return this.toast('This folder was opened before OpenDevv kept folder handles. Open it again from a tool once.');
     this.busy = { ...this.busy, [key]: 'Reading the folder…' };
     this.changed();
@@ -245,7 +245,7 @@ export class WorkspacesController {
       if (p.kind === 'sample') project = sampleProject();
       else if (p.kind === 'sandbox') project = await openSandbox();
       else if (p.kind === 'folder') {
-        const h = await kv.get<FileSystemDirectoryHandle>('xhandle:' + p.name);
+        const h = (await rememberedFolder(p.name))?.handle;
         const perm = h as unknown as { requestPermission?: (o: { mode: string }) => Promise<string> } | undefined;
         if (h && perm && (!perm.requestPermission || (await perm.requestPermission({ mode: 'read' })) === 'granted')) project = await readFolder(h);
       }

@@ -33,6 +33,8 @@ export type ExcludeReason = 'binary' | 'large' | 'cap' | 'ignored';
 export interface XProject {
   name: string;
   kind: 'folder' | 'files' | 'sandbox' | 'sample';
+  /** Local identity for reopening a verified project. Never a path or an access grant. */
+  projectId?: string;
   files: XFile[];
   /** Files left out because of the caps below. */
   skipped: number;
@@ -87,6 +89,33 @@ export function decodeBytes(buf: ArrayBuffer): { text: string; bom: boolean; los
 async function readOne(file: File, path: string): Promise<XFile> {
   const d = decodeBytes(await file.arrayBuffer());
   return toFile(path, d.text, d);
+}
+
+type RememberedFolder = { handle: FileSystemDirectoryHandle; projectId?: string };
+const openFolders = new WeakMap<FileSystemDirectoryHandle, string>();
+
+/** Legacy records store the handle directly. Keep them reopenable, but never
+ * infer that their previous name-only selections belong to a new folder. */
+export async function rememberedFolder(name: string): Promise<RememberedFolder | undefined> {
+  const saved = await kv.get<RememberedFolder | FileSystemDirectoryHandle>('xhandle:' + name);
+  return saved && ('handle' in saved ? saved : { handle: saved });
+}
+
+async function folderIdentity(root: FileSystemDirectoryHandle): Promise<string> {
+  const active = openFolders.get(root);
+  if (active) return active;
+  if (typeof root.isSameEntry === 'function') {
+    const saved = await rememberedFolder(root.name);
+    try {
+      if (saved?.projectId && await root.isSameEntry(saved.handle)) {
+        openFolders.set(root, saved.projectId);
+        return saved.projectId;
+      }
+    } catch { /* A missing or inaccessible old entry cannot prove identity. */ }
+  }
+  const id = crypto.randomUUID();
+  openFolders.set(root, id);
+  return id;
 }
 
 /** Reads a folder the user picks (Chromium browsers and the desktop app). */
@@ -150,7 +179,7 @@ export async function readFolder(root: FileSystemDirectoryHandle, limits: Limits
     }
   };
   await walk(root, '');
-  return { name: root.name, kind: 'folder', files: sortFiles(files), skipped, excluded, errors, handle: root };
+  return { name: root.name, kind: 'folder', projectId: await folderIdentity(root), files: sortFiles(files), skipped, excluded, errors, handle: root };
 }
 
 /** Reads files from an <input type="file" webkitdirectory multiple> change event. */
@@ -217,7 +246,7 @@ export async function openSandbox(): Promise<XProject | null> {
     const text = await ws.read(p);
     if (typeof text === 'string') files.push(toFile(p, text));
   }
-  return { name: rec.name || 'Sandbox', kind: 'sandbox', files: sortFiles(files), skipped: 0 };
+  return { name: rec.name || 'Sandbox', kind: 'sandbox', projectId: rec.id, files: sortFiles(files), skipped: 0 };
 }
 
 /** The bundled sample project: a small React + Express + Postgres shop used for demos. */

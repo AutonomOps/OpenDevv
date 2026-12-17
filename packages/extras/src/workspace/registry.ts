@@ -287,7 +287,8 @@ export function recordProject(p: XProject): void {
   save([rec, ...list.filter((x) => x !== prev)]);
   if (p.handle) {
     // Keep the folder handle (IndexedDB can store it) and read the branch and last commit from .git.
-    void kv.set('xhandle:' + p.name, p.handle);
+    // Pair the identity with this existing shortcut in a single write.
+    void kv.set('xhandle:' + p.name, { handle: p.handle, projectId: p.projectId });
     void gitInfo(p.handle).then((git) => { if (git) updateProject(p.name, p.kind, { git }); });
   }
 }
