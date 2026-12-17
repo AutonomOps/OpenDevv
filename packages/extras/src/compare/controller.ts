@@ -263,6 +263,12 @@ export class CompareController {
     const hit = this.modelCache;
     if (hit && hit.key === key && hit.before === before && hit.after === after) return hit.model;
 
+    // Hunk numbers belong to one comparison. A filter can reuse an approved
+    // number for a different edit even when both inputs are unchanged.
+    if (hit) {
+      this.accepted.clear();
+      this.active = 0;
+    }
     const lines = before.length + after.length > 400_000 ? before.split('\n').length + after.split('\n').length : 0;
     this.computing = lines > 20_000;
     const model = this.computing ? diffModel('', '', o) : diffModel(before, after, o);

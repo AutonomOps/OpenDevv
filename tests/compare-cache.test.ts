@@ -90,3 +90,28 @@ test('a superseded worker cannot leave a synchronous diff busy or finish a newer
   assert.equal(c.model().hunks.length, 0)
   assert.equal(compareView(c).identical, true)
 })
+
+test('ignoring a change cannot transfer its approval to a different hunk', t => {
+  const c = controller(t)
+  const gap = 'unchanged\n'.repeat(15)
+  const before = 'a\n' + gap + 'original'
+  c.setSide('left', before)
+  c.setSide('right', 'a  \n' + gap + 'not reviewed')
+  assert.equal(c.model().hunks.length, 2)
+  c.toggleAccept(0)
+  c.jump(1)
+  c.setPref('view', 'unified')
+  c.setPref('ignoreWs', false)
+  assert.equal(c.merged(), 'a  \n' + gap + 'original')
+  assert.equal(c.active, 1)
+
+  c.setPref('ignoreWs', true)
+  assert.equal(c.model().hunks.length, 1)
+  assert.equal(c.merged(), before)
+  assert.equal(c.active, 0)
+  assert.equal(c.accepted.size, 0)
+  c.toggleAccept(0)
+  assert.equal(c.merged(), 'a\n' + gap + 'not reviewed')
+  c.setPref('ignoreWs', false)
+  assert.equal(c.merged(), before)
+})
