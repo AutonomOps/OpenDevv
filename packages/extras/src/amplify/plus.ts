@@ -326,11 +326,15 @@ export class AmplifyPlus {
   /** Files dropped on the page: text files join the project (selected), images become references. */
   async onDrop(dt: DataTransfer): Promise<void> {
     this.dragOver = false;
-    await this.addEntries(await entriesFromDrop(dt));
+    // Directory traversal can outlive the workspace that received the drop.
+    const project = this.c.proj.project;
+    const entries = await entriesFromDrop(dt);
+    if (project === this.c.proj.project) await this.addEntries(entries);
   }
 
   /** Adds picked or dropped files: images as references, the rest as project files. */
   async addEntries(entries: { path: string; file: File }[]): Promise<void> {
+    const project = this.c.proj.project;
     const images = entries.filter((e) => /^image\//.test(e.file.type) || /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(e.path));
     const rest = entries.filter((e) => !images.includes(e));
     for (const im of images) {
@@ -342,11 +346,13 @@ export class AmplifyPlus {
       } catch {
         /* SVG or an unreadable image: listed without dimensions */
       }
+      if (project !== this.c.proj.project) return;
       if (!this.attachments.some((a) => a.name === im.path)) this.attachments.push({ name: im.path, size: im.file.size, dims });
     }
     if (images.length) this.c.toast(t('images.added', { n: images.length }));
     if (rest.length) {
       const p = await readEntries(rest, 'Dropped files', this.c.proj.limits);
+      if (project !== this.c.proj.project) return;
       const r = this.c.proj.addFiles(p.files);
       const left = (p.excluded || []).length;
       this.c.toast(t('drop.added', { n: r.added.length }) + (r.renamed ? ' \u00b7 ' + t('drop.renamed', { n: r.renamed }) : '') + (left ? ` \u00b7 ${left} left out (binary, over 400 KB or .gitignore)` : ''));
@@ -374,11 +380,15 @@ export class AmplifyPlus {
   }
 
   history(): HistoryEntry<CopyRecord>[] {
-    return loadHistory<CopyRecord>('amplify').filter((h) => h && h.data && typeof h.data.instructions === 'string');
+    const key = this.c.proj.project ? S.projectKey(this.c.proj.project) : '';
+    return loadHistory<CopyRecord>('amplify').filter((h) => h?.data?.project === key &&
+      typeof h.data.instructions === 'string' && Array.isArray(h.data.files));
   }
 
   restore(h: HistoryEntry<CopyRecord>): void {
     const d = h.data;
+    // A history menu may still hold a callback from the previous folder.
+    if (d.project !== (this.c.proj.project ? S.projectKey(this.c.proj.project) : '')) return;
     const have = new Set(this.c.proj.project ? this.c.proj.project.files.map((f) => f.path) : []);
     this.c.instructions = d.instructions;
     this.c.proj.selected = new Set(d.files.filter((p) => have.has(p)));

@@ -270,7 +270,9 @@ export class AmplifyController {
   async copy() {
     const { text, tokens } = this.prompt();
     const fmt = PROMPT_FORMATS.find((x) => x.id === this.prefs.format) || PROMPT_FORMATS[0];
+    const project = this.proj.project;
     const ok = await copyText(text);
+    if (project !== this.proj.project) return;
     this.plus.afterCopy(text, tokens);
     if (ok) return this.toast(t('copy.done', { tokens: fmtTokens(tokens), format: fmt.label }));
     // Clipboard blocked (embedded frames, some browsers): download the prompt instead so nothing is lost.

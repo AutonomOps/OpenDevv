@@ -180,3 +180,70 @@ test('Amplify ignores late folder reads and permission checks after a same-named
   assert.equal(app.plus.folder.busy, false)
   assert.equal(app.plus.folder.conflict, null)
 })
+
+test('Amplify discards a delayed drop after switching projects during traversal, decoding or reading', async t => {
+  const { app } = await setup(t)
+  const replace = () => app.proj.setProject({ ...app.proj.project, files: [] }, false, false)
+  const file = new File(['private draft'], 'note.ts')
+  const noLeak = () => {
+    assert.deepEqual(app.proj.project.files, [])
+    assert.deepEqual(app.plus.attachments, [])
+  }
+
+  const entry = Promise.withResolvers()
+  const traverse = app.plus.onDrop({ items: [{ webkitGetAsEntry: () => ({
+    isFile: true, name: file.name, file: accept => entry.promise.then(accept),
+  }) }] })
+  replace()
+  entry.resolve(file)
+  await traverse
+  noLeak()
+
+  const bitmap = Promise.withResolvers()
+  globalThis.createImageBitmap = () => bitmap.promise
+  t.after(() => { delete globalThis.createImageBitmap })
+  const decode = app.plus.addEntries([{ path: 'secret.png', file }])
+  replace()
+  let closed = false
+  bitmap.resolve({ width: 12, height: 12, close: () => { closed = true } })
+  await decode
+  assert.ok(closed)
+  noLeak()
+
+  const start = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  file.arrayBuffer = () => { start.resolve(); return finish.promise }
+  const read = app.plus.onDrop({ files: [file] })
+  await start.promise
+  replace()
+  finish.resolve(await File.prototype.arrayBuffer.call(file))
+  await read
+  noLeak()
+})
+
+test('Amplify copy history and pending clipboard writes belong to their source project', async t => {
+  const { app } = await setup(t)
+  const original = app.proj.project
+  app.instructions = 'Private instructions'
+  app.plus.afterCopy('original prompt', 10)
+  const [saved] = app.plus.history()
+  assert.equal(saved.data.instructions, app.instructions)
+
+  const clipboard = Promise.withResolvers()
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => clipboard.promise } })
+  t.after(() => { delete navigator.clipboard })
+  const copying = app.copy()
+  app.proj.setProject({ ...original, projectId: 'different', handle: undefined }, false, false)
+  app.instructions = 'Current instructions'
+  clipboard.resolve()
+  await copying
+  assert.deepEqual(app.plus.history(), [])
+  assert.equal(app.plus.lastCopied, '')
+  app.plus.restore(saved)
+  assert.equal(app.instructions, 'Current instructions')
+
+  app.proj.setProject(original, false, false)
+  app.instructions = ''
+  app.plus.restore(saved)
+  assert.equal(app.instructions, 'Private instructions')
+})
