@@ -18,9 +18,8 @@ import { settingsValues } from './parts/settings';
 import { workspaceValues } from './parts/workspace';
 import type { BuildCtx } from './parts/ctx';
 
-let changeSig = '';
-
-let changeCache: any[] = [];
+// Two open workspaces may share a name, paths and even a saved revision.
+const changeCache = new WeakMap<object, { revision: string; changes: any[] }>();
 
 /** Every value the OpenDevv-v0 template reads (loose by design: the template only does dotted lookups). */
 export function buildView(st?: any): Record<string, any> {
@@ -31,12 +30,12 @@ export function buildView(st?: any): Record<string, any> {
   const d = ws.describe();
   const narrow = st.width < 1180;
   const dark = st.resolvedTheme() === 'dark';
-  const sig = [...ws.cur].map(([p, v]: any) => p + ':' + (v == null ? -1 : v.length)).join('|') + '#' + ws.paths.size;
-  if (sig !== changeSig) {
-    changeSig = sig;
-    changeCache = ws.changes();
+  let cached = changeCache.get(ws);
+  if (!cached || !ws.revision || cached.revision !== ws.revision) {
+    cached = { revision: ws.revision, changes: ws.changes() };
+    changeCache.set(ws, cached);
   }
-  const changes: any = changeCache;
+  const changes = cached.changes;
   const menu = st.menu();
   const running = st.running && st.engine && s.status === 'running';
   const elapsed = r ? clock((r.t1 || Date.now()) - r.t0) : '';

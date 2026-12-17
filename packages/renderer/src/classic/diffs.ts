@@ -8,8 +8,8 @@ import { diffRows } from '../../../workspaces/src/diff';
 const diffCache = new Map();
 
 export function rowsFor(key?: any, before?: any, after?: any, cap = 400) {
-  const k = `${key}:${before == null ? -1 : before.length}:${after == null ? -1 : after.length}`;
-  if (diffCache.has(k)) return diffCache.get(k);
+  const prior = diffCache.get(key);
+  if (prior && prior.before === before && prior.after === after && prior.cap === cap) return prior.rows;
   const rows = diffRows(before, after)
     .slice(0, cap)
     .map((r, i) => ({
@@ -36,6 +36,9 @@ export function rowsFor(key?: any, before?: any, after?: any, cap = 400) {
               : 'var(--code-fg)',
     }));
   if (diffCache.size > 200) diffCache.clear();
-  diffCache.set(k, rows);
+  // Avoid retaining a large file just to cache a small visible excerpt.
+  if ((before?.length || 0) + (after?.length || 0) <= 65536) {
+    diffCache.set(key, { before, after, cap, rows });
+  }
   return rows;
 }
