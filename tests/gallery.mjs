@@ -68,6 +68,44 @@ try {
   await viewer.waitFor({ state: 'detached' })
   await preview.getByRole('button', { name: 'Close' }).click()
   await preview.waitFor({ state: 'detached' })
+
+  await page.goto(new URL('Extras - 3D Studio.dc.html', base).href)
+  await page.getByLabel('Search assets', { exact: true }).fill('Planner')
+  await page.locator('button[data-tile="bot-planner"]').click()
+  const canvas = page.locator('canvas[data-stage3d="bot-planner"]')
+  await canvas.waitFor()
+  await page.getByLabel('Pause (Space)', { exact: true }).click()
+  await page.getByLabel('Play (Space)', { exact: true }).waitFor()
+  await page.waitForFunction(() => {
+    const c = document.querySelector('canvas[data-stage3d="bot-planner"]')
+    return c?.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(value => value)
+  })
+  // Read only the paused canvas. A changed toolbar or a running animation
+  // should never be enough to pass the camera redraw check.
+  const pixels = () => canvas.evaluate(async c => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data))).join('-')
+  })
+  const box = await canvas.boundingBox()
+  const drag = async () => {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.6, { steps: 4 })
+    await page.mouse.up()
+    return pixels()
+  }
+  const initial = await pixels()
+  const turned = await drag()
+  assert.notEqual(turned, initial, 'Dragging should orbit the paused model')
+  await canvas.press('0')
+  await page.getByRole('button', { name: 'Auto', exact: true, pressed: true }).waitFor()
+  assert.equal(await pixels(), initial, 'Zero should restore the original paused view')
+  const beforePreset = await drag()
+  assert.notEqual(beforePreset, initial)
+  await page.getByRole('button', { name: 'Side', exact: true }).click()
+  await page.getByRole('button', { name: 'Side', exact: true, pressed: true }).waitFor()
+  assert.notEqual(await pixels(), beforePreset, 'The Side preset should replace the orbit')
   assert.deepEqual(errors, [])
   console.info('Graph evidence, library tab persistence and 3D inspection passed.', info.totalTriangleCount, 'triangles exported.')
 } finally {
