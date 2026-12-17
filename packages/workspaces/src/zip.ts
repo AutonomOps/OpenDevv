@@ -3,6 +3,9 @@
  *
  * Minimal ZIP writer (store method, CRC-32) used for "Download as zip", plus the download() helper.
  */
+import { exportText } from './localfs';
+import { MAX_FILE } from './paths';
+
 /* ================================================================ zip (store) */
 const CRC = (() => {
   const t = new Uint32Array(256);
@@ -30,7 +33,7 @@ export function zip(files?: any) {
   let offset = 0;
   for (const f of files) {
     const name = enc.encode(f.path);
-    const data = enc.encode(f.content);
+    const data = f.content instanceof Uint8Array ? f.content : enc.encode(f.content);
     if (name.length > 0xffff || offset + 30 + name.length + data.length > 0xffffffff)
       throw new Error('Workspace exceeds ZIP format limits.');
     const crc = crc32(data);
@@ -74,16 +77,40 @@ export function zip(files?: any) {
   return new Blob([...parts, ...central, end], { type: 'application/zip' });
 }
 
+// A FileList snapshot can predate Save to folder. Prefer the advanced
+// baseline for cached UTF-8 files, and the original bytes for a lossy decode.
+// Live sources check for changes without altering their write-conflict stamps.
+async function archiveContent(ws: any, path: string, size: number) {
+  const edited = ws.cur?.has(path);
+  const format = ws.source?.formatOf?.(path);
+  if (ws.source?.loadForExport && (ws.live || (!edited && (!ws.base?.has(path) || format?.lossy))))
+    return ws.source.loadForExport(path);
+  // The source still validates the pinned blob. Do not put oversized files in the context cache.
+  if (ws.kind === 'github' && size > MAX_FILE && !edited) return ws.source.load(path);
+  const text = await ws.read(path);
+  if (typeof text !== 'string') throw new Error('Missing text');
+  return exportText(path, text, format, !edited);
+}
+
 export async function exportZip(ws?: any) {
   const files = [];
   const revision = ws.revision;
   const folder = ws.name.replace(/[^\w.-]+/g, '-').replace(/^\.*$/, 'workspace');
-  for (const f of ws.list()) {
+  const entries = ws.list();
+  // Reject impossible archives before allocating large file buffers. The
+  // writer checks the actual encoded lengths again, including each header.
+  if (entries.length > 0xffff) throw new Error('Too many files for a ZIP archive.');
+  let minimumBytes = 0;
+  for (const f of entries) {
+    minimumBytes += 30 + (f.size || 0);
+    if (minimumBytes > 0xffffffff) throw new Error('Workspace exceeds ZIP format limits.');
+  }
+  for (const f of entries) {
     if (f.path.split(/[/\\]/).some((part: string) => !part || part === '.' || part === '..'))
       throw new Error('Invalid archive path: ' + f.path);
     try {
-      const content = await ws.read(f.path);
-      if (typeof content !== 'string') throw new Error('Missing text');
+      const content = await archiveContent(ws, f.path, f.size);
+      if (typeof content !== 'string' && !(content instanceof Uint8Array)) throw new Error('Missing content');
       files.push({ path: folder + '/' + f.path, content });
     } catch {
       throw new Error('Could not read ' + f.path + '. No ZIP was downloaded.');

@@ -34,6 +34,8 @@ export interface TextFormat {
   bom: boolean;
   /** Not valid UTF-8: shown to the model with replacement characters, never written back. */
   lossy: boolean;
+  /** Only mixed endings lose information when a CRLF file is normalized for editing. */
+  mixed?: string;
 }
 
 /** What OpenDevv last saw on disk for a file (File System Access API). */
@@ -65,7 +67,7 @@ export class ConflictError extends Error {
 /** Normalises text that is already a string: strips a BOM, and turns CRLF into LF when CRLF is the file's style. */
 export function normalizeText(raw: string, bom = false, lossy = false): { text: string; format: TextFormat } {
   let s = String(raw == null ? '' : raw);
-  if (s.charCodeAt(0) === 0xfeff) {
+  if (!bom && s.charCodeAt(0) === 0xfeff) {
     s = s.slice(1);
     bom = true;
   }
@@ -73,7 +75,9 @@ export function normalizeText(raw: string, bom = false, lossy = false): { text: 
   const lf = (s.match(/\n/g) || []).length - crlf;
   // Only CRLF-dominant files are converted; a mostly-LF file with a stray CRLF is left exactly as it is.
   const eol: '\n' | '\r\n' = crlf > 0 && crlf >= lf ? '\r\n' : '\n';
-  return { text: eol === '\r\n' ? s.replace(/\r\n/g, '\n') : s, format: { eol, bom, lossy } };
+  const format: TextFormat = { eol, bom, lossy };
+  if (eol === '\r\n' && (lf || s.includes('\r\r\n'))) format.mixed = s;
+  return { text: eol === '\r\n' ? s.replace(/\r\n/g, '\n') : s, format };
 }
 
 /** Decodes file bytes: UTF-8 (strict first), BOM, line endings. */
@@ -97,6 +101,14 @@ export function encodeText(text: string, f: TextFormat = LF): string {
   let out = String(text == null ? '' : text);
   if (f.eol === '\r\n') out = out.replace(/\r?\n/g, '\r\n');
   return f.bom ? '\uFEFF' + out : out;
+}
+
+/** Patch baselines must match disk exactly. Edited text follows the same rules as Save. */
+export function exportText(path: string, text: string, format?: TextFormat | null, original = false): string {
+  if (format?.lossy) throw new Error(`Cannot export edits to ${path}: the original is not UTF-8.`);
+  if (original && format?.mixed && format.mixed.replace(/\r\n/g, '\n') === text)
+    return (format.bom ? '\uFEFF' : '') + format.mixed;
+  return encodeText(text, format ?? LF);
 }
 
 /** Paths OpenDevv never writes or deletes. */
@@ -204,6 +216,14 @@ export function fsAccessSource(handle: any) {
       };
       await walk(handle, '');
       return out;
+    },
+    // Exporting must not accept an external edit as the next write's baseline.
+    async loadForExport(p: string) {
+      const fh = await fileHandle(p);
+      if (!fh) throw new Error('missing ' + p);
+      const file = await fh.getFile();
+      if (stamps.has(p) && !same(stamps.get(p), stampOf(file))) throw new Error('File changed: ' + p);
+      return new Uint8Array(await file.arrayBuffer());
     },
     async load(p: string) {
       const fh = await fileHandle(p);
@@ -335,6 +355,11 @@ export function nativeSource(n: NativeFs, root: string) {
     kind: 'native' as const,
     folder,
     scan: () => n.scan(root),
+    async loadForExport(p: string) {
+      const current = await n.readFile(root, p);
+      if (raw.has(p) && raw.get(p) !== current) throw new Error('File changed: ' + p);
+      return current;
+    },
     async load(p: string) {
       const r = await n.readFile(root, p);
       const { text, format } = normalizeText(r);

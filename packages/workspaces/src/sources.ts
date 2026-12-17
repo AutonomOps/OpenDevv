@@ -218,6 +218,7 @@ export async function localFromFileList(fileList?: any) {
   const formats = new Map<string, TextFormat>();
   const source = {
     scan: async () => [...map.entries()].map(([path, f]: any) => ({ path, size: f.size })),
+    loadForExport: async (p: string) => new Uint8Array(await map.get(p).arrayBuffer()),
     load: async (p?: any) => {
       const f = map.get(p);
       if (!f) throw new Error('missing ' + p);

@@ -6,6 +6,7 @@
  */
 import { diffStats } from './diff';
 import { kv } from './kv';
+import { exportText, type TextFormat } from './localfs';
 import { MAX_FILE, normPath, skipPath } from './paths';
 
 /* ================================================================ Workspace */
@@ -31,6 +32,9 @@ export class Workspace {
   revision: string = crypto.randomUUID();
   private restoring = false;
   private writes = 0;
+  // Live sources can drop a file's format on deletion or replace it on conflict.
+  // Keep the original format with the baseline that a downloaded patch will target.
+  private baseFormats = new Map<string, TextFormat>();
   /** GitHub client attached by openGitHub() for GitHub workspaces. */
   declare gh?: any;
 
@@ -89,6 +93,12 @@ export class Workspace {
     p = normPath(p);
     return this.cur.has(p) ? this.cur.get(p) !== null : this.paths.has(p);
   }
+  private rememberBase(path: string, text: string) {
+    this.base.set(path, text);
+    const format = this.source?.formatOf?.(path);
+    if (format) this.baseFormats.set(path, format);
+    else this.baseFormats.delete(path);
+  }
   /**
    * Reads a file. `fresh` (the read_file tool) first checks a live folder for edits made outside OpenDevv to files
    * OpenDevv has not changed, so the agent works from what is on disk. Internal reads (the "before" of a write) stay
@@ -105,7 +115,7 @@ export class Workspace {
     if (this.base.has(p)) {
       if (fresh && this.live && this.source.changedOnDisk && (await this.source.changedOnDisk(p).catch(() => false))) {
         const fresh = await this.source.load(p);
-        this.base.set(p, fresh);
+        this.rememberBase(p, fresh);
         this.paths.set(p, fresh.length);
         this.emit({ type: 'disk', path: p });
         return fresh;
@@ -116,7 +126,7 @@ export class Workspace {
     if (this.paths.get(p) > MAX_FILE)
       throw new Error(`${p} is ${(this.paths.get(p) / 1024).toFixed(0)} KB, too large to read into context`);
     const text = await this.source.load(p);
-    this.base.set(p, text);
+    this.rememberBase(p, text);
     return text;
   }
   async original(p?: any) {
@@ -126,7 +136,7 @@ export class Workspace {
     if (!this.paths.has(p)) return null;
     try {
       const t = await this.source.load(p);
-      this.base.set(p, t);
+      this.rememberBase(p, t);
       return t;
     } catch {
       return null;
@@ -198,7 +208,7 @@ export class Workspace {
       if (this.cur.has(p) || this.base.has(p)) this.cur.set(p, null);
       this.paths.delete(p);
     } else if (!this.cur.has(p)) {
-      this.base.set(p, disk);
+      this.rememberBase(p, disk);
       this.paths.set(p, disk.length);
     } else this.cur.set(p, disk);
     this.emit({ type: 'disk', path: p });
@@ -213,6 +223,13 @@ export class Workspace {
       else if (before !== after) out.push({ path, status: 'modified', before, after });
     }
     return out.map((c) => ({ ...c, stats: diffStats(c.before, c.after) })).sort((a, b) => a.path.localeCompare(b.path));
+  }
+  patchChanges() {
+    return this.changes().map(({ path, before, after }) => ({
+      path,
+      before: before === null ? null : exportText(path, before, this.baseFormats.get(path), true),
+      after: after === null ? null : exportText(path, after, this.source?.formatOf?.(path)),
+    }));
   }
   snapshot() {
     return new Map(this.cur);
@@ -276,9 +293,10 @@ export class Workspace {
       if (v === null) {
         this.paths.delete(p);
         this.base.delete(p);
+        this.baseFormats.delete(p);
       } else {
         this.paths.set(p, v.length);
-        this.base.set(p, v);
+        this.rememberBase(p, v);
       }
     }
     this.cur = pending;

@@ -53,12 +53,14 @@ export const filesMethods = {
     }
   },
   exportPatch(this: Store) {
-    const c = this.ws!.changes();
-    if (!c.length) {
-      this.notify('No changes');
-      return;
+    if (!this.ws) return;
+    try {
+      const changes = this.ws.patchChanges();
+      if (!changes.length) return this.notify('No changes');
+      download(new Blob([toPatch(changes)], { type: 'text/x-diff' }), `${this.ws.name}-opendevv.patch`);
+    } catch (error) {
+      this.notify(error instanceof Error ? error.message : 'Could not export patch.');
     }
-    download(new Blob([toPatch(c)], { type: 'text/x-diff' }), `${this.ws!.name}-opendevv.patch`);
   },
   async revertAll(this: Store) {
     if (!this.ws || this.running || this.restoring || this.ship?.busy) return this.notify('Wait for the current operation to finish');
