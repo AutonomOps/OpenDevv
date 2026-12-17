@@ -28,11 +28,11 @@ export interface ExtrasUi {
 
 const ui = (st: OpenDevvStore): ExtrasUi => ((st.eui as any).extras ||= { feature: null, tab: null, menu: false, query: '' });
 
-/** Focuses the flyout's search box once it has rendered. */
-const focusSearch = () => setTimeout(() => {
-  const el = document.querySelector<HTMLInputElement>('input[aria-label="Find an Extras tool"]');
-  if (el) el.focus();
-}, 60);
+// Focus on mount, even when the renderer is busy. A stable callback leaves
+// keyboard focus alone when typing or tabbing through the results.
+const focusSearch = (input: HTMLInputElement | null) => {
+  input?.focus();
+};
 
 /** Last opened tools, newest first (ids), shown on top of the flyout. */
 const RECENT_KEY = 'opendevv.extras.recent';
@@ -207,7 +207,7 @@ export function extrasView(st: OpenDevvStore, out: Record<string, any>): void {
   out.rail = (out.rail || []).map((r: any) => {
     if (r.key === 'extras') {
       const on = x.menu || (page === 'extras' && !onRailTool) || page === 'assets';
-      return { ...r, onClick: () => { x.menu = !x.menu; x.query = ''; st.changed(); if (x.menu) focusSearch(); }, bg: on ? 'var(--e-rail-on)' : 'transparent', fg: on ? 'var(--e-accent)' : 'var(--e-text-3)', shadow: on ? 'var(--e-rail-on-shadow)' : 'none' };
+      return { ...r, onClick: () => { x.menu = !x.menu; x.query = ''; st.changed(); }, bg: on ? 'var(--e-rail-on)' : 'transparent', fg: on ? 'var(--e-accent)' : 'var(--e-text-3)', shadow: on ? 'var(--e-rail-on-shadow)' : 'none' };
     }
     if (RAIL_TOOLS.includes(r.key)) {
       const on = page === 'extras' && !!open && open.id === r.key;
@@ -216,6 +216,7 @@ export function extrasView(st: OpenDevvStore, out: Record<string, any>): void {
     return r;
   });
   out.extrasMenuOpen = x.menu;
+  out.extrasSearchRef = focusSearch;
   out.onExtrasClose = () => { x.menu = false; st.changed(); };
   out.onExtrasHub = () => openExtras(st, null);
   // Flyout search: a tool matches on its name, its one-liner or any of its tab names.
