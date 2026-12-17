@@ -8,13 +8,16 @@ Ask where search results get sorted. Open the function, review the proposed edit
 
 [Set up local inference](#work-offline-with-a-local-model) · [Quick start](#quick-start) · [CLI & MCP](#cli--mcp) · [More tools](#beyond-coding-graph-context-and-code-review) · [Contributing](#contributing) · [License](#license)
 
-[![Open the 60-second player to follow a search result from its sort function to a reviewed change](docs/tour/intro.webp)][overview]
+[![Open the 50-second player to connect a local model, fix a failing test, ask the code graph and review the change](docs/tour/overview.webp)][overview]
 
-**[Watch OpenDevv in 60 seconds][overview]** · [00:06 Local model](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro?t=6) · [00:14 Ask Code](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro?t=14) · [00:25 Preparation](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro?t=25) · [00:37 Approval](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro?t=37) · [00:50 Review](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro?t=50)
+**[Watch OpenDevv in 50 seconds][overview]** · [00:05 Local model](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#overview?t=5) · [00:12 Preparation](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#overview?t=12.5) · [00:20 Tool calls](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#overview?t=20) · [00:27 Tests](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#overview?t=27.5) · [00:35 Code graph](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#overview?t=35) · [00:42 Review](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#overview?t=42.5)
+
+**[Detailed walkthrough][walkthrough]** in 60 seconds · [00:06 Local model](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#intro?t=6) · [00:14 Ask Code](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#intro?t=14) · [00:25 Preparation](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#intro?t=25) · [00:37 Approval](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#intro?t=37) · [00:50 Review](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#intro?t=50)
 
 Click the film or a timestamp to open the 4K player. If GitHack asks, choose **Open the page**. Drag the timeline to jump anywhere, or choose **Watch with sound** to hear the narration.
 
-[overview]: https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#intro
+[overview]: https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#overview
+[walkthrough]: https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#intro
 
 ## Ask Code
 
@@ -64,9 +67,9 @@ The header and dashboard both fetch `GET /api/me`. Can they share one response a
 
 [![Watch the sign-in investigation. Approve the edit, sign in and check the request counter.](docs/tour/watch.webp)][sign-in]
 
-**[Watch the 40-second fix][sign-in]** · [00:00 Reproduce the bug][sign-in] · [00:20 Trace the callers](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#sign-in?t=20) · [00:30 Test a failed request](https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#sign-in?t=30)
+**[Watch the 40-second fix][sign-in]** · [00:00 Reproduce the bug][sign-in] · [00:20 Trace the callers](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#sign-in?t=20) · [00:30 Test a failed request](https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#sign-in?t=30)
 
-[sign-in]: https://rawcdn.githack.com/AutonomOps/OpenDevv/ef803827bc26b452507907ad1a2b2a68ccc686e4fb076bd2d7c192b42a9ddfc5/docs/tour/index.html#sign-in
+[sign-in]: https://rawcdn.githack.com/AutonomOps/OpenDevv/f803ff3a9b248a368801f9046a3d7c6fac7b8f61c66339d2a364bc8e3c47c88c/docs/tour/index.html#sign-in
 
 | **01 · Reproduce** | **02 · Approve** |
 | --- | --- |
@@ -76,9 +79,9 @@ The header and dashboard both fetch `GET /api/me`. Can they share one response a
 | [![One successful request updates both views](docs/tour/frames/verified.png)](docs/tour/frames/verified.png) | [![CodeHawk AI flags missing coverage for retrying a failed request](docs/tour/frames/findings.png)](docs/tour/frames/findings.png) |
 | Repeat the same sign-in. Both views agree, and the counter now reads **1 request**. | Force a 503 response. Sign in again and confirm that a fresh request succeeds. |
 
-Both films use real OpenDevv screens, sample projects and simulated model responses. The sign-in sample counts calls to an in-memory API and uses a simulated pull request. [Reproduce the walkthroughs](tools/tour/README.md).
+The films use real OpenDevv screens, sample projects and simulated model responses. The sign-in sample counts calls to an in-memory API and uses a simulated pull request. [Reproduce the walkthroughs](tools/tour/README.md).
 
-To watch offline, open `docs/tour/index.html` in Chrome after cloning, or [use the local player](http://127.0.0.1:3001/tour/#intro) with the server running. Click any line in the transcript to play that scene.
+To watch offline, open `docs/tour/index.html` in Chrome after cloning, or [use the local player](http://127.0.0.1:3001/tour/#overview) with the server running. Click any line in the transcript to play that scene.
 
 ## Quick start
 
@@ -176,8 +179,8 @@ node /path/to/OpenDevv/tools/opendevv-graph-mcp.mjs --repo /path/to/project
 | `pnpm start` or `pnpm desktop` | Run an existing build in the browser or Electron |
 | `pnpm check` | Type-check, build and run unit, integration and CLI tests |
 | `pnpm test:web` | Exercise the running web app in Chrome, including the tour |
-| `pnpm test:scenario` | Rehearse both walkthroughs in Chrome with simulated services |
-| `pnpm verify:tour` | Check both films, audio, full-length previews and screenshot galleries |
+| `pnpm test:scenario` | Rehearse every film in Chrome with simulated services |
+| `pnpm verify:tour` | Check the published films, audio, full-length previews and screenshot galleries |
 | `pnpm test:desktop` | Test the built app using an isolated profile |
 | `pnpm test:recovery` | Repeat scenarios in Chrome and Electron with missing inputs or unavailable storage, then check recovery |
 | `pnpm package:desktop` | Produce an unpacked development app for the current platform |
