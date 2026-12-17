@@ -207,11 +207,13 @@ export function extrasView(st: OpenDevvStore, out: Record<string, any>): void {
   out.rail = (out.rail || []).map((r: any) => {
     if (r.key === 'extras') {
       const on = x.menu || (page === 'extras' && !onRailTool) || page === 'assets';
-      return { ...r, onClick: () => { x.menu = !x.menu; x.query = ''; st.changed(); }, bg: on ? 'var(--e-rail-on)' : 'transparent', fg: on ? 'var(--e-accent)' : 'var(--e-text-3)', shadow: on ? 'var(--e-rail-on-shadow)' : 'none' };
+      // The capsule marks the page; an open flyout shows as expanded instead.
+      const current = (page === 'extras' && !onRailTool) || page === 'assets';
+      return { ...r, on: current, expanded: !!x.menu, onClick: () => { x.menu = !x.menu; x.query = ''; st.changed(); }, bg: on ? 'var(--e-rail-on)' : 'transparent', fg: on ? 'var(--e-accent)' : 'var(--e-text-3)', shadow: on ? 'var(--e-rail-on-shadow)' : 'none' };
     }
     if (RAIL_TOOLS.includes(r.key)) {
       const on = page === 'extras' && !!open && open.id === r.key;
-      return { ...r, onClick: () => openExtras(st, r.key), bg: on ? 'var(--e-rail-on)' : 'transparent', fg: on ? 'var(--e-accent)' : 'var(--e-text-3)', shadow: on ? 'var(--e-rail-on-shadow)' : 'none' };
+      return { ...r, on, onClick: () => openExtras(st, r.key), bg: on ? 'var(--e-rail-on)' : 'transparent', fg: on ? 'var(--e-accent)' : 'var(--e-text-3)', shadow: on ? 'var(--e-rail-on-shadow)' : 'none' };
     }
     return r;
   });

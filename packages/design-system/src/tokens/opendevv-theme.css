@@ -29,7 +29,7 @@ html[data-design="opendevv"][data-theme="light"], [data-ask-skin="light"], [data
   --e-app: transparent; --e-sheet: #F4F6FB; --e-rail: rgba(255, 255, 255, 0.82); --e-rail-on: #EAF1FF; --e-rail-on-shadow: inset 0 0 0 1px #D3E0FF, 0 6px 14px -8px rgba(47, 107, 255, 0.45);
   --e-card: #FFFFFF; --e-card-2: #F7F9FC; --e-line: #E3E8F0; --e-line-2: #D2D9E4; --e-chip: #EFF2F8;
   --e-text: #0A1224; --e-text-2: #455064; --e-text-3: #737D90; --e-text-4: #AEB5C2;
-  --e-accent: #2F6BFF; --e-blue-soft: #EAF1FF; --e-blue-ink: #1D52DB; --e-on-accent: #FFFFFF;
+  --e-accent: #2F6BFF; --e-blue: #2F6BFF; --e-blue-soft: #EAF1FF; --e-blue-ink: #1D52DB; --e-on-accent: #FFFFFF;
   --e-green: #16A34A; --e-green-soft: #E8F7EE; --e-green-ink: #15803D;
   --e-amber: #F59E0B; --e-amber-soft: #FFF4DB; --e-amber-ink: #B45309;
   --e-red: #EF4444; --e-red-soft: #FDECEC; --e-red-ink: #DC2626;
@@ -39,6 +39,9 @@ html[data-design="opendevv"][data-theme="light"], [data-ask-skin="light"], [data
   --e-node-hover: 0 2px 4px rgba(16, 24, 40, 0.06), 0 16px 34px -14px rgba(47, 107, 255, 0.38);
   --e-edge: #BFC8D6; --e-edge-soft: #D2D9E3; --e-float-shadow: 0 24px 60px -16px rgba(16, 24, 40, 0.32), 0 2px 6px rgba(16, 24, 40, 0.08);
   --e-canvas: #F9FAFD; --e-input: #FFFFFF;
+  /* the navigation's lacquered capsule (app/views/layout.ts) */
+  --e-capsule: linear-gradient(180deg, #5C8FFF 0%, #2F6BFF 54%, #2459E6 100%); --e-capsule-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0));
+  --e-capsule-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(10, 36, 120, 0.28), 0 10px 22px -10px rgba(47, 107, 255, 0.8), 0 2px 5px -2px rgba(31, 79, 224, 0.4);
 }
 
 html[data-design="opendevv"][data-theme="dark"], html[data-design="opendevv"]:not([data-theme]) {
@@ -49,7 +52,7 @@ html[data-design="opendevv"][data-theme="dark"], html[data-design="opendevv"]:no
   --e-text-4: #5F6B71;
   /* Text on the accent: the dark-theme accent is a light aqua, so it takes the design system's dark ink. */
   --e-on-accent: var(--text-on-accent);
-  --e-accent: var(--accent); --e-blue-soft: var(--accent-soft); --e-blue-ink: var(--accent-ink);
+  --e-accent: var(--accent); --e-blue: var(--accent); --e-blue-soft: var(--accent-soft); --e-blue-ink: var(--accent-ink);
   --e-green: var(--ok); --e-green-soft: var(--ok-soft); --e-green-ink: var(--ok-ink);
   --e-amber: var(--warn); --e-amber-soft: var(--warn-soft); --e-amber-ink: var(--warn-ink);
   --e-red: var(--crit); --e-red-soft: var(--crit-soft); --e-red-ink: var(--crit-ink);
@@ -57,6 +60,8 @@ html[data-design="opendevv"][data-theme="dark"], html[data-design="opendevv"]:no
   --e-hot: #FF4D7A; --e-grid: radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1.2px);
   --e-node-line: var(--line-2); --e-node-shadow: var(--shadow-card); --e-node-hover: 0 16px 34px -14px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--line-3); --e-edge: rgba(255, 255, 255, 0.2); --e-edge-soft: rgba(255, 255, 255, 0.12);
   --e-float-shadow: var(--shadow-pop); --e-canvas: rgba(0, 0, 0, 0.28); --e-input: var(--surface-sunken);
+  --e-capsule: var(--accent-grad); --e-capsule-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0));
+  --e-capsule-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.3), 0 10px 26px -12px var(--accent-glow), 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
 /* Graph chrome follows the chosen graph style independently of the app theme.
@@ -106,6 +111,40 @@ html[data-design="opendevv"] button:not(:disabled):active > svg { scale: .92; }
 @media (prefers-reduced-motion: reduce) {
   html[data-design="opendevv"] :is(button, [role="button"], [role="tab"], a[href]), html[data-design="opendevv"] button > svg { transition: none; }
   html[data-design="opendevv"] :is(button, [role="button"], [role="tab"]):not(:disabled):active, html[data-design="opendevv"] button:not(:disabled):hover > svg, html[data-design="opendevv"] button:not(:disabled):active > svg { scale: none; translate: none; }
+}
+
+/* Panel shell (app/views/layout.ts). The main navigation is a labeled sidebar that folds into an icon rail
+   ([data-rail] on the app root); below 800px responsive.css lays it out as a strip. One lacquered capsule slides under
+   the current page: layout.ts measures that item after each render and sets --cap-y and --cap-h on the nav. */
+[data-screen-label="OpenDevv app"] > nav {
+  scrollbar-width: none;
+  & [data-nav-text] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity .2s ease; }
+  & > [data-nav-item]:not([aria-current="page"]):is(:hover, [aria-expanded="true"]), & [data-nav-row]:hover { background: var(--e-rail-on) !important; }
+  & > [data-rail-toggle] { position: absolute; top: 21px; right: 12px; z-index: 2; }
+  & > [data-capsule] {
+    position: absolute; left: 10px; right: 10px; top: 0; z-index: 0; pointer-events: none;
+    height: var(--cap-h, 40px); transform: translateY(var(--cap-y, 0px)); opacity: var(--cap-o, 0);
+    border-radius: 12px; background: var(--e-capsule); box-shadow: var(--e-capsule-shadow);
+    & > span { position: absolute; inset: 1px 1px 50%; border-radius: 11px 11px 5px 5px; background: var(--e-capsule-sheen); }
+  }
+  &[data-cap-ready] > [data-capsule] { transition: transform .38s var(--ease-glide), height .38s var(--ease-glide), opacity .2s ease; }
+}
+[data-rail="rail"] > nav {
+  & [data-nav-text] { opacity: 0; }
+  & > [data-nav-group] { height: 17px !important; padding: 0 !important; color: transparent !important; }
+  & > [data-nav-group]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 8px; border-top: 1px solid var(--e-line); }
+  & > [data-rail-toggle] { position: relative; top: auto; right: auto; align-self: center; margin: -2px 0 6px; }
+}
+/* Splitters (explorer and workbench edges): an accent line on hover, drag and keyboard focus. */
+[data-screen-label="OpenDevv app"] [data-splitter] {
+  outline: none;
+  &::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; border-radius: 2px; background: var(--e-accent); opacity: 0; transition: opacity .15s ease; }
+  &:is(:hover, :focus-visible, :active)::after { opacity: .85; }
+}
+/* A workbench tab bar wider than the panel fades at its end, so the hidden tabs read as scrollable. */
+[data-screen-label="OpenDevv app"] [data-tab-scroll] { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+@media (prefers-reduced-motion: reduce) {
+  [data-screen-label="OpenDevv app"] > nav, [data-screen-label="OpenDevv app"] > nav > [data-capsule], [data-screen-label="OpenDevv app"] > nav [data-nav-text] { transition: none !important; }
 }
 
 /* Only draw an edge when there is more content in that direction.

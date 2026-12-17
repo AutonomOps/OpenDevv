@@ -1,0 +1,223 @@
+// Panel shell: the sidebar that folds into a rail, the explorer, the workbench and their keyboard contract.
+// Runs against the web server on 127.0.0.1:3001 (OPENDEVV_BASE points it at another build of the same app).
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+
+const base = process.env.OPENDEVV_BASE || 'http://127.0.0.1:3001/'
+const browser = await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
+const errors = []
+const results = []
+const record = (name, actual, expected) => {
+  results.push(name)
+  assert.deepEqual(actual, expected, name)
+}
+
+const open = async (width, height) => {
+  const page = await browser.newPage({ viewport: { width, height } })
+  page.setDefaultTimeout(9000)
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (/^https?:$/.test(url.protocol) && url.origin !== new URL(base).origin) {
+      errors.push('Unexpected network request to ' + url.origin)
+      return route.abort()
+    }
+    return route.continue()
+  })
+  await page.goto(base + 'OpenDevv.dc.html')
+  await page.locator('[data-screen-label="OpenDevv app"]').waitFor()
+  return page
+}
+const app = page => page.locator('[data-screen-label="OpenDevv app"]')
+const nav = (page, name) => page.locator('nav button[aria-label="' + name + '"]').first()
+const rail = page => app(page).getAttribute('data-rail')
+const navWidth = page => page.locator('[data-screen-label="OpenDevv app"] > nav').evaluate(el => Math.round(el.getBoundingClientRect().width))
+const settle = page => page.waitForTimeout(400)
+// Reads an attribute once it reaches the expected value (or after 3s), since the view re-renders after input.
+const attr = (loc, name, want) => loc.evaluate((el, [n, v]) => new Promise(done => {
+  const t0 = Date.now()
+  const tick = () => (el.getAttribute(n) === v || Date.now() - t0 > 3000 ? done(el.getAttribute(n)) : requestAnimationFrame(tick))
+  tick()
+}), [name, String(want)])
+// Selection follows a re-render: wait for the selected tab to carry the expected name, then read it.
+const selected = async (scope, name) => {
+  await scope.locator('[role="tab"][aria-selected="true"]', { hasText: name }).waitFor().catch(() => {})
+  return scope.locator('[role="tab"][aria-selected="true"]').textContent()
+}
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
+
+try {
+  // Sidebar: groups, labels and one capsule under the current page.
+  let page = await open(1440, 900)
+  record('Sidebar is expanded on a wide window', [await rail(page), await navWidth(page)], ['sidebar', 232])
+  const groups = await page.locator('nav [data-nav-group]').allTextContents()
+  record('Navigation groups', groups.map(g => g.trim()), ['Build', 'Review', 'Library'])
+  for (const name of ['Home', 'AI Coding', 'Ask Code', 'CodeHawk AI', 'Experts Chat', 'CodeInsights AI', 'Skills', 'Memory', 'MCP', 'Extras', 'Settings']) {
+    assert.equal(await nav(page, name).count(), 1, name + ' keeps its aria-label')
+    assert.equal(await nav(page, name).getAttribute('title'), name, name + ' keeps its title')
+  }
+  record('Current page is marked once', await page.locator('nav [aria-current="page"]').count(), 1)
+  record('New chat is in the sidebar', await page.locator('nav button[aria-label="New chat"]').count(), 1)
+
+  // Roving focus: one tab stop, arrows move between destinations.
+  await nav(page, 'Home').focus()
+  await page.keyboard.press('ArrowDown')
+  record('Arrow keys move along the navigation', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'AI Coding')
+  await page.keyboard.press('End')
+  record('End reaches Settings', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Settings')
+  record('Only the current page is a tab stop', await page.locator('nav [data-nav-item][tabindex="0"]').count(), 1)
+
+  // The rail folds while the AI Coding explorer is open and returns when it closes.
+  await nav(page, 'AI Coding').click()
+  const toggle = page.locator('header button[aria-label="Projects and sessions"]')
+  record('Explorer toggle starts collapsed', await toggle.getAttribute('aria-expanded'), 'false')
+  await toggle.click()
+  await settle(page)
+  record('Explorer opens and the sidebar folds', [await toggle.getAttribute('aria-expanded'), await rail(page), await navWidth(page)], ['true', 'rail', 68])
+  const tabs = page.locator('#opendevv-explorer [role="tab"]')
+  record('Explorer tabs', await tabs.allTextContents(), ['Sessions', 'Files', 'Search'])
+  await tabs.first().focus()
+  await page.keyboard.press('ArrowRight')
+  record('Explorer tabs follow the arrow keys', await selected(page.locator('#opendevv-explorer'), 'Files'), 'Files')
+  await page.locator('#opendevv-explorer').getByText('index.html', { exact: true }).click()
+  await page.locator('[aria-label="Workbench"] [role="tab"][aria-selected="true"]').getByText('Files').waitFor()
+  record('A file from the explorer opens in the workbench', await page.locator('[aria-label="Open files"] button[title="index.html"]').count(), 1)
+  await page.keyboard.press(mod + '+b')
+  await settle(page)
+  record('Cmd/Ctrl+B closes the explorer and the sidebar returns', [await toggle.getAttribute('aria-expanded'), await rail(page)], ['false', 'sidebar'])
+  // Text fields keep the key, and a held key toggles once.
+  await page.locator('textarea').first().focus()
+  await page.keyboard.press(mod + '+b')
+  await settle(page)
+  record('Cmd/Ctrl+B leaves text fields alone', await toggle.getAttribute('aria-expanded'), 'false')
+  await page.evaluate(() => document.activeElement?.blur())
+  await page.keyboard.down(mod)
+  await page.keyboard.down('b')
+  await page.keyboard.down('b')
+  await page.keyboard.up('b')
+  await page.keyboard.up(mod)
+  await settle(page)
+  record('A held Cmd/Ctrl+B toggles the explorer once', await toggle.getAttribute('aria-expanded'), 'true')
+  await page.keyboard.press(mod + '+b')
+  await settle(page)
+
+  // A manual pin overrides the automatic rail and survives a reload.
+  await page.locator('[data-rail-toggle]').click()
+  await settle(page)
+  record('Collapse pins the rail', await rail(page), 'rail')
+  await page.reload()
+  await app(page).waitFor()
+  record('The pin persists', await rail(page), 'rail')
+  await page.locator('[data-rail-toggle]').click()
+  await page.close()
+
+  // Workbench: tabs, keyboard, splitter, closing and focus return.
+  page = await open(1920, 1080)
+  await nav(page, 'AI Coding').click()
+  await page.locator('button[aria-label="Changes"]').first().click()
+  const bench = page.locator('[aria-label="Workbench"]')
+  await bench.getByText('Revert all').waitFor()
+  record('Wide windows keep the workbench in flow', await bench.getAttribute('data-workbench'), 'split')
+  const labels = await bench.locator('[role="tab"]').allTextContents()
+  record('Workbench tabs', labels, ['Files', 'Changes', 'Terminal', 'Preview', 'Tests', 'Tools', 'Agents', 'Trace'])
+  await bench.locator('[role="tab"][aria-selected="true"]').focus()
+  await page.keyboard.press('ArrowRight')
+  await bench.getByText('Append-only trace').waitFor()
+  record('Arrow keys switch workbench tabs', await selected(bench, 'Terminal'), 'Terminal')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await bench.getByText('No checks have run yet').waitFor()
+  const sep = bench.locator('[role="separator"]')
+  const before = Number(await sep.getAttribute('aria-valuenow'))
+  await sep.focus()
+  await page.keyboard.press('ArrowLeft')
+  record('The splitter widens the workbench from the keyboard', Number(await attr(sep, 'aria-valuenow', before + 16)), before + 16)
+  // A release the splitter never sees (no pointer capture for an unknown pointer) ends the drag on the next move.
+  await sep.evaluate(el => {
+    const r = el.getBoundingClientRect()
+    const at = (type, x, buttons) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 99, button: 0, buttons, clientX: x, clientY: r.top + 40 }))
+    at('pointerdown', r.left + 4, 1)
+    at('pointermove', r.left + 4, 0)
+    at('pointermove', r.left - 60, 0)
+  })
+  await settle(page)
+  record('A drag ends once no button is down', Number(await sep.getAttribute('aria-valuenow')), before + 16)
+  await sep.dblclick()
+  record('Double-click resets the width', Number(await attr(sep, 'aria-valuenow', before)), before)
+  await bench.locator('[role="tab"][aria-selected="true"]').focus()
+  await page.keyboard.press('Delete')
+  await bench.getByRole('button', { name: 'Reopen a closed tab' }).click()
+  await bench.locator('[role="menu"]').waitFor()
+  record('The "+" menu lists the closed tab', await bench.locator('[role="menuitem"]').allTextContents(), ['Tests'])
+  await bench.locator('[role="menuitem"]').focus()
+  await page.keyboard.press('Escape')
+  await bench.locator('[role="menu"]').waitFor({ state: 'detached' })
+  record('Esc closes the "+" menu and focus returns to its button',
+    await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Reopen a closed tab')
+  await bench.getByRole('button', { name: 'Reopen a closed tab' }).click()
+  await bench.locator('[role="menuitem"]').click()
+  record('Reopening restores the tab', await selected(bench, 'Tests'), 'Tests')
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-selected') === 'true')
+  // Home on the first tab stays there: the open tab is never toggled shut from the keyboard.
+  await page.keyboard.press('Home')
+  await selected(bench, 'Files')
+  await page.keyboard.press('Home')
+  await settle(page)
+  record('Home on the first tab keeps the workbench open', [await bench.isVisible(), await selected(bench, 'Files')], [true, 'Files'])
+  await page.keyboard.press('Escape')
+  await bench.waitFor({ state: 'hidden' })
+  record('Esc inside the workbench closes it and focus returns to the opener',
+    await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Changes')
+  await page.keyboard.press('Control+Backquote')
+  await bench.getByText('Append-only trace').waitFor()
+  record('Ctrl+` opens the terminal', await selected(bench, 'Terminal'), 'Terminal')
+  await page.keyboard.press(mod + '+j')
+  await bench.waitFor({ state: 'hidden' })
+  await page.close()
+
+  // Very wide windows keep the explorer, the grid and the workbench side by side.
+  page = await open(2560, 1440)
+  await nav(page, 'AI Coding').click()
+  await page.locator('header button[aria-label="Projects and sessions"]').click()
+  await page.locator('button[aria-label="Files"]').first().click()
+  await page.locator('[aria-label="Workbench"][data-workbench="split"]').waitFor()
+  record('2560px: explorer and in-flow workbench without sideways scrolling',
+    [await rail(page), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], ['rail', true])
+  await page.close()
+
+  // Narrow windows: the rail is forced at 1080px and the strip below 800px keeps every destination.
+  page = await open(1024, 768)
+  record('Compact windows use the rail', [await rail(page), await page.locator('[data-rail-toggle]').count()], ['rail', 0])
+  await page.close()
+
+  // Shrinking into a compact window closes the explorer; opened there, it is a modal dialog that keeps focus.
+  page = await open(1440, 900)
+  await nav(page, 'AI Coding').click()
+  const exToggle = page.locator('header button[aria-label="Projects and sessions"]')
+  const explorer = page.locator('#opendevv-explorer')
+  await exToggle.click()
+  await explorer.waitFor()
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await explorer.waitFor({ state: 'detached' })
+  record('Crossing into a compact window closes the explorer', await exToggle.getAttribute('aria-expanded'), 'false')
+  await exToggle.click()
+  await explorer.waitFor()
+  await page.waitForFunction(() => !!document.activeElement?.closest('#opendevv-explorer'))
+  record('Over a compact window the explorer is a modal dialog', [await explorer.getAttribute('role'), await explorer.getAttribute('aria-modal')], ['dialog', 'true'])
+  await explorer.locator('[role="separator"]').focus()
+  await page.keyboard.press('Tab')
+  record('Tab wraps inside the explorer', await page.evaluate(() => !!document.activeElement?.closest('#opendevv-explorer')), true)
+  await page.keyboard.press('Escape')
+  await explorer.waitFor({ state: 'detached' })
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Projects and sessions').catch(() => {})
+  record('Esc closes it and focus returns to the toggle', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Projects and sessions')
+  await page.close()
+  page = await open(390, 760)
+  record('Phones get the strip without group labels', [await rail(page), await page.locator('nav [data-nav-group]').first().isVisible()], ['strip', false])
+  record('No sideways scrolling', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await page.close()
+} finally {
+  await browser.close()
+}
+assert.deepEqual(errors, [])
+console.log('Shell panels: ' + results.length + ' checks passed')

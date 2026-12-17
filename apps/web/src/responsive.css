@@ -205,7 +205,14 @@
         width: 42px !important;
         height: 42px !important;
         margin: 0 !important;
+        padding: 0 !important;
+        justify-content: center;
       }
+      /* The strip keeps icons only: no group labels, recent lists or sidebar toggle, and the current page is
+         painted in place of the sliding capsule. */
+      & > :is([data-capsule], [data-nav-group], [data-nav-list], [data-rail-toggle]) { display: none !important; }
+      & [data-nav-text] { display: none; }
+      & > [data-nav-item][aria-current="page"] { background: var(--e-capsule) !important; box-shadow: var(--e-capsule-shadow); }
     }
     &:has([data-bb-fab]) > nav {
       margin-right: 58px;

@@ -23,6 +23,7 @@ import { mixin } from '../../../runtime/src/shared/mixin';
 import { connectMethods, type ConnectMethods } from './connect';
 import { shellMethods, type ShellMethods } from './shell';
 import { graphStoreMethods, gxDefault, type GraphStoreMethods } from './graphStore';
+import { BP, loadLayout } from './views/layout';
 import type { CodeGraph } from '../../../graph/src/indexer';
 
 export class OpenDevvStore extends Store {
@@ -61,11 +62,17 @@ export class OpenDevvStore extends Store {
   declare gRO: ResizeObserver;
   declare onWinResize: () => void;
   declare rzRaf: number;
+  /** Whether the window was compact (views/layout.ts BP.compact) at the last resize. */
+  declare wasCompact: boolean;
   declare _mem: Memory;
   declare runContext: string;
   declare preCtl: AbortController;
   declare lastFollowKey: any;
   declare fdrag: { x: any; y: any; f: any };
+  /** An explorer or workbench splitter drag in progress (shell.ts). */
+  declare sdrag: { side: 'left' | 'right'; x: number; w: number } | null;
+  /** Panel shortcuts (shell.ts onShellKey), added in init and removed in dispose. */
+  declare _onShellKey?: (ev: KeyboardEvent) => void;
   declare mmCramped: boolean;
   /* OpenDevv-Graph wiring (graphStore.ts) */
   declare _gxWs?: { workspace: NonNullable<Store['ws']>; graph: CodeGraph; dispose: () => void };
@@ -85,9 +92,13 @@ export class OpenDevvStore extends Store {
       try { this.saveE(); }
       catch { localStorage.removeItem(ESET_KEY); }
     }
+    // panel shell (views/layout.ts): rail mode, explorer and workbench choices, persisted in 'opendevv.layout'
+    const layout = loadLayout();
     this.eui = {
       page: 'home',
-      projectsOpen: false,
+      // a compact window opens without the explorer floating over the page
+      projectsOpen: layout.leftOpen && window.innerWidth > BP.compact,
+      layout,
       dock: null,
       dockY: null,
       floatMin: false,
@@ -142,9 +153,17 @@ export class OpenDevvStore extends Store {
         this.gRO.observe(el);
       } else requestAnimationFrame(() => this.changed());
     };
+    this.wasCompact = window.innerWidth <= BP.compact;
     this.onWinResize = () => {
       cancelAnimationFrame(this.rzRaf);
-      this.rzRaf = requestAnimationFrame(() => this.changed());
+      this.rzRaf = requestAnimationFrame(() => {
+        // Crossing into a compact window closes the explorer instead of floating it over the page, as on load; the
+        // saved choice is kept for the next wide window.
+        const compact = window.innerWidth <= BP.compact;
+        if (compact && !this.wasCompact) this.eui.projectsOpen = false;
+        this.wasCompact = compact;
+        this.changed();
+      });
     };
     window.addEventListener('resize', this.onWinResize);
     this.ui.tab = 'preview';
@@ -159,6 +178,16 @@ export class OpenDevvStore extends Store {
     if (!tool) return super.setTab(tab);
     // The dock icons toggle, but an explicit Open action should stay open.
     if (this.eui.dock !== tool.id) this.openDock(tool.id);
+  }
+  /** New and picked sessions open AI Coding wherever they start from: the sidebar, the explorer or the header. */
+  override newSession() {
+    const before = this.activeId;
+    super.newSession();
+    if (this.activeId !== before) this.goE('code');
+  }
+  override selectSession(id?: any) {
+    super.selectSession(id);
+    if (this.activeId === id && !this.restoring) this.goE('code');
   }
   /**
    * Slash commands, routed for the OpenDevv shell. OpenDevv-v0's /model, /mcp and /diff switch its own page and tab;
@@ -186,6 +215,8 @@ export class OpenDevvStore extends Store {
     if (this.mem) this.mem.hydrate().then(() => this.changed());
     // Extras tool frames post prompts back to the composer; standalone tool pages hand off through localStorage.
     this._unbindExtras = bindExtrasBridge(this);
+    this._onShellKey = (ev) => this.onShellKey(ev);
+    window.addEventListener('keydown', this._onShellKey, true);
     this.graphApply();
   }
   /** Opening a repo also indexes it with OpenDevv-Graph when the graph is on. */
@@ -509,6 +540,7 @@ export class OpenDevvStore extends Store {
     if (this._unbindExtras) this._unbindExtras();
     this._accessUnsub?.();
     window.removeEventListener('resize', this.onWinResize);
+    if (this._onShellKey) window.removeEventListener('keydown', this._onShellKey, true);
     clearTimeout(this._gxTimer);
     this._gxDetach?.();
     this._gxWs?.dispose();

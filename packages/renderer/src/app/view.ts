@@ -4,7 +4,7 @@
  * buildOpenDevvView(store): every value the OpenDevv template binds to, on top of the OpenDevv-v0 view.
  */
 import { buildView } from '../classic/buildView';
-import { DOCK, PAGES, PREPARATION_STEPS, PROP, ROBOT, STATE, truncate } from './constants';
+import { DOCK, PAGES, PREPARATION_STEPS, PROP, ROBOT, STATE, truncate, WB_TABS } from './constants';
 import { cachedGraphModel, fmtMs, nodeView, toolKind } from './graph';
 import { hoverCard, inspector } from './inspector';
 import { toolRows } from './toolFacts';
@@ -24,6 +24,7 @@ import { connectSection } from './views/connect';
 import { harnessStripSection } from './views/harnessStrip';
 import { graphOverlaySection } from './views/graphOverlay';
 import { askCodeSection } from './views/askcode';
+import { layoutSection, previewRect, shellGeometry } from './views/layout';
 import type { ViewCtx } from './views/ctx';
 
 export function buildOpenDevvView(st?: any) {
@@ -39,6 +40,7 @@ export function buildOpenDevvView(st?: any) {
     label: p.label,
     icon: p.icon,
     onClick: () => st.goE(p.id),
+    on: page === p.id,
     bg: page === p.id ? 'var(--e-rail-on)' : 'transparent',
     fg: page === p.id ? 'var(--e-accent)' : 'var(--e-text-3)',
     shadow: page === p.id ? 'var(--e-rail-on-shadow)' : 'none',
@@ -61,17 +63,9 @@ export function buildOpenDevvView(st?: any) {
     pgMcpE: page === 'mcp',
     pageTitle: (PAGES.find((p) => p.id === page) || PAGES[1]).label,
     projectsOpen: e.projectsOpen,
-    toggleProjects: () => {
-      e.projectsOpen = !e.projectsOpen;
-      st.changed();
-    },
+    toggleProjects: () => st.toggleExplorer(),
     projChevron: e.projectsOpen ? 'rotate(90deg)' : 'none',
-    // below 1100px the projects panel floats over the content (with a scrim) instead of squeezing the graph
-    pjOverlay: e.projectsOpen && window.innerWidth < 1100,
-    pjPos: window.innerWidth < 1100 ? 'fixed' : 'relative',
-    pjLeft: window.innerWidth < 1100 ? '76px' : 'auto',
-    pjZ: window.innerWidth < 1100 ? '70' : 'auto',
-    pjShadow: window.innerWidth < 1100 ? 'var(--shadow-pop)' : 'none',
+    // the explorer's placement (pj*) and the rail width come from views/layout.ts, after extrasView
     homeMascot: window.innerHeight < 700 ? '84px' : '150px',
     // OpenDevv's mascot (home, empty graph, Extras hub): the Orchestrator unless the 3D Studio picked another asset
     // (the kit scripts may still be loading on the first render, so the id is checked by its shape, not against X3G.defs)
@@ -432,11 +426,8 @@ export function buildOpenDevvView(st?: any) {
     st.changed();
   };
   out.dockOpen = !!e.dock && page === 'code';
-  out.dockTitle = e.dock ? DOCK.find((d) => d.id === e.dock)!.label : '';
-  out.onDockClose = () => {
-    e.dock = null;
-    st.changed();
-  };
+  out.dockTitle = e.dock ? WB_TABS.find((d) => d.id === e.dock)!.label : '';
+  out.onDockClose = () => st.closePane('workbench');
   out.tPreviewE = out.dockOpen && e.dock === 'preview';
   /* single preview surface: panel when the Preview tool is open, floating card otherwise */
   const hasPreview =
@@ -445,14 +436,9 @@ export function buildOpenDevvView(st?: any) {
   const W = typeof window !== 'undefined' ? window.innerWidth : 1440,
     Hh = typeof window !== 'undefined' ? window.innerHeight : 900;
   let pv;
-  if (out.tPreviewE)
-    pv = {
-      x: W - 64 - 8 - Math.min(560, W * 0.4),
-      y: 8 + 58,
-      w: Math.min(560, W * 0.4),
-      h: Hh - 16 - 58 - 8,
-      mode: 'panel',
-    };
+  // the panel rect comes from the shell geometry (views/layout.ts), shared with the workbench itself
+  const geo = shellGeometry(st);
+  if (out.tPreviewE) pv = { ...previewRect(geo), mode: 'panel' };
   // Smart preview. The floating card opens by itself only while the agent checks its work in the preview
   // (check_preview / run_in_preview running, then PREVIEW_LINGER_MS so the result can be seen), or when the user opened
   // it from the Preview pill. The rest of the time the preview waits behind the pill instead of popping up mid-run.
@@ -527,5 +513,6 @@ export function buildOpenDevvView(st?: any) {
   out.isNative = !!st.native;
   askCodeSection(st, out);
   extrasView(st, out);
+  layoutSection(ctx, geo);
   return out;
 }

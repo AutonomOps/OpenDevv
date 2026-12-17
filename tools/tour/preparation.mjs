@@ -53,6 +53,9 @@ try {
     }))
     localStorage.setItem('opendevv.graph.skin', 'light')
     localStorage.setItem('opendevv.games.suggest', '0')
+    // These stills are framed for the icon rail. At 1200 pixels the labeled sidebar narrows the page enough to push
+    // framed controls below the fold, so pin the rail the way a person can with the collapse button.
+    localStorage.setItem('opendevv.layout', JSON.stringify({ railMode: 'collapsed' }))
     localStorage.setItem('opendevv.extras.workflows', JSON.stringify({
       v: 2, workflows: [{
         id: 'search-results', name: 'Search results checklist', tags: ['search', 'results'],

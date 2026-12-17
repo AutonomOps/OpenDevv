@@ -102,6 +102,19 @@ export const DOCK = [
   { id: 'terminal', tab: 'trace', label: 'Terminal', icon: 'M4 17l6-5-6-5M12 19h8' },
 ];
 
+/** The workbench's tabs, in order (views/layout.ts). The dock strip opens the first six by their DOCK labels; Tools and
+ * Trace live in the tab bar only. Terminal shows the command line above the append-only trace. */
+export const WB_TABS: { id: string; tab: string; label: string }[] = [
+  { id: 'files', tab: 'code', label: 'Files' },
+  { id: 'changes', tab: 'changes', label: 'Changes' },
+  { id: 'terminal', tab: 'trace', label: 'Terminal' },
+  { id: 'preview', tab: 'preview', label: 'Preview' },
+  { id: 'tests', tab: 'tests', label: 'Tests' },
+  { id: 'tools', tab: 'tools', label: 'Tools' },
+  { id: 'harness', tab: 'harness', label: 'Agents' },
+  { id: 'trace', tab: 'trace', label: 'Trace' },
+];
+
 export const PAGES = [
   { id: 'home', label: 'Home', icon: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
   { id: 'code', label: 'AI Coding', icon: 'M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 5l-3 14' },
@@ -121,6 +134,13 @@ export const PAGES = [
   // Extras opens a flyout with the OpenDevv toolset (src/opendevv/app/extras.ts).
   { id: 'extras', label: 'Extras', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7' },
   { id: 'settings', label: 'Settings', icon: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4' },
+];
+
+/** The main navigation's groups, in order (views/layout.ts). Settings sits at the foot of the sidebar. */
+export const NAV_GROUPS: { id: string; label: string; items: string[] }[] = [
+  { id: 'build', label: 'Build', items: ['home', 'code', 'ask'] },
+  { id: 'review', label: 'Review', items: ['codehawk', 'experts', 'insights'] },
+  { id: 'library', label: 'Library', items: ['skills', 'memory', 'mcp', 'extras'] },
 ];
 
 export const truncate = (s?: any, n?: any) => {
