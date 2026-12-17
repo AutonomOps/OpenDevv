@@ -10,15 +10,39 @@ export function presenting(canvas: HTMLElement | null): boolean {
 function presentInWindow(canvas: HTMLElement) {
   const origin = document.activeElement;
   const style = canvas.style.cssText;
+  const previousTabIndex = canvas.getAttribute('tabindex');
+  // Filters can replace their cards during presentation. Resolve the active
+  // tab stops on each key press, including keyboard-selectable SVG nodes.
+  const controls = () => Array.from(canvas.querySelectorAll<HTMLElement | SVGElement>(
+    'button, a[href], input, select, textarea, [tabindex]',
+  )).filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert], [aria-hidden="true"]')
+    // Hidden SVG groups can pass Chromium's visibility check but have no box.
+    && el.getClientRects().length > 0 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  const keepFocus = (event: KeyboardEvent) => {
+    if (!canvas.matches(':popover-open')) return;
+    // Let Escape close the popover without also clearing the graph selection.
+    if (event.key === 'Escape') event.stopPropagation();
+    if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return;
+    event.preventDefault();
+    const items = controls();
+    const index = items.findIndex(el => el === document.activeElement);
+    const next = event.shiftKey ? items[index - 1] ?? items.at(-1) : items[index + 1] ?? items[0];
+    (next ?? canvas).focus();
+  };
   const restore = () => {
     if (canvas.matches(':popover-open')) return;
     canvas.removeEventListener('toggle', restore);
+    canvas.removeEventListener('keydown', keepFocus);
+    if (previousTabIndex === null) canvas.removeAttribute('tabindex');
+    else canvas.setAttribute('tabindex', previousTabIndex);
     canvas.removeAttribute('popover');
     canvas.style.cssText = style;
     if (origin instanceof HTMLElement) origin.focus({ preventScroll: true });
   };
   canvas.popover = 'auto';
+  canvas.tabIndex = -1;
   canvas.addEventListener('toggle', restore);
+  canvas.addEventListener('keydown', keepFocus);
   Object.assign(canvas.style, {
     position: 'fixed', inset: '0', width: '100%', height: '100%', minHeight: '0',
     border: '0', margin: '0', boxSizing: 'border-box', padding: canvas.style.padding || '0',
@@ -27,7 +51,9 @@ function presentInWindow(canvas: HTMLElement) {
   if (!canvas.style.background) canvas.style.background = '#0A1222';
   try {
     canvas.showPopover();
-    canvas.querySelector<HTMLElement>('[aria-label="Full screen"]')?.focus({ preventScroll: true });
+    const items = controls();
+    const exit = items.find(el => el.getAttribute('aria-label') === 'Full screen');
+    (exit ?? items[0] ?? canvas).focus({ preventScroll: true });
   } catch (error) {
     restore();
     throw error;
