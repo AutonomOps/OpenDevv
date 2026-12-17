@@ -2,7 +2,23 @@
 export type Runtime = 'claude-code' | 'codex'
 export type Store = 'context' | 'memory' | 'sessions'
 export type RuntimeResult = { ok: true; text: string } | { ok: false; error: string }
-export type CommandResult = { code: number; stdout: string; stderr: string }
+/** A command that ran out of time reports code 124 with `timedOut` and the output it printed. */
+export type CommandResult = { code: number; stdout: string; stderr: string; timedOut?: true }
+/** A background shell job. Byte counts cover stdout and stderr together, in arrival order. */
+export type JobInfo = {
+  id: string
+  command: string
+  running: boolean
+  killed: boolean
+  code: number | null
+  signal: string | null
+  bytes: number
+  started: number
+  ended: number | null
+}
+/** Output from a byte offset up to `next`. Bytes the host no longer keeps, or that
+ * did not fit in one read, are counted in `omitted` and marked in `output`. */
+export type JobOutput = JobInfo & { offset: number; next: number; omitted: number; output: string }
 export type NetworkOptions = {
   method?: string
   headers?: Record<string, string>
@@ -19,6 +35,10 @@ export interface Operations {
   writeFile(root: string, path: string, text: string): true
   deleteFile(root: string, path: string): true
   exec(root: string, command: string, requestId?: string): CommandResult
+  jobStart(root: string, command: string, requestId?: string): JobInfo
+  jobRead(id: string, offset?: number): JobOutput
+  jobKill(id: string): boolean
+  jobList(): JobInfo[]
   fetch(url: string, options?: NetworkOptions): NetworkReply
   openStream(url: string, options: NetworkOptions & { requestId: string }): Omit<NetworkReply, 'body'> & { hasBody: boolean }
   readStream(requestId: string): Uint8Array | null
@@ -50,6 +70,10 @@ export function createBridge(invoke: Invoke, platform: string, isElectron: boole
     writeFile: bind('writeFile'),
     deleteFile: bind('deleteFile'),
     exec: bind('exec'),
+    jobStart: bind('jobStart'),
+    jobRead: bind('jobRead'),
+    jobKill: bind('jobKill'),
+    jobList: bind('jobList'),
     fetch: bind('fetch'),
     ...(isElectron && { openStream: bind('openStream'), readStream: bind('readStream') }),
     cancel: bind('cancel'),

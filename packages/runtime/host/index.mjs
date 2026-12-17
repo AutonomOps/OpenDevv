@@ -3,12 +3,14 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { workspaceFiles } from './files.mjs'
 import { gateway } from './gateway.mjs'
-import { detect, execute, runRuntime } from './processes.mjs'
+import { detect, execute, runRuntime, shellJobs } from './processes.mjs'
 import { createStore } from './store.mjs'
 
 /** One host per desktop window or authenticated browser session. Inputs to
- * pickFolder and confirm are supplied by trusted host code, never an RPC. */
-export function createHost({ pickFolder, confirm, vault, transport, streaming = false, home = path.join(os.homedir(), '.opendevv') }) {
+ * pickFolder and confirm are supplied by trusted host code, never an RPC.
+ * `limits` (also trusted) can shorten the command timeout and the background
+ * job caps: { timeout, jobs, kept, head, tail, chunk }. */
+export function createHost({ pickFolder, confirm, vault, transport, streaming = false, home = path.join(os.homedir(), '.opendevv'), limits = {} }) {
   const lifetime = new AbortController()
   const { signal } = lifetime
   const files = workspaceFiles(pickFolder, signal)
@@ -22,6 +24,7 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
   }
 
   const request = gateway(approve, transport)
+  const shell = shellJobs(files, approve, signal, limits)
   function reserve(requestId) {
     if (typeof requestId !== 'string' || !requestId || requestId.length > 128 || jobs.has(requestId)) {
       throw new Error('Invalid or duplicate request ID.')
@@ -95,7 +98,14 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
     writeFile: files.writeFile,
     deleteFile: files.deleteFile,
     detect,
-    exec: (root, command, id) => job(id, s => execute(files, approve, root, command, s)),
+    exec: (root, command, id) => job(id, s => execute(files, approve, root, command, s, { request: id, timeout: limits.timeout })),
+    // Starting a job holds an operation slot only until it is running, so the
+    // request ID can cancel the approval. The job itself lives until it exits,
+    // is stopped, or the host closes.
+    jobStart: (root, command, id) => job(id, s => shell.start(root, command, id, s)),
+    jobRead: shell.read,
+    jobKill: shell.kill,
+    jobList: shell.list,
     run: (kind, options) => job(options?.requestId, s => runRuntime(files, approve, kind, options, s)),
     fetch: (url, options = {}) => job(options.requestId, s => request(url, options, s)),
     ...(streaming && { openStream, readStream }),

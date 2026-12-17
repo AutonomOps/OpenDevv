@@ -38,7 +38,19 @@ async function executable(bin) {
   return null
 }
 
-function runChild(file, args, cwd, input, signal, timeout) {
+// Kill the whole process group, so a shell cannot leave its children running.
+function terminate(child) {
+  if (!child.pid) return
+  try {
+    if (windows) {
+      const taskkill = path.join(process.env.SystemRoot, 'System32', 'taskkill.exe')
+      spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
+        .once('error', () => child.kill())
+    } else process.kill(-child.pid, 'SIGKILL')
+  } catch { child.kill() }
+}
+
+function runChild(file, args, cwd, input, signal, timeout, partial = false) {
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
     const child = spawn(file, args, {
@@ -50,17 +62,11 @@ function runChild(file, args, cwd, input, signal, timeout) {
     function stop(reason) {
       if (stopped) return
       stopped = reason
-      if (!child.pid) return
-      try {
-        if (windows) {
-          const taskkill = path.join(process.env.SystemRoot, 'System32', 'taskkill.exe')
-          spawn(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
-            .once('error', () => child.kill())
-        } else process.kill(-child.pid, 'SIGKILL')
-      } catch { child.kill() }
+      terminate(child)
     }
     function onAbort() { stop(signal.reason) }
-    const timer = setTimeout(() => stop(new Error('Command timed out.')), timeout)
+    const expired = new Error('Command timed out.')
+    const timer = setTimeout(() => stop(expired), timeout)
     function capture(chunks, data) {
       bytes += data.length
       if (bytes > 8 * 1024 * 1024) stop(new Error('Command exceeded 8 MiB of output.'))
@@ -73,8 +79,12 @@ function runChild(file, args, cwd, input, signal, timeout) {
     child.once('close', code => {
       clearTimeout(timer)
       signal.removeEventListener('abort', onAbort)
-      if (stopped) reject(stopped)
-      else resolve({ code: code ?? 1, stdout: Buffer.concat(stdout).toString(), stderr: Buffer.concat(stderr).toString() })
+      const output = { stdout: Buffer.concat(stdout).toString(), stderr: Buffer.concat(stderr).toString() }
+      // A shell command that runs out of time still returns what it printed,
+      // with exit code 124 as timeout(1) reports it.
+      if (stopped === expired && partial) resolve({ code: 124, ...output, timedOut: true })
+      else if (stopped) reject(stopped)
+      else resolve({ code: code ?? 1, ...output })
     })
     child.stdin.once('error', error => { if (error.code !== 'EPIPE') stop(error) })
     child.stdin.end(input)
@@ -85,16 +95,35 @@ export async function detect() {
   return Object.fromEntries(await Promise.all([...runtimes].map(async ([name, { bin }]) => [name, !!await executable(bin)])))
 }
 
-export async function execute(files, approve, token, command, signal) {
+function readable(command) {
   if (typeof command !== 'string' || !command.trim() || command.length > 4096 ||
       /[\0-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u.test(command)) {
     throw new Error('Provide a readable command up to 4096 characters.')
   }
+}
+
+function shellFor(command) {
+  return windows
+    ? [path.join(process.env.SystemRoot, 'System32', 'cmd.exe'), ['/d', '/s', '/c', command]]
+    : ['/bin/sh', ['-c', command]]
+}
+
+// The prompt names the request it answers by the first characters of the
+// caller's ID, which the app shows on its own card for the same command. The
+// page chooses that ID, so it is only a cross-reference: the operator still
+// decides on the folder and command shown. IDs of another shape are left out.
+function withRequest(details, request) {
+  if (typeof request !== 'string' || !/^[A-Za-z0-9-]{8,128}$/.test(request)) return details
+  return { ...details, request: request.slice(0, 8) }
+}
+
+export async function execute(files, approve, token, command, signal, { request, timeout = 120_000 } = {}) {
+  readable(command)
   const cwd = await files.rootFor(token)
-  await approve('Run this shell command once?', { cwd, command }, signal)
+  await approve('Run this shell command once?', withRequest({ cwd, command }, request), signal)
   await files.rootFor(token)
-  const shell = windows ? path.join(process.env.SystemRoot, 'System32', 'cmd.exe') : '/bin/sh'
-  return runChild(shell, windows ? ['/d', '/s', '/c', command] : ['-c', command], cwd, '', signal, 120_000)
+  const [shell, args] = shellFor(command)
+  return runChild(shell, args, cwd, '', signal, timeout, true)
 }
 
 export async function runRuntime(files, approve, kind, options, signal) {
@@ -124,4 +153,169 @@ export async function runRuntime(files, approve, kind, options, signal) {
   }
   if (typeof text !== 'string' || !text.trim()) return { ok: false, error: 'Runtime returned no answer.' }
   return { ok: true, text }
+}
+
+// Length of `bytes` without a trailing UTF-8 sequence that is still incomplete.
+function whole(bytes) {
+  for (let back = 1; back <= Math.min(4, bytes.length); back++) {
+    const byte = bytes[bytes.length - back]
+    if ((byte & 0xc0) === 0x80) continue
+    const size = byte >= 0xf0 ? 4 : byte >= 0xe0 ? 3 : byte >= 0xc0 ? 2 : 1
+    return size > back ? bytes.length - back : bytes.length
+  }
+  return bytes.length
+}
+
+/** Background shell jobs for one host session. Starting a job asks the operator
+ * exactly as exec does, with the same folder grant, shell and environment.
+ * Reading output and stopping a job do not ask, because neither runs anything
+ * new. Closing the host kills every job it started. Output (stdout and stderr in
+ * arrival order) keeps its first `head` bytes and its newest `tail` bytes; the
+ * bytes in between are counted, not kept. `limits` comes from trusted host code. */
+export function shellJobs(files, approve, lifetime, limits = {}) {
+  const { jobs = 4, kept = 16, head = 64 * 1024, tail = 448 * 1024, chunk = 32 * 1024 } = limits
+  const table = new Map()
+  let serial = 0
+
+  lifetime.addEventListener('abort', () => {
+    for (const job of table.values()) {
+      clearTimeout(job.grace)
+      if (job.child) terminate(job.child)
+    }
+    table.clear()
+  }, { once: true })
+
+  function info(job) {
+    const { id, command, killed, code, signal, total: bytes, started, ended } = job
+    return { id, command, running: !!job.child, killed, code, signal, bytes, started, ended }
+  }
+
+  function find(id) {
+    const job = typeof id === 'string' ? table.get(id) : undefined
+    if (!job) throw new Error('Unknown background job.')
+    return job
+  }
+
+  function vacancy() {
+    let running = 0
+    for (const job of table.values()) if (job.child) running++
+    if (running >= jobs) throw new Error('Too many background commands are running. Stop one first.')
+  }
+
+  function capture(job, data) {
+    job.total += data.length
+    if (job.headBytes < head) {
+      const part = data.subarray(0, head - job.headBytes)
+      job.head.push(part)
+      job.headBytes += part.length
+      data = data.subarray(part.length)
+    }
+    if (!data.length) return
+    job.tail.push(data)
+    job.tailBytes += data.length
+    while (job.tailBytes > tail) {
+      const extra = job.tailBytes - tail
+      if (job.tail[0].length <= extra) job.tailBytes -= job.tail.shift().length
+      else {
+        job.tail[0] = job.tail[0].subarray(extra)
+        job.tailBytes -= extra
+      }
+    }
+  }
+
+  function finish(job, code, signal) {
+    if (!job.child) return
+    clearTimeout(job.grace)
+    job.child = null
+    job.code = code
+    job.signal = signal
+    job.ended = Date.now()
+  }
+
+  async function start(token, command, request, signal) {
+    readable(command)
+    const cwd = await files.rootFor(token)
+    vacancy()
+    await approve('Start this background command?', withRequest({ cwd, command }, request), signal)
+    await files.rootFor(token)
+    signal.throwIfAborted()
+    vacancy()
+    // Forget the oldest finished jobs to make room. Running jobs are never dropped.
+    for (const job of table.values()) {
+      if (table.size < kept) break
+      if (!job.child) table.delete(job.id)
+    }
+    const [shell, args] = shellFor(command)
+    const child = spawn(shell, args, {
+      cwd, env: childEnvironment(), detached: !windows, windowsHide: true, shell: false,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const job = {
+      id: 'job-' + ++serial, command, child, killed: false, code: null, signal: null, grace: null,
+      total: 0, head: [], headBytes: 0, tail: [], tailBytes: 0, started: Date.now(), ended: null,
+    }
+    table.set(job.id, job)
+    child.stdout.on('data', data => capture(job, data))
+    child.stderr.on('data', data => capture(job, data))
+    child.once('error', error => {
+      // System error messages can contain host paths. Report only the code.
+      capture(job, Buffer.from('\n[The command could not run (' + (error.code || 'error') + ').]\n'))
+      if (!child.pid) finish(job, null, null)
+    })
+    child.once('close', (code, exit) => finish(job, code, exit))
+    return info(job)
+  }
+
+  function read(id, offset = 0) {
+    const job = find(id)
+    if (!Number.isSafeInteger(offset) || offset < 0) throw new Error('Provide a byte offset of zero or more.')
+    const end = job.total
+    const from = Math.min(offset, end)
+    const first = Buffer.concat(job.head), last = Buffer.concat(job.tail)
+    const tailStart = end - last.length
+    // One read returns at most `chunk` bytes: the start of the unread output and
+    // its newest end, so polling a busy job always shows the latest lines.
+    const half = Math.floor(chunk / 2)
+    const spans = end - from <= chunk ? [[from, end]] : [[from, from + half], [end - half, end]]
+    const pieces = []
+    for (const [a, b] of spans) {
+      if (a < first.length) pieces.push([a, first.subarray(a, Math.min(b, first.length))])
+      if (b > tailStart) pieces.push([Math.max(a, tailStart), last.subarray(Math.max(a, tailStart) - tailStart, b - tailStart)])
+    }
+    // Hold back a character that is still being written. The next read starts with it.
+    const newest = pieces.at(-1)
+    if (job.child && newest && newest[0] + newest[1].length === end) newest[1] = newest[1].subarray(0, whole(newest[1]))
+    // Adjacent pieces (the end of the kept head and the start of the tail) are
+    // decoded together, so a character split between them stays whole.
+    let output = '', cursor = from, shown = 0, run = []
+    const flush = () => { output += Buffer.concat(run).toString('utf8'); run = [] }
+    for (const [at, bytes] of pieces) {
+      if (!bytes.length) continue
+      if (at > cursor) { flush(); output += '\n[… ' + (at - cursor) + ' bytes not shown …]\n' }
+      run.push(bytes)
+      shown += bytes.length
+      cursor = at + bytes.length
+    }
+    flush()
+    return { ...info(job), offset: from, next: cursor, omitted: cursor - from - shown, output }
+  }
+
+  function kill(id) {
+    const job = find(id)
+    if (!job.child) return false
+    if (!job.killed) {
+      job.killed = true
+      const { child } = job
+      if (windows) terminate(child)
+      else {
+        // Ask the process group to exit, then force it two seconds later.
+        try { process.kill(-child.pid, 'SIGTERM') } catch { child.kill('SIGTERM') }
+        job.grace = setTimeout(() => terminate(child), 2000)
+        job.grace.unref()
+      }
+    }
+    return true
+  }
+
+  return { start, read, kill, list: () => [...table.values()].map(info) }
 }
