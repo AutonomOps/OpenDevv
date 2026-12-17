@@ -13,6 +13,7 @@
  * Renders are serialised through one queue because mermaid.initialize() is global.
  */
 import { h, react } from '../../../runtime/src/shared/react';
+import { presenting, togglePresentation } from './presentCanvas';
 
 const MERMAID_URL = '/vendor/mermaid.js';
 let loading: Promise<any> | null = null;
@@ -183,11 +184,13 @@ export function Mermaid(props: MermaidProps) {
       setView({ k, x: px - ((px - v.x) * k) / v.k, y: py - ((py - v.y) * k) / v.k });
     };
     f.addEventListener('wheel', onWheel, { passive: false });
-    const onFs = () => { setFull(document.fullscreenElement === f.parentElement); setTimeout(fit, 60); };
+    const canvas = f.parentElement;
+    const onFs = () => { setFull(presenting(canvas)); setTimeout(fit, 60); };
+    canvas?.addEventListener('toggle', onFs);
     document.addEventListener('fullscreenchange', onFs);
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fit()) : null;
     ro?.observe(f);
-    return () => { f.removeEventListener('wheel', onWheel); document.removeEventListener('fullscreenchange', onFs); ro?.disconnect(); };
+    return () => { f.removeEventListener('wheel', onWheel); document.removeEventListener('fullscreenchange', onFs); canvas?.removeEventListener('toggle', onFs); ro?.disconnect(); };
   }, []);
 
   const zoomBy = (factor: number) => {
@@ -201,9 +204,7 @@ export function Mermaid(props: MermaidProps) {
   };
   const toggleFull = () => {
     const wrap = frame.current?.parentElement;
-    if (!wrap) return;
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    else wrap.requestFullscreen?.().catch(() => {});
+    if (wrap) void togglePresentation(wrap);
   };
   const onDown = (e: PointerEvent) => {
     if ((e.target as HTMLElement).closest('button')) return;

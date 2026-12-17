@@ -11,6 +11,7 @@
  * Rendering is plain SVG with inline attributes, so the exported file looks exactly like the canvas.
  */
 import { h, react } from '../../../runtime/src/shared/react';
+import { presenting, togglePresentation } from './presentCanvas';
 import type { GEdge, GNode, GraphData } from '../codeviz/views';
 
 export interface CodeGraphProps {
@@ -117,7 +118,7 @@ export function CodeGraph(p: CodeGraphProps) {
     const f = frame.current;
     if (!f) return;
     const onWheel = (e: WheelEvent) => {
-      if (!(e.ctrlKey || e.metaKey) && document.fullscreenElement !== f.parentElement) return;
+      if (!(e.ctrlKey || e.metaKey) && !presenting(f.parentElement)) return;
       e.preventDefault();
       const r = f.getBoundingClientRect();
       const px = e.clientX - r.left;
@@ -128,9 +129,11 @@ export function CodeGraph(p: CodeGraphProps) {
       setView({ k, x: px - ((px - v.x) * k) / v.k, y: py - ((py - v.y) * k) / v.k });
     };
     f.addEventListener('wheel', onWheel, { passive: false });
-    const onFs = () => { setFull(document.fullscreenElement === f.parentElement); setTimeout(fit, 60); };
+    const canvas = f.parentElement;
+    const onFs = () => { setFull(presenting(canvas)); setTimeout(fit, 60); };
+    canvas?.addEventListener('toggle', onFs);
     document.addEventListener('fullscreenchange', onFs);
-    return () => { f.removeEventListener('wheel', onWheel); document.removeEventListener('fullscreenchange', onFs); };
+    return () => { f.removeEventListener('wheel', onWheel); document.removeEventListener('fullscreenchange', onFs); canvas?.removeEventListener('toggle', onFs); };
   }, [fit]);
 
   const zoomBy = (factor: number) => {
@@ -144,9 +147,7 @@ export function CodeGraph(p: CodeGraphProps) {
   };
   const toggleFull = () => {
     const wrap = frame.current?.parentElement;
-    if (!wrap) return;
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    else wrap.requestFullscreen?.().catch(() => {});
+    if (wrap) void togglePresentation(wrap);
   };
   const onDown = (e: PointerEvent) => {
     if ((e.target as Element).closest('button,[data-node]')) return;
