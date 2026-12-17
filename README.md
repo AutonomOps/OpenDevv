@@ -26,21 +26,37 @@ Here, `signIn` loads the profile once. Follow the two lines to `renderHeader` an
 
 ## What happens before your model starts coding?
 
-**Give a smaller model better context. Give a larger model less preparation work.**
+> Show the newest search results first.
 
-Try a short request like *“Show the newest search results first.”* OpenDevv can prepare the task in four steps. Open each step in the execution graph to see what reached the model.
+That’s the whole request in the first film. Open a step in the execution graph to see what OpenDevv sent to the model and what it left out.
 
-| **01 · Sharpen the request** | **02 · Look up graph context** |
-| --- | --- |
-| [![Prompt enhancement turns the requested ordering into acceptance checks](docs/tour/frames/enhance.png)](docs/tour/frames/enhance.png) | [![The graph inspector shows relevant search files and symbols](docs/tour/frames/graph.png)](docs/tour/frames/graph.png) |
-| Confirm that newer releases appear first and filtering still works. | Inspect the files and symbols selected for the task, including anything shortened to fit. |
-| **03 · Attach relevant skills** | **04 · Match a workflow** |
-| [![The skills inspector shows which local guides matched and why](docs/tour/frames/skills.png)](docs/tour/frames/skills.png) | [![The workflow inspector shows a reviewed search results checklist](docs/tour/frames/workflow.png)](docs/tour/frames/workflow.png) |
-| See why OpenDevv picked each skill. Automatic selection skips remote downloads. | Use a checklist you trust. A match provides guidance and can’t run commands or grant permissions. |
+### 1. Turn the request into checks
 
-**Automatic workflow lookup** starts off. Enable it in Settings for built-in guides. For a saved workflow, inspect its instructions and choose **Trust in this workspace**. Trust ends when the workspace closes or the instructions change.
+A newer release should appear first. A search for “export” should still return the same three releases. The prompt enhancer writes both checks down before the agent edits a file.
 
-Prompt enhancement can make an extra model request. Context costs tokens, too. Compare models on the same task and acceptance checks using the reported usage and estimated prices.
+[![AI Coding shows the original search task, the enhanced prompt and the checks for ordering and filtering](docs/tour/preparation/enhance.png)](docs/tour/preparation/enhance.png)
+
+### 2. Find the code that matters
+
+`search.js` displays the matches, but `results.js` decides their order. The graph lookup shows why each file and function belongs in the prompt.
+
+[![The repository graph highlights the files and functions behind the search results](docs/tour/preparation/graph.png)](docs/tour/preparation/graph.png)
+
+### 3. Browse 1,756 skills
+
+Search for a task like “Test a web app with Playwright” to see the best matches. Open a card to read the guidance. During a run, automatic selection can attach relevant local skills and explain why they match. It skips skills that need a remote download.
+
+[![The skills library with searchable cards and the number of available skills](docs/tour/preparation/skills.png)](docs/tour/preparation/skills.png)
+
+### 4. Reuse a workflow
+
+If you check filtering and ordering every time you change search, save those steps as a workflow. Turn on **Automatic workflow lookup** in Settings to match built-in guides. For a saved workflow, read the instructions and choose **Trust in this workspace**.
+
+[![Harness settings with automatic workflow lookup enabled and the search results checklist awaiting approval](docs/tour/preparation/workflow.png)](docs/tour/preparation/workflow.png)
+
+Lookup is off by default. A workflow can suggest steps, but it can’t run commands or grant access. Closing the workspace or editing the instructions clears your approval.
+
+**Comparing models?** Try the same change with a smaller model and check the result against the same three releases. Compare reported usage and estimated cost, including the extra tokens for context and any prompt enhancement request.
 
 ## One sign-in. Two profile requests.
 
@@ -75,7 +91,7 @@ pnpm web
 
 Open [127.0.0.1:3001](http://127.0.0.1:3001/) in Chrome. Prefer a desktop window? Run `pnpm electron` from the same checkout. It builds and launches the app with a native folder picker and runs independently of the web server.
 
-### Try it without a model
+### Explore without a model
 
 1. Start in **My sandbox**, open **Ask Code** and choose **Index this repository**.
 2. Select a node to inspect its connections. Try the same steps on a local project you know well.
@@ -87,7 +103,7 @@ Open [127.0.0.1:3001](http://127.0.0.1:3001/) in Chrome. Prefer a desktop window
 
 > Change the main heading to “Ship the next release”. Keep the rest of the page intact. Verify the new heading in the running preview.
 
-Read the proposed patch and approve it. Compare the preview with the request, then use **Undo** to restore the project files. For a small direct edit, choose **Solo**. Harness adds a plan, acceptance checks and an evaluation.
+Read the proposed patch and approve it. Check the heading in Preview, then use **Undo** to restore the project files. For a small direct edit, choose **Solo**. Harness adds a plan, acceptance checks and an evaluation.
 
 ## Connect a model
 
@@ -114,9 +130,9 @@ Keep the app, project, model and required dependencies on the same machine. Loca
 
 ## Work on your own repository
 
-- **AI Coding** - Choose Plan to investigate, Ask to review proposed edits or Auto for work you are comfortable delegating. Solo handles direct tasks. Harness separates planning, generation and evaluation.
-- **Graph & Ask Code** - Index the project and ask “What calls this function?” Open a citation and verify the relationship in source. The graph distinguishes extracted and inferred connections.
-- **CodeHawk AI** - Paste a diff or load a pull request. Inspect changed files, test reach and model findings. Confirm the proposed fix with a real test before merging.
+- In **AI Coding**, choose **Plan** to investigate, **Ask** to approve edits individually or **Auto** to let the agent proceed within your permissions.
+- In **Ask Code**, index the project and ask “What calls this function?” The graph marks inferred connections so you know which ones to double-check in the source.
+- In **CodeHawk AI**, paste a diff or load a pull request. Look for changed functions that tests might miss, then run a test to confirm the fix.
 
 ### Local access and approvals
 
@@ -210,7 +226,7 @@ contributions are included in official releases.
 
 ## Beyond coding, graph context and code review
 
-Explore ten more tools from the workspace. These examples use sample projects. Blueprint, DocForge, CodeInsights and Experts Chat show illustrative model responses.
+These ten examples use sample projects. Blueprint, DocForge, CodeInsights and Experts Chat use simulated model responses.
 
 ### CodeViz AI
 

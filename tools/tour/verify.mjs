@@ -110,4 +110,8 @@ const featureSizes = {
   testpilot: [2496, 1800],
 }
 await verifyGallery('features', Object.keys(featureSizes), name => featureSizes[name])
-console.log('Verified both 4K films, chapter keyframes, full-length previews and twenty stills.')
+const preparationSizes = {
+  enhance: [2912, 2248], graph: [2880, 1836], skills: [2400, 1820], workflow: [2112, 1828],
+}
+await verifyGallery('preparation', Object.keys(preparationSizes), name => preparationSizes[name])
+console.log('Verified both 4K films, chapter keyframes, full-length previews and twenty-four stills.')

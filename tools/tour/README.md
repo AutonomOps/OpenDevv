@@ -29,6 +29,7 @@ node tools/tour/intro.mjs
 node tools/tour/capture.mjs
 node tools/tour/gallery.mjs
 node tools/tour/features.mjs
+node tools/tour/preparation.mjs
 ```
 
 The rehearsal checks both projects at normal resolution. The full pass captures a 1440 × 900 CSS viewport at
@@ -37,7 +38,9 @@ and the bounds of clicked controls. Keep the original PNGs and coordinates
 under `.opendevv/tour/intro` and `.opendevv/tour/capture`. The gallery command
 writes six full views and four inspector details into `docs/tour/frames`.
 The feature command captures ten tools at double density. Add `--check`
-to that command to verify the interactions without replacing the PNGs.
+to the feature or preparation command to check the interactions without replacing the PNGs.
+The preparation command captures the full workspace in light mode and checks
+that the relevant graph, skills and workflow controls fit inside the viewport.
 
 [Release search](intro/search/index.html) starts oldest first. The
 [rehearsal](intro.mjs) checks filtering, equal dates, workflow trust,
