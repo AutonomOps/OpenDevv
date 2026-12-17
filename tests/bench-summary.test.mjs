@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
+import { lineNumbers, smallModel } from '../packages/harness/src/context/profile.ts'
 import { ENHANCEMENTS } from '../packages/harness/src/enhance.ts'
-import { ENHANCEMENT_IDS, FEATURES, LADDER, planAblations, probeFeatures, settingsFor } from '../tools/bench/lib/ablations.mjs'
+import { DEFAULT_VERIFY_ROUNDS, verifyEnabled, verifyRounds } from '../packages/harness/src/verify/detect.ts'
+import { ENHANCEMENT_IDS, FEATURES, LADDER, planAblations, probeFeatures, settingsFor, strategyFor, VERIFY_ROUNDS } from '../tools/bench/lib/ablations.mjs'
 import { parseSeeds } from '../tools/bench/lib/commands.mjs'
 import { apiRoot, installedModels, missingModels, seededTransport } from '../tools/bench/lib/ollama.mjs'
 import { aggregate, renderSummary } from '../tools/bench/lib/summary.mjs'
@@ -75,44 +77,67 @@ test('the Markdown summary shows the tables, the skipped rungs and the step fail
 })
 
 test('the ladder adds one feature per rung and skips features the engine lacks', () => {
-  const support = { verify: { supported: false, reason: 'no verify stage yet' }, profile: { supported: true, reason: null } }
+  const support = { verify: { supported: false, reason: 'no verify stage yet' }, profile: { supported: true, reason: null }, lite: { supported: true, reason: null } }
   const plan = planAblations(support)
+  assert.deepEqual(plan.map((r) => r.id), ['tools', '+enhance', '+graph', '+skills', '+verify', '+profile', '+lite'])
   assert.deepEqual(plan.map((r) => r.id), LADDER.map((r) => r.id))
-  assert.deepEqual(plan[0].features, { enhance: false, graph: false, skills: false, verify: false, profile: false })
-  assert.deepEqual(plan[3].features, { enhance: true, graph: true, skills: true, verify: false, profile: false })
+  assert.deepEqual(plan[0].features, { enhance: false, graph: false, skills: false, verify: false, profile: false, lite: false })
+  assert.deepEqual(plan[3].features, { enhance: true, graph: true, skills: true, verify: false, profile: false, lite: false })
   assert.equal(plan[4].skip, 'no verify stage yet')
   assert.equal(plan[5].skip, null)
-  assert.deepEqual(plan[5].features, { enhance: true, graph: true, skills: true, verify: false, profile: true })
+  assert.deepEqual(plan[5].features, { enhance: true, graph: true, skills: true, verify: false, profile: true, lite: false })
+  assert.deepEqual(plan[6].features, { enhance: true, graph: true, skills: true, verify: false, profile: true, lite: true })
+  assert.deepEqual(plan.map((r) => strategyFor(r.features, support)), ['solo', 'solo', 'solo', 'solo', 'solo', 'solo', 'lite'])
+  assert.equal(strategyFor(plan[6].features, { ...support, lite: { supported: false } }), 'solo')
   const subset = planAblations(support, ['tools', '+skills'])
   assert.deepEqual(subset.map((r) => r.id), ['tools', '+skills'])
   assert.equal(subset[1].features.graph, true)
   assert.throws(() => planAblations(support, ['+everything']), /Unknown ablations: \+everything/)
 })
 
-test('settings switch every harness enhancement off and pass every feature flag, off unless supported', () => {
+test('settings switch every harness enhancement off and pass every feature setting, off unless supported', () => {
   assert.deepEqual([...ENHANCEMENT_IDS].sort(), ENHANCEMENTS.map((e) => e.id).sort())
   const missing = { verify: { supported: false }, profile: { supported: false } }
   const plain = settingsFor({ provider: 'ollama', model: 'm' }, { verify: true, profile: true }, missing)
   assert.ok(Object.values(plain.enh).every((on) => on === false))
   // Left out, verify would run and the profile would switch itself on for the local engine.
-  assert.equal(plain.verify, false)
-  assert.equal(plain.smallModel, false)
+  assert.deepEqual([plain.verify, plain.smallModel, plain.readLineNumbers], [false, 'off', false])
   const both = { verify: { supported: true }, profile: { supported: true } }
   const flagged = settingsFor({ provider: 'ollama', model: 'm', stepBudget: 40 }, { verify: true, profile: false }, both)
-  assert.equal(flagged.verify, true)
-  assert.equal(flagged.smallModel, false)
+  assert.deepEqual([flagged.verify, flagged.verifyRounds, flagged.smallModel, flagged.readLineNumbers], [true, VERIFY_ROUNDS, 'off', false])
   assert.equal(flagged.stepBudget, 40)
+  assert.equal(VERIFY_ROUNDS, DEFAULT_VERIFY_ROUNDS)
 })
 
-test('feature support follows the engine modules on disk', async (t) => {
+test("every rung's settings mean to the engine exactly what the rung says, for a local engine", () => {
+  const support = { verify: { supported: true }, profile: { supported: true }, lite: { supported: true } }
+  for (const rung of planAblations(support)) {
+    const settings = settingsFor({ provider: 'ollama', model: 'm', baseUrl: 'http://127.0.0.1:11434/v1' }, rung.features, support)
+    assert.equal(verifyEnabled(settings), rung.features.verify, rung.id)
+    assert.equal(smallModel(settings), rung.features.profile, rung.id)
+    assert.equal(lineNumbers(settings), rung.features.profile, rung.id)
+    assert.equal(verifyRounds(settings), DEFAULT_VERIFY_ROUNDS, rung.id)
+  }
+})
+
+test('feature support follows the engine modules on disk and the helpers they export', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'opendevv-bench-features-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  await mkdir(join(root, 'packages', 'harness', 'src'), { recursive: true })
-  await writeFile(join(root, FEATURES.verify.module), 'export {}\n')
+  const write = async (name, text) => {
+    await mkdir(dirname(join(root, FEATURES[name].module)), { recursive: true })
+    await writeFile(join(root, FEATURES[name].module), text)
+  }
+  await write('verify', 'export const resolveVerify = () => null\nexport function detectVerify() {}\n')
+  await write('profile', 'export const smallModel = () => false\n')
   const support = await probeFeatures(root)
   assert.equal(support.verify.supported, true)
   assert.equal(support.profile.supported, false)
-  assert.match(support.profile.reason, /profile\.ts is missing/)
+  assert.match(support.profile.reason, /lacks fitTools \(packages\/harness\/src\/context\/profile\.ts\)/)
+  assert.equal(support.lite.supported, false)
+  assert.match(support.lite.reason, /lite\.ts is missing/)
+  // This checkout has all three.
+  const here = await probeFeatures()
+  assert.deepEqual(Object.values(here).map((s) => s.supported), [true, true, true], JSON.stringify(here))
 })
 
 test('seeds are a count or an explicit list', () => {

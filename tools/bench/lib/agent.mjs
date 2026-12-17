@@ -8,7 +8,8 @@
  *                                        temporary store home and the seeded transport for model requests
  *   createBridge                         the same bridge the renderer receives
  *   openNativeFolder                     the sandbox opened as a native project (files and shell through the host)
- *   Engine.run                           Solo strategy, auto mode: edits apply, commands still ask the operator
+ *   Engine.run                           Solo strategy (Lite on its rung), auto mode: edits apply, commands still ask
+ *                                        the operator; verify lessons go to an in-memory store on the record
  *
  * Steps and their timeouts: setup, preparation, the agent run (the task's timeout), settling after a stop, scoring.
  * The record keeps the hidden-test result, tokens, wall time, tool calls, operator decisions and any failure.
@@ -20,8 +21,8 @@ import { createHost } from '../../../packages/runtime/host/index.mjs';
 import { createBridge } from '../../../packages/runtime/host/bridge.ts';
 import { Engine } from '../../../packages/harness/src/Engine.ts';
 import { dropGraph, graphConfig, setGraphConfig, watchWorkspace } from '../../../packages/graph/src/index.ts';
-import { openNativeFolder } from '../../../packages/workspaces/src/sources.ts';
-import { settingsFor } from './ablations.mjs';
+import { nativeProject, openNativeFolder } from '../../../packages/workspaces/src/sources.ts';
+import { engineView, settingsFor, strategyFor } from './ablations.mjs';
 import { removeTree, writeAtomic } from './files.mjs';
 import { seededTransport } from './ollama.mjs';
 import { prepareRun } from './prepare.mjs';
@@ -91,6 +92,7 @@ export async function runCell({ task, model, seed, rung, support, options, logFi
   const started = Date.now();
   const scale = options.timeoutScale || 1;
   const steps = {};
+  const lessons = [];
   const counts = { requests: 0, failedRequests: 0, modelMs: 0 };
   const collector = eventCollector();
   const record = {
@@ -144,6 +146,9 @@ export async function runCell({ task, model, seed, rung, support, options, logFi
       support,
     );
     record.settings = Object.fromEntries(Object.entries(settings).filter(([key]) => key !== 'apiKey'));
+    const project = nativeProject(ws);
+    const probe = (file) => Promise.resolve(project.bridge.readFile(project.root, file)).then(() => true, () => false);
+    record.engine = await engineView({ ws, settings, features: rung.features, support, platform: process.platform, probe });
     setGraphConfig({ enabled: !!rung.features.graph, overlay: false, tools: true, impact: true });
     if (rung.features.graph) unwatch = watchWorkspace(ws);
 
@@ -159,9 +164,12 @@ export async function runCell({ task, model, seed, rung, support, options, logFi
     if (interrupted) throw new Error('interrupted');
 
     phase = 'agent';
-    engine = new Engine({ settings, ws, preview: null, mcp: [], native, emit: collector.emit, approve: operator.approve });
+    // Verify lessons (a failure a later round fixed) are kept on the record instead of a project memory.
+    const memory = { add: (kind, text, source) => (lessons.push({ kind, text: clip(text, 300), source }), { kind, text }) };
+    record.strategy = strategyFor(rung.features, support);
+    engine = new Engine({ settings, ws, preview: null, mcp: [], native, emit: collector.emit, approve: operator.approve, memory });
     t0 = Date.now();
-    const run = engine.run({ prompt: prepared.prompt, strategy: 'solo', mode: 'auto', history: [], context: prepared.context });
+    const run = engine.run({ prompt: prepared.prompt, strategy: record.strategy, mode: 'auto', history: [], context: prepared.context });
     let result = null;
     try {
       result = await withTimeout(run, task.timeout * 1000 * scale, 'the agent run', () => engine.stop());
@@ -219,6 +227,7 @@ export async function runCell({ task, model, seed, rung, support, options, logFi
     record.handoffs = collector.stats.handoffs;
     record.waits = collector.stats.waits;
     record.verifyEvents = collector.stats.verifyEvents;
+    record.lessons = lessons;
     record.nodes = collector.stats.nodes;
     record.summary = clip(collector.stats.summary, 600);
     const decisions = record.operatorDecisions || [];

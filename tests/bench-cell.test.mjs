@@ -90,6 +90,38 @@ test('a cell runs the engine through the host in a sandbox and scores the result
   assert.match(await readFile(logFile, 'utf8'), /"type":"tool"/)
 })
 
+test('the Lite rung runs verify with the small-model profile, loops back on a failure and keeps the lesson', async (t) => {
+  const { task, sandboxRoot } = await setup(t)
+  const all = { verify: { supported: true }, profile: { supported: true }, lite: { supported: true } }
+  // Round one leaves a typo that the visible tests catch; the fix round repairs it. null ends a round.
+  const model = scriptedModel([
+    ['read_file', { path: 'src/paginate.js' }],
+    ['edit_file', { path: 'src/paginate.js', old_string: 'Math.floor(totalItems / size) + 1', new_string: 'Math.ceil(totalItems / size)' }],
+    ['edit_file', { path: 'src/paginate.js', old_string: 'const start = page * size;', new_string: 'const start = (page - 1) * siz;' }],
+    null,
+    ['edit_file', { path: 'src/paginate.js', old_string: '(page - 1) * siz;', new_string: '(page - 1) * size;' }],
+  ])
+  const record = await runCell({
+    task, model: 'scripted', seed: 2, rung: planAblations(all, ['+lite'])[0], support: all,
+    options: { endpoint: ENDPOINT, fetchImpl: model.fetchImpl, sandboxRoot },
+  })
+  assert.equal(record.status, 'completed', record.error)
+  assert.equal(record.strategy, 'lite')
+  assert.deepEqual(
+    [record.settings.verify, record.settings.verifyRounds, record.settings.smallModel, record.settings.readLineNumbers],
+    [true, 2, 'on', true],
+  )
+  assert.deepEqual(record.engine, { smallModel: true, verify: { command: 'npm run test', source: 'package.json' } })
+  assert.equal(record.verdict, 'PASS')
+  assert.equal(record.pass, true)
+  assert.equal(record.nodes.verify, 'done', JSON.stringify(record.nodes))
+  assert.equal(record.lessons.length, 1)
+  assert.equal(record.lessons[0].kind, 'lesson')
+  assert.match(record.lessons[0].text, /^`npm run test` failed with ".+"\. Fix: /)
+  // The model saw the failure: the fix round's request carries the verify digest.
+  assert.ok(model.requests.some((body) => JSON.stringify(body.messages).includes('siz is not defined')))
+})
+
 test('preparation adds the brief, the graph lookup and skills on the later rungs', async (t) => {
   const { task, sandboxRoot } = await setup(t)
   const model = scriptedModel(fix)

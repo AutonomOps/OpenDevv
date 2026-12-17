@@ -10,24 +10,40 @@
  *   +skills    matching skill playbooks from the bundled catalog are added to the context
  *   +verify    the engine's verify stage runs the project's checks and loops back on failures
  *   +profile   the small-model profile
+ *   +lite      the Lite strategy: one builder, then the checks decide, instead of Solo
  *
- * Verify and the small-model profile are engine features that may not exist yet. The runner passes them as settings
- * flags (FEATURES below) and probes for the engine module first; a rung whose feature is missing is skipped with a
- * reason, and the later rungs build on the last rung that ran.
+ * Verify, the small-model profile and Lite are engine features. The runner probes the engine modules that provide
+ * them (FEATURES below) and passes them as settings, or as the strategy for Lite; a rung whose feature is missing is
+ * skipped with a reason, and the later rungs build on the last rung that ran.
  */
 import { access } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
+/** Fix rounds after a failed verify (settings.verifyRounds): the engine's default, written out so every record shows it. */
+export const VERIFY_ROUNDS = 2;
+
 /**
- * Engine features that arrive as settings flags. `flag` is the settings key the runner sets (true on the rung that adds
- * the feature and every later one, false before it), `module` the engine file whose presence means it is supported.
+ * Engine features the ladder switches. `module` is the engine file and `exports` the functions it must provide for
+ * the feature to count as supported. `settings(on)` gives every setting the feature owns, explicitly on or off, so a
+ * default that turns itself on (verify runs unless false, the profile switches on for local engines) cannot leak into
+ * the rungs before it. Lite is a strategy rather than a setting.
  */
 export const FEATURES = {
-  verify: { flag: 'verify', module: 'packages/harness/src/verify.ts', label: 'verify stage' },
-  profile: { flag: 'smallModel', module: 'packages/harness/src/profile.ts', label: 'small-model profile' },
+  verify: {
+    module: 'packages/harness/src/verify/detect.ts', exports: ['resolveVerify', 'detectVerify'], label: 'verify stage',
+    settings: (on) => ({ verify: on, verifyRounds: VERIFY_ROUNDS }),
+  },
+  profile: {
+    module: 'packages/harness/src/context/profile.ts', exports: ['smallModel', 'fitTools'], label: 'small-model profile',
+    settings: (on) => ({ smallModel: on ? 'on' : 'off', readLineNumbers: on }),
+  },
+  lite: {
+    module: 'packages/harness/src/strategies/lite.ts', exports: ['liteMethods'], label: 'Lite strategy',
+    settings: () => ({}),
+  },
 };
 
 /** Preparation features, which the runner applies itself, as the app does before a run. */
@@ -40,20 +56,33 @@ export const LADDER = [
   { id: '+skills', adds: 'skills', label: '+ skills' },
   { id: '+verify', adds: 'verify', label: '+ verify stage' },
   { id: '+profile', adds: 'profile', label: '+ small-model profile' },
+  { id: '+lite', adds: 'lite', label: '+ Lite strategy' },
 ];
 
 /** The harness enhancement ids (packages/harness/src/enhance.ts). All of them stay off on every rung. */
 export const ENHANCEMENT_IDS = ['receipt', 'gates', 'contractTests', 'risk', 'rules', 'router', 'reask', 'drift', 'stacked', 'trust'];
 
-/** Which flagged engine features exist in this checkout: { verify: { supported, reason }, profile: {...} }. */
+/** The engine module behind a feature (FEATURES[name].module), loaded once. */
+export const featureModule = (name, root = REPO_ROOT) => import(pathToFileURL(path.join(root, FEATURES[name].module)).href);
+
+/** Which engine features this checkout has: { verify: { supported, reason }, profile: {...}, lite: {...} }. */
 export async function probeFeatures(root = REPO_ROOT) {
   const out = {};
   for (const [name, feature] of Object.entries(FEATURES)) {
     try {
       await access(path.join(root, feature.module));
-      out[name] = { supported: true, reason: null };
     } catch {
       out[name] = { supported: false, reason: `the engine has no ${feature.label} yet (${feature.module} is missing)` };
+      continue;
+    }
+    try {
+      const mod = await featureModule(name, root);
+      const missing = feature.exports.filter((name) => typeof mod[name] !== 'function' && typeof mod[name] !== 'object');
+      out[name] = missing.length
+        ? { supported: false, reason: `the engine's ${feature.label} lacks ${missing.join(', ')} (${feature.module})` }
+        : { supported: true, reason: null };
+    } catch (error) {
+      out[name] = { supported: false, reason: `the engine's ${feature.label} did not load (${feature.module}: ${error.message})` };
     }
   }
   return out;
@@ -78,9 +107,9 @@ export function planAblations(support, selected = LADDER.map((r) => r.id)) {
 }
 
 /**
- * Engine settings for one rung. `base` holds the route (provider, model, baseUrl, apiKey) and run limits. Every flag is
- * explicit, and off unless the rung has the feature and it is supported: the engine runs verify unless it is false and
- * turns the small-model profile on by itself for local engines, so a missing flag would switch them on.
+ * Engine settings for one rung. `base` holds the route (provider, model, baseUrl, apiKey) and run limits. Every
+ * feature's settings are explicit, and off unless the rung has the feature and it is supported: the engine runs verify
+ * unless it is false and turns the small-model profile on by itself for local engines.
  */
 export function settingsFor(base, features, support) {
   const settings = {
@@ -91,7 +120,26 @@ export function settingsFor(base, features, support) {
     enh: Object.fromEntries(ENHANCEMENT_IDS.map((id) => [id, false])),
   };
   for (const [name, feature] of Object.entries(FEATURES)) {
-    settings[feature.flag] = !!(support[name]?.supported && features[name]);
+    Object.assign(settings, feature.settings(!!(support[name]?.supported && features[name])));
   }
   return settings;
+}
+
+/** The strategy a rung runs: Lite from the rung that adds it, Solo before. */
+export const strategyFor = (features, support) => (support.lite?.supported && features.lite ? 'lite' : 'solo');
+
+/**
+ * What the engine's own helpers make of a cell's settings, for its record: whether the small-model profile is on
+ * (context/profile.ts smallModel) and, on a rung with verify, the command the verify stage finds in the starting repo
+ * (verify/detect.ts resolveVerify; the engine resolves it again after the agent's first edits). `probe` answers
+ * whether a file exists, for the project's .venv.
+ */
+export async function engineView({ ws, settings, features, support, platform = process.platform, probe }) {
+  const view = { smallModel: false, verify: null };
+  if (support.profile?.supported) view.smallModel = !!(await featureModule('profile')).smallModel(settings);
+  if (support.verify?.supported && features.verify) {
+    const plan = await (await featureModule('verify')).resolveVerify(ws, settings, platform, probe);
+    view.verify = { command: plan.command, source: plan.source };
+  }
+  return view;
 }

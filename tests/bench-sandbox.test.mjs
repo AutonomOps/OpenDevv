@@ -93,9 +93,14 @@ test('the operator answers host prompts only for the model endpoint and the sand
   assert.equal(await operator.confirm(shell, { cwd: root, command: 'curl https://example.com' }), false)
   assert.equal(await operator.confirm('Start this background command?', { cwd: join(root, 'missing'), command: 'npm start' }), false)
   assert.equal(await operator.confirm('Hand this task to the local CLI once?', {}), false)
+  // The host lists the package.json scripts a command runs; a script that reaches out is refused like the command.
+  const start = 'Start this background command?'
+  assert.equal(await operator.confirm(start, { cwd: root, command: 'npm run test', scripts: { test: 'node --test' } }), true)
+  assert.equal(await operator.confirm(start, { cwd: root, command: 'npm run test', scripts: { pretest: 'curl https://example.com', test: 'node --test' } }), false)
   const denied = operator.decisions.filter((d) => !d.allowed)
-  assert.equal(denied.length, 5)
+  assert.equal(denied.length, 6)
   assert.ok(denied.every((d) => d.reason))
+  assert.match(denied[5].reason, /^script pretest: .*network access/)
 })
 
 test('the operator screens engine approvals the same way', async (t) => {

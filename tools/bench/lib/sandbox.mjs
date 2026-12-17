@@ -131,7 +131,12 @@ export function createOperator({ sandboxDir, modelOrigin }) {
         return decide('command', false, details.command, 'unknown folder');
       }
       if (!isInside(sandboxDir, cwd)) return decide('command', false, details.command, 'runs outside the sandbox');
-      const problem = commandProblem(details.command, sandboxDir);
+      // The host lists the package.json scripts the command runs (with their pre and post hooks): each is screened too.
+      let problem = commandProblem(details.command, sandboxDir);
+      for (const [name, body] of Object.entries(details.scripts && typeof details.scripts === 'object' ? details.scripts : {})) {
+        const found = problem ? null : commandProblem(String(body), sandboxDir);
+        if (found) problem = `script ${name}: ${found}`;
+      }
       return decide('command', !problem, details.command, problem);
     }
     return decide('host', false, title, 'not part of a benchmark run');

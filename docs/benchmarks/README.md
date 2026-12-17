@@ -91,8 +91,9 @@ drives the same engine the desktop app uses, headless in Node:
    app.
 3. **Preparation.** On the rungs that need it, the runner prepares the prompt and
    context as the app does before a run (see the ladder below).
-4. **Agent.** The Engine runs the Solo strategy in auto mode. Edits apply directly
-   and shell commands still go through the operator. The step budget is 80
+4. **Agent.** The Engine runs the Solo strategy in auto mode, or Lite on the
+   `+lite` rung. Edits apply directly and shell commands still go through the
+   operator. The step budget is 80
    tool calls (`--step-budget`).
 5. **Scoring.** The runner copies the sandbox into a scoring folder and installs the
    hidden tests as `__hidden__/`, replacing anything the agent put there. It
@@ -113,25 +114,32 @@ The ladder adds one feature per rung, on top of the rung before it:
 | `+enhance` | prompt enhancement | One model call turns the request into a brief with acceptance checks, and the agent gets the request together with the brief. |
 | `+graph` | code graph | OpenDevv-Graph indexes the sandbox within the app's 25 s cap. Its lookup joins the context and the agent gets the graph tools. |
 | `+skills` | skills | Up to four playbooks from the bundled catalog join the context. |
-| `+verify` | verify stage | Passes `settings.verify = true`. |
-| `+profile` | small-model profile | Passes `settings.smallModel = true`. |
+| `+verify` | verify stage | After the agent's changes, the engine runs the project's own check command (found in `package.json`, `pyproject.toml`, `Cargo.toml` or a `Makefile`) as a background job through the host. A failure goes back to the agent as a trimmed digest, for up to two fix rounds. Passes `settings.verify = true` and `settings.verifyRounds = 2`. |
+| `+profile` | small-model profile | Each phase of the run offers only the tools it needs, with short descriptions, and `read_file` numbers its lines. Passes `settings.smallModel = 'on'` and `settings.readLineNumbers = true`. |
+| `+lite` | Lite strategy | One builder works on the request, then the checks decide instead of a reviewer. With the harness enhancements off, the verify command is the only check. A failure goes back to the builder, for up to three check rounds (`settings.maxRounds`). Runs `strategy: 'lite'` instead of Solo. |
 
 Every harness enhancement (`settings.enh`) is off on every rung, so a rung
 changes only what its row says. Project memory and workflow guidance are off as
-well, because each task starts from a fresh project.
+well, because each task starts from a fresh project. A lesson the verify stage
+stores (a failure that a later round fixed) goes to the cell's record instead.
 
-The verify stage and the small-model profile are being built in parallel with
-this benchmark. The runner passes them as settings flags and checks whether
-the engine has them:
+Before it plans the rungs, the runner checks that the engine has the last three
+features. It loads the module behind each one and looks for the helpers the
+engine itself uses:
 
-- `+verify` needs `packages/harness/src/verify.ts` and reads `settings.verify`.
-- `+profile` needs `packages/harness/src/profile.ts` and reads `settings.smallModel`.
+- `+verify` needs `resolveVerify` and `detectVerify` in `packages/harness/src/verify/detect.ts`.
+- `+profile` needs `smallModel` and `fitTools` in `packages/harness/src/context/profile.ts`.
+- `+lite` needs `liteMethods` in `packages/harness/src/strategies/lite.ts`.
 
-While a module is missing, its rung is skipped. The reason is recorded in
-`run.json` and in the summary, and later rungs build on the last rung that ran.
-Once a module exists, the runner sets the flag explicitly on every rung: `false`
-before the rung that adds it, and `true` from that rung on. A default that turns
-itself on therefore cannot leak into earlier rungs.
+When a module or a helper is missing, its rung is skipped. The reason is
+recorded in `run.json` and in the summary, and later rungs build on the last
+rung that ran. Every rung sets each feature's settings explicitly. Before the
+rung that adds verify, `settings.verify` is `false`. Before the rung that adds
+the profile, `settings.smallModel` is `'off'` and `settings.readLineNumbers` is
+`false`. The engine runs verify unless it is switched off and turns the profile
+on by itself for Ollama, so a setting left out would leak these features into
+earlier rungs. A unit test checks every rung's settings against the engine's own
+helpers.
 
 `--ablations tools,+skills` runs a subset of rungs. Each one still includes the
 features of the rungs above it.
@@ -164,6 +172,8 @@ Each line of `cells.jsonl` holds one cell:
 | `agentTurns`, `toolCalls` | Agent turns, and tool calls by name and by result: done, failed or refused. |
 | `operator` | How many requests the operator allowed and refused, with samples of the refusals. |
 | `budgetHit`, `changed`, `summary` | Whether the step budget ran out, the files changed, and the agent's closing message. |
+| `strategy`, `settings`, `engine` | The strategy (`solo`, or `lite` on its rung), the engine settings without the API key, and what the engine's helpers make of them: whether the small-model profile is on and, on rungs with verify, the command the verify stage finds in the starting repo. The engine looks again after the agent's first edits. |
+| `verdict`, `verifyEvents`, `lessons` | The engine's verdict (`PASS`, `FAIL` or none), the number of verify events, and the lessons the verify stage stored. |
 
 A timeout or engine error counts as not passing. The summary still counts the
 runs whose repository passed the hidden check anyway, as "passed after stop".
@@ -226,13 +236,16 @@ The operator answers every approval request in a run:
   - push or fetch with git
   - raise privileges
   - control other processes
+- The `package.json` scripts a command runs, with their pre and post hooks, are
+  screened the same way. The host lists them with the command.
 - Handing the task to an external CLI, starting MCP servers and anything else
   are refused.
 - File tools are confined to the sandbox by the host itself.
 
 The operator guards against accidents. It is not an operating-system sandbox.
-Commands run as your user. It screens the text of a command, not what a script
-the agent wrote does when it runs. Once the model's origin is allowed, the
+Commands run as your user. It screens the text of a command and of the
+`package.json` scripts it runs, not what a program the agent wrote does when it
+runs. Once the model's origin is allowed, the
 agent's web fetch can also read that local server. Run the benchmark under an
 account, container or virtual machine that you are willing to let an agent
 use.
@@ -252,13 +265,13 @@ for Ollama models.
 
 ## Cost of a run
 
-The number of cells is models × seeds × runnable rungs × tasks. With the
-verify and profile rungs skipped, four rungs run. One model with three seeds is
-then 3 × 4 × 30 = 360 cells.
+The number of cells is models × seeds × runnable rungs × tasks. When the engine
+has every feature, seven rungs run. One model with three seeds is then
+3 × 7 × 30 = 630 cells.
 
 Agent timeouts set the upper bound. One pass over the 30 tasks may take up to
 24,000 s, or 6 h 40 min, of agent time, before setup and scoring. The full
-example above is 12 such passes. Most runs finish well before their timeout,
+example above is 21 such passes. Most runs finish well before their timeout,
 but how far before depends on the model and the machine. Start with the trial
 command and use its wall times to plan the full run.
 
@@ -279,7 +292,8 @@ command and use its wall times to plan the full run.
 - **Cumulative ladder.** Each rung measures its feature with the rungs above
   it already on, in a fixed order. It does not measure the feature alone or
   its interactions in another order.
-- **One strategy.** Only the Solo strategy in auto mode is measured.
+- **Two strategies.** Solo runs on every rung but the last and Lite on the last,
+  both in auto mode. The Harness and Swarm strategies are not measured.
 - **One machine.** Wall times depend on the hardware and on anything else
   running. Compare times only within one run on an idle machine.
 - **Token counts** come from the model server. When it reports none, the engine
