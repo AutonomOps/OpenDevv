@@ -64,7 +64,7 @@ try {
   await page.addInitScript(() => {
     if (window !== top) return
     localStorage.setItem('opendevv.settings', JSON.stringify({
-      memory: false, enhance: true, graph: true, graphOverlay: false, skills: true, workflow: true,
+      memory: false, enhance: true, graph: true, graphOverlay: false, skills: true, workflow: true, smallModel: 'off',
     }))
     localStorage.setItem('opendevv.graph.skin', 'light')
     localStorage.setItem('opendevv.games.suggest', '0')
