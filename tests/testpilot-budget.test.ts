@@ -49,3 +49,40 @@ test('reserved calls reject route changes and never replay transport or adapter 
   await assert.rejects(ask({ ...request, ...reserve('1', other.provider, other.model, [request]) }, other), /400/)
   assert.equal(fetch.mock.callCount(), 3)
 })
+
+test('an accepted browser stream needs a terminal event, even before the first delta', async t => {
+  const w = {} as { parent?: unknown }
+  w.parent = w
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: w })
+  t.after(() => { Reflect.deleteProperty(globalThis, 'window') })
+  let payload = ''
+  const fetch = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body))
+    assert.equal(body.model === route.model ? body.max_tokens : body.max_completion_tokens, request.maxTokens)
+    return new Response(payload)
+  })
+  for (const target of [route, { ...route, provider: 'openai' as const, model: 'gpt-6.2-sol' }]) {
+    const event = target.provider === 'anthropic'
+      ? { type: 'content_block_delta', delta: { text: 'half' } }
+      : { choices: [{ delta: { content: 'half' } }] }
+    for (const reservation of [{}, reserve('1', target.provider, target.model, [request])]) {
+      for (payload of ['', 'data: ' + JSON.stringify(event) + '\n\n']) {
+        const before = fetch.mock.callCount()
+        await assert.rejects(askStream({ ...request, ...reservation, onDelta() {} }, target), /interrupted/)
+        assert.equal(fetch.mock.callCount(), before + 1)
+      }
+    }
+  }
+})
+
+test('a permanent HTTP rejection overrides retry hints in the body', async t => {
+  const w = {} as { parent?: unknown }
+  w.parent = w
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: w })
+  t.after(() => { Reflect.deleteProperty(globalThis, 'window') })
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('stream network timeout', { status: 401 }))
+  const target = { ...route, provider: 'openai' as const }
+  await assert.rejects(askStream({ ...request, onDelta() {} }, target), { status: 401 })
+  await assert.rejects(ask(request, target), { status: 401 })
+  assert.equal(fetch.mock.callCount(), 2)
+})

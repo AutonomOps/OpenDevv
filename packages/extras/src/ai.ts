@@ -14,6 +14,7 @@
  */
 import { currentProjectModel } from './projectModel';
 import { needsJsonTools, type ToolChecks } from '../../providers/src/diagnostics/capabilities';
+import { failureKind, ProviderError } from '../../protocol/src/errors';
 import { makeClient } from '../../providers/src/clients/makeClient';
 import { DEFAULT_SETTINGS } from '../../renderer/src/store/constants';
 import { parseJSON } from '../../harness/src/json';
@@ -235,11 +236,14 @@ export async function ask(o: AskOptions, route?: Settings, project?: NativeProje
     } catch (e) {
       const msg = String((e && (e as Error).message) || e);
       if (o.reservedProvider || connected.provider === 'builtin') throw e;
-      if (attempt < 1 && /no data for|timed? ?out|network|failed to fetch/i.test(msg) && !o.signal?.aborted) {
+      const kind = failureKind(e);
+      if (kind !== 'retryable' && kind !== 'unknown') throw e;
+      const status = e instanceof ProviderError ? e.status : undefined;
+      if (attempt < 1 && (status ? status === 408 : /no data for|timed? ?out|network|failed to fetch/i.test(msg)) && !o.signal?.aborted) {
         o.onRetry?.('The model was slow to answer, asking again…');
         continue;
       }
-      if (attempt < 2 && /rate|429|limit|overloaded|529/i.test(msg) && !o.signal?.aborted) {
+      if (attempt < 2 && (status ? status === 429 || status === 529 : /rate|429|limit|overloaded|529/i.test(msg)) && !o.signal?.aborted) {
         const wait = attempt === 0 ? 8000 : 20000;
         o.onRetry?.(`Rate limited, retrying in ${wait / 1000}s`);
         await sleep(wait, o.signal);

@@ -36,6 +36,12 @@ export interface OpenAIClientOptions {
   transport?: (body: Record<string, unknown>, signal?: AbortSignal) => Promise<Response>;
 }
 
+/** Direct Chat supports this cap across model generations. Compatible
+ * endpoints may still require the legacy name on their first request. */
+export function chatTokenField(provider: string): 'max_completion_tokens' | 'max_tokens' {
+  return provider === 'openai' ? 'max_completion_tokens' : 'max_tokens';
+}
+
 /** Matches a 4xx body that asks for max_completion_tokens instead of max_tokens (OpenAI's newer models). */
 const WANTS_COMPLETION_TOKENS = /max_completion_tokens/i;
 /** Matches a 4xx body that says the prompt plus the requested output do not fit the model's context window. */
@@ -109,8 +115,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
   const flat = (c?: any) => (typeof c === 'string' ? c : (c || []).map((p: any) => p.text || '').join('\n'));
   // Remembered across complete() calls of this client: once a server rejects tools, later steps skip the retry.
   let toolMode: 'native' | 'json' = opts.toolMode || 'native';
-  // OpenAI's newer models reject max_tokens and want max_completion_tokens; switched once on the first such answer.
-  let tokenParam: 'max_tokens' | 'max_completion_tokens' = 'max_tokens';
+  let tokenParam = chatTokenField(kind);
   // DeepSeek and Kimi thinking models expect their reasoning back while one turn's tool calls are running.
   const keepReasoning = kind === 'deepseek' || kind === 'moonshot';
   return {
@@ -153,14 +158,14 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
         }
         if (!r.ok) {
           const t = await r.text();
-          const client4xx = !opts.singleAttempt && r.status >= 400 && r.status < 500 && retries < 4;
-          if (client4xx && tokenParam === 'max_tokens' && WANTS_COMPLETION_TOKENS.test(t)) {
+          const canNegotiate = !opts.singleAttempt && (r.status === 400 || r.status === 422) && retries < 4;
+          if (canNegotiate && tokenParam === 'max_tokens' && WANTS_COMPLETION_TOKENS.test(t)) {
             tokenParam = 'max_completion_tokens';
             retries++;
             step--;
             continue;
           }
-          if (client4xx && CONTEXT_FULL.test(t)) {
+          if (canNegotiate && CONTEXT_FULL.test(t)) {
             const next = shrinkOutput(t, cap);
             if (next < 256)
               throw new Error(`The conversation no longer fits in ${model}'s context window on ${label}. Give the server a larger window (for example --max-model-len 65536, -c 65536 or OLLAMA_CONTEXT_LENGTH=64000) or pick a model with a longer context.`);
@@ -170,7 +175,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
             continue;
           }
           // The server does not take native tools: retry this step in JSON tool mode.
-          if (!opts.singleAttempt && fns.length && !json && r.status >= 400 && r.status < 500 && TOOL_REJECTED.test(t)) {
+          if (canNegotiate && fns.length && !json && TOOL_REJECTED.test(t)) {
             toolMode = 'json';
             step--;
             continue;

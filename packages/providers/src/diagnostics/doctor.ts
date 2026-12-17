@@ -16,6 +16,7 @@
  * Every failed check carries a one-line fix (the exact command, with this page's origin filled in).
  */
 import { trialStatus } from '../trial';
+import { chatTokenField } from '../clients/openai';
 import { responsesClient } from '../clients/responses';
 import { xfetch } from '../../../workspaces/src/net';
 import { ENGINES, withOrigin } from '../engines';
@@ -181,7 +182,7 @@ async function chatProbe(t: Target, model: string, withTools: boolean): Promise<
         messages: [{ role: 'user', content: 'What time is it? Use the get_time tool to find out.' }],
         tools: [{ type: 'function', function: { name: 'get_time', description: 'Returns the current time.', parameters: { type: 'object', properties: {}, required: [] } } }],
       }
-    : { model, max_tokens: 32, messages: [{ role: 'user', content: 'Reply with the single word OK.' }] };
+    : { model, [chatTokenField(t.p.id)]: 32, messages: [{ role: 'user', content: 'Reply with the single word OK.' }] };
   // Local models may need to load into memory first: allow a minute.
   const r = await call(url, { method: 'POST', headers, body: JSON.stringify(body) }, isLocalBase(url) ? 60000 : 30000);
   const fail = (error: string, status = 0) => ({ ok: false, ms: r.ms, text: '', toolCalls: 0, status, error });

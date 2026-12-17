@@ -9,7 +9,8 @@
  * Native streams never resubmit a failed request.
  */
 import { currentProjectModel } from './projectModel';
-import { OPENAI_COMPAT } from '../../providers/src/clients/openai';
+import { ProviderError } from '../../protocol/src/errors';
+import { chatTokenField, OPENAI_COMPAT } from '../../providers/src/clients/openai';
 import { responsesClient } from '../../providers/src/clients/responses';
 import { fetchHints, normalizeBase, providerById, validEndpoint } from '../../providers/src/providers';
 import { costOf } from '../../providers/src/pricing';
@@ -126,6 +127,7 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
     await reveal(result.text, o.onDelta, o.signal);
     return result;
   }
+  let accepted = false;
   try {
     if (s.provider === 'anthropic') {
       const res = await xstream('https://api.anthropic.com/v1/messages', {
@@ -134,7 +136,8 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
         headers: { 'content-type': 'application/json', 'x-api-key': s.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
         body: JSON.stringify({ model: s.model, max_tokens: o.maxTokens || 4096, system: o.system, messages, stream: true }),
       });
-      if (!res.ok) throw new Error(`Anthropic ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      accepted = res.ok;
+      if (!res.ok) throw new ProviderError(res.status, `Anthropic ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const usage = { in: 0, out: 0 };
       let finished = false;
       await readSSE(res, (d) => {
@@ -145,7 +148,7 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
         if (ev.type === 'message_start' && ev.message?.usage) usage.in = ev.message.usage.input_tokens || 0;
         if (ev.type === 'message_delta' && ev.usage) usage.out = ev.usage.output_tokens || 0;
       }, o.signal);
-      if (native && !finished) throw new Error('Anthropic stream interrupted.');
+      if (!finished) throw new Error('Anthropic stream interrupted.');
       return done(usage.in || usage.out ? usage : undefined);
     }
     const compat = OPENAI_COMPAT[s.provider];
@@ -165,9 +168,10 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
         method: 'POST', redirect: 'error',
         signal: o.signal,
         headers,
-        body: JSON.stringify({ model: s.model, max_tokens: o.maxTokens || 4096, stream: true, messages: [{ role: 'system', content: o.system }, ...messages] }),
+        body: JSON.stringify({ model: s.model, [chatTokenField(s.provider)]: o.maxTokens || 4096, stream: true, messages: [{ role: 'system', content: o.system }, ...messages] }),
       });
-      if (!res.ok) throw new Error(`${s.provider} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      accepted = res.ok;
+      if (!res.ok) throw new ProviderError(res.status, `${s.provider} ${res.status}: ${(await res.text()).slice(0, 200)}`);
       // Some hosted servers ignore stream:true and send a complete Chat
       // response. Consume it once without buying the same answer again.
       if (res.headers.get('content-type')?.includes('application/json')) {
@@ -189,12 +193,14 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
         const delta = choice?.delta?.content;
         if (delta) { text += delta; o.onDelta(text); }
       }, o.signal);
-      if (native && !finished) throw new Error('Chat stream interrupted.');
+      if (!finished) throw new Error('Chat stream interrupted.');
       return done();
     }
   } catch (e) {
-    // A capped request has no reservation for a second transport.
-    if (native || o.reservedProvider || o.signal?.aborted || text) throw e;
+    // Never replay a stream after acceptance, even if it ended before
+    // the first delta. Only a rejected stream option permits negotiation.
+    if (native || o.reservedProvider || o.signal?.aborted || accepted ||
+        !(e instanceof ProviderError) || ![400, 422].includes(e.status) || !/\bstream(?:ing)?\b/i.test(e.message)) throw e;
     o.onRetry?.('Streaming was not available, waiting for the full answer…');
   }
   const r = await untilAborted(ask(o, s, project), o.signal);

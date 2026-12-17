@@ -207,7 +207,7 @@ async function checkHttp(p: Provider, contract: Contract, state: RouteState) {
       if (!desktop) assert.equal(init.redirect, 'error')
       const body = JSON.parse(String(init.body))
       assert.equal(body.model, model)
-      assert.equal(body.max_tokens, request.max_tokens)
+      assert.equal(body[id === 'openai' ? 'max_completion_tokens' : 'max_tokens'], request.max_tokens)
       assert.deepEqual(body.messages, messages ? request.messages : [{ role: 'system', content: request.system }, ...request.messages])
       if (messages) assert.equal(body.system, request.system)
       assert.doesNotMatch(String(init.body), /fixture-credential/)
@@ -243,4 +243,16 @@ test('each registered provider has one distinct transport contract', () => {
   const ids = contracts.map(c => c.id)
   assert.equal(new Set(ids).size, ids.length)
   assert.deepEqual(ids.sort(), PROVIDERS.map(p => p.id).sort())
+})
+
+test('Chat does not negotiate tools on credential or rate failures', async t => {
+  const client = makeClient({ provider: 'openai', model: 'sample', apiKey: 'fixture' })
+  for (const status of [401, 403, 429]) {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('Unsupported tools', { status }))
+    await assert.rejects(client.complete({
+      ...request, tools: [{ name: 'read', description: 'Read file', input_schema: { type: 'object' } }],
+    }), { status })
+    assert.equal(fetch.mock.callCount(), 1)
+    fetch.mock.restore()
+  }
 })
