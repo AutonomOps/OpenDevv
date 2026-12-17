@@ -17,10 +17,14 @@ export function toolIcon(name?: any) {
   const k = toolKind(n);
   if (k === 'mcp') return 'u-mcp-plug';
   if (/^read_file/.test(n)) return 'u-document';
+  if (/^view_image/.test(n)) return 'u-browser';
   if (/^(list_files|glob|find|tree)/.test(n)) return 'u-folder';
   if (/^(search|grep)/.test(n)) return 'u-magnifier';
   if (/^git_diff/.test(n)) return 'u-diff';
+  if (/^git_log/.test(n)) return 'u-commit';
   if (/^git_/.test(n)) return 'u-branch';
+  if (/^ask_user/.test(n)) return 'u-chat';
+  if (/^subagent/.test(n)) return 'u-handoff';
   if (/^notebook_edit/.test(n)) return 'u-snippet';
   if (k === 'edit') return 'u-diff';
   if (/^job_read/.test(n)) return 'u-logs';
@@ -57,6 +61,8 @@ const VERB: Record<string, string> = {
   tree: 'Tree',
   git_status: 'Git status',
   git_diff: 'Git diff',
+  git_log: 'Git log',
+  view_image: 'View',
   multi_edit: 'Edit',
   notebook_edit: 'Edit notebook',
   job_read: 'Read job',
@@ -72,6 +78,8 @@ const VERB: Record<string, string> = {
   run_in_preview: 'Drive preview',
   graph_rename: 'Rename',
   update_todos: 'Update todos',
+  ask_user: 'Ask',
+  subagent: 'Delegate',
 };
 
 /** The first file a unified diff touches, from its +++ (else ---) header. */
@@ -87,6 +95,7 @@ function targetOf(name: string, kind: string, input: any, meta: any) {
   if (name === 'tree' || name === 'list_files') return String(input.path || '.');
   if (name === 'git_status') return String(input.path || '');
   if (name === 'git_diff') return String(input.path || (input.staged ? 'staged' : 'working tree'));
+  if (name === 'git_log') return String(input.path || '');
   if (name === 'apply_patch') return base(input.path || patchFile(input.patch)) || 'patch';
   if (/^job_/.test(name)) return String(input.id || input.job_id || '');
   if (name === 'web_fetch') return String(input.url || '').replace(/^https?:\/\//, '');
@@ -164,7 +173,10 @@ export function toolFacts(b?: any): ToolFacts {
   const diffN = name === 'git_diff' && b.state === 'done' ? diffCount(out) : null;
   const add = num(meta.add) ?? (statM && kind === 'edit' ? Number(statM[1]) : diffN ? diffN[0] : undefined);
   const del = num(meta.del) ?? (statM && kind === 'edit' ? Number(statM[2]) : diffN ? diffN[1] : undefined);
-  const note = bgM
+  // a finished subagent call names the subagent and the calls it made
+  const subN = num(meta.calls) ?? 0;
+  const subM = name === 'subagent' && meta.agent ? `${meta.agent} · ${subN} ${noun('other', subN)}` : '';
+  const note = subM || (bgM
     ? 'background · ' + bgM[1]
     : jobM
       ? jobM[1]
@@ -174,7 +186,7 @@ export function toolFacts(b?: any): ToolFacts {
           ? /already ended/.test(out)
             ? 'already ended'
             : 'stopping'
-          : '';
+          : '');
   const state = toolState(b);
   const detail =
     state === 'rejected'

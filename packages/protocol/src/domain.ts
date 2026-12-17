@@ -64,6 +64,8 @@ export interface Settings {
   accent: string;
   themePref: 'light' | 'dark' | 'system';
   motion: 'full' | 'reduced';
+  /** Offer the ask_user tool. Set by the pages that can show its question card. */
+  askUser?: boolean;
   [extra: string]: unknown;
 }
 
@@ -89,6 +91,18 @@ export interface ChatMessage {
   content: string | unknown[];
 }
 
+/** An image a tool returns beside its text (view_image): the base64 bytes and their media type. */
+export interface ToolImage {
+  mime: string;
+  data: string;
+}
+
+/** A tool result with images. Clients send `text` as the result and the images as image parts where they can. */
+export interface ImageReply {
+  text: string;
+  images: ToolImage[];
+}
+
 /** Request accepted by every model client. */
 export interface CompleteRequest {
   system: string;
@@ -96,8 +110,9 @@ export interface CompleteRequest {
   tools?: Tool[];
   max_tokens?: number;
   /** Runs a tool call and returns its result; clients loop until the model stops calling tools. `at` places the call
-   * in its model response: calls that share a batch were requested together, and seq is the position among them. */
-  onTool?: (tool: Tool, input: Record<string, unknown>, at?: { batch: string; seq: number }) => Promise<string | object>;
+   * in its model response: calls that share a batch were requested together, and seq is the position among them.
+   * An ImageReply carries images; any other object is sent as JSON. */
+  onTool?: (tool: Tool, input: Record<string, unknown>, at?: { batch: string; seq: number }) => Promise<string | ImageReply | object>;
   /** Receives intermediate assistant text, so the stream shows thoughts between tool calls. */
   onText?: (text: string) => void;
   signal?: AbortSignal;
@@ -138,8 +153,11 @@ export type EngineEvent = { at?: number; [k: string]: any } & (
       batch?: string;
       /** Position of the call within its batch, from 0. */
       seq?: number;
-      /** The agent that made the call: its parent node in the execution graph. */
+      /** The agent that made the call: its parent node in the execution graph. For a subagent's call, the agent that
+       * started the subagent. */
       parent?: string;
+      /** For a subagent's call: the id of the subagent call that started it. */
+      via?: string;
       /** Structured facts a tool returns beside its text (`{ output, diff, meta }`), for tool rows and graph labels. */
       meta?: Record<string, unknown>;
     }
@@ -148,16 +166,21 @@ export type EngineEvent = { at?: number; [k: string]: any } & (
   | { type: string }
 );
 
-/** What a permission gate asks the user. */
+/** What a permission gate asks the user, or (kind 'question', from ask_user) a question for the user to answer. */
 export interface ApprovalRequest {
   agent: string;
   tool: string;
   path?: string;
   command?: string;
   diff?: { before: string | null; after: string | null };
+  kind?: 'question';
+  question?: string;
+  /** Answers the user can pick; they can also type their own. */
+  options?: string[];
   [k: string]: unknown;
 }
-export type ApprovalAnswer = 'yes' | 'all' | 'no';
+/** A question is answered with the user's text; 'no' means they skipped it. */
+export type ApprovalAnswer = 'yes' | 'all' | 'no' | { answer: string };
 
 /** Thrown when the user stops a run; callers check `aborted` to tell a stop from a failure. */
 export type StoppedError = Error & { aborted?: boolean };

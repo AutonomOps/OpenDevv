@@ -24,7 +24,7 @@ function childEnvironment() {
   return env
 }
 
-async function executable(bin) {
+export async function executable(bin) {
   // Resolve an absolute executable without running the user's shell or project
   // shims. A GUI app on macOS often has a much shorter PATH than a terminal.
   for (const entry of pathEntries) {
@@ -50,11 +50,12 @@ function terminate(child) {
   } catch { child.kill() }
 }
 
-function runChild(file, args, cwd, input, signal, timeout, partial = false) {
+// `env` (trusted callers only) adds to the stripped environment.
+export function runChild(file, args, cwd, input, signal, timeout, partial = false, env = {}) {
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
     const child = spawn(file, args, {
-      cwd, env: childEnvironment(), detached: !windows, windowsHide: true, shell: false,
+      cwd, env: { ...childEnvironment(), ...env }, detached: !windows, windowsHide: true, shell: false,
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     const stdout = [], stderr = []
@@ -117,13 +118,21 @@ function withRequest(details, request) {
   return { ...details, request: request.slice(0, 8) }
 }
 
-export async function execute(files, approve, token, command, signal, { request, timeout = 120_000 } = {}) {
+// Output past `spill` bytes is also saved whole to a scratch file (scratch.mjs), named in `spill` on the result
+// through a variable the command's environment carries, never by its host path.
+export async function execute(files, approve, token, command, signal, { request, timeout = 120_000, scratch, spill = 30 * 1024 } = {}) {
   readable(command)
   const cwd = await files.rootFor(token)
   await approve('Run this shell command once?', withRequest({ cwd, command }, request), signal)
   await files.rootFor(token)
   const [shell, args] = shellFor(command)
-  return runChild(shell, args, cwd, '', signal, timeout, true)
+  const result = await runChild(shell, args, cwd, '', signal, timeout, true, scratch?.environment())
+  if (scratch && Buffer.byteLength(result.stdout) + Buffer.byteLength(result.stderr) > spill) {
+    const text = result.stdout + (result.stderr ? '\n[stderr]\n' + result.stderr : '')
+    const file = await scratch.save('run', text).catch(() => null)
+    if (file) result.spill = scratch.name(file)
+  }
+  return result
 }
 
 export async function runRuntime(files, approve, kind, options, signal) {
@@ -171,9 +180,11 @@ function whole(bytes) {
  * Reading output and stopping a job do not ask, because neither runs anything
  * new. Closing the host kills every job it started. Output (stdout and stderr in
  * arrival order) keeps its first `head` bytes and its newest `tail` bytes; the
- * bytes in between are counted, not kept. `limits` comes from trusted host code. */
-export function shellJobs(files, approve, lifetime, limits = {}) {
-  const { jobs = 4, kept = 16, head = 64 * 1024, tail = 448 * 1024, chunk = 32 * 1024 } = limits
+ * bytes in between are counted, not kept. Past `spill` bytes the whole output also
+ * goes to a scratch file, named in `spill` on the job. `limits` comes from trusted
+ * host code. */
+export function shellJobs(files, approve, lifetime, limits = {}, scratch = null) {
+  const { jobs = 4, kept = 16, head = 64 * 1024, tail = 448 * 1024, chunk = 32 * 1024, spill = 30 * 1024 } = limits
   const table = new Map()
   let serial = 0
 
@@ -187,7 +198,7 @@ export function shellJobs(files, approve, lifetime, limits = {}) {
 
   function info(job) {
     const { id, command, killed, code, signal, total: bytes, started, ended } = job
-    return { id, command, running: !!job.child, killed, code, signal, bytes, started, ended }
+    return { id, command, running: !!job.child, killed, code, signal, bytes, started, ended, ...(job.copy && { spill: scratch.name(job.copy.file) }) }
   }
 
   function find(id) {
@@ -204,6 +215,14 @@ export function shellJobs(files, approve, lifetime, limits = {}) {
 
   function capture(job, data) {
     job.total += data.length
+    // Until then the kept head holds every byte, so the copy starts from the first one.
+    if (job.copy === undefined && scratch && job.total > Math.min(spill, head)) {
+      try {
+        job.copy = scratch.append('job')
+        job.copy.write(Buffer.concat(job.head))
+      } catch { job.copy = null }
+    }
+    job.copy?.write(data)
     if (job.headBytes < head) {
       const part = data.subarray(0, head - job.headBytes)
       job.head.push(part)
@@ -226,6 +245,7 @@ export function shellJobs(files, approve, lifetime, limits = {}) {
   function finish(job, code, signal) {
     if (!job.child) return
     clearTimeout(job.grace)
+    job.copy?.end()
     job.child = null
     job.code = code
     job.signal = signal
@@ -247,7 +267,7 @@ export function shellJobs(files, approve, lifetime, limits = {}) {
     }
     const [shell, args] = shellFor(command)
     const child = spawn(shell, args, {
-      cwd, env: childEnvironment(), detached: !windows, windowsHide: true, shell: false,
+      cwd, env: { ...childEnvironment(), ...scratch?.environment() }, detached: !windows, windowsHide: true, shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     const job = {

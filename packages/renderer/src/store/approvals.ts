@@ -1,7 +1,8 @@
 /**
  * OpenDevv-v0/store/approvals.ts
  *
- * Approval requests from the permission gates, answered with yes, yes-to-all or no (hold to approve).
+ * Approval requests from the permission gates, answered with yes, yes-to-all or no (hold to approve). A question from
+ * ask_user (kind 'question') takes the same path and is answered with { answer } or skipped with no.
  */
 import type { Store } from './Store';
 import { uid } from './constants';
@@ -23,18 +24,21 @@ export const approvalsMethods = {
           after: req.after,
           command: req.command,
           label: req.label,
+          ...(req.kind === 'question' && { kind: 'question', question: req.question, options: req.options }),
         },
         state: 'pending',
       });
       this.approvals[id] = (ans?: any) => {
         delete this.approvals[id];
         blk.state = ans === 'no' ? 'rejected' : ans === 'all' ? 'approved-all' : 'approved';
+        if (ans && typeof ans === 'object') blk.answer = String(ans.answer);
         this.ui.hold = null;
         this.changed();
         resolve(ans);
       };
-      this.trace(s, req.agent, 'approval', `${req.tool} ${req.path || req.command || ''}`);
-      if (s.id !== this.activeId) this.notify('A run in another session needs your approval');
+      this.trace(s, req.agent, 'approval', `${req.tool} ${req.path || req.command || req.question || ''}`);
+      if (s.id !== this.activeId)
+        this.notify(req.kind === 'question' ? 'A run in another session has a question for you' : 'A run in another session needs your approval');
     });
   },
   answer(this: Store, id?: any, ans?: any) {

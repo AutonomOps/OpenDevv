@@ -3,7 +3,8 @@
  *
  * Tool calls as nodes of the execution graph, laid out under the agent node that made them. Calls run down one column
  * in call order; calls that share a `batch` fan out into side-by-side lanes and join again, and a swarm's `worker:*`
- * agents each get a lane under a worker card. A long run of finished calls of one kind folds into a "+N reads" node
+ * agents each get a lane under a worker card. A subagent's calls follow the subagent call that started them (`via`),
+ * so parallel subagents run down parallel lanes. A long run of finished calls of one kind folds into a "+N reads" node
  * that expands in place. Connectors are orthogonal with rounded corners and end on the arrowheads the agent edges
  * use; toned pills say what a connector carries ("3 parallel reads", "exit 1", "approved"). The functions here
  * are pure (blocks and the expanded-fold state in, positioned items out), so the layout is unit-tested without a browser.
@@ -159,16 +160,31 @@ export function sectionsOf(calls: any[], workers = false): Section[] {
     const k = Math.min(MAX_LANES, group.length);
     const tk = toolKind(group[0].name);
     const same = group.every((b) => toolKind(b.name) === tk);
+    const subagents = group.every((b) => b.name === 'subagent');
     out.push({
       kind: 'lanes',
       lanes: Array.from({ length: k }, (_, li) => ({ id: batch + ':' + li, calls: group.filter((_, gi) => gi % k === li) })),
-      label: `${group.length} parallel ${same ? noun(tk, group.length) : 'calls'}`,
-      tone: 'blue',
+      label: subagents ? `${group.length} subagents in parallel` : `${group.length} parallel ${same ? noun(tk, group.length) : 'calls'}`,
+      tone: subagents ? 'violet' : 'blue',
     });
     i = j;
   }
   if (seq.length) out.push({ kind: 'seq', calls: seq });
   return out;
+}
+
+/** Splits off the calls subagents made, by the id of the subagent call that started each (`via`). Calls whose
+ * starting call is not among `calls` stay where they are. */
+export function subagentCalls(calls: any[]) {
+  const ids = new Set(calls.map((b) => b.toolId));
+  const inner = new Map<string, any[]>();
+  const own = calls.filter((b) => {
+    if (!b.via || !ids.has(b.via)) return true;
+    if (!inner.has(b.via)) inner.set(b.via, []);
+    inner.get(b.via)!.push(b);
+    return false;
+  });
+  return { own, inner };
 }
 
 /** The card heading a swarm worker's lane: package title and state when the turn recorded them. */
@@ -248,9 +264,16 @@ export function layoutTools(calls: any[], y: number, o: ToolLayoutOpts) {
     });
     return { tails: lt, y: yy };
   };
-  sectionsOf(calls, o.parent.id === 'workers').forEach((sec) => {
+  // a subagent's calls follow the call that started it, in that call's column or lane
+  const { own, inner } = subagentCalls(calls);
+  const withInner = (entries: Entry[]) =>
+    entries.flatMap((e) => {
+      const sub = e.kind === 'tool' ? inner.get(e.block.toolId) : undefined;
+      return sub ? [e, ...foldCalls(sub, o.turn.id, o.expanded || {}, live)] : [e];
+    });
+  sectionsOf(own, o.parent.id === 'workers').forEach((sec) => {
     if (sec.kind === 'seq') {
-      const c = column(foldCalls(sec.calls, o.turn.id, o.expanded || {}, live), cx, y, tails);
+      const c = column(withInner(foldCalls(sec.calls, o.turn.id, o.expanded || {}, live)), cx, y, tails);
       tails = c.tails;
       y = c.y;
       return;
@@ -263,7 +286,7 @@ export function layoutTools(calls: any[], y: number, o: ToolLayoutOpts) {
     const trunk = (Math.max(...tails.map((p) => p.y)) + y) / 2;
     pill('l' + o.turn.id + ':fan:' + sec.lanes[0].id, cx, trunk, sec.label, sec.tone);
     sec.lanes.forEach((lane, li) => {
-      const entries = foldCalls(lane.calls, o.turn.id, o.expanded || {}, live);
+      const entries = withInner(foldCalls(lane.calls, o.turn.id, o.expanded || {}, live));
       if (lane.worker) entries.unshift(laneEntry(lane.worker, lane.calls, o));
       const c = column(entries, x0 + li * (TOOL_W + LANE_GAP), y, tails);
       out.push(...c.tails);

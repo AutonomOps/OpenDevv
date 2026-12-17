@@ -30,8 +30,9 @@ export function toolBlock(blocks: any[], id: string) {
 const toolVersions = new WeakMap<object, number>();
 export const toolVersion = (s?: any) => (s ? toolVersions.get(s) || 0 : 0);
 
-/** Optional tool event fields copied onto the block when present: structured facts, a parallel batch, a parent call. */
-const TOOL_EXTRAS = ['meta', 'batch', 'parent'] as const;
+/** Optional tool event fields copied onto the block when present: structured facts, a parallel batch, a parent call,
+ * and for a subagent's call the subagent call that started it. */
+const TOOL_EXTRAS = ['meta', 'batch', 'parent', 'via'] as const;
 const toolExtras = (ev?: any) => {
   const o: Record<string, any> = {};
   for (const k of TOOL_EXTRAS) if (ev[k] != null) o[k] = ev[k];

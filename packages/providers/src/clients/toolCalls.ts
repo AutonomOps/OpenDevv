@@ -1,5 +1,6 @@
 import { parseJSON } from '../../../harness/src/json';
 import { argsError } from '../../../harness/src/tools/validate';
+import type { ImageReply, ToolImage } from '../../../protocol/src/domain';
 
 /** A provider can repeat a call within one response. Collapse both the
  * assistant transcript and the dispatch list before running any side effects.
@@ -46,6 +47,43 @@ export function unknownToolText(name: unknown, names: string[]): string {
 }
 
 const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** A tool result that carries images (view_image). */
+export function isImageReply(out: unknown): out is ImageReply {
+  return isObject(out) && typeof out.text === 'string' && Array.isArray(out.images);
+}
+
+/** What the model reads as a tool result: a string as it is, an image reply's text, anything else as JSON. */
+export function replyText(out: unknown): string {
+  return typeof out === 'string' ? out : isImageReply(out) ? out.text : JSON.stringify(out);
+}
+
+/** The images of the results in one tool turn, in call order. */
+export const replyImages = (outs: unknown[]): ToolImage[] => outs.flatMap((o) => (isImageReply(o) ? o.images : []));
+
+/** Said in place of an image the model never received: a text-only connection, or an API that refused it. */
+export const IMAGE_NOT_SENT = '[The image could not be sent to this model, so you cannot see it. Do not try to view it again.]';
+
+/** Introduces the images that follow a turn's tool results, for APIs that take images only in user messages. */
+export const IMAGES_FOLLOW = 'The images returned by the tool calls above:';
+
+const IMAGE_PARTS = new Set(['image', 'image_url', 'input_image']);
+
+/** Replaces every image part in a request's messages (nested content included) with IMAGE_NOT_SENT, in place, so a
+ * request an API refused for its images can go again without them. Returns whether there was any. */
+export function dropImages(items: unknown[], textType = 'text'): boolean {
+  let found = false;
+  const walk = (parts: unknown[]) =>
+    parts.forEach((part, i) => {
+      if (!isObject(part)) return;
+      if (IMAGE_PARTS.has(part.type)) {
+        parts[i] = { type: textType, text: IMAGE_NOT_SENT };
+        found = true;
+      } else if (Array.isArray(part.content)) walk(part.content);
+    });
+  walk(items);
+  return found;
+}
 
 /**
  * A tool call's arguments as an input object. Servers send a JSON string, an object, or nothing for a call without

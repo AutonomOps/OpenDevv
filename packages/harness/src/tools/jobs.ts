@@ -9,6 +9,7 @@
 import type { Engine } from '../Engine';
 import type { NativeProject } from '../../../workspaces/src/sources';
 import type { JobInfo, JobOutput } from '../../../runtime/host/bridge';
+import { savedNote } from './shell';
 
 /** Job methods of the native bridge (runtime/host/bridge.ts). Hosts released before background jobs lack them. */
 type JobBridge = NativeProject['bridge'] & {
@@ -105,7 +106,9 @@ export function jobTools(engine: Engine, project?: NativeProject) {
         const n = Number(offset);
         const job = await bridge.jobRead!(own(id), Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
         const note = job.omitted ? ` · ${job.omitted} bytes not shown` : '';
-        return `${job.id} · ${status(job)} · ${job.bytes} bytes of output\n${job.output || '(no new output)'}\n[next offset ${job.next}${note}]`;
+        // The host saves long output whole; the file matters once a read leaves bytes out.
+        const saved = job.omitted && job.spill ? '\n' + savedNote(job.spill) : '';
+        return `${job.id} · ${status(job)} · ${job.bytes} bytes of output\n${job.output || '(no new output)'}\n[next offset ${job.next}${note}]${saved}`;
       },
     },
     {

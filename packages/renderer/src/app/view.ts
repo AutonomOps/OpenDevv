@@ -25,6 +25,7 @@ import { harnessStripSection } from './views/harnessStrip';
 import { graphOverlaySection } from './views/graphOverlay';
 import { askCodeSection } from './views/askcode';
 import { layoutSection, previewRect, shellGeometry } from './views/layout';
+import { approvalCards } from './views/approvals';
 import type { ViewCtx } from './views/ctx';
 
 export function buildOpenDevvView(st?: any) {
@@ -375,6 +376,7 @@ export function buildOpenDevvView(st?: any) {
     });
   /* tool rows: fact chips, failed calls under either state name, and a link to each call's graph node */
   if (s) toolRows(st, s, v.blocks, gm);
+  if (s) approvalCards(st, s, v.blocks);
   // KPI cards open where each number comes from
   const kpiGo = {
     a: () => {

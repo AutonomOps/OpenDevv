@@ -13,12 +13,14 @@ import { toolVersion } from '../store/events';
 export const toolKind = (name?: any) => {
   const n = String(name || '');
   if (/^mcp/i.test(n) || n.includes('__')) return 'mcp';
-  if (/^(read_file|list_files|search|grep|glob|find|tree|git_status|git_diff)/.test(n)) return 'read';
+  if (/^(read_file|list_files|search|grep|glob|find|tree|git_status|git_diff|git_log|view_image)/.test(n)) return 'read';
   if (/^(write_file|edit_file|multi_edit|notebook_edit|create_file|delete_file|apply_patch|replace|move_file)/.test(n)) return 'edit';
   if (/preview/.test(n)) return 'preview';
   if (/command|shell|exec|^job_/.test(n)) return 'cmd';
   if (/^graph_/.test(n)) return 'graph';
   if (/todo/.test(n)) return 'todo';
+  if (n === 'ask_user') return 'ask';
+  if (n === 'subagent') return 'subagent';
   return 'other';
 };
 
@@ -29,6 +31,8 @@ export const KIND_LABEL = {
   cmd: ['command', 'commands'],
   other: ['tool call', 'tool calls'],
   graph: ['graph lookup', 'graph lookups'],
+  ask: ['question', 'questions'],
+  subagent: ['subagent', 'subagents'],
 };
 
 /** Graph glyph shared by the OpenDevv-Graph step chips and graph tool chips. */
@@ -98,7 +102,8 @@ export function graphModel(st?: any, s?: any, opts: { tools?: boolean } = {}) {
     if (!cur || b.type !== 'tool') continue;
     const k = toolKind(b.name);
     if (k === 'todo') continue;
-    const nid = agentNode(b.agent, cur.strategy) || 'agent';
+    // a subagent's calls go under the agent that started it (its `parent`)
+    const nid = agentNode(b.agent, cur.strategy) || agentNode(b.parent, cur.strategy) || 'agent';
     const m = perTurn.get(cur.id) || {};
     (m[nid] = m[nid] || []).push(b);
     perTurn.set(cur.id, m);
@@ -291,6 +296,8 @@ export function graphModel(st?: any, s?: any, opts: { tools?: boolean } = {}) {
                 mcp: 'M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4',
                 other: 'M12 8v8M8 12h8',
                 graph: GRAPH_ICON,
+                ask: 'M4 5h16v11h-9l-5 4v-4H4z',
+                subagent: 'M4 6v12M4 12h12M12 7l5 5-5 5',
               } as any)[g.k],
               running: !!g.run,
               parent: n,
@@ -489,6 +496,8 @@ export const KIND_ROW = {
   cmd: ['Commands', 'var(--e-amber)'],
   preview: ['Preview checks', 'var(--e-violet)'],
   mcp: ['MCP calls', 'var(--e-hot)'],
+  ask: ['Questions', 'var(--e-blue)'],
+  subagent: ['Subagents', 'var(--e-violet)'],
   other: ['Other', 'var(--e-text-4)'],
 };
 

@@ -3,15 +3,18 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { workspaceFiles } from './files.mjs'
 import { gateway } from './gateway.mjs'
+import { gitLog } from './git.mjs'
 import { mcpProcesses } from './mcp.mjs'
 import { detect, execute, runRuntime, shellJobs } from './processes.mjs'
+import { scratchFiles } from './scratch.mjs'
 import { createStore } from './store.mjs'
 
 /** One host per desktop window or authenticated browser session. Inputs to
  * pickFolder and confirm are supplied by trusted host code, never an RPC.
- * `limits` (also trusted) can shorten the command timeout and the background
- * job caps: { timeout, jobs, kept, head, tail, chunk }. A companion passes
- * its own `companionPort` so the network relay never targets it. */
+ * `limits` (also trusted) can shorten the command timeout, the background
+ * job caps and the output size saved to a scratch file: { timeout, jobs,
+ * kept, head, tail, chunk, spill }. A companion passes its own
+ * `companionPort` so the network relay never targets it. */
 export function createHost({ pickFolder, confirm, vault, transport, streaming = false, home = path.join(os.homedir(), '.opendevv'), limits = {}, companionPort }) {
   const lifetime = new AbortController()
   const { signal } = lifetime
@@ -26,7 +29,8 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
   }
 
   const request = gateway(approve, transport, companionPort)
-  const shell = shellJobs(files, approve, signal, limits)
+  const scratch = scratchFiles(signal)
+  const shell = shellJobs(files, approve, signal, limits, scratch)
   function reserve(requestId) {
     if (typeof requestId !== 'string' || !requestId || requestId.length > 128 || jobs.has(requestId)) {
       throw new Error('Invalid or duplicate request ID.')
@@ -100,10 +104,11 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
     projectId: files.projectId,
     scan: files.scan,
     readFile: files.readFile,
+    readImage: files.readImage,
     writeFile: files.writeFile,
     deleteFile: files.deleteFile,
     detect,
-    exec: (root, command, id) => job(id, s => execute(files, approve, root, command, s, { request: id, timeout: limits.timeout })),
+    exec: (root, command, id) => job(id, s => execute(files, approve, root, command, s, { request: id, timeout: limits.timeout, scratch, spill: limits.spill })),
     // Starting a job holds an operation slot only until it is running, so the
     // request ID can cancel the approval. The job itself lives until it exits,
     // is stopped, or the host closes.
@@ -111,6 +116,7 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
     jobRead: shell.read,
     jobKill: shell.kill,
     jobList: shell.list,
+    gitLog: (root, options) => job(undefined, s => gitLog(files, root, options, s)),
     run: (kind, options) => job(options?.requestId, s => runRuntime(files, approve, kind, options, s)),
     fetch: (url, options = {}) => job(options.requestId, s => request(url, options, s)),
     ...(streaming && { openStream, readStream }),

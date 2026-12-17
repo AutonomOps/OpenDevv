@@ -12,12 +12,20 @@
  *     llama-server without --jinja, a model without a tool template), the client switches to a text protocol where
  *     the model writes a fenced ```tool block and the loop runs the tool and replies with the result. Runs keep
  *     working; they are only a little slower.
+ *
+ * Images a tool returns (view_image) follow the turn's tool results in a user message, the only place Chat Completions
+ * takes them. The trial route takes text only, and a request with images that fails in any way (a text-only model can
+ * answer anything from 400 to 500) goes again without them, with no images after that; the model is told it could not
+ * see them.
  */
-import type { ModelClient } from '../../../protocol/src/domain';
+import type { ModelClient, ToolImage } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
 import { parseJSON } from '../../../harness/src/json';
 import { ProviderError } from '../../../protocol/src/errors';
-import { batchId, runToolCalls, stripThinking, toolArguments, toolErrorText, unknownToolText, uniqueToolCalls } from './toolCalls';
+import {
+  IMAGE_NOT_SENT, IMAGES_FOLLOW, batchId, dropImages, isImageReply, replyImages, replyText, runToolCalls, stripThinking,
+  toolArguments, toolErrorText, unknownToolText, uniqueToolCalls,
+} from './toolCalls';
 import { PROVIDERS, fetchHints, isLocalBase, normalizeBase, providerById, validEndpoint } from '../providers';
 
 /** Every OpenAI-dialect provider: label, default base URL and whether the key may be empty. Derived from the registry. */
@@ -57,6 +65,8 @@ export function shrinkOutput(message: string, cap: number): number {
   if (limit && used && limit - used - 64 < cap) return Math.max(0, limit - used - 64);
   return Math.floor(cap / 2);
 }
+
+const imagePart = (i: ToolImage) => ({ type: 'image_url', image_url: { url: `data:${i.mime};base64,${i.data}` } });
 
 /** Matches a 4xx body that complains about the tools parameter rather than the request as a whole. */
 const TOOL_REJECTED = /tool|function[_ ]?call|auto tool choice|--jinja|tool_choice|does not support tools/i;
@@ -173,6 +183,11 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
   let tokenParam = chatTokenField(kind);
   // DeepSeek and Kimi thinking models expect their reasoning back while one turn's tool calls are running.
   const keepReasoning = kind === 'deepseek' || kind === 'moonshot';
+  // Whether tool images are sent: never on the text-only trial route, and no longer once a server refused one.
+  let images = kind !== 'builtin';
+  /** A user message with the text and, when images are sent, the images; otherwise the text says they were not. */
+  const withImages = (said: string, shown: ToolImage[]) =>
+    !shown.length ? said : images ? [{ type: 'text', text: said }, ...shown.map(imagePart)] : `${said}\n${IMAGE_NOT_SENT}`;
   return {
     kind,
     model,
@@ -229,6 +244,15 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
             step--;
             continue;
           }
+          // Any failure of a request with images counts as a refusal of the images, once: llama-server answers 500
+          // ("image input is not supported"), and the step follows a tool that already ran, so failing it would end
+          // the pass. Send the step again without them, and no images after this.
+          if (images && !opts.singleAttempt && dropImages(msgs)) {
+            images = false;
+            for (const m of msgs) if (Array.isArray(m.content)) m.content = flat(m.content);
+            step--;
+            continue;
+          }
           // The server does not take native tools: retry this step in JSON tool mode.
           if (canNegotiate && fns.length && !json && TOOL_REJECTED.test(t)) {
             toolMode = 'json';
@@ -264,7 +288,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
             }
           }
           msgs.push({ role: 'assistant', content });
-          msgs.push({ role: 'user', content: `Result of ${call.name || 'the tool block'}:\n${typeof out === 'string' ? out : JSON.stringify(out)}` });
+          msgs.push({ role: 'user', content: withImages(`Result of ${call.name || 'the tool block'}:\n${replyText(out)}`, replyImages([out])) });
           continue;
         }
         if (content) {
@@ -286,12 +310,16 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
           if ('error' in args) return args.error;
           try {
             const out = await onTool(t, args.input, { batch, seq });
-            return typeof out === 'string' ? out : JSON.stringify(out);
+            return isImageReply(out) ? out : replyText(out);
           } catch (e: any) {
             return toolErrorText(e);
           }
         }, signal);
-        calls.forEach((c: any, i: number) => msgs.push({ role: 'tool', tool_call_id: c.id, content: outs[i] }));
+        const shown = replyImages(outs);
+        calls.forEach((c: any, i: number) =>
+          msgs.push({ role: 'tool', tool_call_id: c.id, content: replyText(outs[i]) + (isImageReply(outs[i]) && !images ? '\n' + IMAGE_NOT_SENT : '') }),
+        );
+        if (shown.length && images) msgs.push({ role: 'user', content: withImages(IMAGES_FOLLOW, shown) });
       }
       return { text, usage, exhausted: true };
     },

@@ -7,13 +7,15 @@
  * guard first, then one approval gate per file, then the write.
  */
 import type { Engine } from '../Engine';
+import type { ToolImage } from '../../../protocol/src/domain';
 import { globTool } from './glob';
 import { treeTool } from './tree';
 import { grepTool } from './grep';
 import { multiEditTool } from './edits';
 import { applyPatchTool } from './patch';
-import { gitDiffTool, gitStatusTool } from './git';
+import { gitDiffTool, gitLogTool, gitStatusTool } from './git';
 import { notebookEditTool } from './notebook';
+import { viewImageTool } from './image';
 
 export { numberLines } from './edits';
 
@@ -37,7 +39,13 @@ export interface AgentTool {
   description: string;
   input_schema: Record<string, unknown>;
   readOnly?: boolean;
-  run: (input: any, agent?: any) => Promise<string | { output: string; diff?: ToolDiff }>;
+  /** `call.id` is the tool event's id, for tools that start work of their own (subagent). An `image` goes to the
+   * model beside the output (view_image). */
+  run: (
+    input: any,
+    agent?: any,
+    call?: { id: string },
+  ) => Promise<string | { output: string; diff?: ToolDiff; meta?: Record<string, unknown>; image?: ToolImage }>;
 }
 
 /**
@@ -53,4 +61,10 @@ export function workspaceTools(
   const list = [globTool(ctx), treeTool(ctx), grepTool(ctx), gitStatusTool(ctx), gitDiffTool(ctx)];
   if (access === 'write' && !qa) list.push(multiEditTool(ctx), applyPatchTool(ctx), notebookEditTool(ctx));
   return list;
+}
+
+/** Read-only tools that go through the desktop app or the companion. git_log is left out where it cannot run;
+ * view_image stays and says why, so the model does not guess at an image it cannot see. */
+export function hostTools(self: Engine): AgentTool[] {
+  return [gitLogTool(self), viewImageTool(self)].filter((t): t is AgentTool => !!t);
 }

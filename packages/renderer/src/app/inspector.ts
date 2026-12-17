@@ -196,7 +196,7 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
       if (
         cur === (t && t.cpId) &&
         b.type === 'tool' &&
-        (agentNode(b.agent, t.strategy) || 'agent') === n.id &&
+        (agentNode(b.agent, t.strategy) || agentNode(b.parent, t.strategy) || 'agent') === n.id &&
         toolKind(b.name) !== 'todo'
       )
         tools.push(b);

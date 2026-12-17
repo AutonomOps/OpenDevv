@@ -54,7 +54,8 @@ export const connectMethods = {
   /* ------------------------------------------------------------ provider gateway */
   /** The settings a run uses: provider, key, model and base URL from the one route resolver. */
   runSettings(this: OpenDevvStore) {
-    const base = { ...this.settings };
+    // This page shows ask_user's question card (app/views/approvals.ts); the OpenDevv-v0 pages do not offer the tool.
+    const base = { ...this.settings, askUser: true };
     const enh = this.es.enh || {};
     if (this.es.testMode) return { ...base, provider: this.connected() ? 'builtin' : 'none', model: this.es.models.test || '', apiKey: '', baseUrl: undefined, enh };
     const r = activeRoute(this);

@@ -1,12 +1,15 @@
 /**
  * OpenDevv-v0/engine/clients/anthropic.ts
  *
- * Anthropic Messages API with the user's key. Runs its own tool loop so every intermediate step is visible.
+ * Anthropic Messages API with the user's key. Runs its own tool loop so every intermediate step is visible. Images a
+ * tool returns (view_image) go inside its tool_result.
  */
-import type { ModelClient } from '../../../protocol/src/domain';
+import type { ModelClient, ToolImage } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
 import { ProviderError } from '../../../protocol/src/errors';
-import { batchId, runToolCalls, unknownToolText, uniqueToolCalls } from './toolCalls';
+import { batchId, dropImages, isImageReply, replyText, runToolCalls, unknownToolText, uniqueToolCalls } from './toolCalls';
+
+const imageBlock = (i: ToolImage) => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.data } });
 
 /** Direct Messages API with the user's key; our own tool loop so every intermediate thought is visible. */
 export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): ModelClient {
@@ -37,6 +40,11 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): Model
         });
         if (!r.ok) {
           const t = await r.text();
+          // An image the API refuses (too large, too many pixels): send the step again with a note in its place.
+          if ((r.status === 400 || r.status === 413) && dropImages(msgs)) {
+            step--;
+            continue;
+          }
           throw new ProviderError(r.status, `Anthropic API ${r.status}: ${t.slice(0, 240)}`);
         }
         const j = await r.json();
@@ -82,10 +90,11 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): Model
             out = String((e && e.message) || e);
             isErr = true;
           }
+          const said = replyText(out).slice(0, 60000);
           return {
             type: 'tool_result',
             tool_use_id: u.id,
-            content: (typeof out === 'string' ? out : JSON.stringify(out)).slice(0, 60000),
+            content: isImageReply(out) ? [{ type: 'text', text: said }, ...out.images.map(imageBlock)] : said,
             is_error: isErr,
           };
         }, signal);

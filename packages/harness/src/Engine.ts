@@ -60,6 +60,8 @@ export class Engine {
   declare live?: Set<CallState>;
   /** Repeated identical tool calls in this run (tools/validate.ts RepeatGuard, used by runTool). */
   declare repeats?: RepeatGuard;
+  /** Subagents started in this run (tools/subagent.ts), by name: the agent that started each one and the call id. */
+  declare subagents?: Record<string, { parent: string; call: string }>;
   declare _fallbackNoted: boolean;
   declare budgetHit: boolean;
 

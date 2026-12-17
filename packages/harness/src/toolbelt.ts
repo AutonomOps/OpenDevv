@@ -11,13 +11,17 @@ import { normPath } from '../../workspaces/src/paths';
 import { nativeProject } from '../../workspaces/src/sources';
 import { buildPreview } from '../../workspaces/src/preview';
 import type { Engine } from './Engine';
+import type { ApprovalAnswer } from '../../protocol/src/domain';
 import type { CallState } from './loop';
 import { checkInput, coerceInput, RepeatGuard } from './tools/validate';
 import { graphAgentTools, graphConfig, graphFor, graphSearchHint } from '../../graph/src';
 import { applyRename, planRename, renameText } from '../../graph/src/refactor';
 import { knowledgeOf } from '../../graph/src/knowledge';
-import { numberLines, workspaceTools } from './tools';
+import { hostTools, numberLines, workspaceTools } from './tools';
 import { hostRejection, jobTools, startJob } from './tools/jobs';
+import { commandOutput, type CommandReply } from './tools/shell';
+import { askUserTool } from './tools/ask';
+import { subagentTool } from './tools/subagent';
 import { webTools } from './tools/web';
 
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
@@ -26,6 +30,9 @@ export const toolbeltMethods = {
   /** @param at where the call came from: its model response (batch, seq) and the model call's state (call) */
   async runTool(this: Engine, agent?: any, tool?: any, input?: any, at: { batch?: string; seq?: number; call?: CallState } = {}) {
     this.checkAbort();
+    // A tool can refuse a call before it counts toward the step budget: a subagent past its own limit.
+    const refused = tool?.refuse?.();
+    if (refused) throw new Error(refused);
     const id = 't' + ++this.toolCount + '_' + Math.random().toString(36).slice(2, 6);
     const t0 = Date.now();
     this.usage.tools++;
@@ -36,8 +43,9 @@ export const toolbeltMethods = {
       throw new Error('Step budget exhausted. Stop calling tools and write your final summary now.');
     }
     // The call's place in the execution graph: its model response (one batch per call when the client reports none),
-    // its position in that response and the agent that made it.
-    const place = { batch: at.batch ?? id, seq: at.seq ?? 0, parent: agent };
+    // its position in that response and the agent that made it. A subagent's calls hang under the call that started it.
+    const sub = this.subagents?.[agent];
+    const place = { batch: at.batch ?? id, seq: at.seq ?? 0, parent: sub ? sub.parent : agent, ...(sub && { via: sub.call }) };
     this.emit({ type: 'tool', id, agent, name: tool.name, input, state: 'running', ...place });
     const repeats = (this.repeats ||= new RepeatGuard());
     // Near misses such as "5" for a number are repaired first, so they neither fail the check nor count as new calls.
@@ -49,7 +57,7 @@ export const toolbeltMethods = {
       if (looping) throw Object.assign(new Error(looping), { looping: true });
       const invalid = checkInput(tool.input_schema, ready);
       if (invalid) throw new Error(invalid);
-      const res = await tool.run(ready, agent);
+      const res = await tool.run(ready, agent, { id });
       this.checkAbort();
       const out =
         res && typeof res === 'object' && 'output' in res
@@ -76,7 +84,9 @@ export const toolbeltMethods = {
         ms: Date.now() - t0,
         ...place,
       });
-      return String(out.output).slice(0, 60000) + note;
+      const text = String(out.output).slice(0, 60000) + note;
+      // An image (view_image) goes back beside the text; the model client sends it as an image part.
+      return out.image ? { text, images: [out.image] } : text;
     } catch (e) {
       if (e.aborted || this.signal.aborted) throw e;
       if (!e.looping && e instanceof Error) e.message += repeats.after(key, e.message);
@@ -94,12 +104,8 @@ export const toolbeltMethods = {
       throw e;
     }
   },
-  async gate(this: Engine, agent?: any, req?: any) {
-    this.checkAbort();
-    if (this.mode === 'plan') throw new Error('Plan mode is read-only. Describe the change in your plan instead.');
-    const command = req.tool === 'run_command' || req.tool === 'mcp';
-    if (this.mode === 'auto' && !command) return;
-    if (this.approveAll && !command) return;
+  /** Shows a request to the user (an approval, or an ask_user question) and waits for the answer or a stop. */
+  async waitForUser(this: Engine, agent?: any, req?: any): Promise<ApprovalAnswer> {
     this.emit({ type: 'node-wait', agent, on: true });
     this.checkAbort();
     let onAbort: () => void;
@@ -107,14 +113,22 @@ export const toolbeltMethods = {
       onAbort = () => reject(Object.assign(new Error('Run stopped by user'), { aborted: true }));
       this.signal.addEventListener('abort', onAbort, { once: true });
     });
-    let ans;
     try {
-      ans = await Promise.race([this.approve({ agent, ...req }), cancelled]);
+      const ans = await Promise.race([this.approve({ agent, ...req }), cancelled]);
       this.checkAbort();
+      return ans;
     } finally {
       this.signal.removeEventListener('abort', onAbort!);
       this.emit({ type: 'node-wait', agent, on: false });
     }
+  },
+  async gate(this: Engine, agent?: any, req?: any) {
+    this.checkAbort();
+    if (this.mode === 'plan') throw new Error('Plan mode is read-only. Describe the change in your plan instead.');
+    const command = req.tool === 'run_command' || req.tool === 'mcp';
+    if (this.mode === 'auto' && !command) return;
+    if (this.approveAll && !command) return;
+    const ans = await this.waitForUser(agent, req);
     if (ans === 'all' && !command) this.approveAll = true;
     if (ans !== 'yes' && ans !== 'all')
       throw Object.assign(
@@ -244,8 +258,9 @@ export const toolbeltMethods = {
         return `Todos updated · ${open} open`;
       },
     });
+    if (this.s.askUser === true) T.push(askUserTool(this));
 
-    T.push(...workspaceTools(this, access, { owns, qa, guard }));
+    T.push(...workspaceTools(this, access, { owns, qa, guard }), ...hostTools(this), subagentTool(this));
     const web = ws.list().some((f) => /\.html?$/i.test(f.path)) || ws.kind === 'cloud';
     if (web && this.preview) {
       T.push({
@@ -388,7 +403,7 @@ export const toolbeltMethods = {
         T.push({
           name: 'run_command',
           description:
-            "Run a shell command in the project folder (desktop app only). Always needs the user's approval. Returns exit code, stdout and stderr. A command that runs out of time returns its output so far with exit timeout. For servers, watchers and other long-running commands set background: true, then poll with job_read and stop with job_kill; background jobs stop when the run ends.",
+            "Run a shell command in the project folder (desktop app only). Always needs the user's approval. Returns exit code, stdout and stderr; long output comes back as its start and end with the path of a file that holds all of it. A command that runs out of time returns its output so far with exit timeout. For servers, watchers and other long-running commands set background: true, then poll with job_read and stop with job_kill; background jobs stop when the run ends.",
           input_schema: {
             type: 'object',
             properties: {
@@ -405,7 +420,7 @@ export const toolbeltMethods = {
             self.checkAbort();
             const cancel = () => { void project.bridge.cancel?.(requestId).catch(() => {}); };
             self.signal.addEventListener('abort', cancel, { once: true });
-            let r: { code: number; stdout: string; stderr: string; timedOut?: boolean };
+            let r: CommandReply;
             try {
               if (background === true || background === 'true') return await startJob(self, project, command, requestId);
               r = await project.bridge.exec(project.root, command, requestId);
@@ -416,8 +431,7 @@ export const toolbeltMethods = {
               self.signal.removeEventListener('abort', cancel);
               await ws.scan().catch(() => {});
             }
-            const late = r.timedOut ? '\n[The command ran out of time and was stopped. Start long-running commands with background: true.]' : '';
-            return `exit ${r.timedOut ? 'timeout' : r.code}\n${(r.stdout || '').slice(-12000)}${r.stderr ? '\n[stderr]\n' + r.stderr.slice(-6000) : ''}${late}`;
+            return commandOutput(r);
           },
         });
       }

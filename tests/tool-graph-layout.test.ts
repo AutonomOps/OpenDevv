@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { cachedGraphModel, graphModel, nodeView, toolKind } from '../packages/renderer/src/app/graph'
 import { Store } from '../packages/renderer/src/store/Store'
-import { FOLD_KEEP, TOOL_H, TOOL_W, elbow, foldCalls } from '../packages/renderer/src/app/graphLayout'
+import { FOLD_KEEP, TOOL_H, TOOL_W, elbow, foldCalls, noun } from '../packages/renderer/src/app/graphLayout'
 import { toolFacts, toolIcon, toolRows } from '../packages/renderer/src/app/toolFacts'
 import { inspector } from '../packages/renderer/src/app/inspector'
 
@@ -164,6 +164,35 @@ test('swarm workers become lanes between the lead and the integrator', () => {
   assert.ok(heads.every((h: any) => h.y > lead.y && h.y < integ.y))
 })
 
+test('a subagent\'s calls run down under the call that started it, and parallel subagents get violet lanes', () => {
+  const inner = (id: string, name: string, agent: string, via: string) => call(id, name, { agent, parent: 'builder', via, batch: 'x' + id })
+  const blocks = [
+    call('s1', 'subagent', { input: { task: 'Trace the login flow' }, batch: 'k', meta: { agent: 'Subagent 1', calls: 2 } }),
+    call('s2', 'subagent', { input: { task: 'Find the styles' }, batch: 'k', meta: { agent: 'Subagent 2', calls: 1 } }),
+    inner('i1', 'read_file', 'Subagent 1', 's1'),
+    inner('i2', 'read_file', 'Subagent 2', 's2'),
+    inner('i3', 'grep', 'Subagent 1', 's1'),
+    call('n', 'edit_file'),
+  ]
+  const s: any = session(blocks)
+  const gm: any = graphModel(st(), s, { tools: true })
+  const at = (id: string) => gm.nodes.find((n: any) => n.key === 't1:tool:' + id)
+  assert.ok(gm.labels.some((l: any) => l.text === '2 subagents in parallel' && l.tone === 'violet'))
+  assert.notEqual(at('s1').x, at('s2').x)
+  for (const [id, lane] of [['i1', 's1'], ['i3', 's1'], ['i2', 's2']]) assert.equal(at(id).x, at(lane).x, id + ' runs in its subagent\'s lane')
+  assert.ok(at('s1').y < at('i1').y && at('i1').y < at('i3').y)
+  assert.ok(at('n').y > at('i3').y, 'the caller goes on below its subagents')
+  assert.equal(inspector(st(), s, gm, 't1:agent').toolCount, '6 tool calls')
+  const f = toolFacts(blocks[0])
+  assert.deepEqual([f.icon, f.verb, f.target, f.detail], ['u-handoff', 'Delegate', 'Trace the login flow', 'Subagent 1 · 2 tool calls'])
+  // in a plan turn the subagent's calls stay under the planner's node, not under a missing agent node
+  const plan: any = graphModel(st(), session([
+    call('p', 'subagent', { agent: 'planner', input: { task: 'Survey' } }),
+    call('q', 'read_file', { agent: 'Subagent 1', parent: 'planner', via: 'p' }),
+  ], [{ id: 'explore', label: 'Explore', state: 'done' }], 'plan'), { tools: true })
+  assert.deepEqual(plan.nodes.filter((n: any) => n.kind === 'tool').map((n: any) => n.key), ['t1:tool:p', 't1:tool:q'])
+})
+
 test('the inspector explains a tool call, a fold and a worker lane', () => {
   const reads = Array.from({ length: 8 }, (_, i) => call('r' + i, 'read_file'))
   const s: any = session([...reads, call('c', 'run_command', { input: { command: 'npm test' }, output: 'exit 1\nfailing', state: 'done' })])
@@ -258,9 +287,12 @@ test('pills that share a spot move aside instead of hiding', () => {
 
 test('newer tools get a kind, an icon, a verb and a target', () => {
   for (const n of ['multi_edit', 'notebook_edit', 'apply_patch']) assert.equal(toolKind(n), 'edit', n)
-  for (const n of ['tree', 'glob', 'grep', 'git_status', 'git_diff']) assert.equal(toolKind(n), 'read', n)
+  for (const n of ['tree', 'glob', 'grep', 'git_status', 'git_diff', 'git_log', 'view_image']) assert.equal(toolKind(n), 'read', n)
   for (const n of ['job_read', 'job_kill', 'run_command']) assert.equal(toolKind(n), 'cmd', n)
-  const icons = { tree: 'u-folder', glob: 'u-folder', grep: 'u-magnifier', git_status: 'u-branch', git_diff: 'u-diff', multi_edit: 'u-diff', apply_patch: 'u-diff', notebook_edit: 'u-snippet', job_read: 'u-logs', job_kill: 'u-terminal', web_fetch: 'u-browser' }
+  // questions and subagents get their own kinds, so chips, folds and inspector rows name them
+  assert.deepEqual([toolKind('ask_user'), toolKind('subagent')], ['ask', 'subagent'])
+  assert.deepEqual([noun('ask', 1), noun('ask', 2), noun('subagent', 1), noun('subagent', 3)], ['question', 'questions', 'subagent', 'subagents'])
+  const icons = { tree: 'u-folder', glob: 'u-folder', grep: 'u-magnifier', git_status: 'u-branch', git_diff: 'u-diff', git_log: 'u-commit', ask_user: 'u-chat', subagent: 'u-handoff', view_image: 'u-browser', multi_edit: 'u-diff', apply_patch: 'u-diff', notebook_edit: 'u-snippet', job_read: 'u-logs', job_kill: 'u-terminal', web_fetch: 'u-browser' }
   for (const [n, icon] of Object.entries(icons)) assert.equal(toolIcon(n), icon, n)
   const f = (name: string, input: any, output = '', extra: any = {}) => toolFacts(call('x', name, { input, output, ...extra }))
   const title = (x: any) => x.verb + ' ' + x.target
@@ -271,6 +303,10 @@ test('newer tools get a kind, an icon, a verb and a target', () => {
   assert.equal(f('git_status', {}, '2 changed files (+3 −1)\nM a.ts  +3 −1').detail, '2 changed files')
   const diff = f('git_diff', { path: 'src/a.ts' }, '--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1,2 @@\n-old\n+new\n+more')
   assert.deepEqual([title(diff), diff.add, diff.del], ['Git diff src/a.ts', 2, 1])
+  assert.equal(title(f('git_log', { path: 'src/a.ts' }, '1a2b3c4 2026-01-02 Ada: Fix it')), 'Git log src/a.ts')
+  assert.equal(title(f('ask_user', { question: 'Which database?', options: ['SQLite'] })), 'Ask Which database?')
+  assert.equal(title(f('subagent', { task: 'Find the login flow' })), 'Delegate Find the login flow')
+  assert.equal(title(f('view_image', { path: 'shots/login.png' }, 'shots/login.png: PNG image, 12 KB.')), 'View login.png')
   const multi = f('multi_edit', { path: 'src/a.ts', edits: [{}, {}] }, 'Edited src/a.ts: 2 edits (+3 −1)')
   assert.deepEqual([title(multi), multi.add, multi.del], ['Edit a.ts', 3, 1])
   const patch = f('apply_patch', { patch: '--- a/src/x.ts\n+++ b/src/x.ts\n@@\n-a\n+b' }, 'Updated src/x.ts (+1 −1)')

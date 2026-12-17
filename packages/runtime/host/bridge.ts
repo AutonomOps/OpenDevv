@@ -2,8 +2,10 @@
 export type Runtime = 'claude-code' | 'codex'
 export type Store = 'context' | 'memory' | 'sessions'
 export type RuntimeResult = { ok: true; text: string } | { ok: false; error: string }
-/** A command that ran out of time reports code 124 with `timedOut` and the output it printed. */
-export type CommandResult = { code: number; stdout: string; stderr: string; timedOut?: true }
+/** A command that ran out of time reports code 124 with `timedOut` and the output it printed. Output past 30 KiB is
+ * also saved whole to a scratch file outside the project, named in `spill` through a variable that later commands get
+ * ($OPENDEVV_SCRATCH/run-1.txt; %OPENDEVV_SCRATCH%\run-1.txt on Windows), never by its host path. */
+export type CommandResult = { code: number; stdout: string; stderr: string; timedOut?: true; spill?: string }
 /** A background shell job. Byte counts cover stdout and stderr together, in arrival order. */
 export type JobInfo = {
   id: string
@@ -15,10 +17,17 @@ export type JobInfo = {
   bytes: number
   started: number
   ended: number | null
+  /** The scratch file that holds the whole output, once it passes 30 KiB, named as in CommandResult. */
+  spill?: string
 }
 /** Output from a byte offset up to `next`. Bytes the host no longer keeps, or that
  * did not fit in one read, are counted in `omitted` and marked in `output`. */
 export type JobOutput = JobInfo & { offset: number; next: number; omitted: number; output: string }
+/** An image file's bytes in base64, typed by its leading bytes. Files over 3.5 MiB are refused. */
+export type ImageFile = { mime: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'; data: string; bytes: number }
+export type GitLogOptions = { count?: number; skip?: number; path?: string }
+/** Newest commits first, at most 100 per page. `more` says whether older ones remain. */
+export type GitLog = { commits: { hash: string; date: string; author: string; subject: string }[]; more: boolean }
 export type NetworkOptions = {
   method?: string
   headers?: Record<string, string>
@@ -43,6 +52,7 @@ export interface Operations {
   projectId(root: string): string
   scan(root: string): { path: string; size: number }[]
   readFile(root: string, path: string): string
+  readImage(root: string, path: string): ImageFile
   writeFile(root: string, path: string, text: string): true
   deleteFile(root: string, path: string): true
   exec(root: string, command: string, requestId?: string): CommandResult
@@ -50,6 +60,7 @@ export interface Operations {
   jobRead(id: string, offset?: number): JobOutput
   jobKill(id: string): boolean
   jobList(): JobInfo[]
+  gitLog(root: string, options?: GitLogOptions): GitLog
   fetch(url: string, options?: NetworkOptions): NetworkReply
   openStream(url: string, options: NetworkOptions & { requestId: string }): Omit<NetworkReply, 'body'> & { hasBody: boolean }
   readStream(requestId: string): Uint8Array | null
@@ -82,6 +93,7 @@ export function createBridge(invoke: Invoke, platform: string, isElectron: boole
     projectId: bind('projectId'),
     scan: bind('scan'),
     readFile: bind('readFile'),
+    readImage: bind('readImage'),
     writeFile: bind('writeFile'),
     deleteFile: bind('deleteFile'),
     exec: bind('exec'),
@@ -89,6 +101,7 @@ export function createBridge(invoke: Invoke, platform: string, isElectron: boole
     jobRead: bind('jobRead'),
     jobKill: bind('jobKill'),
     jobList: bind('jobList'),
+    gitLog: bind('gitLog'),
     fetch: bind('fetch'),
     ...(isElectron && { openStream: bind('openStream'), readStream: bind('readStream') }),
     cancel: bind('cancel'),

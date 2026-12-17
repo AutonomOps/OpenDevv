@@ -2,7 +2,7 @@ import type { ModelClient } from '../../../protocol/src/domain';
 import { ProviderError, failureKind } from '../../../protocol/src/errors';
 import { xstream } from '../../../workspaces/src/net';
 import { normalizeBase, providerById, validEndpoint } from '../providers';
-import { toolErrorText, uniqueToolCalls } from './toolCalls';
+import { IMAGES_FOLLOW, dropImages, isImageReply, replyText, toolErrorText, uniqueToolCalls } from './toolCalls';
 
 type Item = {
   type: string;
@@ -140,7 +140,8 @@ async function readReply(body: ReadableStream<Uint8Array>, signal?: AbortSignal,
 }
 
 /** Opt-in OpenAI protocol. Keep context local to a single completion and
- * replay reasoning items alongside tool results without server-side storage. */
+ * replay reasoning items alongside tool results without server-side storage.
+ * Images a tool returns (view_image) follow the call outputs in a user message. */
 export function responsesClient(apiKey: string, model: string, base?: string, onDelta?: (delta: string) => void): ModelClient {
   const provider = providerById('openai');
   const root = normalizeBase(base || provider?.base);
@@ -173,6 +174,11 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
         });
         if (!response.ok) {
           await response.body?.cancel().catch(() => {});
+          // An image the API refuses: send the step again with a note in its place.
+          if ((response.status === 400 || response.status === 413) && dropImages(input, 'input_text')) {
+            step--;
+            continue;
+          }
           throw new ProviderError(response.status, 'OpenAI Responses HTTP ' + response.status);
         }
         const body = response.body;
@@ -203,6 +209,7 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
           return { text, usage };
         }
         input.push(...output);
+        const shown: unknown[] = [];
         for (const { tool, args, id } of pending) {
           signal?.throwIfAborted();
           let result;
@@ -212,8 +219,11 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
             result = toolErrorText(error);
           }
           signal?.throwIfAborted();
-          input.push({ type: 'function_call_output', call_id: id, output: typeof result === 'string' ? result : JSON.stringify(result) });
+          input.push({ type: 'function_call_output', call_id: id, output: replyText(result) });
+          if (isImageReply(result))
+            shown.push(...result.images.map(i => ({ type: 'input_image', image_url: `data:${i.mime};base64,${i.data}`, detail: 'auto' })));
         }
+        if (shown.length) input.push({ role: 'user', content: [{ type: 'input_text', text: IMAGES_FOLLOW }, ...shown] });
       }
       return { text, usage, exhausted: true };
     },
