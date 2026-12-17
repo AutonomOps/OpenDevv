@@ -5,21 +5,24 @@
  * of the chosen strategy, laid out to the canvas width, plus the per-node view values.
  */
 import { PREPARATION_STEPS, PROP, ROBOT, ROLE_SUB, STATE, truncate } from './constants';
+import { joinEdges, layoutTools, type Tail } from './graphLayout';
+import { toolNodeView } from './toolFacts';
+import { toolVersion } from '../store/events';
 
 /* ═════════════════════════════════════════════════════════════ view model ═════════════════════════════════════════════════════════════ */
 export const toolKind = (name?: any) => {
   const n = String(name || '');
   if (/^mcp/i.test(n) || n.includes('__')) return 'mcp';
-  if (/^(read_file|list_files|search|grep|glob|find)/.test(n)) return 'read';
-  if (/^(write_file|edit_file|create_file|delete_file|apply_patch|replace|move_file)/.test(n)) return 'edit';
+  if (/^(read_file|list_files|search|grep|glob|find|tree|git_status|git_diff)/.test(n)) return 'read';
+  if (/^(write_file|edit_file|multi_edit|notebook_edit|create_file|delete_file|apply_patch|replace|move_file)/.test(n)) return 'edit';
   if (/preview/.test(n)) return 'preview';
-  if (/command|shell|exec/.test(n)) return 'cmd';
+  if (/command|shell|exec|^job_/.test(n)) return 'cmd';
   if (/^graph_/.test(n)) return 'graph';
   if (/todo/.test(n)) return 'todo';
   return 'other';
 };
 
-const KIND_LABEL = {
+export const KIND_LABEL = {
   read: ['read', 'reads'],
   edit: ['edit', 'edits'],
   preview: ['preview check', 'preview checks'],
@@ -41,8 +44,11 @@ export const agentNode = (agent?: any, strategy?: any) =>
     integrator: 'integrate',
   }) as any)[agent] || (String(agent).startsWith('worker') ? 'workers' : null);
 
-/** Lay out every turn of the session top to bottom (Dipa-style vertical flow), with tool chips to the right. */
-export function graphModel(st?: any, s?: any) {
+/**
+ * Lay out every turn of the session top to bottom (Dipa-style vertical flow). With `tools` on, each agent's tool calls
+ * become nodes under it (app/graphLayout.ts); otherwise they stay grouped chips to the right of the agent.
+ */
+export function graphModel(st?: any, s?: any, opts: { tools?: boolean } = {}) {
   // sessions recorded before turn history existed: rebuild one turn from the last run so the graph is never blank
   const legacy =
     (!s.turns || !s.turns.length) && s.run
@@ -81,12 +87,14 @@ export function graphModel(st?: any, s?: any) {
   };
   // tool blocks per turn, keyed by node id
   const perTurn = new Map();
+  const pkgs = new Map(); // the swarm's packages block per turn, for the worker lanes
   let cur = null;
   for (const b of s.blocks) {
     if (b.type === 'user') {
       cur = turns.find((t: any) => t.cpId === b.cpId) || null;
       continue;
     }
+    if (cur && b.type === 'packages') pkgs.set(cur.id, b);
     if (!cur || b.type !== 'tool') continue;
     const k = toolKind(b.name);
     if (k === 'todo') continue;
@@ -97,6 +105,7 @@ export function graphModel(st?: any, s?: any) {
   }
   let y = 0;
   let active: any = null;
+  let focus: any = null; // the running tool node, which follow-live keeps in view
   turns.forEach((t: any, ti: any) => {
     const live = st.running && run && run.cpId === t.cpId && ti === turns.length - 1;
     const seq = [];
@@ -165,6 +174,7 @@ export function graphModel(st?: any, s?: any) {
       });
     if (ti > 0) y += 26;
     let prev: any = null;
+    let tails: Tail[] | null = null; // where the previous agent's tool nodes end
     const toolMap = perTurn.get(t.id) || {};
     seq.forEach((n) => {
       const h = n.kind === 'pill' ? PILL : NH;
@@ -175,7 +185,10 @@ export function graphModel(st?: any, s?: any) {
       (n as any).w = w;
       (n as any).h = h;
       y += h + GAP;
-      if (prev) {
+      if (prev && tails) {
+        edges.push(...joinEdges(tails, n));
+        tails = null;
+      } else if (prev) {
         const x1 = prev.x + prev.w / 2,
           y1 = prev.y + prev.h,
           x2 = (n as any).x + (n as any).w / 2,
@@ -244,7 +257,7 @@ export function graphModel(st?: any, s?: any) {
             parent: n,
           }),
         );
-      if (n.kind === 'node' && !(n as any).harness) {
+      if (!opts.tools && n.kind === 'node' && !(n as any).harness) {
         const list = toolMap[(n as any).id] || [];
         const groups: Record<string, any> = {};
         list.forEach((b: any) => {
@@ -281,11 +294,26 @@ export function graphModel(st?: any, s?: any) {
               } as any)[g.k],
               running: !!g.run,
               parent: n,
+              tool: true,
             }),
           );
       }
       nodes.push(n);
       prev = n;
+      const calls = opts.tools && n.kind === 'node' && !(n as any).harness ? toolMap[(n as any).id] || [] : [];
+      if (calls.length) {
+        const packages = Object.fromEntries(((pkgs.get(t.id) || {}).packages || []).map((p: any) => [p.id, p]));
+        const tl = layoutTools(calls, y, { turn: t, parent: n, expanded: st.eui.expandedGroups, packages, live });
+        nodes.push(...tl.items);
+        edges.push(...tl.edges);
+        labels.push(...tl.labels);
+        // only the live turn can have a running call; follow-live keeps it in view
+        tl.items.forEach((it: any) => {
+          if (live && it.state === 'running') focus = it;
+        });
+        tails = tl.tails;
+        y = tl.y;
+      }
     });
     // Only draw links for guidance included in the active agent request.
     if (live && active && !active.harness) {
@@ -327,11 +355,59 @@ export function graphModel(st?: any, s?: any) {
     labels,
     links,
     active,
+    focus,
     bounds: { minX: minX - 80, maxX, minY: -20, maxY: Math.max(y, 100) },
   };
 }
 
+/**
+ * What graphModel reads, as one string: turn and step states, the live run's nodes, the block count, the reducer's
+ * tool version (tool events patch blocks in place), open folds and the options. Cheap next to the layout itself.
+ */
+const graphSig = (st?: any, s?: any, opts: { tools?: boolean } = {}) => {
+  const run = s.run;
+  return JSON.stringify([
+    !!opts.tools,
+    !!st.running,
+    s.blocks.length,
+    s.updatedAt,
+    toolVersion(s),
+    s.title,
+    s.status,
+    run ? [run.cpId, run.strategy, ((run.graph && run.graph.nodes) || []).map((n: any) => [n.id, n.label, n.state, n.sub])] : 0,
+    (s.turns || []).map((t: any) => [
+      t.id,
+      t.cpId,
+      t.status,
+      t.verdict,
+      t.ms,
+      t.strategy,
+      Object.entries(t.steps || {}).map(([k, x]: any) => [k, x.state, x.sub, x.ms]),
+      (t.graph || []).map((n: any) => [n.id, n.label, n.state, n.sub]),
+      (t.skills || []).length,
+      (t.memories || []).length,
+      !!t.brief,
+      t.graphLookup ? (t.graphLookup.files || []).length : -1,
+      t.prepared ? Object.keys(t.prepared) : 0,
+    ]),
+    st.eui.offsets,
+    st.eui.expandedGroups || 0,
+  ]);
+};
+const graphMemo = new WeakMap<object, { sig: string; gm: any }>();
+
+/** graphModel, reused while nothing it reads has changed (the 1 s running tick and hover renders hit this). */
+export function cachedGraphModel(st?: any, s?: any, opts: { tools?: boolean } = {}) {
+  const sig = graphSig(st, s, opts);
+  const hit = graphMemo.get(s);
+  if (hit && hit.sig === sig) return hit.gm;
+  const gm = graphModel(st, s, opts);
+  graphMemo.set(s, { sig, gm });
+  return gm;
+}
+
 export function nodeView(st?: any, n?: any) {
+  if (n.kind === 'tool' || n.kind === 'fold' || n.kind === 'lane') return toolNodeView(st, n);
   const S = (STATE as any)[n.state] || STATE.idle;
   const sel = st.eui.sel === n.key;
   const filt = st.eui.gFilter;

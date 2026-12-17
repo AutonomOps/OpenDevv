@@ -26,6 +26,14 @@ export const themeMethods = {
     if (!a || a === 'aqua') document.documentElement.removeAttribute('data-accent');
     else document.documentElement.setAttribute('data-accent', a);
     document.documentElement.setAttribute('data-motion', this.settings.motion === 'reduced' ? 'reduced' : 'full');
+    // The 3D objects read this global (visuals/src/mascot/scheduler.ts), so the in-app setting also stops their loops;
+    // the OS preference still applies on its own. Refresh live mascots only when the value changes.
+    const reduced = this.settings.motion === 'reduced';
+    const w = window as any;
+    if (w.OPENDEVV_REDUCED_MOTION !== reduced) {
+      w.OPENDEVV_REDUCED_MOTION = reduced;
+      if (w.OpenDevvMascot && typeof w.OpenDevvMascot.refresh === 'function') w.OpenDevvMascot.refresh();
+    }
   },
   setThemePref(this: Store, pref?: any, e?: any) {
     this.settings.themePref = pref;

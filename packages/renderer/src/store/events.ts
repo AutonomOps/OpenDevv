@@ -10,6 +10,34 @@ import { countLabel } from '../../../runtime/src/shared/count';
 /** How long the floating preview stays up after the agent's last preview check. */
 const PREVIEW_LINGER_MS = 4000;
 
+/**
+ * Tool blocks by toolId, kept per block array so a forked or reloaded session (a new array) starts a fresh index.
+ * The index catches up with blocks appended since the last lookup, so it stays correct whoever pushed them, and the
+ * first block with an id wins, as the linear search it replaces did.
+ */
+const toolIndex = new WeakMap<any[], { n: number; ids: Map<string, any> }>();
+export function toolBlock(blocks: any[], id: string) {
+  let ix = toolIndex.get(blocks);
+  if (!ix || ix.n > blocks.length) toolIndex.set(blocks, (ix = { n: 0, ids: new Map() }));
+  for (; ix.n < blocks.length; ix.n++) {
+    const x = blocks[ix.n];
+    if (x && x.type === 'tool' && !ix.ids.has(x.toolId)) ix.ids.set(x.toolId, x);
+  }
+  return ix.ids.get(id);
+}
+
+/** Bumped on every tool and worker event of a session; the graph memo keys on it because both patch blocks in place. */
+const toolVersions = new WeakMap<object, number>();
+export const toolVersion = (s?: any) => (s ? toolVersions.get(s) || 0 : 0);
+
+/** Optional tool event fields copied onto the block when present: structured facts, a parallel batch, a parent call. */
+const TOOL_EXTRAS = ['meta', 'batch', 'parent'] as const;
+const toolExtras = (ev?: any) => {
+  const o: Record<string, any> = {};
+  for (const k of TOOL_EXTRAS) if (ev[k] != null) o[k] = ev[k];
+  return o;
+};
+
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
 export const eventsMethods = {
   /**
@@ -86,7 +114,8 @@ export const eventsMethods = {
         break;
       }
       case 'tool': {
-        let b = s.blocks.find((x: any) => x.type === 'tool' && x.toolId === ev.id);
+        let b = toolBlock(s.blocks, ev.id);
+        toolVersions.set(s, toolVersion(s) + 1);
         if (!b) {
           b = this.push(s, {
             type: 'tool',
@@ -95,6 +124,7 @@ export const eventsMethods = {
             name: ev.name,
             input: ev.input,
             state: ev.state,
+            ...toolExtras(ev),
           });
           lane(ev.agent).ticks.push({ at: ev.at, name: ev.name, state: 'running', id: ev.id });
           if (ev.name === 'check_preview' || ev.name === 'run_in_preview') {
@@ -107,12 +137,16 @@ export const eventsMethods = {
             this.autoPreview();
           }
         } else {
+          const runMeta = b.meta;
           Object.assign(b, {
             state: ev.state,
             output: ev.output,
             diff: ev.diff ? { path: ev.diff.path, before: ev.diff.before, after: ev.diff.after } : b.diff,
             ms: ev.ms,
+            ...toolExtras(ev),
           });
+          // facts known when the call started (a command, a path) stay under the ones reported when it finished
+          if (ev.meta && runMeta) b.meta = { ...runMeta, ...ev.meta };
           const t = lane(ev.agent).ticks.find((x: any) => x.id === ev.id);
           if (t) t.state = ev.state;
           if (ev.name === 'check_preview' || ev.name === 'run_in_preview') {
@@ -203,6 +237,7 @@ export const eventsMethods = {
             p.error = ev.error;
           }
         }
+        toolVersions.set(s, toolVersion(s) + 1); // worker lanes show the package state
         this.trace(s, 'worker:' + ev.id, 'worker', ev.state);
         this.changed();
         break;

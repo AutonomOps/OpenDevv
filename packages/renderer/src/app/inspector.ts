@@ -5,6 +5,8 @@
  */
 import { ROBOT, ROLE_SUB, STATE, truncate, usd } from './constants';
 import { KIND_ROW, agentNode, fmtMs, toolKind } from './graph';
+import { noun } from './graphLayout';
+import { factChips, toolFacts, toolFailed } from './toolFacts';
 import { MEMORY_KINDS } from '../../../harness/src/context/memory';
 import type { Turn } from '../../../protocol/src/domain';
 import * as H from '../../../harness/src/context';
@@ -15,6 +17,101 @@ function turnSpend(turn?: Turn) {
   if (usage.unpriced || runUsage?.unpriced) return 'Unpriced';
   const total = usage.cost + (runUsage?.cost || 0);
   return total > 0 ? 'Est. ' + usd(total) : '—';
+}
+
+/** One line of an inspector's tool list: name, main argument, duration and a state colour (rejected reads grey). */
+const toolLine = (b: any, i: any) => ({
+  key: b.id || i,
+  name: b.name,
+  arg: truncate(
+    b.input && (b.input.path || b.input.command || b.input.query || b.input.url || JSON.stringify(b.input)),
+    40,
+  ),
+  ms: b.ms ? (b.ms < 1000 ? b.ms + 'ms' : (b.ms / 1000).toFixed(1) + 's') : '',
+  color: b.state === 'running' ? 'var(--e-accent)' : b.state === 'done' ? 'var(--e-green)' : toolFailed(b.state) ? 'var(--e-red)' : 'var(--e-text-4)',
+  mcp: toolKind(b.name) === 'mcp',
+});
+
+/**
+ * Inspector values for a tool call, a "+N" fold or a swarm worker's lane: what ran, its facts and output, and the
+ * calls behind a fold or in a lane. Same shape as the agent inspector, so the hover card and the panel render it.
+ */
+function toolInspector(st?: any, n?: any, close?: any, empty?: any) {
+  const agentRole = (n.parent && ((ROLE_SUB as any)[n.parent.id] || n.parent.title)) || 'Agent';
+  if (n.kind !== 'tool') {
+    const calls = n.kind === 'fold' ? n.blocks : n.calls;
+    const S = (STATE as any)[n.state] || STATE.done;
+    const title = n.kind === 'fold' ? `${calls.length} ${noun(n.tk, calls.length)}` : n.title;
+    return {
+      ...empty,
+      has: true,
+      hasObj: true,
+      obj: n.kind === 'lane' ? 'bot-worker' : 'u-tool-call',
+      mstate: S.m,
+      title,
+      sub: n.kind === 'lane' ? n.sub : 'Folded finished calls',
+      role: n.kind === 'lane' ? `A swarm worker's calls, run in parallel with the other workers.` : `Finished calls by ${agentRole}, folded to keep the graph short.`,
+      stateLabel: S.label,
+      stateFg: S.fg,
+      stateBg: S.bg,
+      headBg: n.kind === 'lane' ? 'var(--e-violet-soft)' : 'var(--e-card-2)',
+      stats: [
+        { k: 'Calls', v: String(calls.length) },
+        { k: 'Duration', v: fmtMs(calls.reduce((a: number, b: any) => a + (b.ms || 0), 0)) || '—' },
+      ],
+      rows: [{ k: 'Agent', v: n.kind === 'lane' ? n.agent : agentRole }],
+      hasTools: calls.length > 0,
+      toolCount: calls.length + ' tool calls',
+      tools: calls.slice(-14).map(toolLine),
+      onClose: close,
+      onChanges: () => st.openDock('changes'),
+      onTerminal: () => st.openDock('terminal'),
+    };
+  }
+  const b = n.block;
+  const f = toolFacts(b);
+  const state = n.state || f.state; // a call left running by a finished turn reads stopped
+  const S = (STATE as any)[state === 'rejected' ? 'skipped' : state] || STATE.idle;
+  const input = b.input || {};
+  const rows = [{ k: 'Tool', v: b.name }];
+  if (input.command) rows.push({ k: 'Command', v: truncate(String(input.command), 160) });
+  if (input.path) rows.push({ k: 'Path', v: String(input.path) });
+  if (input.query || input.pattern) rows.push({ k: 'Query', v: truncate(String(input.query || input.pattern), 120) });
+  factChips(f).forEach((c) => rows.push({ k: { exit: 'Exit code', range: 'Lines', matches: 'Matches', mcp: 'MCP' }[c.key] || c.key, v: c.text }));
+  if (f.add != null) rows.push({ k: 'Changes', v: `+${f.add} −${f.del || 0}${b.diff && b.diff.path ? ' · ' + b.diff.path : ''}` });
+  if (b.batch) rows.push({ k: 'Batch', v: String(b.batch) });
+  const out = String(b.output || '');
+  const path = input.path || (b.diff && b.diff.path);
+  return {
+    ...empty,
+    has: true,
+    hasObj: true,
+    obj: f.icon,
+    mstate: S.m,
+    title: (f.verb + ' ' + f.target).trim(),
+    sub: f.detail,
+    role: `A tool call by ${agentRole}.`,
+    stateLabel: f.exit ? 'Exit ' + f.exit : S.label,
+    stateFg: S.fg,
+    stateBg: S.bg,
+    headBg: toolFailed(b.state) ? 'var(--e-red-soft)' : 'var(--e-blue-soft)',
+    stats: [
+      { k: 'Status', v: S.label },
+      { k: 'Duration', v: f.ms || (state === 'running' ? 'running' : '—') },
+      { k: 'Agent', v: agentRole },
+      { k: 'Kind', v: noun(f.kind, 1) },
+    ],
+    rows,
+    hasNow: state === 'running',
+    now: truncate((f.verb + ' ' + f.target).trim(), 120),
+    hasPeek: !!out,
+    peek: truncate(out, 240),
+    files: path
+      ? [{ key: path, path: String(path).split('/').slice(-2).join('/'), full: path, edited: f.kind === 'edit', bg: f.kind === 'edit' ? 'var(--e-green-soft)' : 'var(--e-chip)', fg: f.kind === 'edit' ? 'var(--e-green-ink)' : 'var(--e-text-2)', onClick: () => { st.openFile(path); st.openDock('files'); } }]
+      : [],
+    hasFiles: !!path,
+    onClose: close,
+  };
 }
 
 /** Everything known about one graph node, shared by the hover card and the inspector. Every value comes from a recorded
@@ -44,6 +141,7 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
     hasNow: false,
     hasPeek: false,
   };
+  if (n.kind === 'tool' || n.kind === 'fold' || n.kind === 'lane') return toolInspector(st, n, close, empty);
   if (n.kind === 'pill') {
     const tt = (s.turns || []).find((x: any) => n.key.startsWith(x.id + ':'));
     const stats = [
@@ -229,17 +327,7 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
     onTerminal: () => st.openDock('terminal'),
     hasTools: tools.length > 0,
     toolCount: tools.length + ' tool calls',
-    tools: tools.slice(-14).map((b, i) => ({
-      key: b.id || i,
-      name: b.name,
-      arg: truncate(
-        b.input && (b.input.path || b.input.command || b.input.query || b.input.url || JSON.stringify(b.input)),
-        40,
-      ),
-      ms: b.ms ? (b.ms < 1000 ? b.ms + 'ms' : (b.ms / 1000).toFixed(1) + 's') : '',
-      color: b.state === 'running' ? 'var(--e-accent)' : b.state === 'done' ? 'var(--e-green)' : 'var(--e-red)',
-      mcp: toolKind(b.name) === 'mcp',
-    })),
+    tools: tools.slice(-14).map(toolLine),
     hasBrief: !!brief,
     brief: brief
       ? {

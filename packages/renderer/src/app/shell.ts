@@ -53,6 +53,7 @@ export const shellMethods = {
   selectNode(this: OpenDevvStore, key?: any) {
     this.eui.sel = key && this.eui.sel !== key ? key : null;
     this.eui.hover = null;
+    this.eui.flash = null; // a node located from the thread loses its highlight once anything is selected
     // the OpenDevv-Graph step reopens its lookup in the overlay
     if (this.eui.sel && this.es.graphOverlay !== false && String(key).endsWith(':graph'))
       this.openGraph(String(key).slice(0, -':graph'.length), 'lookup');

@@ -5,8 +5,9 @@
  */
 import { buildView } from '../classic/buildView';
 import { DOCK, PAGES, PREPARATION_STEPS, PROP, ROBOT, STATE, truncate } from './constants';
-import { fmtMs, graphModel, nodeView, toolKind } from './graph';
+import { cachedGraphModel, fmtMs, nodeView, toolKind } from './graph';
 import { hoverCard, inspector } from './inspector';
+import { toolRows } from './toolFacts';
 import { MEMORY_KINDS } from '../../../harness/src/context/memory';
 import { fmtUsd } from '../../../harness/src/context/savings';
 import { PROVIDERS, providerById } from '../../../providers/src/providers';
@@ -141,15 +142,18 @@ export function buildOpenDevvView(st?: any) {
       obj: 'u-token-coins',
     },
   ];
-  /* graph */
-  const gm: Record<string, any> = s
-    ? graphModel(st, s)
-    : { nodes: [], edges: [], chips: [], labels: [], links: [], bounds: { minX: -200, maxX: 200, minY: 0, maxY: 100 } };
-  /* graph: one fixed fit-to-width layout scaled to the canvas; the canvas scrolls vertically only */
+  /* graph: one fixed fit-to-width layout scaled to the canvas; the canvas scrolls vertically, and sideways only when
+     tool lanes are wider than the canvas at the smallest scale */
   const el = st.liveGraphEl();
   const box = el ? { width: el.clientWidth, height: el.clientHeight } : { width: 720, height: 560 };
   // narrow canvas: side chips would force the column below a readable scale, so drop them (hover and the inspector list every call)
   const narrowG = box.width < 520;
+  // tool calls are graph nodes unless the "Compact graph" setting keeps them as chips; a narrow canvas behaves as before
+  const compactG = !!(st.es && st.es.compactGraph);
+  // a shallow copy: the trimming below must not reach the memoised model
+  const gm: Record<string, any> = s
+    ? { ...cachedGraphModel(st, s, { tools: !compactG && !narrowG }) }
+    : { nodes: [], edges: [], chips: [], labels: [], links: [], bounds: { minX: -200, maxX: 200, minY: 0, maxY: 100 } };
   if (narrowG) {
     gm.chips = [];
     gm.edges = gm.edges.filter((x: any) => !x.chip);
@@ -169,11 +173,21 @@ export function buildOpenDevvView(st?: any) {
   const x0 = Math.max(PADX, (box.width - (maxX - minX) * z) / 2) - minX * z,
     y0 = PADT - minY * z;
   e.zoom = z;
+  e.gY0 = y0;
   out.gRef = st.gRefCb;
   out.gTransform = `translate(${x0.toFixed(1)}px, ${y0.toFixed(1)}px) scale(${z.toFixed(4)})`;
   out.gStageH = Math.max(box.height, (maxY - minY) * z + PADT + PADB) + 'px';
-  // follow live: bring the running (else newest) node to ~38 % of the canvas height, once per change of the active node
-  const fNode = gm.active || gm.nodes[gm.nodes.length - 1];
+  // lanes wider than the canvas at the smallest scale scroll sideways; everything else keeps the fixed fit
+  const wideG = !narrowG && (maxX - minX) * z + PADX * 2 > box.width + 1;
+  out.gOverflowX = wideG ? 'auto' : 'hidden';
+  out.gStageW = wideG ? Math.ceil((maxX - minX) * z + PADX * 2) + 'px' : '100%';
+  out.onCompactGraph = () => st.setE('compactGraph', !compactG);
+  out.compactPressed = compactG;
+  out.compactBg = compactG ? 'var(--e-blue-soft)' : 'transparent';
+  out.compactFg = compactG ? 'var(--e-blue-ink)' : 'var(--e-text-2)';
+  // follow live: bring the running tool call (else the running, else the newest node) to ~38 % of the canvas height,
+  // once per change of the active node
+  const fNode = gm.focus || gm.active || gm.nodes[gm.nodes.length - 1];
   const fKey = fNode ? fNode.key + '#' + gm.nodes.length : '';
   if (e.follow && fNode && el && fKey !== st.lastFollowKey) {
     st.lastFollowKey = fKey;
@@ -190,10 +204,28 @@ export function buildOpenDevvView(st?: any) {
   out.followBg = e.follow ? 'var(--e-accent)' : 'var(--e-card)';
   out.followFg = e.follow ? 'var(--e-on-accent)' : 'var(--e-text-2)';
   out.followLabel = e.follow ? 'Following live' : 'Follow live';
+  // windowed rendering: a long graph mounts only what lies within a screen of the visible part of the canvas, so
+  // hundreds of tool nodes do not each keep a card and a 3D canvas mounted; the stage keeps its full height
+  const WINDOW_AT = 80;
+  const windowed = gm.nodes.length > WINDOW_AT && !!el;
+  const winH = box.height / z;
+  const winTop = el ? (el.scrollTop - y0) / z : 0;
+  const inView = (a: number, b: number) => !windowed || (b >= winTop - winH && a <= winTop + 2 * winH);
+  // re-render when the scroll crosses a half-screen band, not on every scroll event
+  out.onGPos = () => {
+    if (!windowed) return;
+    const g = st.liveGraphEl();
+    const band = g ? Math.round(g.scrollTop / Math.max(1, box.height / 2)) : 0;
+    if (band !== e.gBand) {
+      e.gBand = band;
+      st.changed();
+    }
+  };
   const hv = e.hover && !e.sel && gm.nodes.find((n: any) => n.key === e.hover);
   out.hov = hv && s ? hoverCard(st, s, gm, hv, { z, x0, y0, box }) : { has: false };
-  out.gNodes = gm.nodes.map((n: any) => nodeView(st, n));
-  out.gEdges = gm.edges.map((x: any) => ({
+  out.gNodes = gm.nodes.filter((n: any) => inView(n.y, n.y + n.h)).map((n: any) => nodeView(st, n));
+  const vEdges = gm.edges.filter((x: any) => x.chip || inView(x.top ?? x.ay - 160, x.bottom ?? x.ay));
+  out.gEdges = vEdges.map((x: any) => ({
     key: x.key,
     d: x.d,
     stroke: x.stroke,
@@ -201,8 +233,8 @@ export function buildOpenDevvView(st?: any) {
     width: x.chip ? 1.2 : 1.6,
     animCss: x.anim ? 'opendevv-dash 0.9s linear infinite' : 'none',
   }));
-  out.gArrows = gm.edges
-    .filter((x: any) => !x.chip)
+  out.gArrows = vEdges
+    .filter((x: any) => !x.chip && !x.noArrow)
     .map((x: any) => ({
       key: 'a' + x.key,
       d: `M${x.ax - 4.5} ${x.ay - 7} L${x.ax} ${x.ay - 1} L${x.ax + 4.5} ${x.ay - 7}`,
@@ -210,7 +242,7 @@ export function buildOpenDevvView(st?: any) {
     }));
   out.gLinks = gm.links;
   out.hasLinks = gm.links.length > 0;
-  out.gChips = gm.chips.map((c: any) => ({
+  out.gChips = gm.chips.filter((c: any) => inView(c.y, c.y + 22)).map((c: any) => ({
     key: c.key,
     left: c.x + 'px',
     top: c.y + 'px',
@@ -235,11 +267,31 @@ export function buildOpenDevvView(st?: any) {
     } as any)[c.tone],
     running: !!c.running,
   }));
-  out.gLabels = gm.labels.map((l: any) => ({ key: l.key, left: l.x + 'px', top: l.y + 'px', text: l.text }));
+  // label pills: neutral on agent edges, toned on tool connectors ("3 parallel reads", "exit 1", "approved")
+  const tone: Record<string, string[]> = {
+    grey: ['var(--e-card)', 'var(--e-text-2)', 'var(--e-line)'],
+    blue: ['var(--e-blue-soft)', 'var(--e-blue-ink)', 'transparent'],
+    violet: ['var(--e-violet-soft)', 'var(--e-violet-ink)', 'transparent'],
+    green: ['var(--e-green-soft)', 'var(--e-green-ink)', 'transparent'],
+    red: ['var(--e-red-soft)', 'var(--e-red-ink)', 'transparent'],
+  };
+  out.gLabels = gm.labels.filter((l: any) => inView(l.y - 11, l.y + 11)).map((l: any) => {
+    const [bg, fg, line] = tone[l.tone] || tone.grey;
+    return { key: l.key, left: l.x + 'px', top: l.y + 'px', text: l.text, bg, fg, line };
+  });
   out.gEmpty = gm.nodes.length === 0;
   out.gHas = gm.nodes.length > 0;
+  // tool groups are the agents' tool chips (compact graph); with tool nodes the pill counts the calls, folded ones too
+  const toolGroups = gm.chips.filter((c: any) => c.tool).length;
+  const toolCalls = gm.nodes.reduce((a: number, n: any) => a + (n.kind === 'tool' ? 1 : n.kind === 'fold' && !n.open ? n.blocks.length : 0), 0);
   out.gSummary = gm.nodes.length
-    ? `${gm.nodes.filter((n: any) => n.kind === 'node').length} steps · ${gm.chips.length ? gm.chips.length + ' tool groups' : 'hover a step for details'}`
+    ? `${gm.nodes.filter((n: any) => n.kind === 'node').length} steps · ${
+        toolCalls
+          ? toolCalls + (toolCalls === 1 ? ' tool call' : ' tool calls')
+          : toolGroups
+            ? toolGroups + (toolGroups === 1 ? ' tool group' : ' tool groups')
+            : 'hover a step for details'
+      }`
     : '';
   out.gFilters = [
     ['all', 'All'],
@@ -327,6 +379,8 @@ export function buildOpenDevvView(st?: any) {
         hasLearned: !!(t.learned && t.learned.length),
       });
     });
+  /* tool rows: fact chips, failed calls under either state name, and a link to each call's graph node */
+  if (s) toolRows(st, s, v.blocks, gm);
   // KPI cards open where each number comes from
   const kpiGo = {
     a: () => {
