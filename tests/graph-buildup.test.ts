@@ -28,6 +28,13 @@ function memoryCache(t: TestContext) {
   return { store, writes }
 }
 
+// Cache saves run in the background after index() resolves. Wait for what they write, not for a fixed pause:
+// a loaded machine outlasts any pause, and the late write then lands after the test has reset the cache.
+async function until(done: () => boolean, ms = 5000) {
+  const end = Date.now() + ms
+  while (!done() && Date.now() < end) await new Promise(resolve => setTimeout(resolve, 5))
+}
+
 // 60 modules in two folders; each imports the previous one through a relative path.
 function chain(count = 60): Record<string, string> {
   const files: Record<string, string> = {}
@@ -224,16 +231,16 @@ test('large parse caches are written in parts, head last, and read back whole', 
   for (let i = 0; i < 950; i++) files[`src/f${i}.ts`] = `export const v${i} = ${i}\n`
   const ws = workspace('parts', files)
   await new CodeGraph('parts', 'Parts', 'local').index(ws)
-  await new Promise(resolve => setTimeout(resolve, 50))
+  await until(() => writes.includes('graph:parts'))
   assert.deepEqual(writes, ['graph:parts:0', 'graph:parts:1', 'graph:parts:2', 'graph:parts'])
   assert.deepEqual(store.get('graph:parts'), { v: 5, parts: 3 })
   const again = new CodeGraph('parts', 'Parts', 'local')
   await again.index(ws)
   assert.equal(again.stats.cached, 950)
   // Let the second run's own (unregistered) save finish before the drop clears every part.
-  await new Promise(resolve => setTimeout(resolve, 50))
+  await until(() => writes.lastIndexOf('graph:parts') > 3)
   dropGraph('parts')
-  await new Promise(resolve => setTimeout(resolve, 10))
+  await until(() => ![...store.keys()].some(k => k.startsWith('graph:parts')))
   assert.equal([...store.keys()].filter(k => k.startsWith('graph:parts')).length, 0)
 })
 
