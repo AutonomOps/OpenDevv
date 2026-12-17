@@ -57,17 +57,30 @@ export function syllables(word: string): number {
 const band = (ease: number): string =>
   !isFinite(ease) ? '' : ease >= 80 ? 'Very easy' : ease >= 70 ? 'Easy' : ease >= 60 ? 'Plain English' : ease >= 50 ? 'Fairly hard' : ease >= 30 ? 'Hard' : 'Very hard';
 
+// These writing systems need Unicode word boundaries. Keep the original
+// English counting and syllable rules for contractions and hyphenated terms.
+const segmentedScript = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Arabic}\p{Script=Devanagari}]/u;
+let wordSegmenter: Intl.Segmenter | undefined;
+
+function segmentedWords(prose: string): string[] {
+  wordSegmenter ??= new Intl.Segmenter(undefined, { granularity: 'word' });
+  const words: string[] = [];
+  for (const part of wordSegmenter.segment(prose)) if (part.isWordLike) words.push(part.segment);
+  return words;
+}
+
 /** Reading statistics for a Markdown answer. Lists and headings count as sentences so bullet answers score fairly. */
 export function textStats(md: string): TextStats {
   const raw = String(md || '');
   const prose = proseOf(raw);
-  const words = prose ? prose.split(' ').filter((w) => /[A-Za-z0-9]/.test(w)) : [];
+  const segmented = segmentedScript.test(prose);
+  const words = segmented ? segmentedWords(prose) : prose.split(' ').filter((w) => /[A-Za-z0-9]/.test(w));
   // Sentence ends: terminal punctuation in the prose, plus every Markdown line break that ended a list item or heading.
   const lineUnits = raw.replace(/```[\s\S]*?(```|$)/g, '').split('\n').filter((l) => /^\s*([-*+]|\d+[.)]|#{1,6})\s+/.test(l)).length;
   const punct = (prose.match(/[.!?]+(\s|$)/g) || []).length;
   const sentences = Math.max(1, Math.max(punct, lineUnits));
-  const syl = words.reduce((n, w) => n + syllables(w), 0);
-  const enough = words.length >= 12;
+  const syl = segmented ? 0 : words.reduce((n, w) => n + syllables(w), 0);
+  const enough = !segmented && words.length >= 12;
   const ease = enough ? Math.round(206.835 - 1.015 * (words.length / sentences) - 84.6 * (syl / words.length)) : NaN;
   const grade = enough ? Math.round((0.39 * (words.length / sentences) + 11.8 * (syl / words.length) - 15.59) * 10) / 10 : NaN;
   return {
