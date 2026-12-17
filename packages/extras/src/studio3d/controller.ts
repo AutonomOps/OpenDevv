@@ -101,6 +101,12 @@ export class Studio3DController {
     this.changed();
   }
 
+  private reportSave(key: Parameters<typeof store.temporary>[0], message?: string): void {
+    if (store.temporary(key)) this.say('Storage unavailable. This change is temporary.', 'err');
+    else if (message) this.say(message);
+    else this.changed();
+  }
+
   /* ───────────── library ───────────── */
 
   byId(id: string): Asset | undefined { return this.assets.find((a) => a.id === id); }
@@ -125,7 +131,7 @@ export class Studio3DController {
   setKit(k: string): void { this.kit = this.kit === k && k !== 'all' ? 'all' : k; this.n = 48; this.changed(); }
   setBucket(b: string): void { this.bucket = this.bucket === b ? '' : b; this.n = 48; this.changed(); }
   more(): void { this.n += 48; this.changed(); }
-  setGroupBy(g: Settings['groupBy']): void { this.settings = store.setSettings({ groupBy: g }); this.changed(); }
+  setGroupBy(g: Settings['groupBy']): void { this.setSettings({ groupBy: g }); }
   toggleSelectMode(): void { this.selectMode = !this.selectMode; if (!this.selectMode) this.selected.clear(); this.changed(); }
   toggleSelected(id: string): void { if (this.selected.has(id)) this.selected.delete(id); else this.selected.add(id); this.changed(); }
   selectVisible(): void { this.list().slice(0, this.n).forEach((a) => this.selected.add(a.id)); this.changed(); }
@@ -183,7 +189,7 @@ export class Studio3DController {
     this.writeHash();
     this.changed();
   }
-  toggleFav(id = this.open): void { const on = store.toggleFav(id); this.say(on ? 'Added to favourites' : 'Removed from favourites'); }
+  toggleFav(id = this.open): void { const on = store.toggleFav(id); this.reportSave('favs', on ? 'Added to favourites' : 'Removed from favourites'); }
   similarTo(id = this.open): Asset[] { const a = this.byId(id); return a ? similar(a, this.assets) : []; }
 
   /** Measures the open asset (rest pose) on a separate view, so the viewer keeps playing. */
@@ -225,26 +231,30 @@ export class Studio3DController {
     if (!t) return;
     store.setTags(id, [...store.tagsOf(id), ...t.split(',')]);
     this.tagDraft = '';
-    this.changed();
+    this.reportSave('tags');
   }
-  removeTag(tag: string, id = this.open): void { store.setTags(id, store.tagsOf(id).filter((x) => x !== tag)); this.changed(); }
+  removeTag(tag: string, id = this.open): void { store.setTags(id, store.tagsOf(id).filter((x) => x !== tag)); this.reportSave('tags'); }
   newCollection(withOpen = false): void {
     const name = this.colDraft.trim() || 'Collection ' + (store.collections().length + 1);
     const ids = withOpen && this.open ? [this.open] : this.selectMode ? [...this.selected] : [];
     const c = store.addCollection(name, ids);
     this.colDraft = '';
-    this.say(`Collection "${c.name}" created` + (c.ids.length ? ` with ${c.ids.length} assets` : ''));
+    this.reportSave('collections', `Collection "${c.name}" created` + (c.ids.length ? ` with ${c.ids.length} assets` : ''));
   }
-  toggleInCollection(colId: string, id = this.open): void { const on = store.toggleIn(colId, id); this.say(on ? 'Added to the collection' : 'Removed from the collection'); }
-  deleteCollection(colId: string): void { store.removeCollection(colId); if (this.kit === 'col:' + colId) this.kit = 'all'; this.say('Collection deleted'); }
-  setSettings(p: Partial<Settings>): void { this.settings = store.setSettings(p); this.changed(); }
-  setToolRobot(toolId: string, robot: string | null): void { store.setRobot(toolId, robot); this.say(robot ? 'Saved. The tool shows this robot the next time it opens.' : 'Back to the default robot'); }
-  setAppMascot(id: string | null): void { store.setAppMascot(id); this.say(id ? 'OpenDevv will show this asset as its mascot' : 'OpenDevv mascot reset to the Orchestrator'); }
+  toggleInCollection(colId: string, id = this.open): void { const on = store.toggleIn(colId, id); this.reportSave('collections', on ? 'Added to the collection' : 'Removed from the collection'); }
+  deleteCollection(colId: string): void { store.removeCollection(colId); if (this.kit === 'col:' + colId) this.kit = 'all'; this.reportSave('collections', 'Collection deleted'); }
+  setSettings(p: Partial<Settings>): void { this.settings = store.setSettings(p); this.reportSave('settings'); }
+  setToolRobot(toolId: string, robot: string | null): void { store.setRobot(toolId, robot); this.reportSave('robots', robot ? 'Saved. The tool shows this robot the next time it opens.' : 'Back to the default robot'); }
+  setAppMascot(id: string | null): void { store.setAppMascot(id); this.reportSave('appMascot', id ? 'OpenDevv will show this asset as its mascot' : 'OpenDevv mascot reset to the Orchestrator'); }
   addRequest(): void {
     if (!this.req.title.trim()) return this.say('Give the request a short title', 'err');
     store.addRequest({ title: this.req.title.trim(), kind: this.req.kind, detail: this.req.detail.trim(), priority: this.req.priority });
     this.req = { title: '', kind: this.req.kind, detail: '', priority: 'Normal' };
-    this.say('Request saved in this browser');
+    this.reportSave('requests', 'Request saved in this browser');
+  }
+  removeRequest(id: string): void {
+    store.removeRequest(id);
+    this.reportSave('requests');
   }
   setPanel(p: Panel): void { this.panel = this.panel === p ? '' : p; this.changed(); }
 

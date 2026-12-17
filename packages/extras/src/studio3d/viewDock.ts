@@ -161,7 +161,7 @@ function panelView(c: Studio3DController) {
     onReqPriority: (e: any) => { c.req.priority = String(e.target.value); c.changed(); },
     onReqDetail: (e: any) => { c.req.detail = String(e.target.value || ''); c.changed(); },
     onReqAdd: () => c.addRequest(),
-    requests: reqs.map((r) => ({ key: r.id, title: r.title, meta: `${r.kind} · ${r.priority} · ${new Date(r.created).toLocaleDateString()}`, detail: r.detail, onRemove: () => { store.removeRequest(r.id); c.changed(); } })),
+    requests: reqs.map((r) => ({ key: r.id, title: r.title, meta: `${r.kind} · ${r.priority} · ${new Date(r.created).toLocaleDateString()}`, detail: r.detail, onRemove: () => c.removeRequest(r.id) })),
     hasRequests: reqs.length > 0,
     onReqExport: () => actions.requestsMarkdown(c),
     brand: c.settings.brand,
