@@ -281,6 +281,9 @@ export class CodeGraph {
 /** The user's OpenDevv-Graph switches, set by the OpenDevv store and read by the engine. */
 export const graphConfig = { enabled: false, overlay: true, tools: true, impact: true };
 export function setGraphConfig(p: Partial<typeof graphConfig>): void {
+  // An index can be refreshing when the user turns the graph off. Revoke
+  // those grants too so they cannot reappear when the worker finishes.
+  if (p.enabled === false) for (const g of REG.values()) shared.delete(g);
   Object.assign(graphConfig, p);
 }
 
@@ -290,9 +293,23 @@ const OWNED = new WeakMap<WorkspaceLike, CodeGraph>();
 const PENDING = new WeakMap<CodeGraph, Promise<CodeGraph>>();
 const RETIRED = new WeakSet<CodeGraph>();
 
-/** Every graph built in this page (one per indexed repository), for cross-repository questions. */
+// Approval belongs to this live index, never a display name, a cache entry
+// or a persisted workspace ID. Reopening a folder creates a fresh graph.
+const shared = new WeakSet<CodeGraph>();
+export function shareGraph(graph: CodeGraph, allow: boolean): boolean {
+  if (!allow) return shared.delete(graph);
+  if (REG.get(graph.repoId) !== graph || graph.status !== 'ready') return false;
+  shared.add(graph);
+  return true;
+}
+
+export function isShared(graph: CodeGraph): boolean {
+  return graph.status === 'ready' && REG.get(graph.repoId) === graph && shared.has(graph);
+}
+
+/** Only these graphs may be queried from another workspace in this page. */
 export function allGraphs(): CodeGraph[] {
-  return [...REG.values()].filter((g) => g.status === 'ready');
+  return [...REG.values()].filter(isShared);
 }
 
 /** Pass the workspace itself for live operations. IDs are also supported for repository lookups. */

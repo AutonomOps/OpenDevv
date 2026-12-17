@@ -14,6 +14,8 @@ import { forgetRepo, loadRegistry, registerRepo, registryLinks, registrySummary 
 import { gitHooksGuide } from '../../../../graph/src/hooks';
 import type { ViewCtx } from './ctx';
 import { GX_KINDS } from '../graphStore';
+import { allGraphs, isShared, shareGraph } from '../../../../graph/src/indexer';
+import { crossQuery } from '../../../../graph/src/multi';
 import { cancelLayout, sceneFor } from '../../../../graph/src/layout';
 import { KIND_COLOR, PALETTE, graphSkin, setGraphSkin, graphReport, wikiPages, areaSkills, toNodeLink, toGraphML, toMermaid, toCypher, reflectMarkdown, tokenBenchmark, type CodeGraph, type NodeKind } from '../../../../graph/src';
 
@@ -103,7 +105,31 @@ export function graphOverlaySection(ctx: ViewCtx): void {
   };
   const G = g && ready ? g : null;
   out.gsHasExports = !!G;
-  // contract registry: every repository opened with OpenDevv-Graph on (what it provides and consumes, and the links)
+  // Grants and the query stay in memory. A captured click cannot grant a
+  // replacement graph after a workspace switch, even with the same name.
+  const shared = on ? allGraphs() : [];
+  out.gsCanShare = !!G && !isShared(G);
+  out.onGsShare = () => {
+    if (G && st.graphNow() === G && st.es.graph) shareGraph(G, true);
+    st.changed();
+  };
+  out.gsShared = shared.map((repo, i) => ({
+    key: repo.repoId, name: `${i + 1}. ${repo.repoName} · ${repo.stats.files} files${repo === G ? ' · current' : ''}`,
+    onRemove: () => { shareGraph(repo, false); st.changed(); },
+  }));
+  out.gsCanSearch = !!shared.length;
+  if (!out.pgSettingsE || !shared.length) st.eui.graphSearch = '';
+  const query = st.eui.graphSearch || '';
+  out.gsQuery = query;
+  out.onGsQuery = (event: Event) => {
+    st.eui.graphSearch = (event.target as HTMLInputElement).value.slice(0, 160);
+    st.changed();
+  };
+  out.gsResults = query.trim() ? crossQuery(shared, query.trim(), 5).rows.map((r, i) => ({
+    key: String(i), label: `${r.name} · ${r.repo} · ${r.at}`,
+  })) : [];
+  out.gsNoResults = !!query.trim() && !out.gsResults.length;
+  // Saved contract snapshots are separate from live search grants.
   const regRows = registrySummary();
   const regLinks = registryLinks(loadRegistry()).length;
   out.gsRegistry = regRows.map((r) => ({
@@ -130,8 +156,9 @@ export function graphOverlaySection(ctx: ViewCtx): void {
         { key: 'lessons', label: 'Lessons', onClick: () => save('LESSONS.md', reflectMarkdown(st.ws ? st.ws.id : '', G)) },
         {
           key: 'contracts',
-          label: 'Contract registry',
+          label: 'Save and export contract registry',
           onClick: () => {
+            if (!st.es.graph || st.graphNow() !== G || G.status !== 'ready') return;
             // registers this repository, then saves the whole registry and its cross-repository links
             const r = registerRepo(G, knowledgeOf(G));
             st.notify(`Registered ${r.contracts.length} contracts for ${G.repoName}: ${r.links} cross-repository link${r.links === 1 ? '' : 's'}${r.breaks.length ? `, ${r.breaks.length} would break a consumer` : ''}.`);

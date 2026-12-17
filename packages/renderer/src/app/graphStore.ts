@@ -10,7 +10,6 @@
  *                            auto-close a few seconds after a lookup unless the user pinned or is hovering it
  * The overlay's view values live in views/graphOverlay.ts.
  */
-import { registerRepo } from '../../../graph/src/contracts';
 import type { OpenDevvStore } from './OpenDevvStore';
 
 import type { Turn } from '../../../protocol/src/domain';
@@ -144,14 +143,13 @@ export const graphStoreMethods = {
     return run.then(
       (x) => {
         if (!current()) return null;
-        // contract registry: what this repository provides and consumes, recorded once per full index (before any
-        // run changes it), so reviews and the harness can tell what a change breaks in other repositories
+        // Prepare local knowledge only. Adding contracts to the persistent
+        // cross-project registry is an explicit action in graph settings.
         const built = x ? `${x.repoId}@${x.builtAt}` : '';
         if (x && x.status === 'ready' && (this as any)._ctBuilt !== built) {
           (this as any)._ctBuilt = built;
           ensureKnowledge(x, (p: string) => ws.read(p))
-            .then((k) => { if (current() && x.version === k.version) registerRepo(x, k); })
-            .catch((e) => console.warn('[opendevv-graph] contract registry', e));
+            .catch((e) => console.warn('[opendevv-graph] local knowledge', e));
         }
         this.changed();
         return x;

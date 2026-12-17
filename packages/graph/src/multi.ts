@@ -9,7 +9,7 @@
  *   collisions     change sets (pull requests, sessions) touching the same subsystems: merge-order risk (knowledge graph
  *                  `prs --conflicts`)
  */
-import type { CodeGraph } from './indexer';
+import { isShared, type CodeGraph } from './indexer';
 import { impact, query, routeMap } from './api';
 import type { Knowledge } from './knowledge';
 import { knowledgeOf } from './knowledge';
@@ -71,6 +71,8 @@ export function toolMap(g: CodeGraph, k: Knowledge | null = knowledgeOf(g)): { t
 
 /** Ranked results for one question across repositories. */
 export function crossQuery(graphs: CodeGraph[], q: string, limit = 12): { rows: { repo: string; id: string; name: string; at: string; score: number }[]; text: string } {
+  // Recheck even a captured list after revocation or a project reconnect.
+  graphs = graphs.filter(isShared);
   const rows: { repo: string; id: string; name: string; at: string; score: number }[] = [];
   for (const g of graphs) {
     const r = query(g, { query: q, limit, maxChars: 3000 });
@@ -83,6 +85,7 @@ export function crossQuery(graphs: CodeGraph[], q: string, limit = 12): { rows: 
 
 /** Imports in one repository of a package another indexed repository publishes. */
 export function crossLinks(graphs: CodeGraph[]): { from: string; file: string; to: string; pkg: string }[] {
+  graphs = graphs.filter(isShared);
   const pub = new Map<string, string>();
   for (const g of graphs) for (const p of knowledgeOf(g)?.publishes || []) pub.set(p, g.repoName);
   const out: { from: string; file: string; to: string; pkg: string }[] = [];
