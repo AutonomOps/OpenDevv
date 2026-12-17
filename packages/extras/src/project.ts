@@ -51,6 +51,8 @@ export class ProjectState {
   /** A folder from an earlier visit that needs a click to be read again (the browser asks for access). */
   reconnectTo: { name: string; handle: FileSystemDirectoryHandle } | null = null;
   private handoffChecked = false;
+  /** A direct link must never open a project left in another tool's handoff. */
+  acceptHandoff = true;
   readonly inputRef: { current: HTMLInputElement | null };
 
   constructor(private changed: () => void, React: any, private maxRows = 400) {
@@ -65,7 +67,7 @@ export class ProjectState {
   async load(kind: 'sample' | 'folder' | 'sandbox', selectAll = false): Promise<void> {
     if (!this.handoffChecked) {
       this.handoffChecked = true;
-      const h = takeProjectHandoff();
+      const h = this.acceptHandoff ? takeProjectHandoff() : null;
       if (h && h.kind === 'sandbox') kind = 'sandbox';
       else if (h && h.kind === 'folder' && h.name && (await this.openRemembered(h.name, selectAll))) return;
     }

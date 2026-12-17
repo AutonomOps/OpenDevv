@@ -9,14 +9,16 @@
  */
 import { NotConnectedError } from '../ai';
 import { svgToPng, slug } from '../exporters';
-import type { XProject } from '../files';
+import { sampleProject, type XProject } from '../files';
 import { layoutContract, parseDiagram } from '../flowiq/parse';
 import { ProjectState } from '../project';
 import { copyText, downloadText, isEmbedded, loadPrefs, openTool, savePrefs, syncUrlTab } from '../state';
 import { askStream } from '../stream';
 import { filesBlock } from '../studio/types';
 import { HANDOFF } from '../workspace/registry';
-import { analyze, type Analysis } from './graph';
+import type { Analysis } from './graph';
+import { indexProject } from './indexer';
+import { fileLink, readReference, syncReference } from './selection';
 import { architecture, callEntries, callTree, codeGraph, hotspots, layerOf, stateFlow, structureSummary, type GraphData, type GraphOptions } from './views';
 
 export type VizTab = 'code-graphs' | 'flow-diagrams' | 'call-trees' | 'dependencies' | 'state-flow' | 'architecture';
@@ -71,6 +73,11 @@ export class CodeVizController {
   flowSvg = '';
   readonly embedded: boolean;
   private analyzedFor: XProject | null = null;
+  private indexing: AbortController | null = null;
+  private refs = new Map<string, string>();
+  private target: string | null = null;
+  linkNotice = '';
+  indexError = '';
   private cache: { key: string; data: GraphData } | null = null;
   private abort: AbortController | null = null;
   private lastLive = 0;
@@ -82,7 +89,19 @@ export class CodeVizController {
     const want = (LEGACY_TAB[initialTab || ''] || initialTab) as VizTab;
     this.tab = VIZ_TABS.some((t) => t.id === want) ? want : VIZ_TABS.some((t) => t.id === prefs.tab) ? prefs.tab : 'code-graphs';
     this.opts = { ...prefs.opts, highlight: '' };
-    this.proj.load('sample', false);
+    this.target = window.parent === window ? readReference(location.hash) : null;
+    if (this.target === null) {
+      this.proj.load('sample', false);
+    } else {
+      this.proj.acceptHandoff = false;
+      this.tab = 'code-graphs';
+      // A saved link never reconnects a private folder or consumes a pending handoff.
+      if (this.target.startsWith('project.')) this.linkNotice = 'Open the original project to find the linked file.';
+      else {
+        this.proj.setProject(sampleProject(), false, false);
+        this.onProject();
+      }
+    }
   }
 
   private save(): void {
@@ -97,29 +116,105 @@ export class CodeVizController {
   private onProject(): void {
     const p = this.proj.project;
     if (p && p !== this.analyzedFor) {
+      if (this.analyzedFor && this.target === null) syncReference();
       this.analyzedFor = p;
-      this.status = `Analysing ${p.files.length} files…`;
-      setTimeout(() => {
-        this.analysis = analyze(p.name, p.files);
-        this.cache = null;
-        this.selected = null;
-        const entries = callEntries(this.analysis);
-        this.entry = entries[0] ? entries[0].id : '';
-        this.status = '';
-        this.pickerOpen = false;
-        this.changed();
-      }, 16);
+      this.stop();
+      this.analysis = this.cache = this.graphApi = null;
+      this.selected = null;
+      this.refs.clear();
+      this.answer = this.answerTitle = this.flowCode = this.flowSvg = this.flowTitle = '';
+      this.flowNotes = [];
+      this.asking = this.flowBusy = this.pickerOpen = false;
+      this.abort = null;
+      this.error = this.linkNotice = '';
+      void this.startIndex(p);
     }
     this.changed();
+  }
+
+  private async startIndex(p: XProject): Promise<void> {
+    this.indexing?.abort();
+    const job = this.indexing = new AbortController();
+    this.status = `Analysing ${p.files.length} files…`;
+    this.indexError = '';
+    try {
+      const result = await indexProject(p, job.signal);
+      if (this.indexing !== job || job.signal.aborted || p !== this.proj.project) return;
+      this.analysis = result.analysis;
+      this.refs = result.refs;
+      this.entry = callEntries(this.analysis)[0]?.id || '';
+      this.restoreSelection();
+    } catch {
+      if (this.indexing !== job) return;
+      this.indexError = job.signal.aborted ? 'Indexing stopped.' : 'CodeViz couldn’t index these files. Retry or choose another project.';
+    } finally {
+      if (this.indexing === job) {
+        this.indexing = null;
+        this.status = '';
+        this.changed();
+      }
+    }
+  }
+
+  get isIndexing(): boolean { return !!this.indexing; }
+  cancelIndex(): void { this.indexing?.abort(); }
+  retryIndex(): void {
+    if (!this.indexError || !this.proj.project) return;
+    void this.startIndex(this.proj.project);
+    this.changed();
+  }
+
+  dispose(): void {
+    this.stop();
+    this.cancelIndex();
+    this.indexing = null;
+    this.analysis = null;
+  }
+
+  get selectionLink(): string {
+    const ref = this.selected && this.refs.get(this.selected);
+    return ref ? fileLink(location.href, ref) : '';
+  }
+
+  followLink(): void {
+    if (window.parent !== window) return;
+    this.target = readReference(location.hash);
+    this.selected = null;
+    this.linkNotice = '';
+    this.restoreSelection();
+    this.changed();
+  }
+
+  private restoreSelection(): void {
+    if (this.target === null) return;
+    if (!this.target) {
+      this.linkNotice = 'This file link is invalid. Select a file to make a new link.';
+      this.target = null;
+      syncReference();
+      return;
+    }
+    this.tab = 'code-graphs';
+    if (!this.analysis) {
+      if (!this.proj.project) this.linkNotice = 'Open the original project to find the linked file.';
+      return;
+    }
+    const path = [...this.refs].find(([, ref]) => ref === this.target)?.[0];
+    if (!path) {
+      this.linkNotice = 'The linked file isn’t in this project. Open the original project or select another file.';
+      return;
+    }
+    this.target = null;
+    this.selected = path;
+    if (this.analysis.byPath.get(path)?.isTest) this.opts.tests = true;
+    if (this.analysis.metrics.get(path)?.orphan) this.opts.orphans = true;
   }
 
   setTab(id: VizTab): void {
     this.tab = id;
     syncUrlTab(id);
-    this.selected = null;
     this.exportOpen = false;
     this.save();
-    this.changed();
+    this.select(null);
   }
 
   setOpt<K extends keyof GraphOptions>(k: K, v: GraphOptions[K]): void {
@@ -129,7 +224,10 @@ export class CodeVizController {
   }
 
   select(id: string | null): void {
+    this.target = null;
+    this.linkNotice = '';
     this.selected = id;
+    syncReference(id && this.tab === 'code-graphs' ? this.refs.get(id) : undefined);
     this.changed();
   }
 
@@ -176,22 +274,24 @@ export class CodeVizController {
         prompt: `${structureSummary(a, sel)}${selFile ? filesBlock([{ path: selFile.path, text: selFile.text }], 8000) : ''}\n\nQuestion: ${q}`,
         maxTokens: 2200,
         signal: this.abort.signal,
-        onDelta: (t) => { this.answer = t; this.changed(); },
-        onRetry: (m) => { this.status = m; this.changed(); },
+        onDelta: (t) => { if (a === this.analysis) { this.answer = t; this.changed(); } },
+        onRetry: (m) => { if (a === this.analysis) { this.status = m; this.changed(); } },
       });
-      this.query = '';
+      if (a === this.analysis) this.query = '';
     } catch (e) {
-      this.fail(e);
+      if (a === this.analysis) this.fail(e);
     } finally {
-      this.asking = false;
-      this.status = '';
-      this.abort = null;
-      this.changed();
+      if (a === this.analysis) {
+        this.asking = false;
+        this.status = '';
+        this.abort = null;
+        this.changed();
+      }
     }
   }
 
   explain(path: string): Promise<void> {
-    this.selected = path;
+    this.select(path);
     return this.ask(`Explain what ${path} does, who depends on it, what it depends on, and what could break if it changes.`, `Explain ${path.split('/').pop()}`);
   }
 
@@ -219,26 +319,30 @@ export class CodeVizController {
         maxTokens: 3500,
         signal: this.abort.signal,
         onDelta: (t) => {
+          if (a !== this.analysis) return;
           const d = parseDiagram(t);
           const now = Date.now();
           if (d.mermaid && d.mermaid !== this.flowCode && (d.mermaidDone || now - this.lastLive > 450)) { this.flowCode = d.mermaid; this.lastLive = now; }
           this.status = d.mermaid ? (d.mermaidDone ? 'Finishing…' : `Drawing · ${d.mermaid.split('\n').length} lines`) : 'Reading the code…';
           this.changed();
         },
-        onRetry: (m) => { this.status = m; this.changed(); },
+        onRetry: (m) => { if (a === this.analysis) { this.status = m; this.changed(); } },
       });
+      if (a !== this.analysis) return;
       const d = parseDiagram(r.text);
       this.flowCode = d.mermaid;
       this.flowTitle = d.title || want;
       this.flowNotes = d.notes;
       if (!d.mermaid) this.error = 'The answer contained no diagram. Try again or rephrase.';
     } catch (e) {
-      this.fail(e);
+      if (a === this.analysis) this.fail(e);
     } finally {
-      this.flowBusy = false;
-      this.status = '';
-      this.abort = null;
-      this.changed();
+      if (a === this.analysis) {
+        this.flowBusy = false;
+        this.status = '';
+        this.abort = null;
+        this.changed();
+      }
     }
   }
 

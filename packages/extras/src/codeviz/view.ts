@@ -46,11 +46,18 @@ export function vizView(c: CodeVizController) {
     connLabel: conn || 'No model connected',
     connDot: conn ? 'var(--e-green)' : 'var(--e-amber)',
     projectName: p ? p.name : 'No project',
-    projectMeta: a ? `${code.length} code files · analysed in ${a.ms} ms` : c.status || 'Opening…',
+    projectMeta: a ? `${code.length} code files · analysed in ${a.ms} ms` : c.status || (c.indexError ? 'Index unavailable' : 'Choose a project'),
     pickerOpen: c.pickerOpen,
     onTogglePicker: () => { c.pickerOpen = !c.pickerOpen; c.changedNow(); },
     picker: c.proj.view(),
-    analysing: !a || !!c.status && !c.asking && !c.flowBusy,
+    analysing: c.isIndexing,
+    onCancelIndex: () => c.cancelIndex(),
+    indexError: c.indexError,
+    onRetryIndex: () => c.retryIndex(),
+    linkNotice: c.linkNotice,
+    onDismissLink: () => c.select(null),
+    canLink: !!c.selectionLink,
+    onCopyLink: () => c.copy(c.selectionLink, 'File link copied'),
     ready: !!a,
 
     metrics: a ? [
@@ -192,7 +199,7 @@ function inspector(c: CodeVizController) {
     return { ...none, hasInspector: true, inspTitle: p.name, inspKind: `package · ${p.kind}`, inspPath: STATUS[p.status].label, inspStats: [{ key: 'u', k: 'Used by', v: String(p.users.length) }, { key: 'd', k: 'Declared', v: p.declared ? 'yes' : 'no' }],
       inspSections: [{ key: 'users', label: 'Imported by', items: p.users.slice(0, 16).map((u) => ({ key: u, label: u, onClick: go(u), clickable: true })) }], onCloseInspector: close, onCopyPath: () => c.copy(p.name) };
   }
-  if (file && !id.includes('#') && !/^[chx]:/.test(id)) {
+  if (file && a.byPath.has(id)) {
     const m = a.metrics.get(file.path);
     const imports = a.edges.filter((e) => e.from === file.path).map((e) => ({ key: e.to, label: e.to, sub: e.names.slice(0, 4).join(', '), onClick: go(e.to), clickable: true }));
     const usedBy = a.edges.filter((e) => e.to === file.path).map((e) => ({ key: e.from, label: e.from, onClick: go(e.from), clickable: true }));

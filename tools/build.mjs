@@ -86,6 +86,11 @@ const pages = (await readdir(root, { recursive: true })).filter(p => p.endsWith(
 await compileTemplates({ root, files: pages })
 await import('../apps/desktop/build.mjs')
 await write('__opendevv/bridge.js', '// Native windows use their preload bridge.\n')
+// Share the parser with the synchronous graph API without loading the UI in a worker.
+await build({
+  entryPoints: ['packages/extras/src/codeviz/worker.ts'], bundle: true, target: 'es2022',
+  outfile: join(root, 'dist/codeviz-worker.js'), format: 'iife', minify: true,
+})
 await build({
   entryPoints: ['apps/web/src/connection.ts'], bundle: true, target: 'es2022',
   outfile: join(root, 'vendor/connection.js'), format: 'iife', minify: true,
