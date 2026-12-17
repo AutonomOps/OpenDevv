@@ -168,7 +168,7 @@ export function compareView(c: CompareController) {
     bandName: isFolders ? c.title() : `${c.leftName}  →  ${c.rightName}`,
     addCount: '+' + (isFolders && fold ? fold.stats.add : m.add),
     delCount: '−' + (isFolders && fold ? fold.stats.del : m.del),
-    bandSub: isFolders && fold ? `${fold.stats.total} files · ${fold.stats.changedPct}% changed · ${fold.stats.renamed} renamed` : `${m.hunks.length} hunk${m.hunks.length === 1 ? '' : 's'} · ${changedLines} changed · ${sim}% similar${accepted ? ` · ${accepted} accepted` : ''}${m.hidden ? ` · ${m.hidden} lines ignored` : ''}`,
+    bandSub: isFolders && fold ? `${fold.stats.total} files · ${fold.stats.changedPct}% changed · ${fold.stats.renamed} renamed` : c.computing ? 'Comparing…' : `${m.hunks.length} hunk${m.hunks.length === 1 ? '' : 's'} · ${changedLines} changed · ${sim}% similar${accepted ? ` · ${accepted} accepted` : ''}${m.hidden ? ` · ${m.hidden} lines ignored` : ''}`,
     simTitle: 'Similarity = 2 × lines both sides share ÷ all lines on both sides (lines hidden by Ignore options are not counted). 100% means identical; under 50% means mostly rewritten.',
     changeMap: m.hunks.map((h) => ({
       key: h.id, left: ((Math.max(0, h.bStart - 1) / maxLine) * 100).toFixed(2) + '%', width: Math.max(0.8, (Math.max(h.add, h.del, 1) / maxLine) * 100).toFixed(2) + '%',
@@ -277,7 +277,7 @@ export function compareView(c: CompareController) {
     windowNote: win.on ? `Long diff: ${allRows.length.toLocaleString()} rows, drawn as you scroll (wrap is off).` : '',
     hasWindowNote: win.on,
     ...ex,
-    identical: !m.add && !m.del && !!(cur.before || cur.after),
+    identical: !c.computing && !m.add && !m.del && !!(cur.before || cur.after),
     emptyBoth: !cur.before && !cur.after,
     hasRows: m.add + m.del > 0,
     currentName: cur.name || 'Nothing to compare',

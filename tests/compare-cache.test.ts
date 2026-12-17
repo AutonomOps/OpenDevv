@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
 import { CompareController } from '../packages/extras/src/compare/controller'
+import { compareView } from '../packages/extras/src/compare/view'
 
 function controller(t: TestContext) {
   // Prevent the Recent timer from running after the test.
   t.mock.timers.enable({ apis: ['setTimeout'] })
   return new CompareController(() => {}, { createRef: () => ({ current: null }) })
+}
+
+function installGlobal(t: TestContext, name: string, value: unknown) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, name)
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, name, original)
+    else Reflect.deleteProperty(globalThis, name)
+  })
+  Object.defineProperty(globalThis, name, { configurable: true, value })
 }
 
 test('a one-character edit in either large input invalidates the displayed comparison', t => {
@@ -41,11 +51,8 @@ test('the report cache distinguishes equal-length revisions of a folder entry', 
 
 test('a superseded worker cannot leave a synchronous diff busy or finish a newer request', async t => {
   const c = controller(t)
-  const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker')
-  t.after(() => {
-    if (original) Object.defineProperty(globalThis, 'Worker', original)
-    else Reflect.deleteProperty(globalThis, 'Worker')
-  })
+  installGlobal(t, 'window', {})
+  installGlobal(t, 'document', { documentElement: { getAttribute: () => null } })
   // Queue identical jobs and control reply order independently of CPU speed.
   const replies: (() => void)[] = []
   class DeferredWorker {
@@ -55,13 +62,16 @@ test('a superseded worker cannot leave a synchronous diff busy or finish a newer
     }
     terminate() {}
   }
-  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: DeferredWorker })
+  installGlobal(t, 'Worker', DeferredWorker)
   const large = 'same line of input\n'.repeat(12000)
   const start = () => {
     c.setSide('left', large)
     c.setSide('right', large)
     c.model()
     assert.equal(c.computing, true)
+    const pending = compareView(c)
+    assert.equal(pending.identical, false)
+    assert.doesNotMatch(pending.bandSub, /% similar/)
   }
   start()
   c.setSide('left', 'one')
@@ -78,4 +88,5 @@ test('a superseded worker cannot leave a synchronous diff busy or finish a newer
   assert.equal(c.computing, false)
   assert.equal(c.model().A.length, 12001)
   assert.equal(c.model().hunks.length, 0)
+  assert.equal(compareView(c).identical, true)
 })
