@@ -123,6 +123,12 @@ changes only what its row says. Project memory and workflow guidance are off as
 well, because each task starts from a fresh project. A lesson the verify stage
 stores (a failure that a later round fixed) goes to the cell's record instead.
 
+[How the harness runs a request](../harness/README.md) describes these features
+as they work in the app, including the
+[verify stage](../harness/README.md#verify-stage), the
+[small-model profile](../harness/README.md#the-small-model-profile) and
+[Lite](../harness/README.md#lite).
+
 Before it plans the rungs, the runner checks that the engine has the last three
 features. It loads the module behind each one and looks for the helpers the
 engine itself uses:

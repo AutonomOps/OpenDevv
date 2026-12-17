@@ -58,6 +58,8 @@ A future full merge may require resolving the equivalent patch.
 
 - Follow [the common checks](verification.md), including the unpacked app.
   Compare public and managed behavior using the same provider fixtures.
+  [How the harness runs a request](harness/README.md) lists the approvals,
+  limits and failure behavior to compare.
 - Recheck project grants, saved workflow trust, cancellation, retry, preview
   isolation and GitHub recovery. Never share project ids, provider keys,
   session data or caches between tenants.

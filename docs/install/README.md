@@ -1,6 +1,6 @@
 # Install OpenDevv
 
-Run OpenDevv with `npx`, from a checkout, or as an unpacked desktop build. Each option uses **Node.js 22.13** or newer.
+Run OpenDevv with `npx`, from a checkout, or as an unpacked desktop build. Each option uses **Node.js 22.13** or newer. [Choose a host](#choose-a-host) compares what agents can do in the browser, with the local companion and in the desktop app.
 
 ## Run with npx
 
@@ -9,7 +9,7 @@ npx @autonomops/opendevv          # open the desktop app
 npx @autonomops/opendevv --web    # serve the browser app and open it
 ```
 
-The package holds the built app and a small launcher. Nothing is compiled on your machine. The first desktop launch downloads the Electron 45.7.0 runtime once, about 120 MB on macOS. Run `npx @autonomops/opendevv@latest` to pick up a newer release.
+The package holds the built app and a small launcher. Nothing is compiled on your machine. The first desktop launch downloads the Electron 45.7.0 runtime once: an archive of 121 to 125 MB on macOS, 124 to 125 MB on Linux and 156 to 159 MB on Windows, depending on the processor. Run `npx @autonomops/opendevv@latest` to pick up a newer release.
 
 | Option | What it does |
 | --- | --- |
@@ -36,9 +36,26 @@ A running server proves that it is your OpenDevv. Once it owns its port, it save
 
 Your browser keeps settings and sessions per address. The launcher returns to the port it used last when that port is free. Pass the same `--port` each time to be certain.
 
-The terminal prints a one-time pairing code for the local companion. To use native tools, choose **Pair local companion** in the workspace picker and enter it. Keep the code private. Commands you approve run with your operating system permissions. Read the [security guide](../../SECURITY.md) before granting access, or use `--browser-only` to turn the companion off.
+The terminal prints a one-time pairing code for the local companion. To use native tools, choose **Pair local companion** in the workspace picker and enter it. Keep the code private. Commands you approve run with your operating system permissions. Read the [security guide](../../SECURITY.md) before granting access, or use `--browser-only` to turn the companion off. Each pairing prints a new code for the next one. A paired session ends after 30 minutes without a request, and pairing again replaces it.
 
 The package leaves out the tour films and the trial service, which an operator must [configure and fund](../../apps/trial/README.md). Watch the tour from the [README](../../README.md).
+
+## Choose a host
+
+The same app runs in three hosts. They differ in what agents can do outside the browser tab.
+
+| | Browser only | Browser with companion | Desktop app |
+| --- | --- | --- | --- |
+| Start | `npx @autonomops/opendevv --browser-only`, or `OPENDEVV_BROWSER_ONLY=1 pnpm start` after `pnpm build` in a checkout | `npx @autonomops/opendevv --web`, or `pnpm web` in a checkout | `npx @autonomops/opendevv`, or `pnpm electron` in a checkout |
+| Local folders | Chrome and Edge edit a folder in place. Other browsers import a copy and download a patch. | After pairing, the companion opens a folder: a folder dialog on macOS, a typed path elsewhere. | A native folder dialog |
+| Shell commands and background jobs | Not available | Approved in the companion's terminal | Approved in a native dialog |
+| Verify command | Not available. Runs rely on the built-in checks. | Runs after your approval | Runs after your approval |
+| `git_log` and `view_image` | Not available | Available | Available |
+| `web_fetch` | Sites that allow cross-origin reads, approved per site in the app | Through the companion, approved once per site in the terminal | Through the app, approved once per site in a dialog |
+| Provider keys | Kept for this tab | Kept in the companion's memory until the session ends | Encrypted with the operating system keychain |
+| Project memory | Browser storage | Browser storage and `~/.opendevv/projects` | App storage and `~/.opendevv/projects` |
+
+Commands need two approvals: a card in the app, then the host's own prompt, which shows the same request reference. Each command, background job and verify run asks the host again. [How the harness runs a request](../harness/README.md) describes the tools, approvals, background jobs and the verify stage in detail.
 
 ## Linux
 

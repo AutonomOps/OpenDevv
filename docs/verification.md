@@ -2,6 +2,8 @@
 
 The [Verify workflow](../.github/workflows/verify.yml) runs on pull requests, pushes to `main` and manual dispatch. Each job starts with a fresh checkout and `pnpm install --frozen-lockfile`. Use the pnpm version in [package.json](../package.json) to reproduce a run.
 
+These checks cover OpenDevv's own repository. The verify stage, which checks an agent's changes with the project's own commands, is described in [How the harness runs a request](harness/README.md#verify-stage).
+
 | Job | Environment | What it verifies |
 | --- | --- | --- |
 | Agent flows and release checks | Ubuntu 24.04, Node 22 | Type checks, build, unit and integration tests, CLI tools, release inventory, approvals and diagnostics |
