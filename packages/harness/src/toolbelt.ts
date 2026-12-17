@@ -16,6 +16,7 @@ import { checkInput, coerceInput, RepeatGuard } from './tools/validate';
 import { graphAgentTools, graphConfig, graphFor, graphSearchHint } from '../../graph/src';
 import { applyRename, planRename, renameText } from '../../graph/src/refactor';
 import { knowledgeOf } from '../../graph/src/knowledge';
+import { numberLines, workspaceTools } from './tools';
 
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
 export const toolbeltMethods = {
@@ -151,7 +152,9 @@ export const toolbeltMethods = {
     T.push({
       name: 'read_file',
       readOnly: true,
-      description: 'Read a text file. Use offset/limit (line numbers, 1-based) for big files.',
+      description:
+        'Read a text file. Use offset/limit (line numbers, 1-based) for big files.' +
+        (this.s.readLineNumbers === true ? ' Each line starts with its number and "│", which are not part of the file.' : ''),
       input_schema: {
         type: 'object',
         properties: { path: { type: 'string' }, offset: { type: 'number' }, limit: { type: 'number' } },
@@ -163,7 +166,9 @@ export const toolbeltMethods = {
         const lines = text.split('\n');
         const a = Math.max(1, offset || 1);
         const b = Math.min(lines.length, a - 1 + (limit || 1500));
-        const body = lines.slice(a - 1, b).join('\n');
+        // Opt-in line numbers ("  12│text", settings.readLineNumbers) let a model address lines and hunks exactly.
+        const body =
+          self.s.readLineNumbers === true ? numberLines(lines.slice(a - 1, b), a) : lines.slice(a - 1, b).join('\n');
         return b < lines.length || a > 1 ? `${body}\n\n[lines ${a}-${b} of ${lines.length}]` : body;
       },
     });
@@ -187,7 +192,8 @@ export const toolbeltMethods = {
         const pre = normPath(path || '');
         const out = [];
         let scanned = 0;
-        const files = ws.list().filter((x) => (!pre || x.path.startsWith(pre)) && x.size < 200000);
+        // The path is a folder boundary: "src" searches src/ but not src2/.
+        const files = ws.list().filter((x) => (!pre || x.path === pre || x.path.startsWith(pre + '/')) && x.size < 200000);
         const limit = ws.kind === 'github' ? 60 : 400;
         for (const f of files.slice(0, limit)) {
           if (re.test(f.path)) out.push(`${f.path}: (path match)`);
@@ -237,6 +243,7 @@ export const toolbeltMethods = {
       },
     });
 
+    T.push(...workspaceTools(this, access, { owns, qa, guard }));
     const web = ws.list().some((f) => /\.html?$/i.test(f.path)) || ws.kind === 'cloud';
     if (web && this.preview) {
       T.push({

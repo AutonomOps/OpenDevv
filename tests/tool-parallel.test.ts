@@ -124,7 +124,7 @@ test('read-only workspace tools from one response share a batch in the tool even
   engine.agentsMd = ''
   engine.client = openaiClient('openai', 'https://api.openai.com/v1', 'fixture', 'sample')
   const read = engine.tools('read')
-  assert.deepEqual(read.filter(x => x.readOnly).map(x => x.name), ['list_files', 'read_file', 'search'])
+  assert.deepEqual(read.filter(x => x.readOnly).map(x => x.name), ['list_files', 'read_file', 'search', 'glob', 'tree', 'grep', 'git_status', 'git_diff'])
   const requests: any[] = []
   const replies = [
     { choices: [{ message: { content: null, tool_calls: ['a', 'b', 'c'].map(name => (
