@@ -63,6 +63,10 @@ const DEFAULTS: Prefs = { view: 'split', context: 3, ignoreWs: false, ignoreCase
 /** Folder pairs with more files than this compare in slices with a progress line and Cancel. */
 const ASYNC_FOLDERS = 400;
 
+// Keep the original strings by reference. A sampled fingerprint can miss
+// a single edited character, and equal lengths do not imply equal content.
+type CachedDiff = { key: string; before: string; after: string; model: DiffModel };
+
 export class CompareController {
   mode: Mode = 'text';
   left = '';
@@ -98,9 +102,9 @@ export class CompareController {
   /** Window narrower than 700 px: the unified view is used whatever the setting says. */
   narrow = false;
   readonly x: CompareExtra;
-  private modelCache: { key: string; model: DiffModel } | null = null;
+  private modelCache: CachedDiff | null = null;
   private folderCache: { l: XProject | null; r: XProject | null; key: string; result: { entries: FolderEntry[]; stats: FolderStats } } | null = null;
-  private entryModels = new Map<string, { key: string; model: DiffModel }>();
+  private entryModels = new Map<string, CachedDiff>();
   private abort: AbortController | null = null;
 
   constructor(private changed: () => void, React: { createRef: () => { current: any } }) {
@@ -253,29 +257,40 @@ export class CompareController {
   }
 
   model(): DiffModel {
-    const cur = this.current();
+    const { name, before, after } = this.current();
     const o = this.diffOptions();
-    const key = `${JSON.stringify(o)}|${cur.name}|${cur.before.length}|${cur.after.length}|${hash(cur.before)}|${hash(cur.after)}`;
-    if (!this.modelCache || this.modelCache.key !== key) {
-      // Very large inputs: an empty model while the worker works, then the real one.
-      const lines = cur.before.length + cur.after.length > 400_000 ? cur.before.split('\n').length + cur.after.split('\n').length : 0;
-      if (lines > 20_000) {
-        this.modelCache = { key, model: diffModel('', '', o) };
-        this.computing = true;
-        diffModelAsync(cur.before, cur.after, o).then((model) => { if (this.modelCache && this.modelCache.key === key) { this.modelCache = { key, model }; this.computing = false; this.changed(); } });
-      } else this.modelCache = { key, model: diffModel(cur.before, cur.after, o) };
+    const key = `${JSON.stringify(o)}|${name}`;
+    const hit = this.modelCache;
+    if (hit && hit.key === key && hit.before === before && hit.after === after) return hit.model;
+
+    const lines = before.length + after.length > 400_000 ? before.split('\n').length + after.split('\n').length : 0;
+    this.computing = lines > 20_000;
+    const model = this.computing ? diffModel('', '', o) : diffModel(before, after, o);
+    const entry = { key, before, after, model };
+    this.modelCache = entry;
+    if (this.computing) {
+      diffModelAsync(before, after, o).then((result) => {
+        // Even if the user switched back to the same inputs, only the
+        // current request owns the visible diff and the busy indicator.
+        if (this.modelCache !== entry) return;
+        entry.model = result;
+        this.computing = false;
+        this.changed();
+      });
     }
-    return this.modelCache.model;
+    return model;
   }
 
   /** The model of one folder entry (reports and impact; cached per entry). */
   modelFor(e: FolderEntry): DiffModel {
     const o = this.diffOptions();
-    const key = `${JSON.stringify(o)}|${(e.before || '').length}|${(e.after || '').length}`;
+    const key = JSON.stringify(o);
+    const before = e.before || '';
+    const after = e.after || '';
     const hit = this.entryModels.get(e.path);
-    if (hit && hit.key === key) return hit.model;
-    const model = diffModel(e.before || '', e.after || '', o);
-    this.entryModels.set(e.path, { key, model });
+    if (hit && hit.key === key && hit.before === before && hit.after === after) return hit.model;
+    const model = diffModel(before, after, o);
+    this.entryModels.set(e.path, { key, before, after, model });
     return model;
   }
 
@@ -454,12 +469,4 @@ export class CompareController {
       this.changed();
     }
   }
-}
-
-/** Cheap string fingerprint for cache keys (FNV-1a over a sample of characters). */
-function hash(s: string): number {
-  let h = 2166136261;
-  const step = Math.max(1, Math.floor(s.length / 4096));
-  for (let i = 0; i < s.length; i += step) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return h >>> 0;
 }
