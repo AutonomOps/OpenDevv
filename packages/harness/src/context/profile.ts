@@ -94,9 +94,26 @@ export function lineNumbers(settings?: Partial<Settings> | null): boolean {
 /** Exploring reads, editing changes files, verifying runs checks. */
 export type ToolPhase = 'explore' | 'edit' | 'verify';
 
-const NAVIGATE = ['list_files', 'read_file', 'search'];
+/*
+ * Tools added after the first profile, decided one by one. Each is kept only where a run offers it: the profile prunes
+ * the list it is given and never adds a tool.
+ * - ask_user, every phase. One question costs a round; a small model that guesses wrong on an ambiguous request costs
+ *   many, and the guess is hard to undo once files change. Only pages that can show the question card offer it
+ *   (settings.askUser), so headless runs never see it.
+ * - git_log and view_image, exploring only. Both are read-only and help to understand the task: recent commits explain
+ *   why code looks the way it does, and an image the user points at is part of the request. The host offers git_log
+ *   only where it can run; view_image answers in a browser session that it needs the desktop app, so the model does
+ *   not guess at an image it cannot see (tools/index.ts hostTools). Editing and verifying work from what exploring
+ *   found, which keeps their lists short.
+ * - subagent, never. A subagent is a second agent loop that needs a self-contained brief and returns a summary the
+ *   caller must trust; small models write weak briefs and lose track across that hand-off. The child runs on the same
+ *   model with the same exploring tools (tools/subagent.ts), so it adds up to 24 calls of tokens and time on the same
+ *   local server without reading anything the caller could not read itself. Phase pruning already keeps each prompt
+ *   short, which is what delegation would buy.
+ */
+const NAVIGATE = ['list_files', 'read_file', 'search', 'ask_user'];
 const PHASE_TOOLS: Record<ToolPhase, Set<string>> = {
-  explore: new Set([...NAVIGATE, 'glob', 'grep', 'tree', 'git_status', 'git_diff', 'update_todos']),
+  explore: new Set([...NAVIGATE, 'glob', 'grep', 'tree', 'git_status', 'git_diff', 'git_log', 'view_image', 'update_todos']),
   // Fix rounds install and re-run what failed, so editing keeps the shell and its background jobs.
   edit: new Set([...NAVIGATE, 'write_file', 'edit_file', 'delete_file', 'update_todos', 'check_preview', 'run_command', 'job_read', 'job_kill']),
   verify: new Set([...NAVIGATE, 'run_command', 'job_read', 'job_kill', 'check_preview', 'run_in_preview']),
@@ -105,8 +122,8 @@ const PHASE_TOOLS: Record<ToolPhase, Set<string>> = {
 /**
  * The tools one phase keeps under the small-model profile: reading tools while exploring, the basic edit tools with
  * the shell and background jobs while editing, the shell and preview while verifying. Graph lookups stay for exploring; MCP tools the user connected stay
- * for exploring and editing. Web fetches and the advanced edit tools (multi_edit, apply_patch, notebook_edit,
- * graph_rename) are left out.
+ * for exploring and editing. ask_user stays in every phase. Web fetches, subagent and the advanced edit tools
+ * (multi_edit, apply_patch, notebook_edit, graph_rename) are left out.
  */
 export function phaseTools<T extends { name: string }>(tools: T[], phase: ToolPhase): T[] {
   return tools.filter(

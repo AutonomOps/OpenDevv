@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Engine } from '../packages/harness/src/Engine'
 import {
-  compactDescription, COMPACT_DESCRIPTION, lineNumbers, modelProfile, phaseTools, SMALL_TEMPERATURE, smallModel, smallModelMode,
+  compactDescription, COMPACT_DESCRIPTION, fitTools, lineNumbers, modelProfile, phaseTools, SMALL_TEMPERATURE, smallModel, smallModelMode,
 } from '../packages/harness/src/context/profile'
 import { makeClient } from '../packages/providers/src/clients/makeClient'
 import { jsonToolPrompt } from '../packages/providers/src/clients/openai'
@@ -47,20 +47,32 @@ test('each phase keeps only the tools it needs', () => {
     'list_files', 'read_file', 'search', 'update_todos', 'glob', 'tree', 'grep', 'git_status', 'git_diff', 'multi_edit',
     'apply_patch', 'notebook_edit', 'check_preview', 'run_in_preview', 'write_file', 'edit_file', 'delete_file',
     'run_command', 'job_read', 'job_kill', 'web_fetch', 'mcp__docs__lookup', 'graph_context', 'graph_rename',
+    'git_log', 'view_image', 'ask_user', 'subagent',
   ]
   const tools = names.map(name => ({ name }))
   const kept = (phase: 'explore' | 'edit' | 'verify') => phaseTools(tools, phase).map(t => t.name)
   assert.deepEqual(kept('explore'), [
     'list_files', 'read_file', 'search', 'update_todos', 'glob', 'tree', 'grep', 'git_status', 'git_diff', 'mcp__docs__lookup', 'graph_context',
+    'git_log', 'view_image', 'ask_user',
   ])
   // Fix rounds install and re-run what failed: editing keeps the shell and its background jobs.
   assert.deepEqual(kept('edit'), [
     'list_files', 'read_file', 'search', 'update_todos', 'check_preview', 'write_file', 'edit_file', 'delete_file',
-    'run_command', 'job_read', 'job_kill', 'mcp__docs__lookup',
+    'run_command', 'job_read', 'job_kill', 'mcp__docs__lookup', 'ask_user',
   ])
   assert.deepEqual(kept('verify'), [
-    'list_files', 'read_file', 'search', 'check_preview', 'run_in_preview', 'run_command', 'job_read', 'job_kill',
+    'list_files', 'read_file', 'search', 'check_preview', 'run_in_preview', 'run_command', 'job_read', 'job_kill', 'ask_user',
   ])
+})
+
+test('the newer tools: ask_user in every phase, history and images while exploring, never a subagent', () => {
+  const tools = ['ask_user', 'git_log', 'view_image', 'subagent'].map(name => ({ name, description: name + ' tool.' }))
+  const kept = (phase: 'explore' | 'edit' | 'verify') => fitTools(tools, phase).map(t => t.name)
+  assert.deepEqual(kept('explore'), ['ask_user', 'git_log', 'view_image'])
+  assert.deepEqual(kept('edit'), ['ask_user'])
+  assert.deepEqual(kept('verify'), ['ask_user'])
+  // The profile only prunes: a host that offers neither git_log nor view_image gets neither back.
+  assert.deepEqual(phaseTools([{ name: 'read_file' }], 'explore').map(t => t.name), ['read_file'])
 })
 
 test('compact descriptions keep whole sentences under the limit', () => {
@@ -82,7 +94,8 @@ test('the engine offers small models a pruned, compact tool set with numbered re
   for (const tool of edit) assert.ok(tool.description.length <= COMPACT_DESCRIPTION, tool.name)
   assert.match(edit.find(t => t.name === 'read_file')!.description, /"│", which are not part of the file/)
   assert.equal(await small.engine.runTool('builder', edit.find(t => t.name === 'read_file'), { path: 'a.txt' }), '   1│alpha\n   2│beta')
-  assert.deepEqual(small.engine.tools('read').map(t => t.name), ['list_files', 'read_file', 'search', 'update_todos', 'glob', 'tree', 'grep', 'git_status', 'git_diff'])
+  // A browser session has no git_log; view_image stays and answers that it needs the desktop app (tools/index.ts).
+  assert.deepEqual(small.engine.tools('read').map(t => t.name), ['list_files', 'read_file', 'search', 'update_todos', 'glob', 'tree', 'grep', 'git_status', 'git_diff', 'view_image'])
   assert.deepEqual(small.engine.tools('read', { qa: true }).map(t => t.name), ['list_files', 'read_file', 'search'])
   // Switched off, the same connection gets every tool with its full description.
   const full = engine({ ...local, smallModel: 'off' })
