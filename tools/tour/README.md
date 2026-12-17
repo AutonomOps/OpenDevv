@@ -27,6 +27,7 @@ Use FFmpeg with libx264, FFprobe and the libwebp tool `img2webp`.
 pnpm test:scenario
 node tools/tour/intro.mjs
 node tools/tour/capture.mjs
+node tools/tour/overview.mjs
 node tools/tour/gallery.mjs
 node tools/tour/features.mjs
 node tools/tour/preparation.mjs
@@ -61,10 +62,10 @@ Run these commands from the repository root.
 
 ```sh
 (cd tools/tour && pnpm install --ignore-workspace --frozen-lockfile)
-node tools/tour/render.mjs --intro --proof
-node tools/tour/render.mjs --proof
-node tools/tour/render.mjs --intro
-node tools/tour/render.mjs
+node tools/tour/render.mjs intro --proof
+node tools/tour/render.mjs sign-in --proof
+node tools/tour/render.mjs intro
+node tools/tour/render.mjs sign-in
 pnpm verify:tour
 pnpm test:tour
 ```
@@ -76,11 +77,24 @@ together when changing a chapter boundary. The renderer uses the shared
 transcript at each frame and pipes lossless PNGs to FFmpeg. It verifies the
 encoded streams before replacing the MP4 and the README animation.
 
-To rebuild just the two README animations from the MP4s, run
-`node tools/tour/preview.mjs` from the repository root. Each silent WebP
+To rebuild just the README animations from the MP4s, run
+`node tools/tour/preview.mjs` from the repository root, optionally with film ids. Each silent WebP
 plays the whole film once at 20 fps. Keep each animation below 10 MB.
 
 The player checks require the server and exercise direct file playback too.
 Browser timing, font rasterization and codec versions may change exact pixels
 and output size. Keep each film under 50 MiB, well within the
 [GitHub file limit](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github).
+
+## Add a film
+
+Each film has an id in [films.js](../../docs/tour/films.js). Name its
+rehearsal `<id>.mjs`, its scenario `<id>/scenario.mjs`, its timeline
+`<id>-timeline.mjs` and its captions `docs/tour/<id>-transcript.js`. The
+sign-in film keeps its original names; [catalog.mjs](catalog.mjs) maps them.
+`pnpm test:scenario` rehearses every film in the catalog. The renderer,
+`narration.py`, `verify.mjs` and `preview.mjs` take the film id, for example
+`node tools/tour/render.mjs overview --proof`. A film is a draft until
+`index.html` links it: the player and `pnpm verify:tour` cover linked films only.
+The [overview](overview.mjs) is a draft. Its run fails a cart test, fixes
+one line and passes, and the rehearsal checks both states in the preview.

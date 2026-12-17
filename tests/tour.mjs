@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { films as catalog, published, fallback, sources } from '../tools/tour/catalog.mjs'
 
 const base = 'http://127.0.0.1:3001/tour'
 const offline = new URL('../docs/tour/index.html', import.meta.url).href
-const films = {
-  'sign-in': { file: 'opendevv.mp4', seconds: 40, chapters: [0, 20, 30], stops: [36.2, 39.1], seek: [12, 14] },
-  intro: { file: 'intro.mp4', seconds: 60, chapters: [0, 6, 14, 25, 37, 50], stops: [56.8, 59], seek: [32, 34] },
-}
+// Expectations for every film the player links, from the shared catalog. The
+// last two steps and two steps in the middle exercise step navigation.
+const films = Object.fromEntries(published.map(id => {
+  const { src, duration, chapters, steps } = catalog[id]
+  const middle = Math.floor(steps.length / 2)
+  return [id, { file: src, seconds: duration, chapters: chapters.map(chapter => chapter.start),
+    stops: steps.slice(-2).map(step => step.pause), seek: [steps[middle].pause, steps[middle + 1].pause] }]
+}))
+const [primary, secondary] = published
 
 async function checkRanges(file) {
   const url = base + '/' + file
@@ -33,7 +39,7 @@ async function checkRanges(file) {
 
 for (const { file } of Object.values(films)) await checkRanges(file)
 assert.equal((await fetch(base + '/frames/home.png')).status, 404)
-for (const file of ['transcript.js', 'intro-transcript.js', 'films.js']) {
+for (const file of [...Object.keys(catalog).map(id => sources(id).transcript), 'films.js']) {
   const script = await fetch(base + '/' + file)
   assert.match(script.headers.get('content-type'), /^text\/javascript/)
   assert.equal(await script.text(), await readFile('docs/tour/' + file, 'utf8'))
@@ -83,7 +89,7 @@ async function inspectFilm(page, id, width) {
     assert.equal(await chapter.getAttribute('aria-current'), 'time')
   }
   const steps = await page.locator('[data-pause]').all()
-  assert.equal(steps.length, 15)
+  assert.equal(steps.length, catalog[id].steps.length)
   for (const step of steps) {
     const time = Number(await step.getAttribute('data-pause'))
     if (width < 900) await step.tap()
@@ -142,7 +148,7 @@ async function inspectFilm(page, id, width) {
 }
 
 async function switchFilms(page, first) {
-  const other = first === 'intro' ? 'sign-in' : 'intro'
+  const other = published[(published.indexOf(first) + 1) % published.length]
   await page.locator('#films a[href="#' + other + '"]').click()
   await page.waitForFunction(duration => document.querySelector('video').duration === duration, films[other].seconds)
   assert.equal(await page.locator('video').evaluate(v => v.muted), true)
@@ -158,22 +164,24 @@ async function chapterLinks(browser, location) {
   const page = await browser.newPage({ reducedMotion: 'reduce' })
   const downloads = []
   page.on('download', download => downloads.push(download.suggestedFilename()))
+  const [a, b] = [films[primary], films[secondary]]
   try {
-    await page.goto(location + '#intro?t=37')
+    await page.goto(location + '#' + primary + '?t=' + a.chapters.at(-2))
     const slider = page.getByRole('slider', { name: 'Seek in film' })
     const film = page.locator('video')
     await page.waitForFunction(() => document.querySelector('video').readyState >= 2)
-    assert.equal(await film.evaluate(v => v.currentTime), 37)
-    assert.equal(await slider.getAttribute('max'), '60')
+    assert.equal(await film.evaluate(v => v.currentTime), a.chapters.at(-2))
+    assert.equal(await slider.getAttribute('max'), String(a.seconds))
     await slider.click()
-    await page.waitForFunction(() => Math.abs(document.querySelector('video').currentTime - 30) < 0.2)
+    await page.waitForFunction(half => Math.abs(document.querySelector('video').currentTime - half) < 0.2, a.seconds / 2)
     const before = Number(await slider.inputValue())
     await slider.press('ArrowRight')
     assert.ok(Math.abs(Number(await slider.inputValue()) - before - .1) < .01)
     await slider.press('Home')
     assert.equal(await film.evaluate(v => v.currentTime), 0)
-    for (const [hash, time] of [['intro?t=6', 6], ['intro?t=-1', 0], ['sign-in?t=35', 35],
-      ['sign-in?t=40', 0], ['sign-in?t=NaN', 0], ['intro?t=18.5', 18.5]]) {
+    for (const [hash, time] of [[primary + '?t=' + a.chapters[1], a.chapters[1]], [primary + '?t=-1', 0],
+      [secondary + '?t=' + (b.seconds - 5), b.seconds - 5], [secondary + '?t=' + b.seconds, 0], [secondary + '?t=NaN', 0],
+      [primary + '?t=' + (a.seconds * .3 + .5), a.seconds * .3 + .5]]) {
       await page.goto(location + '#' + hash)
       await page.waitForFunction(([time, duration]) => {
         const v = document.querySelector('video')
@@ -182,29 +190,29 @@ async function chapterLinks(browser, location) {
       assert.equal(Number(await slider.inputValue()), time)
     }
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await page.goto(location + '#sign-in?t=30')
-    await playing(page, 30)
-    await page.goto(location + '#sign-in?t=20')
-    await playing(page, 20)
+    await page.goto(location + '#' + secondary + '?t=' + b.chapters.at(-1))
+    await playing(page, b.chapters.at(-1))
+    await page.goto(location + '#' + secondary + '?t=' + b.chapters.at(-2))
+    await playing(page, b.chapters.at(-2))
     await page.getByRole('button', { name: 'Watch with sound' }).click()
-    await playing(page, 20)
+    await playing(page, b.chapters.at(-2))
     await slider.scrollIntoViewIfNeeded()
     const bar = await slider.boundingBox()
     const move = fraction => page.mouse.move(bar.x + bar.width * fraction, bar.y + bar.height / 2)
     await move(.6)
     await page.mouse.down()
     const held = Number(await slider.inputValue())
-    assert.ok(Math.abs(held - 24) < .6)
+    assert.ok(Math.abs(held - .6 * b.seconds) < .6)
     const heldAt = target => page.waitForFunction(time => {
       const v = document.querySelector('video')
       return v.paused && !v.seeking && Math.abs(v.currentTime - time) < .05
     }, target)
     await heldAt(held)
     await move(1.1)
-    await heldAt(40)
+    await heldAt(b.seconds)
     await move(.25)
     const released = Number(await slider.inputValue())
-    assert.ok(Math.abs(released - 10) < .6)
+    assert.ok(Math.abs(released - .25 * b.seconds) < .6)
     await page.mouse.up()
     await playing(page, released)
     assert.deepEqual(downloads, [])
@@ -228,7 +236,7 @@ async function playbackRecovery(browser) {
         return Promise.reject(new DOMException('Gesture required', 'NotAllowedError'))
       }
     })
-    await page.goto(base + '/#intro')
+    await page.goto(base + '/#' + primary)
     const video = page.locator('video')
     assert.equal(await video.evaluate(v => v.paused), true)
     await page.getByRole('button', { name: 'Watch with sound' }).click()
@@ -236,21 +244,22 @@ async function playbackRecovery(browser) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.waitForFunction(() => document.querySelector('video').paused)
 
-    const movie = base + '/opendevv.mp4'
+    const movie = base + '/' + films[secondary].file
     await page.route(movie, route => route.abort())
-    await page.locator('#films a[href="#sign-in"]').click()
+    await page.locator('#films a[href="#' + secondary + '"]').click()
     await page.getByRole('alert').waitFor()
-    assert.match(await page.getByRole('alert').textContent(), /opendevv\.mp4/)
+    assert.ok((await page.getByRole('alert').textContent()).includes(films[secondary].file))
     await page.unroute(movie)
     // Retry the same element without changing routes or picking another film.
     await page.locator('#replay').click()
     await playing(page, 0)
-    assert.equal(await video.evaluate(v => v.duration), 40)
+    assert.equal(await video.evaluate(v => v.duration), films[secondary].seconds)
     await page.locator('#error').waitFor({ state: 'hidden' })
-    await page.locator('#films a[href="#intro"]').click()
-    await page.waitForFunction(() => document.querySelector('video').duration === 60)
-    await page.locator('#films a[href="#sign-in"]').click()
-    await page.waitForFunction(() => document.querySelector('video').duration === 40)
+    const duration = seconds => page.waitForFunction(seconds => document.querySelector('video').duration === seconds, seconds)
+    await page.locator('#films a[href="#' + primary + '"]').click()
+    await duration(films[primary].seconds)
+    await page.locator('#films a[href="#' + secondary + '"]').click()
+    await duration(films[secondary].seconds)
     assert.equal(await page.locator('#error').isVisible(), false)
     await page.locator('#replay').click()
     await playing(page, 0)
@@ -268,9 +277,9 @@ try {
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     if (javaScriptEnabled) await page.route(base + '/films.js', route => route.abort())
-    await page.goto(base + '/#intro')
+    await page.goto(base + '/#' + primary)
     assert.deepEqual(await page.locator('#films a').evaluateAll(links => links.map(link => link.getAttribute('href'))),
-      ['intro.mp4', 'opendevv.mp4'])
+      published.map(id => films[id].file))
     assert.equal(await page.locator('a[download], .player, details').filter({ visible: true }).count(), 0)
     assert.deepEqual(errors, [])
     await page.close()
@@ -291,7 +300,7 @@ try {
         const allowed = location === offline ? new URL('.', offline).href : base + '/'
         if (address !== location && !address.startsWith(allowed)) errors.push(address)
       })
-      await page.goto(location + (id === 'intro' ? '#intro' : ''))
+      await page.goto(location + (id === fallback ? '' : '#' + id))
       await inspectFilm(page, id, width)
       await switchFilms(page, id)
       assert.deepEqual(errors, [])

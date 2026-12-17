@@ -1,3 +1,4 @@
-# Both rehearsals compare file contents and build unified diffs line by line.
+# The rehearsals compare file contents and build unified diffs line by line.
 intro/search/** text eol=lf
+overview/checkout/** text eol=lf
 sign-in/** text eol=lf

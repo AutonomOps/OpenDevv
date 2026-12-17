@@ -200,12 +200,15 @@ video.addEventListener('error', () => {
   issue.hidden = false
 })
 
-// A hash keeps both films addressable from the server and an offline copy.
-// Older links and unknown hashes continue to open the sign-in walkthrough.
+// A hash keeps every linked film addressable from the server and an offline
+// copy. Older links and unknown hashes open the page's default film.
+const linked = Array.from(document.querySelectorAll('#films a'), link => link.dataset.film)
+const fallback = document.getElementById('films').dataset.default
+
 function selectFilm() {
   drag = undefined
   const [name, query] = location.hash.slice(1).split('?')
-  const id = name === 'intro' ? 'intro' : 'sign-in'
+  const id = linked.includes(name) ? name : fallback
   const offset = new URLSearchParams(query).get('t')
   const seconds = name === id && /^\d+(\.\d+)?$/.test(offset) ? Number(offset) : 0
   const start = seconds < window.tourFilms[id].duration ? seconds : 0
@@ -255,8 +258,9 @@ reducedMotion.addEventListener('change', event => {
     video.pause()
   }
 })
-// The two links work without scripting or a film catalog, including offline.
-if (window.tourFilms?.intro && window.tourFilms['sign-in']) {
+// The links work without scripting or a film catalog, including offline.
+// Take them over only when the catalog describes every linked film.
+if (linked.includes(fallback) && linked.every(id => Object.hasOwn(window.tourFilms ?? {}, id))) {
   for (const link of document.querySelectorAll('#films a')) {
     link.href = '#' + link.dataset.film
   }

@@ -5,9 +5,8 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fps, shots as signIn, screenWidth } from './timeline.mjs'
-import { shots as intro } from './intro-timeline.mjs'
-import { films } from './catalog.mjs'
+import { fps, screenWidth } from './timeline.mjs'
+import { films, published, sources } from './catalog.mjs'
 
 const root = join(import.meta.dirname, '../../docs/tour')
 const probe = (file, ...args) => JSON.parse(execFileSync('ffprobe', [
@@ -84,10 +83,16 @@ async function verifyFilm({ src, preview, duration, chapters }, shots) {
   console.log(src, video.nb_frames, 'frames,', levels.input_i, 'LUFS,', levels.input_tp, 'dBTP')
 }
 
-assert.equal(films.intro.duration, 60)
-assert.equal(films['sign-in'].duration, 40)
-await verifyFilm(films.intro, intro)
-await verifyFilm(films['sign-in'], signIn)
+// Name film ids to check drafts or a single film. By default, check every
+// film the player links, then the screenshot galleries.
+const named = process.argv.slice(2)
+for (const id of named.length ? named : published) {
+  const { shots } = await import('./' + sources(id).timeline)
+  // Cuts, chapters and the score share the 2.5 s bar grid.
+  assert.ok(films[id].duration % 2.5 === 0 && shots.at(-1).end === films[id].duration, 'Check the length of ' + id)
+  await verifyFilm(films[id], shots)
+}
+if (named.length) process.exit()
 
 async function verifyGallery(folder, names, dimensions) {
   const gallery = join(root, folder)
@@ -114,4 +119,4 @@ const preparationSizes = {
   enhance: [2912, 2248], graph: [2880, 1836], skills: [2400, 1820], workflow: [2112, 1828],
 }
 await verifyGallery('preparation', Object.keys(preparationSizes), name => preparationSizes[name])
-console.log('Verified both 4K films, chapter keyframes, full-length previews and twenty-four stills.')
+console.log(`Verified ${published.length} 4K films, chapter keyframes, full-length previews and twenty-four stills.`)

@@ -1,0 +1,23 @@
+* { box-sizing: border-box }
+body {
+  margin: 0; min-height: 100vh; display: grid; align-content: center;
+  font: 15px/1.5 system-ui, sans-serif; color: #122942; background: #f6f9fe;
+}
+main { width: min(88%, 430px); margin: 28px auto }
+header { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; letter-spacing: -.5px }
+svg { color: #1851c7; flex: none }
+h1 { margin: 26px 0 8px; font-size: clamp(26px, 7vw, 37px); line-height: 1.15; letter-spacing: -.045em }
+p, output { display: block; margin: 0 0 18px; color: #405978; font-size: 14px }
+dl, ol { margin: 0; padding: 0; border: 1px solid #d1ddec; background: white; border-radius: 10px }
+dl { display: grid; grid-template-columns: 1fr auto }
+dt, dd { margin: 0; padding: 14px 16px; font-weight: 550; letter-spacing: -.02em }
+dd { text-align: right; font-variant-numeric: tabular-nums }
+dt:nth-last-of-type(-n+3), dd:nth-last-of-type(-n+3) { border-top: 1px solid #e2eaf5 }
+dt:last-of-type, dd:last-of-type { font-weight: 700 }
+ol { list-style: none }
+li { padding: 14px 16px 14px 42px; font-weight: 550; letter-spacing: -.02em; position: relative }
+li + li { border-top: 1px solid #e2eaf5 }
+li::before { position: absolute; left: 16px; font-weight: 700 }
+.pass::before { content: '✓'; color: #16794a }
+.fail { color: #a3271c }
+.fail::before { content: '✕' }

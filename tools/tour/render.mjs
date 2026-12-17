@@ -5,23 +5,24 @@ import { mkdir, mkdtemp, rm, writeFile, rename, readFile, stat } from 'node:fs/p
 import { join } from 'node:path'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
-import { fps, shots as signInShots, screenWidth } from './timeline.mjs'
+import { fps, screenWidth } from './timeline.mjs'
 import { renderPreview } from './preview.mjs'
+// The player and encoder must agree on chapter access and filenames.
+import { films, sources as authoring } from './catalog.mjs'
 
 process.chdir(import.meta.dirname)
 const destination = '../../docs/tour'
-const intro = process.argv.includes('--intro')
-const filmID = intro ? 'intro' : 'sign-in'
-const raw = '../../.opendevv/tour/' + (intro ? 'intro' : 'capture')
-const shots = intro ? (await import('./intro-timeline.mjs')).shots : signInShots
-// The player and encoder must agree on chapter access and filenames.
-const { films } = await import('./catalog.mjs')
+// Name the film by its id in docs/tour/films.js, for example intro.
+const filmID = process.argv.slice(2).find(arg => !arg.startsWith('--'))
+const source = authoring(filmID)
+const raw = '../../.opendevv/tour/' + source.captures
+const { shots } = await import('./' + source.timeline)
 const film = films[filmID]
 const { duration } = film
 const targets = JSON.parse(await readFile(join(raw, 'positions.json')))
 const typing = {}
 const sources = new Map()
-const { question, task } = await import(intro ? './intro/scenario.mjs' : './scenario.mjs')
+const { question, task } = await import('./' + source.scenario)
 const prompts = { question, task }
 for (const shot of shots) {
   if (shot.focus[2] * screenWidth > 5760) throw Error('Undersized capture for ' + shot.image)
@@ -70,7 +71,7 @@ async function stage() {
     body{margin:0;font-family:Geist,sans-serif}
     *{box-sizing:border-box}
   </style><div id="player"></div>`)
-  await page.addScriptTag({ path: join(destination, intro ? 'intro-transcript.js' : 'transcript.js') })
+  await page.addScriptTag({ path: join(destination, source.transcript) })
   await page.evaluate(async values => {
     Object.assign(window, values)
     await document.fonts.load('600 48px Geist')
@@ -96,7 +97,7 @@ try {
     }
   } else {
     const movie = join(output, film.src)
-    const track = '../../.opendevv/tour/' + (intro ? 'intro.wav' : 'mix.wav')
+    const track = '../../.opendevv/tour/' + source.track
     const workers = await Promise.all(Array.from({ length: 3 }, stage))
     const encoder = spawn('ffmpeg', [
       '-v', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'png', '-i', 'pipe:0',

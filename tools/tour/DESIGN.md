@@ -16,6 +16,15 @@ harness, return to the same screen after approval, then check a failed sign-in.
 The change and the review share the same source. Never replace the count,
 diff, inspector or answer with editorial text.
 
+## OpenDevv in 50 seconds
+
+Open on the checkout preview that charges shipping at exactly $50. Connect a
+local model, then show the preparation inspectors in the same position as
+the introduction. Let two reads and a search fan out as lanes and join. Hold
+on the failed test run, the one-line fix and the passing run. Ask the code
+graph who uses the rule, then end on the review finding. Make no cost,
+quality or benchmark claims.
+
 ## Frame
 
 Use a 3840 × 2160 composition. Set Geist on a pale blue surface (`#f2f6fc`)

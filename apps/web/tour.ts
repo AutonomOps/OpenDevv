@@ -13,9 +13,11 @@ const resources = new Map([
   ['films.js', 'text/javascript; charset=utf-8'],
   ['transcript.js', 'text/javascript; charset=utf-8'],
   ['intro-transcript.js', 'text/javascript; charset=utf-8'],
+  ['overview-transcript.js', 'text/javascript; charset=utf-8'],
   ['tour.css', 'text/css; charset=utf-8'],
   ['opendevv.mp4', 'video/mp4'],
   ['intro.mp4', 'video/mp4'],
+  ['overview.mp4', 'video/mp4'],
 ])
 
 export async function serveTour(directory: string, url: string, req: IncomingMessage, res: ServerResponse) {
@@ -26,7 +28,8 @@ export async function serveTour(directory: string, url: string, req: IncomingMes
   const name = url.slice('/tour/'.length) || 'index.html'
   const type = resources.get(name)
   const file = join(directory, name)
-  if (!type || await realpath(file) !== file) {
+  // A listed film may not be rendered yet. Answer 404 until its file exists.
+  if (!type || await realpath(file).catch(() => undefined) !== file) {
     res.writeHead(404)
     return res.end()
   }

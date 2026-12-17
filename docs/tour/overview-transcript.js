@@ -1,0 +1,22 @@
+window.overviewCaptions = [
+  {"start": 0, "end": 2.5, "text": "This is OpenDevv,"},
+  {"start": 2.5, "end": 5, "text": "a workspace where AI agents edit and check code."},
+  {"start": 5, "end": 7.5, "text": "First, I choose a model."},
+  {"start": 7.5, "end": 10, "text": "This one runs on my own machine"},
+  {"start": 10, "end": 12.5, "text": "through Ollama."},
+  {"start": 12.5, "end": 15, "text": "Orders of $50 should ship free."},
+  {"start": 15, "end": 16.7, "text": "OpenDevv sharpens the prompt,"},
+  {"start": 16.7, "end": 18.4, "text": "looks up the code graph,"},
+  {"start": 18.4, "end": 20, "text": "and attaches skills."},
+  {"start": 20, "end": 22.5, "text": "Tool calls branch in the graph."},
+  {"start": 22.5, "end": 24.5, "text": "Two reads and a search"},
+  {"start": 24.5, "end": 27.5, "text": "run side by side, then join."},
+  {"start": 27.5, "end": 30.5, "text": "The cart test fails at $50."},
+  {"start": 30.5, "end": 32.5, "text": "The agent fixes one line,"},
+  {"start": 32.5, "end": 35, "text": "and all three tests pass."},
+  {"start": 35, "end": 37, "text": "Who uses that shipping rule?"},
+  {"start": 37, "end": 39.5, "text": "I ask the code graph."},
+  {"start": 39.5, "end": 42.5, "text": "It points to the checkout summary."},
+  {"start": 42.5, "end": 45.5, "text": "Before shipping, CodeHawk reviews the diff"},
+  {"start": 45.5, "end": 50, "text": "and asks for a test of the total at $50."}
+]

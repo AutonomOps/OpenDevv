@@ -1,9 +1,9 @@
-// Rebuild both README animations directly from the finished movies. The
+// Rebuild the README animations directly from the finished movies. The
 // full renderer uses this same path before publishing a replacement film.
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { films } from './catalog.mjs'
+import { films, published } from './catalog.mjs'
 
 export async function renderPreview(movie, preview, duration) {
   const cwd = await mkdtemp(join(dirname(preview), '.frames-'))
@@ -28,8 +28,10 @@ export async function renderPreview(movie, preview, duration) {
 }
 
 if (process.argv[1] === import.meta.filename) {
+  // Name film ids to rebuild only those. By default, rebuild every linked film.
   const root = join(import.meta.dirname, '../../docs/tour')
-  for (const { src, preview, duration } of Object.values(films)) {
+  const named = process.argv.slice(2)
+  for (const { src, preview, duration } of (named.length ? named : published).map(id => films[id])) {
     await renderPreview(join(root, src), join(root, preview), duration)
   }
 }

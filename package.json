@@ -32,7 +32,7 @@
     "test:web": "node tests/web.mjs && node tests/scroll-shadows.mjs web && node tests/graph-workers.mjs web && node tests/workbench-typing.mjs web && node tests/responses-connect.mjs web && node tests/workbench-editor.mjs web && node tests/workbench-branches.mjs web && node tests/workbench-data.mjs web && node tests/codehawk-webhook.mjs web && pnpm test:tour && pnpm test:agent && pnpm test:diagnostics && pnpm test:routes && pnpm test:gallery && pnpm test:games",
     "test:recovery": "node tests/recovery/runner.mjs web && node tests/recovery/runner.mjs desktop",
     "test:tour": "node tests/tour.mjs",
-    "test:scenario": "node tools/tour/capture.mjs --draft && node tools/tour/intro.mjs --draft",
+    "test:scenario": "node tools/tour/rehearse.mjs --draft",
     "verify:tour": "node tools/tour/verify.mjs",
     "test:agent": "node tests/agent-flow.mjs",
     "test:panels": "node tests/shell-panels.mjs && node tests/tool-graph.mjs && node tests/graph-buildup.mjs",
