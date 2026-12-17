@@ -40,11 +40,25 @@ export const toolbeltMethods = {
     const t0 = Date.now();
     this.usage.tools++;
     if (at.call) at.call.tools++;
-    if (this.toolCount > (this.s.stepBudget || 80)) {
+    // Only the calls the budget lets through count as steps, so refused ones cannot use up steps held back for a later
+    // phase: the Harness keeps its evaluator's checks and its receipt's write out of the generator's reach.
+    const budget = this.s.stepBudget || 80;
+    const held = this.held || 0;
+    if ((this.steps || 0) >= budget - held) {
       this.budgetHit = true;
-      this.emit({ type: 'budget', agent, limit: this.s.stepBudget });
+      // One notice for each limit reached: a model that calls again after the refusal does not repeat it, and a phase's
+      // share ending (the Harness generator's) is not reported as the whole budget.
+      if (this.budgetNoted !== budget - held) {
+        this.budgetNoted = budget - held;
+        const used = this.steps || 0;
+        const message = held
+          ? `Step budget: this phase's share is used up (${used} of ${budget} tool calls), so the agent was told to wrap up. ${held === 1 ? 'The last one is' : `The last ${held} are`} kept for ${this.heldFor || 'the phases still to come'}.`
+          : `Step budget reached (${budget} tool calls). The agent was told to wrap up. Raise it in Settings for longer runs.`;
+        this.emit({ type: 'budget', agent, limit: budget, used, held, message });
+      }
       throw new Error('Step budget exhausted. Stop calling tools and write your final summary now.');
     }
+    this.steps = (this.steps || 0) + 1;
     // The call's place in the execution graph: its model response (one batch per call when the client reports none),
     // its position in that response and the agent that made it. A subagent's calls hang under the call that started it.
     const sub = this.subagents?.[agent];

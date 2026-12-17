@@ -28,6 +28,13 @@ import { graphConfig, graphFor, graphImpactCheck, type ImpactCheck } from '../..
 /** Tool calls the evaluator may make in one round; the rest are refused (tools/validate.ts capTools). */
 export const EVALUATOR_TOOL_CALLS = 5;
 
+/**
+ * Steps a build round needs left in the generator's share before it starts. The smallest useful fix reads the file a
+ * finding names, edits it and loads the preview to see it work: 3 calls. Twice that leaves room to retry each once. A
+ * round with fewer steps cannot finish a fix, and its evaluator would still spend its checks grading it.
+ */
+export const ROUND_STEPS = 6;
+
 /** A failed verify command as an evaluator finding; `full` carries the digest the generator needs for the fix. */
 const verifyFinding = (v: VerifyResult, full: boolean) => ({
   criterion: 'VERIFY',
@@ -44,6 +51,19 @@ export const harnessMethods = {
     const rounds = Math.max(1, Math.min(4, this.s.maxRounds || 2));
     const maxRounds = rounds + (on('reask') ? 1 : 0);
     const threshold = this.s.threshold ?? 7;
+    // The step budget is not first come, first served. While the planner and the generator work, the steps for the
+    // evaluator's checks and the receipt's write are held back (toolbelt.ts runTool), never more than a quarter of the
+    // budget. A live run's third generator spent the last of 80 steps, so its evaluator was refused every call and
+    // failed the work unseen, and RECEIPT.md was not written.
+    const budget = this.s.stepBudget || 80;
+    const receiptStep = on('receipt') ? 1 : 0;
+    const reserve = Math.min(EVALUATOR_TOOL_CALLS + receiptStep, Math.floor(budget / 4));
+    const reservedFor = receiptStep ? 'the evaluator\'s checks and the receipt' : 'the evaluator\'s checks';
+    // A generator without the steps for a fix cannot change the work, so no round starts for it and the last verdict
+    // stands. A live run started a third round with 3 of the generator's 74 steps left.
+    const room = () => (this.steps || 0) + ROUND_STEPS <= budget - reserve;
+    this.held = reserve;
+    this.heldFor = reservedFor;
     // OpenDevv-Graph impact check after each build round (Settings → OpenDevv-Graph); needs an indexed repo
     const gImpact = graphConfig.enabled && graphConfig.impact && !!graphFor(this.ws);
     // The project's verify command runs where the host can run commands; elsewhere one event says the gates decide.
@@ -160,6 +180,8 @@ export const harnessMethods = {
         routed.push(fast);
         enh('router', { model: fast, round }, `Fix round ${round} routed to ${fast}`);
       }
+      this.held = reserve;
+      this.heldFor = reservedFor;
       try {
         summary = await this.loop({
           agent: 'generator',
@@ -200,7 +222,7 @@ export const harnessMethods = {
         enh('gates', { issues: gates.issues, checked: gates.checked, round }, gates.issues.length ? `Gates: ${countLabel(gates.issues.length, 'problem')} in ${countLabel(gates.checked, 'file')}` : `Gates passed on ${countLabel(gates.checked, 'changed file')}`);
         if (gates.issues.length) {
           gateFails++;
-          if (round < maxRounds) {
+          if (round < maxRounds && room()) {
             findings = gates.issues.map((i) => ({ criterion: `GATE ${i.kind}`, status: 'FAIL', detail: `${i.file}: ${i.message}` }));
             verdict = 'FAIL';
             escalate = !!fast;
@@ -222,7 +244,7 @@ export const harnessMethods = {
         }
         if (verified && !verified.passed) {
           gateFails++;
-          if (round < maxRounds) {
+          if (round < maxRounds && room()) {
             findings = [verifyFinding(verified, true)];
             verdict = 'FAIL';
             escalate = !!fast;
@@ -262,6 +284,9 @@ export const harnessMethods = {
         rules.length ? `Project rules to check (report each violation as a finding with criterion "RULE n" and status FAIL):\n${rules.map((r, i) => `R${i + 1}. ${r}`).join('\n')}` : '',
       ].filter(Boolean).join('\n\n');
       const specShape = on('drift') ? `, "spec": [{"feature": "feature name from the spec", "status": "present"|"missing"|"broken"}]` : '';
+      // The evaluator may use the steps held back for it; only the receipt's write stays reserved.
+      this.held = Math.min(receiptStep, reserve);
+      this.heldFor = 'the receipt';
       const qa = await this.json(
         'evaluator',
         this.sys(
@@ -301,13 +326,14 @@ export const harnessMethods = {
       if (!pass && fast) escalate = true;
       this.emit({ type: 'score', round, scores, findings, verdict, summary: qa?.summary || '', threshold });
       this.node('qa', pass ? 'done' : 'failed', `round ${round} · ${verdict}`);
-      if (pass) break;
+      if (pass || !room()) break;
       if (round < maxRounds) this.emit({ type: 'loopback', round: round + 1 });
     }
     const roundsRun = Math.min(round, maxRounds);
     this.node('ship', verdict === 'PASS' ? 'done' : 'failed', verdict === 'PASS' ? 'contract met' : 'verification failed');
     const changed: string[] = (typeof this.ws.changes === 'function' ? this.ws.changes() : []).map((c: any) => c.path).filter((p: string) => p !== 'RECEIPT.md');
     // Enhancement 1: the receipt, written into the workspace so it ships with the change.
+    this.held = 0;
     if (on('receipt')) {
       const md = X.buildReceipt({
         title: spec.title || String(prompt).slice(0, 60), prompt: String(prompt || ''), verdict: verdict || 'FAIL', model: this.client.model, routed, rounds: roundsRun,

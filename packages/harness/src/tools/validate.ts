@@ -256,16 +256,20 @@ export class RepeatGuard {
 
 /**
  * The same tools with a shared limit of `max` calls: later calls do not run and return E_LIMIT, which tells the model
- * to answer from what it has. A limit stated only in a prompt is one a small model can ignore.
+ * to answer from what it has. A limit stated only in a prompt is one a small model can ignore. runTool asks `refuse`
+ * before a call counts toward the run's step budget, so a call past the limit costs no step; `run` checks the limit
+ * too, for callers that run a tool directly. A call is counted when it runs, in the same synchronous step as runTool's
+ * `refuse` check, so calls from one response that run side by side cannot slip past the limit together.
  */
-export function capTools<T extends { run: (input: any, agent?: any, call?: any) => any }>(tools: T[], max: number): T[] {
+export function capTools<T extends { run: (input: any, agent?: any, call?: any) => any; refuse?: () => string }>(tools: T[], max: number): T[] {
   let calls = 0;
+  const limit = `Error [E_LIMIT]: The limit of ${max} tool calls is used up, so this call did not run. Answer now from the evidence you have.`;
   return tools.map((tool) => ({
     ...tool,
+    refuse: () => (calls >= max ? limit : tool.refuse?.() || ''),
     // The call (its event id) goes through: a subagent the evaluator starts hangs its calls under it.
     run: async (input: any, agent?: any, call?: any) => {
-      if (++calls > max)
-        throw new Error(`Error [E_LIMIT]: The limit of ${max} tool calls is used up, so this call did not run. Answer now from the evidence you have.`);
+      if (++calls > max) throw new Error(limit);
       return tool.run(input, agent, call);
     },
   }));

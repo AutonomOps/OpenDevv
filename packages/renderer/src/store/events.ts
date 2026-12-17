@@ -350,7 +350,8 @@ export const eventsMethods = {
       case 'budget':
         this.push(s, {
           type: 'error',
-          message: `Step budget reached (${ev.limit} tool calls). The agent was told to wrap up. Raise it in Settings for longer runs.`,
+          // The engine words the notice; runs recorded before it did fall back to the whole budget's.
+          message: ev.message || `Step budget reached (${ev.limit} tool calls). The agent was told to wrap up. Raise it in Settings for longer runs.`,
           soft: true,
         });
         break;

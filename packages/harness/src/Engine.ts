@@ -67,6 +67,15 @@ export class Engine {
   declare subagents?: Record<string, { parent: string; call: string }>;
   declare _fallbackNoted: boolean;
   declare budgetHit: boolean;
+  /** Tool calls the step budget let through in this run (toolbelt.ts runTool); the calls it refused are not counted. */
+  declare steps?: number;
+  /** Steps of the budget held back for a phase still to come, such as the Harness evaluator's checks: the agents working
+   * now are refused that many steps before the budget ends (strategies/harness.ts). */
+  declare held?: number;
+  /** What the held steps are kept for, worded for the budget notice: "the receipt". */
+  declare heldFor?: string;
+  /** The step limit the last budget notice was for (toolbelt.ts runTool): one notice for each limit reached. */
+  declare budgetNoted?: number;
   /** The workspace's project memory, where the verify loop stores lessons (context/memory.ts Memory); null without one. */
   declare memory: { add(kind: string, text: string, source?: string): unknown } | null;
   /** This run's verify loop (verify/run.ts), created on first use. */
