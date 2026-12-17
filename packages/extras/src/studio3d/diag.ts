@@ -7,7 +7,8 @@
  *   exports   GLB (container rules, round trip through the Studio's reader, a baked clip), OBJ line counts,
  *             USDZ 64-byte alignment, GIF frames, ICO header; meshopt and Draco round trips; three.js's own
  *             GLTFLoader and the Khronos glTF-Validator from the installed assets
- *   scale     heights of every asset per kit, with the median (consistent scale)
+ *   scale     sizes (longest side) of every asset per kit, with the median (consistent scale), and every asset
+ *             drawn once at rest: not blank, not black, not cut off at the frame, no error while building or drawing
  */
 import { yieldTask } from './yieldTask';
 import type { Studio3DController } from './controller';
@@ -18,7 +19,7 @@ import { writeObj, objCounts, writeUsdz, writeIco } from './formats';
 import { gifOf } from './raster';
 import { gifInfo } from './gif';
 import { meshoptDecode, dracoDecodeCounts, loadModule } from './compress';
-import { scaleReport } from './inspect';
+import { scaleReport, FLOOR_KITS } from './inspect';
 
 type AnyObj = any;
 export interface Result { name: string; ok: boolean; detail: string }
@@ -137,19 +138,71 @@ export async function exportsCheck(id: string, network = false): Promise<Result[
   return out;
 }
 
-/** Heights per kit and their medians; stores the medians on the controller (used by the scale check). */
+/** One asset drawn once at rest: the share of the frame it covers, its brightest pixel, whether it reaches the frame's
+ * border, and the error when it could not be built or drawn. */
+export interface RenderRow { id: string; cover: number; peak: number; edge: boolean; error: string }
+
+/**
+ * Draws every asset once at rest (t = 0, p = 0) at 96 × 96 pixels with hard edges and reads the picture back. A good
+ * asset covers part of the frame (not blank), is not black (lit lacquer always has a bright highlight, so a dark-ink
+ * object still passes and only a failed light or material does not), has no opaque pixel on the border (not clipped)
+ * and builds and draws without throwing.
+ */
+export async function renderReport(ids: string[], onProgress?: (done: number, total: number) => void): Promise<RenderRow[]> {
+  const rows: RenderRow[] = [];
+  const cv = document.createElement('canvas');
+  for (let i = 0; i < ids.length; i++) {
+    const row: RenderRow = { id: ids[i], cover: 0, peak: 0, edge: false, error: '' };
+    let rec: ReturnType<typeof createView> | null = null;
+    try {
+      rec = createView(ids[i], DEFAULT_LOOK, 'idle');
+      drawFrame(rec, cv, 96, 96, 0, 0, { exact: true, noFeather: true });
+      const w = cv.width, h = cv.height;
+      const d = (cv.getContext('2d') as CanvasRenderingContext2D).getImageData(0, 0, w, h).data;
+      let on = 0;
+      for (let k = 0; k < w * h; k++) {
+        if (d[k * 4 + 3] <= 24) continue;
+        on++;
+        row.peak = Math.max(row.peak, (d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2]) / 3);
+        const x = k % w, y = Math.floor(k / w);
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) row.edge = true;
+      }
+      row.cover = on / (w * h);
+    } catch (e) {
+      row.error = String((e as Error).message || e);
+    } finally {
+      disposeView(rec);
+    }
+    rows.push(row);
+    if (i % 6 === 5) { if (onProgress) onProgress(i + 1, ids.length); await yieldTask(); }
+  }
+  return rows;
+}
+
+/** The render check of one kit as a result line, naming the first assets that failed and why. */
+export function renderResult(kit: string, rows: RenderRow[]): Result {
+  const why = (r: RenderRow) => (r.error ? 'threw ' + r.error.slice(0, 80) : r.cover < 0.02 ? 'blank' : r.peak < 64 ? 'black' : r.edge ? 'clipped' : '');
+  const bad = rows.filter((r) => why(r));
+  return { name: `Renders · ${kit}`, ok: rows.length > 0 && !bad.length, detail: `${rows.length} assets drawn at rest` + (bad.length ? `; ${bad.length} failed: ${bad.slice(0, 4).map((r) => r.id + ' ' + why(r)).join(', ')}` : '; none blank, black, clipped or failing') };
+}
+
+/** Sizes (longest side) per kit and their medians; stores the medians on the controller (used by the scale check).
+ * Kits that stand on the floor (FLOOR_KITS) are checked for a pivot at the feet. Every asset of each kit is also
+ * drawn once and checked (renderReport). */
 export async function scale(c: Studio3DController): Promise<Result[]> {
   const out: Result[] = [];
-  for (const kit of ['robots', 'utility', 'glossy']) {
+  for (const kit of ['robots', 'utility', 'glossy', 'tool', 'mcp']) {
     const ids = c.assets.filter((a) => a.kit === kit).map((a) => a.id);
     if (!ids.length) continue;
     const r = await scaleReport(ids, (d, t) => { c.progress = d / t; c.changed(); });
     c.medians[kit] = r.median;
-    const odd = r.rows.filter((x) => x.h > r.median * 2 || x.h < r.median * 0.5);
+    const odd = r.rows.filter((x) => x.size > r.median * 2 || x.size < r.median * 0.5);
     const hovering = r.rows.filter((x) => x.hover).length;
-    const off = kit === 'glossy' ? [] : r.rows.filter((x) => Math.abs(x.minY) > 0.012 && !x.hover);
-    out.push({ name: `Scale · ${kit}`, ok: !odd.length, detail: `${r.rows.length} assets, median ${(r.median * 100).toFixed(1)} cm` + (odd.length ? `; ${odd.length} outside 0.5–2×: ${odd.slice(0, 4).map((x) => x.id).join(', ')}` : '; all within 0.5–2× of the median') });
-    if (kit !== 'glossy') out.push({ name: `Pivot at feet · ${kit}`, ok: !off.length, detail: (off.length ? `${off.length} assets start above or below 0 (Export → Pivot at feet moves them to 0): ${off.slice(0, 4).map((x) => `${x.id} ${(x.minY * 100).toFixed(1)} cm`).join(', ')}` : 'every asset stands on y = 0') + (hovering ? `; ${hovering} hover robots float by design` : '') });
+    const floor = FLOOR_KITS.includes(kit);
+    const off = floor ? r.rows.filter((x) => Math.abs(x.minY) > 0.012 && !x.hover) : [];
+    out.push({ name: `Scale · ${kit}`, ok: !odd.length, detail: `${r.rows.length} assets, median ${(r.median * 100).toFixed(1)} cm on the longest side` + (odd.length ? `; ${odd.length} outside 0.5–2×: ${odd.slice(0, 4).map((x) => x.id).join(', ')}` : '; all within 0.5–2× of the median') });
+    if (floor) out.push({ name: `Pivot at feet · ${kit}`, ok: !off.length, detail: (off.length ? `${off.length} assets start above or below 0 (Export → Pivot at feet moves them to 0): ${off.slice(0, 4).map((x) => `${x.id} ${(x.minY * 100).toFixed(1)} cm`).join(', ')}` : 'every asset stands on y = 0') + (hovering ? `; ${hovering} hover robots float by design` : '') });
+    out.push(renderResult(kit, await renderReport(ids, (d, t) => { c.progress = d / t; c.changed(); })));
   }
   return out;
 }

@@ -3,7 +3,7 @@
  *
  * Numbers and checks for one asset: triangles, vertices, meshes, materials, textures, bounding box (in metres, the
  * kits model one unit as one metre), plus a quality pass (normals present and unit length, no NaN positions, few
- * degenerate triangles, a triangle budget, pivot at the feet, scale against the kit's median height, texture sizes).
+ * degenerate triangles, a triangle budget, pivot at the feet, scale against the kit's median size, texture sizes).
  * Measured in the rest pose with the turn reset, so numbers do not depend on the viewer's camera.
  */
 import { yieldTask } from './yieldTask';
@@ -111,6 +111,17 @@ export interface Check { id: string; label: string; level: 'ok' | 'warn' | 'bad'
 
 const pot = (n: number) => n > 0 && (n & (n - 1)) === 0;
 
+/** Kits whose assets stand on the floor, so their lowest point belongs at y = 0: the robots (a hover base floats by
+ * design). Utility objects, tool icons, MCP tiles and the glossy set are product shots over a contact shadow, several
+ * floating or tilted on purpose, so their lowest point is no fault; Export → Pivot at feet still moves it to 0. */
+export const FLOOR_KITS = ['robots'];
+
+/** An asset's size for the scale checks: its longest side. A standing robot measures its height; an object lying flat
+ * (a chip, a radar dish) measures across, not its thickness. */
+export function sizeOf(s: Stats): number {
+  return Math.max(s.bbox.w, s.bbox.h, s.bbox.d);
+}
+
 /** Quality checks for an asset of kit `kit`. `median` is the kit's median height in metres when known. */
 export function quality(s: Stats, kit: string, budget: string, median?: number): Check[] {
   const b = BUDGETS[budget] || BUDGETS.web;
@@ -120,10 +131,10 @@ export function quality(s: Stats, kit: string, budget: string, median?: number):
   const share = s.sampled ? s.degenerate / s.sampled : 0;
   out.push({ id: 'degenerate', label: 'Degenerate triangles', level: share > 0.05 ? 'warn' : 'ok', detail: s.degenerate ? `${s.degenerate} of ${s.sampled} sampled triangles have no area (${(share * 100).toFixed(1)} %; the poles of round shapes always have a few)` : `None in a sample of ${s.sampled}` });
   out.push({ id: 'budget', label: 'Triangle budget · ' + b.label, level: s.visibleTris > b.tris ? 'bad' : s.visibleTris > b.tris * 0.7 ? 'warn' : 'ok', detail: `${s.visibleTris.toLocaleString('en-US')} of ${b.tris.toLocaleString('en-US')} triangles` + (s.visibleTris > b.tris ? ': use LOD 1 or 2 for this target' : '') });
-  if (kit === 'robots' || kit === 'utility') out.push({ id: 'pivot', label: 'Pivot at the feet', level: Math.abs(s.bbox.minY) <= 0.012 ? 'ok' : 'warn', detail: `Lowest point at ${(s.bbox.minY * 100).toFixed(1)} cm` + (Math.abs(s.bbox.minY) <= 0.012 ? '' : ': "Pivot at feet" in Export moves it to 0') });
+  if (FLOOR_KITS.includes(kit)) out.push({ id: 'pivot', label: 'Pivot at the feet', level: Math.abs(s.bbox.minY) <= 0.012 ? 'ok' : 'warn', detail: `Lowest point at ${(s.bbox.minY * 100).toFixed(1)} cm` + (Math.abs(s.bbox.minY) <= 0.012 ? '' : ': "Pivot at feet" in Export moves it to 0') });
   if (median && median > 0) {
-    const k = s.bbox.h / median;
-    out.push({ id: 'scale', label: 'Scale against the kit', level: k > 2 || k < 0.5 ? 'warn' : 'ok', detail: `${(s.bbox.h * 100).toFixed(1)} cm tall, ${k.toFixed(2)}× the kit's median (${(median * 100).toFixed(1)} cm)` });
+    const k = sizeOf(s) / median;
+    out.push({ id: 'scale', label: 'Scale against the kit', level: k > 2 || k < 0.5 ? 'warn' : 'ok', detail: `${(sizeOf(s) * 100).toFixed(1)} cm on its longest side, ${k.toFixed(2)}× the kit's median (${(median * 100).toFixed(1)} cm)` });
   }
   const bigTex = s.textures.filter((t) => t.w > 2048 || t.h > 2048);
   const npot = s.textures.filter((t) => !pot(t.w) || !pot(t.h));
@@ -132,16 +143,17 @@ export function quality(s: Stats, kit: string, budget: string, median?: number):
   return out;
 }
 
-/** Heights of many assets (built one by one, in slices so the page stays responsive), with the median. */
-export async function scaleReport(ids: string[], onProgress?: (done: number, total: number) => void): Promise<{ rows: { id: string; h: number; minY: number; hover: boolean }[]; median: number }> {
-  const rows: { id: string; h: number; minY: number; hover: boolean }[] = [];
+/** Sizes (longest side) and heights of many assets (built one by one, in slices so the page stays responsive), with
+ * the median size. */
+export async function scaleReport(ids: string[], onProgress?: (done: number, total: number) => void): Promise<{ rows: { id: string; h: number; size: number; minY: number; hover: boolean }[]; median: number }> {
+  const rows: { id: string; h: number; size: number; minY: number; hover: boolean }[] = [];
   for (let i = 0; i < ids.length; i++) {
     let rec: ViewRec | null = null;
     try {
       rec = createView(ids[i], DEFAULT_LOOK, 'idle');
       const s = measure(rec);
       // robots on a hover base float above the ground by design
-      rows.push({ id: ids[i], h: s.bbox.h, minY: s.bbox.minY, hover: !!rec.v.pivot.getObjectByName('hover-ring') });
+      rows.push({ id: ids[i], h: s.bbox.h, size: sizeOf(s), minY: s.bbox.minY, hover: !!rec.v.pivot.getObjectByName('hover-ring') });
     } catch {
       /* skipped: the row is missing from the report */
     } finally {
@@ -149,6 +161,6 @@ export async function scaleReport(ids: string[], onProgress?: (done: number, tot
     }
     if (i % 6 === 5) { if (onProgress) onProgress(i + 1, ids.length); await yieldTask(); }
   }
-  const hs = rows.map((r) => r.h).sort((a, b) => a - b);
-  return { rows, median: hs.length ? hs[Math.floor(hs.length / 2)] : 0 };
+  const sizes = rows.map((r) => r.size).sort((a, b) => a - b);
+  return { rows, median: sizes.length ? sizes[Math.floor(sizes.length / 2)] : 0 };
 }

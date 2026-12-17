@@ -4,7 +4,8 @@
  * `OpenDevv.extras.studio3dSelfTest()`: checks of the 3D Studio's writers, readers and catalog without the network
  * (exporters: GLB header / chunks / round trip / baked clip, OBJ lines, USDZ alignment, GIF frames, ICO header,
  * zip alignment; import safety limits; tint restore; LOD; catalog counts, colour buckets, similar assets, the week
- * pick, clips, share links). Needs the 3D engine (three.js) to be ready; resolves { passed, failed, results }.
+ * pick, clips, share links; every robot, tool icon and MCP server tile drawn and checked). Needs the 3D engine
+ * (three.js) to be ready; resolves { passed, failed, results }.
  */
 import { loadCatalog, bucketOf, similar, assetOfWeek, isoWeek, clipsOf, matches, usedIn } from './catalog';
 import { createView, disposeView, DEFAULT_LOOK, whenReady, applyLook, ZERO_POSE } from './engine';
@@ -13,7 +14,8 @@ import { inspectGlb, buildThree, LIMITS } from './glbRead';
 import { writeObj, objCounts, writeUsdz, writeIco } from './formats';
 import { encodeGif, gifInfo, lzw } from './gif';
 import { simplifyGeometry, triCount } from './lod';
-import { measure, quality } from './inspect';
+import { measure, quality, sizeOf } from './inspect';
+import { renderReport, renderResult } from './diag';
 import { zipBytes, crc32 } from '../zip';
 import { tintObject, untintObject, allMaterials } from '../../../runtime/src/shared/tint3d';
 
@@ -29,7 +31,7 @@ export async function studio3dSelfTest(): Promise<{ passed: number; failed: numb
   await safe('catalog', () => {
     const all = loadCatalog();
     const n = (k: string) => all.filter((a) => a.kit === k).length;
-    check('catalog: 100 robots, 100 utility, 16 glossy', n('robots') === 100 && n('utility') === 100 && n('glossy') === 16, `${n('robots')} / ${n('utility')} / ${n('glossy')}`);
+    check('catalog: 100 robots, 100 utility, 16 glossy, 20 tools, 50 MCP servers', n('robots') === 100 && n('utility') === 100 && n('glossy') === 16 && n('tool') === 20 && n('mcp') === 50, `${n('robots')} / ${n('utility')} / ${n('glossy')} / ${n('tool')} / ${n('mcp')}`);
     check('catalog: unique ids and codes', new Set(all.map((a) => a.id)).size === all.length && new Set(all.map((a) => a.code)).size === all.length, 'duplicates');
     check('colour buckets', bucketOf('#E5484D') === 'red' && bucketOf('#2F6BFF') === 'blue' && bucketOf('#18A957') === 'green' && bucketOf('#94A3B8') === 'grey' && bucketOf('#7C5CFF') === 'violet', 'bucketOf');
     const a = all.find((x) => x.id === 'bot-thinker') as AnyObj;
@@ -41,6 +43,17 @@ export async function studio3dSelfTest(): Promise<{ passed: number; failed: numb
     check('clips: robots have 6, objects 2', clipsOf(a).length === 6 && clipsOf(all.find((x) => x.kit === 'utility') as AnyObj).length === 2, 'clipsOf');
     check('search: words AND, tags count', matches(a, 'thinker idea') && !matches(a, 'thinker database') && matches(a, 'mytag', ['mytag']), 'matches');
     check('used in OpenDevv', usedIn('bot-orchestrator').length > 0 && usedIn('bot-prompt-enhancer').some((s) => /Prompt Lab|graph/.test(s)), usedIn('bot-prompt-enhancer').join('; '));
+  });
+
+  // The robots, the tool icons and the MCP server tiles: every one builds, draws at rest and passes the Diagnostics
+  // render check (for the robots: the stamp robots' paper and the brooms stay inside the frame).
+  await safe('robot, tool and MCP renders', async () => {
+    const all = loadCatalog();
+    for (const [kit, n] of [['robots', 100], ['tool', 20], ['mcp', 50]] as const) {
+      const ids = all.filter((a) => a.kit === kit).map((a) => a.id);
+      const r = renderResult(kit, await renderReport(ids));
+      check(`${r.name}: ${n} objects, none blank, black, clipped or failing`, ids.length === n && r.ok, r.detail);
+    }
   });
 
   await safe('glb', async () => {
@@ -77,7 +90,7 @@ export async function studio3dSelfTest(): Promise<{ passed: number; failed: numb
       check('USDZ: layer first, 64-byte aligned, USDA header', at % 64 === 0 && /^#usda 1\.0/.test(u.usda) && /UsdPreviewSurface/.test(u.usda) && /upAxis = "Y"/.test(u.usda), `data at ${at}`);
       // stats and quality
       const s = measure(rec);
-      const q = quality(s, 'robots', 'web', s.bbox.h);
+      const q = quality(s, 'robots', 'web', sizeOf(s));
       check('stats: triangles, size and feet', s.visibleTris > 500 && s.bbox.h > 0.3 && s.bbox.h < 1 && Math.abs(s.bbox.minY) < 0.02, `${s.visibleTris} tris, ${s.bbox.h.toFixed(3)} m, minY ${s.bbox.minY.toFixed(3)}`);
       check('quality: normals ok, budget ok, scale 1×', q.find((x) => x.id === 'normals')?.level === 'ok' && q.find((x) => x.id === 'budget')?.level === 'ok' && q.find((x) => x.id === 'scale')?.level === 'ok', JSON.stringify(q.map((x) => x.id + ':' + x.level)));
       // tint and restore

@@ -28,6 +28,10 @@ try {
       console.info(key, value?.passed, value?.failed, value?.ok, value?.error?.slice(0, 150))
     }
   }
+  // The 3D Studio self-test draws every robot, tool icon and MCP server tile and checks each picture (studio3d/diag.ts).
+  const studio = results['extras.studio3dSelfTest']?.results || []
+  for (const kit of ['robots', 'tool', 'mcp'])
+    if (!studio.some(r => r.name.startsWith('Renders · ' + kit) && r.ok)) failures.push('extras.studio3dSelfTest renders ' + kit)
 } finally {
   await browser.close()
   await mkdir('test-results', { recursive: true })
