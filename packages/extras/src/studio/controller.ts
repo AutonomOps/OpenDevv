@@ -15,7 +15,9 @@ import { ProjectState } from '../project';
 import { sampleProject } from '../files';
 import { featureById } from '../registry';
 import { scanSignals, type Signal } from '../signals';
-import { ago, clearHistory, copyText, downloadText, loadHistory, loadPrefs, pushHistory, saveHistory, savePrefs, sendToAICoding, type HistoryEntry } from '../state';
+import { ago, clearHistory, copyText, downloadText, isEmbedded, loadHistory, loadPrefs, pushHistory, saveHistory, savePrefs, sendToAICoding, type HistoryEntry } from '../state';
+import { sha256 } from '../compare/analysis';
+import { findingDraft, reportFindings } from './remediation';
 import { STUDIOS } from './index';
 import { VoiceInput } from '../voice';
 import { Suite, splitSuite, type SuiteReader } from './suite';
@@ -43,6 +45,8 @@ interface Output {
   /** Project recorded in the Document Library for this version, independent of the current picker. */
   project?: string;
   reader?: SuiteReader;
+  /** Only complete analyses carry live file references. Never restored from history. */
+  findings?: ReturnType<typeof reportFindings>;
 }
 interface Saved {
   input: string;
@@ -203,7 +207,8 @@ export class StudioController {
     // A user can prepare another analysis while this answer streams.
     const opts = { ...this.opts };
     const project = this.projectName();
-    const files = this.proj.files.map((f) => ({ path: f.path, text: f.text }));
+    const attached = this.proj.files;
+    const files = attached.map((f) => ({ path: f.path, text: f.text }));
     const text = this.input.trim();
     if (!text && !files.length) {
       this.error = cfg.useFiles ? 'Type something or attach files first.' : 'Type something first.';
@@ -272,7 +277,10 @@ export class StudioController {
         },
       });
       if (live) live.text = r.text;
-      else this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action, at: Date.now(), label: 'Answer', input: text, opts, project });
+      else {
+        const findings = cfg.id === 'insights' ? reportFindings(r.text, attached) : undefined;
+        this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action, at: Date.now(), label: 'Answer', input: text, opts, project, findings });
+      }
       this.liveMsg = `${cfg.outputTitle} ready.`;
       this.history = pushHistory<Saved>(this.featureId, text || files.map((f) => f.path).join(', ') || action, { input: text, opts, action, output: r.text, files: files.map((f) => f.path), project });
     } catch (e) {
@@ -347,7 +355,7 @@ export class StudioController {
   adopt(text: string, label: string) {
     const cur = this.output;
     if (!cur || this.busy || this.suite.running) return;
-    this.pushVersion({ ...cur, reader: undefined, text, label, action: 'transform', at: Date.now() });
+    this.pushVersion({ ...cur, reader: undefined, findings: undefined, text, label, action: 'transform', at: Date.now() });
     this.changed();
   }
 
@@ -361,7 +369,8 @@ export class StudioController {
     const cfg = this.cfg;
     const opts = { ...this.opts };
     const project = this.projectName();
-    const files = this.proj.files.map((f) => ({ path: f.path, text: f.text }));
+    const attached = this.proj.files;
+    const files = attached.map((f) => ({ path: f.path, text: f.text }));
     const input = prev.input ?? this.input.trim();
     const ctl = (this.ctl = new AbortController());
     this.busy = true;
@@ -378,7 +387,7 @@ export class StudioController {
         maxTokens: cfg.maxTokens || 4096,
         signal: ctl.signal,
         onDelta: (t) => {
-          this.output = { ...prev, opts, project: undefined, reader: undefined, text: t, model: '', ms: 0, cost: null, at: Date.now(), label };
+          this.output = { ...prev, opts, project: undefined, reader: undefined, findings: undefined, text: t, model: '', ms: 0, cost: null, at: Date.now(), label };
           this.status = 'Writing…';
           const now = performance.now();
           if (now - painted > 40) { painted = now; this.changed(); }
@@ -388,7 +397,8 @@ export class StudioController {
           this.changed();
         },
       });
-      this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action: prev.action, at: Date.now(), label, input, opts, project });
+      const findings = cfg.id === 'insights' ? reportFindings(r.text, attached) : undefined;
+      this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action: prev.action, at: Date.now(), label, input, opts, project, findings });
       this.liveMsg = `${label}: revision ready.`;
       this.ask = '';
       this.history = pushHistory<Saved>(this.featureId, `${label}: ${input || prev.action}`, { input, opts, action: prev.action, output: r.text, files: files.map((f) => f.path), project });
@@ -571,6 +581,22 @@ export class StudioController {
     const chat = cfg.mode === 'chat';
     const turns = this.chats[this.persona] || [];
     const conn = connectionLabel();
+    const report = this.output;
+    const targets = !this.busy && report?.findings?.length && isEmbedded() ? report.findings : [];
+    const fixes = targets.flatMap((finding, key) => {
+      const file = finding.file.deref();
+      if (!file || !files.some(f => f === file)) return [];
+      return [{
+        key, issue: finding.issue, location: `${finding.path}:${finding.line}`,
+        onClick: async () => {
+          const digest = await sha256(new TextEncoder().encode(file.text).buffer);
+          if (this.output !== report || this.busy || !this.proj.files.some(f => f === file) || !isEmbedded()) return;
+          window.parent.postMessage({
+            type: 'opendevv:compose', text: findingDraft(finding), insight: { path: finding.path, digest },
+          }, location.origin);
+        },
+      }];
+    });
     return {
       ...this.proj.view(),
       title: f.label,
@@ -647,6 +673,8 @@ export class StudioController {
       onCopy: async () => { this.copied = await copyText(this.currentText()); this.changed(); setTimeout(() => { this.copied = false; this.changed(); }, 1500); },
       onDownload: () => downloadText(`${cfg.id}-${new Date().toISOString().slice(0, 10)}.md`, this.currentText(), 'text/markdown'),
       onSendToCoding: () => sendToAICoding(this.currentText()),
+      hasFixes: fixes.length > 0,
+      fixes,
       history: this.history.slice(0, 12).map((h) => ({ key: h.id, title: h.title, when: ago(h.at), onClick: () => this.restore(h.id) })),
       hasHistory: this.history.length > 0 && !chat,
       signals: this.signals.map((s) => ({ key: s.id, label: s.label, count: s.hits.length, color: sevColor[s.severity], where: s.hits.slice(0, 2).map((h) => `${h.path}:${h.line}`).join(', ') })),

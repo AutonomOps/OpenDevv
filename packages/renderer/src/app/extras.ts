@@ -15,6 +15,8 @@ import { askStream } from '../../../extras/src/stream';
 import type { Settings } from '../../../protocol/src/domain';
 import type { OpenDevvStore } from './OpenDevvStore';
 import { nativeProject } from '../../../workspaces/src/sources';
+import { sha256 } from '../../../extras/src/compare/analysis';
+import { normPath, skipPath } from '../../../workspaces/src/paths';
 
 export interface ExtrasUi {
   feature: string | null;
@@ -111,16 +113,37 @@ async function answerTool(st: OpenDevvStore, event: MessageEvent, port: MessageP
 /** Listens for messages from tool frames and picks up hand-offs from standalone tool pages. */
 export function bindExtrasBridge(st: OpenDevvStore): () => void {
   const requests = new Set<AbortController>();
-  const compose = (text: string) => {
+  const compose = (text: string, review = false) => {
     if (typeof text !== 'string' || !text.trim()) return;
     // The composer stays alive while Extras is open. Ask before leaving
     // the tool so cancelling keeps both drafts available for review.
     if (st.composer && st.composer !== text &&
         !window.confirm('Replace your unsent AI Coding draft with this prompt?')) return;
+    if (review && st.mode === 'auto') st.setMode('ask');
     st.goE('code');
     st.setComposer ? st.setComposer(text) : ((st as any).composer = text);
     st.notify('Prompt from Extras is in the composer. Review it and send.');
     st.changed();
+  };
+  // Extras can select a different project from the coding workspace. Require
+  // both the path and the reviewed bytes to match before opening a draft.
+  const draftFinding = async (event: MessageEvent) => {
+    const { path, digest } = event.data.insight || {};
+    if (ui(st).feature !== 'insights' || typeof path !== 'string' || !path || path !== normPath(path) ||
+        skipPath(path) || typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) return;
+    const ws = st.ws;
+    const revision = ws?.revision;
+    const mismatch = 'Open the same project in AI Coding and rerun the analysis. The file is missing or changed.';
+    if (!ws?.has(path)) return st.notify(mismatch);
+    try {
+      const text = await ws.read(path, { fresh: true });
+      const actual = await sha256(new TextEncoder().encode(text).buffer);
+      if (st.disposed || !trustedTool(st, event)) return;
+      if (ws !== st.ws || revision !== ws.revision || actual !== digest) return st.notify(mismatch);
+      compose(event.data.text, true);
+    } catch {
+      if (!st.disposed && trustedTool(st, event)) st.notify(mismatch);
+    }
   };
   const onMessage = (e: MessageEvent) => {
     const d = e.data;
@@ -137,7 +160,10 @@ export function bindExtrasBridge(st: OpenDevvStore): () => void {
       void answerTool(st, e, e.ports[0], controller).finally(() => requests.delete(controller));
       return;
     }
-    if (d && d.type === 'opendevv:compose' && typeof d.text === 'string') compose(d.text);
+    if (d.type === 'opendevv:compose' && typeof d.text === 'string') {
+      if ('insight' in d) void draftFinding(e);
+      else compose(d.text);
+    }
     if (d && d.type === 'opendevv:open-extras' && typeof d.id === 'string' && featureById(d.id)) openExtras(st, d.id, typeof d.tab === 'string' ? d.tab : null);
     // Workspaces opens AI Coding or Ask Code for a project: { type: 'opendevv:open-page', page: 'code' | 'ask' }.
     if (d && d.type === 'opendevv:open-page' && (d.page === 'code' || d.page === 'ask')) { st.goE(d.page); st.changed(); }
