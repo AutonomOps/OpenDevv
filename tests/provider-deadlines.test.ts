@@ -18,9 +18,13 @@ function clock(t: TestContext) {
 
 test('successful discovery, chat and tool probes release their deadlines', async t => {
   const pending = clock(t)
-  t.mock.method(globalThis, 'fetch', async (url: string) => url.endsWith('/models')
-    ? Response.json({ data: [{ id: 'local' }] })
-    : Response.json({ choices: [{ message: { content: 'OK', tool_calls: [{}] } }] }))
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url.endsWith('/models')) return Response.json({ data: [{ id: 'local' }] })
+    const message = JSON.parse(String(init.body)).tools
+      ? { tool_calls: [{ id: 'call', type: 'function', function: { name: 'get_time', arguments: '{}' } }] }
+      : { content: 'OK' }
+    return Response.json({ choices: [{ message }] })
+  })
   assert.deepEqual(await listModels(target), { ids: ['local'] })
   const result = await runDoctor(target)
   assert.equal(result.ok, true)

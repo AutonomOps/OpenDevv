@@ -10,7 +10,7 @@
  *               declined).
  *   2. model    the chosen model is in the server's list (or one is picked for the user).
  *   3. chat     a 32-token "Reply with OK" request, timed.
- *   4. tools    hosted and custom servers only: one function, does the reply carry tool_calls? A rejection switches
+ *   4. tools    hosted and custom servers only: does the reply call get_time correctly? A rejection switches
  *               the provider to JSON tool mode (see clients/openai.ts) instead of failing runs later.
  *   5. context  Ollama only: the loaded model's context window from /api/ps (agents want 64K).
  * Every failed check carries a one-line fix (the exact command, with this page's origin filled in).
@@ -133,16 +133,33 @@ export async function listModels(t: Target): Promise<{ ids: string[]; error?: st
   }
 }
 
+/** A native call needs a reply id and the requested function's empty argument object. */
+function calledTimeTool(calls: unknown): boolean {
+  if (!Array.isArray(calls) || calls.length !== 1) return false;
+  const [call] = calls;
+  if (typeof call?.id !== 'string' || !call.id.trim() || call.type !== 'function' || call.function?.name !== 'get_time') return false;
+  const raw = call.function.arguments;
+  try {
+    // Like the client, accept local servers that return an object directly.
+    const args = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return args !== null && typeof args === 'object' && !Array.isArray(args) && Object.keys(args).length === 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Only visible text counts as an answer. Reasoning and tool blocks may precede it. */
+function answerText(content: unknown): string {
+  if (typeof content === 'string') return content.trim();
+  if (!Array.isArray(content)) return '';
+  return content.filter(block => block?.type === 'text' && typeof block.text === 'string').map(block => block.text).join('').trim();
+}
+
 /** One chat request. Returns ms and the first words, or an error. */
 async function chatProbe(t: Target, model: string, withTools: boolean): Promise<{ ok: boolean; ms: number; text: string; toolCalls: number; status: number; error: string }> {
   const headers = { 'content-type': 'application/json', ...authHeaders(t.p, t.key) };
-  if (t.p.api === 'anthropic') {
-    const r = await call('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify({ model, max_tokens: 32, messages: [{ role: 'user', content: 'Reply with the single word OK.' }] }) }, 30000);
-    if (r.err) return { ok: false, ms: r.ms, text: '', toolCalls: 0, status: 0, error: r.err };
-    if (!r.res.ok) return { ok: false, ms: r.ms, text: '', toolCalls: 0, status: r.res.status, error: String(await r.res.text()).slice(0, 200) };
-    const j = await r.res.json();
-    return { ok: true, ms: r.ms, text: ((j.content || [])[0] || {}).text || '', toolCalls: 0, status: 200, error: '' };
-  }
+  const messages = t.p.api === 'anthropic';
+  const url = messages ? 'https://api.anthropic.com/v1/messages' : normalizeBase(t.base) + '/chat/completions';
   const body: Record<string, any> = withTools
     ? {
         model,
@@ -152,12 +169,20 @@ async function chatProbe(t: Target, model: string, withTools: boolean): Promise<
       }
     : { model, max_tokens: 32, messages: [{ role: 'user', content: 'Reply with the single word OK.' }] };
   // Local models may need to load into memory first: allow a minute.
-  const r = await call(normalizeBase(t.base) + '/chat/completions', { method: 'POST', headers, body: JSON.stringify(body) }, isLocalBase(t.base) ? 60000 : 30000);
-  if (r.err) return { ok: false, ms: r.ms, text: '', toolCalls: 0, status: 0, error: r.err };
-  if (!r.res.ok) return { ok: false, ms: r.ms, text: '', toolCalls: 0, status: r.res.status, error: String(await r.res.text()).slice(0, 200) };
-  const j = await r.res.json();
-  const m = (j.choices && j.choices[0] && j.choices[0].message) || {};
-  return { ok: true, ms: r.ms, text: String(m.content || m.reasoning_content || ''), toolCalls: (m.tool_calls || []).length, status: 200, error: '' };
+  const r = await call(url, { method: 'POST', headers, body: JSON.stringify(body) }, isLocalBase(url) ? 60000 : 30000);
+  const fail = (error: string, status = 0) => ({ ok: false, ms: r.ms, text: '', toolCalls: 0, status, error });
+  if (r.err) return fail(r.err);
+  try {
+    if (!r.res.ok) return fail(String(await r.res.text()).slice(0, 200), r.res.status);
+    const data = await r.res.json();
+    const message = messages ? data : data?.choices?.[0]?.message;
+    const text = answerText(message?.content);
+    if (!withTools && !text) return fail('The model returned no visible answer.');
+    const toolCalls = withTools && calledTimeTool(message?.tool_calls) ? 1 : 0;
+    return { ok: true, ms: r.ms, text, toolCalls, status: r.res.status, error: '' };
+  } catch {
+    return fail('The server returned an unreadable response.');
+  }
 }
 
 /** Runs the checks for one provider. Never throws. */
@@ -298,7 +323,9 @@ export async function runDoctor(t: Target): Promise<DoctorResult> {
         id: 'tools',
         label: 'Tool calling',
         state: 'warn',
-        detail: tc.ok ? 'The model answered without calling the tool. OpenDevv will use JSON tool mode (works, a little slower).' : `The server rejected tools (HTTP ${tc.status}). OpenDevv will use JSON tool mode.`,
+        detail: tc.status && !tc.ok
+          ? `The server rejected tools (HTTP ${tc.status}). OpenDevv will use JSON tool mode.`
+          : 'The test received no valid get_time call. OpenDevv will use JSON tool mode.',
         fix: g ? g.tools : undefined,
       });
     }

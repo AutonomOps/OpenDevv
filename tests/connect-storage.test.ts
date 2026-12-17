@@ -77,9 +77,13 @@ test('discovery and diagnostics publish their results despite full preference st
   const { app, messages } = setup()
   denyPreferenceWrites(new DOMException('Full', 'QuotaExceededError'))
   app.openConnect()
-  globalThis.fetch = async url => String(url).endsWith('/models')
-    ? Response.json({ data: [{ id: 'local-model' }] })
-    : Response.json({ choices: [{ message: { content: 'OK', tool_calls: [{}] } }] })
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith('/models')) return Response.json({ data: [{ id: 'local-model' }] })
+    const message = JSON.parse(String(init?.body)).tools
+      ? { tool_calls: [{ id: 'call', type: 'function', function: { name: 'get_time', arguments: '{}' } }] }
+      : { content: 'OK' }
+    return Response.json({ choices: [{ message }] })
+  }
   assert.equal(await app.discoverModels('lmstudio'), true)
   assert.equal(app.es.models.lmstudio, 'local-model')
   assert.equal(app.eui.discover.lmstudio.busy, false)
