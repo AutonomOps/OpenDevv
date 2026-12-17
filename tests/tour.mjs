@@ -113,13 +113,12 @@ async function inspectFilm(page, id, width) {
   await paused(page, seek[0])
   if (process.env.OPENDEVV_CAPTURE) await page.screenshot({ path: 'test-results/tour/' + id + '-' + width + '.png', fullPage: true })
 
-  // Native unmute leaves the playhead alone. The explicit sound action
-  // restarts the film, even on a browser configured to suppress autoplay.
+  // Both routes to sound preserve a position chosen by the viewer.
   await video.evaluate(v => { v.muted = false })
   await page.getByRole('button', { name: 'Mute audio' }).click()
   await paused(page, seek[0])
   await page.getByRole('button', { name: 'Watch with sound' }).click()
-  await playing(page, 0)
+  await playing(page, seek[0])
   assert.equal(await video.evaluate(v => v.muted), false)
 
   await page.locator('summary').click()
@@ -153,6 +152,47 @@ async function switchFilms(page, first) {
   await page.goBack()
   await page.waitForFunction(duration => document.querySelector('video').duration === duration, films[first].seconds)
   assert.equal(await page.locator('#films [aria-current]').getAttribute('href'), '#' + first)
+}
+
+async function chapterLinks(browser, location) {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  const downloads = []
+  page.on('download', download => downloads.push(download.suggestedFilename()))
+  try {
+    await page.goto(location + '#intro?t=37')
+    const slider = page.getByRole('slider', { name: 'Seek in film' })
+    const film = page.locator('video')
+    await page.waitForFunction(() => document.querySelector('video').readyState >= 2)
+    assert.equal(await film.evaluate(v => v.currentTime), 37)
+    assert.equal(await slider.getAttribute('max'), '60')
+    await slider.click()
+    await page.waitForFunction(() => Math.abs(document.querySelector('video').currentTime - 30) < 0.2)
+    const before = Number(await slider.inputValue())
+    await slider.press('ArrowRight')
+    assert.ok(Math.abs(Number(await slider.inputValue()) - before - .1) < .01)
+    await slider.press('Home')
+    assert.equal(await film.evaluate(v => v.currentTime), 0)
+    for (const [hash, time] of [['intro?t=6', 6], ['intro?t=-1', 0], ['sign-in?t=35', 35],
+      ['sign-in?t=40', 0], ['sign-in?t=NaN', 0], ['intro?t=18.5', 18.5]]) {
+      await page.goto(location + '#' + hash)
+      await page.waitForFunction(([time, duration]) => {
+        const v = document.querySelector('video')
+        return v.duration === duration && v.paused && !v.seeking && v.readyState >= 2 && v.currentTime === time
+      }, [time, films[hash.split('?')[0]].seconds])
+      assert.equal(Number(await slider.inputValue()), time)
+    }
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto(location + '#sign-in?t=30')
+    await playing(page, 30)
+    await page.goto(location + '#sign-in?t=20')
+    await playing(page, 20)
+    await page.getByRole('button', { name: 'Watch with sound' }).click()
+    await playing(page, 20)
+    assert.deepEqual(downloads, [])
+    console.info('PASS film links and pointer seeking', location)
+  } finally {
+    await page.close()
+  }
 }
 
 async function playbackRecovery(browser) {
@@ -217,6 +257,7 @@ try {
     await page.close()
   }
   await playbackRecovery(browser)
+  for (const address of [base + '/', offline]) await chapterLinks(browser, address)
   for (const [location, width, height] of [[base, 1440, 900], [base + '/', 768, 1024],
     [base + '/', 375, 812], [offline, 320, 568], [offline, 960, 720]]) {
     for (const id of Object.keys(films)) {

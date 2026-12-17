@@ -2,9 +2,12 @@ const video = document.querySelector('video')
 const previous = document.getElementById('previous')
 const next = document.getElementById('next')
 const sound = document.getElementById('sound')
+const seek = document.getElementById('seek')
+const elapsed = document.getElementById('elapsed')
 const issue = document.getElementById('error')
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const pad = value => String(value).padStart(2, '0')
+const clock = time => pad(Math.floor(time / 60)) + ':' + pad(Math.floor(time % 60))
 let film
 let captions
 let chapters
@@ -40,20 +43,26 @@ function showPlayer() {
 }
 
 document.getElementById('replay').addEventListener('click', () => playAt(0))
+// Native controls fade while the film plays. Keep a keyboard and pointer
+// target visible even then, preserving the viewer's paused/playing state.
+seek.addEventListener('input', () => {
+  seekTo(seek.valueAsNumber)
+  sync()
+})
 
 function soundLabel() {
   const muted = video.muted || video.volume === 0
   sound.querySelector('span').textContent = muted ? 'Watch with sound' : 'Mute audio'
-  sound.title = muted ? 'Play from the beginning with sound' : 'Mute audio'
+  sound.title = muted ? 'Play with sound from here' : 'Mute audio'
 }
 
 sound.addEventListener('click', () => {
   if (video.muted || video.volume === 0) {
-    // Only this explicit action replays the narration from the start.
-    // Unmuting in the native controls leaves the viewer at the current time.
+    // Keep the chosen chapter when turning on narration.
+    const position = video.ended ? 0 : video.currentTime
     video.muted = false
     if (video.volume === 0) video.volume = 1
-    playAt(0)
+    playAt(position)
   } else {
     video.muted = true
   }
@@ -64,7 +73,7 @@ function playButton(start, text) {
   const button = document.createElement('button')
   const stamp = document.createElement('time')
   stamp.dateTime = 'PT' + start + 'S'
-  stamp.textContent = pad(Math.floor(start / 60)) + ':' + pad(Math.floor(start % 60))
+  stamp.textContent = clock(start)
   button.append(stamp, text)
   button.addEventListener('click', () => playAt(start))
   return button
@@ -128,6 +137,9 @@ function markCurrent(buttons, index) {
 
 function sync() {
   const time = video.currentTime
+  elapsed.textContent = clock(time)
+  seek.value = String(time)
+  seek.setAttribute('aria-valuetext', clock(time) + ' of ' + clock(film.duration))
   markCurrent(lines, captions.findLastIndex(cue => cue.start <= time))
   const index = stepAt(time)
   if (index === displayedStep) return
@@ -152,7 +164,7 @@ previous.addEventListener('click', () => inspect(stepAt(video.currentTime) - 1))
 next.addEventListener('click', () => inspect(stepAt(video.currentTime) + 1))
 document.addEventListener('keydown', event => {
   // Leave native scrubbing and browser navigation shortcuts intact.
-  if (!film || event.defaultPrevented || event.target === video || event.altKey || event.ctrlKey ||
+  if (!film || event.defaultPrevented || event.target === video || event.target === seek || event.altKey || event.ctrlKey ||
       event.metaKey || event.shiftKey) return
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
   event.preventDefault()
@@ -174,8 +186,19 @@ video.addEventListener('error', () => {
 // A hash keeps both films addressable from the server and an offline copy.
 // Older links and unknown hashes continue to open the sign-in walkthrough.
 function selectFilm() {
-  const id = location.hash === '#intro' ? 'intro' : 'sign-in'
-  if (film === window.tourFilms[id]) return
+  const [name, query] = location.hash.slice(1).split('?')
+  const id = name === 'intro' ? 'intro' : 'sign-in'
+  const offset = new URLSearchParams(query).get('t')
+  const seconds = name === id && /^\d+(\.\d+)?$/.test(offset) ? Number(offset) : 0
+  const start = seconds < window.tourFilms[id].duration ? seconds : 0
+  if (film === window.tourFilms[id]) {
+    if (reducedMotion.matches) {
+      video.pause()
+      seekTo(start)
+      sync()
+    } else playAt(start)
+    return
+  }
   video.pause()
   film = window.tourFilms[id]
   captions = window[film.captions] ?? []
@@ -194,7 +217,12 @@ function selectFilm() {
   buildOutline()
   video.muted = true
   soundLabel()
+  seek.max = String(film.duration)
+  document.getElementById('duration').textContent = clock(film.duration)
   video.src = film.src
+  // Set the default playback position before metadata arrives. A later
+  // loadedmetadata callback could otherwise overwrite a newer user seek.
+  seekTo(start)
   sync()
   if (!reducedMotion.matches) {
     // A browser policy may refuse even muted playback. Leave native controls

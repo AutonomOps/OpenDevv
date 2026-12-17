@@ -89,7 +89,22 @@ video {
   box-shadow: 0 6px 18px rgba(17, 34, 64, .06);
   scroll-margin-top: 8px;
 }
-.toolbar { gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--secondary);
+  font: 13px var(--mono);
+}
+#seek {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.toolbar { gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
 .position { display: flex; align-items: center; gap: 16px; }
 .position strong { font-size: 15px; font-weight: 600; }
 #count, time, code, nav li button::before { font-family: var(--mono); }
