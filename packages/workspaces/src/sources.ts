@@ -174,6 +174,12 @@ export async function saveChangesToFolder(ws: Workspace, anyName = false): Promi
     const file = parts.pop() as string;
     try {
       assertWritable(c.path);
+      // A File from a folder import can expire before its first read.
+      // Never encode an unknown baseline as an empty destination file.
+      if (c.status !== 'added' && typeof c.before !== 'string') {
+        failed.push(c.path + ' (original could not be read)');
+        continue;
+      }
       const fmt = fmtOf(c.path);
       if (fmt?.lossy) {
         failed.push(c.path + ' (not UTF-8)');

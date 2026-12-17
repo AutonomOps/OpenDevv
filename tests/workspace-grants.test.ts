@@ -140,4 +140,14 @@ test('saving a read-only import rechecks the destination before publishing its s
   }
   assert.equal(disk.aborts, 4)
   assert.equal(disk.commits, 4)
+
+  const expired = await localFromFileList([Object.assign(file('original'), {
+    webkitRelativePath: 'project/' + name,
+    async arrayBuffer() { throw new DOMException('File changed', 'NotReadableError') },
+  })])
+  await expired.write(name, 'do not publish')
+  disk.file = file('')
+  assert.deepEqual((await saveChangesToFolder(expired)).failed, [name + ' (original could not be read)'])
+  assert.equal(disk.file.size, 0)
+  assert.equal(disk.commits, 4)
 })
