@@ -15,6 +15,8 @@
  */
 import type { ChatMessage } from '../../../protocol/src/domain';
 import { resolveSettings } from '../ai';
+import { currentProjectModel } from '../projectModel';
+import { reserve, type PlannedCall, type Reservation } from './budget';
 import { askStream } from '../stream';
 import { loadHistory, saveHistory, savePrefs, type HistoryEntry } from '../state';
 import { testTypeById } from './catalog';
@@ -158,12 +160,12 @@ function applyText(c: TestPilotController, text: string, base: GenResult | null,
 }
 
 /** One model call streamed into the result. Resolves false when the job should stop (stopped, failed, not connected). */
-async function call(c: TestPilotController, system: string, prompt: string, maxTokens: number, history: ChatMessage[], base: GenResult | null, append: boolean): Promise<boolean> {
+async function call(c: TestPilotController, request: PlannedCall, reservation: Reservation, base: GenResult | null, append: boolean): Promise<boolean> {
   const run = c.run as Run;
   let text = '';
   try {
     const r = await askStream({
-      system, prompt, history, maxTokens, signal: (c.abort as AbortController).signal,
+      ...request, ...reservation, signal: (c.abort as AbortController).signal,
       onRetry: (why) => { c.status = why; c.changedNow(); },
       onDelta: (t) => { text = t; applyText(c, t, base, false, append); c.paint(); },
     });
@@ -181,10 +183,36 @@ async function call(c: TestPilotController, system: string, prompt: string, maxT
   }
 }
 
-/** Writes the given test files batch by batch into the current result. */
-async function writeBatches(c: TestPilotController, plans: FilePlan[], kind: 'generate' | 'revise'): Promise<void> {
-  const project = c.proj.project;
+function authorize(c: TestPilotController, calls: PlannedCall[]): Reservation | null {
+  if (!c.costLimit) return {};
+  try {
+    const route = resolveSettings();
+    return reserve(c.costLimit, route?.provider || '', currentProjectModel() || route?.model || '', calls);
+  } catch (error) {
+    c.error = errText(error);
+    c.changedNow();
+    return null;
+  }
+}
+
+/** Freeze all inputs before reserving. Later edits to the selection or focus
+ * must not change the cost of a batch that has already been approved. */
+function prepare(c: TestPilotController, plans: FilePlan[]) {
   const groups = batches(c, plans);
+  const calls: PlannedCall[] = [];
+  for (const group of groups) {
+    const req = c.requestFor(group);
+    if (!req) { c.flash('No files in this project match the saved plan.'); return null; }
+    calls.push({ system: req.system, prompt: req.prompt, history: [], maxTokens: outputCap(group.length) });
+  }
+  const reservation = authorize(c, calls);
+  return reservation && { groups, calls, reservation };
+}
+
+/** Writes the given test files batch by batch into the current result. */
+async function writeBatches(c: TestPilotController, plan: NonNullable<ReturnType<typeof prepare>>, kind: 'generate' | 'revise'): Promise<void> {
+  const project = c.proj.project;
+  const { groups, calls, reservation } = plan;
   begin(c, kind, '');
   try {
     for (let i = 0; i < groups.length; i++) {
@@ -192,10 +220,8 @@ async function writeBatches(c: TestPilotController, plans: FilePlan[], kind: 'ge
       const names = groups[i].map((p) => p.path.slice(p.path.lastIndexOf('/') + 1)).join(' and ');
       c.status = `Writing ${names}${groups.length > 1 ? ` (${i + 1} of ${groups.length})` : ''}…`;
       c.changedNow();
-      const req = c.requestFor(groups[i]);
-      if (!req) break;
       const base = c.result && (c.result.files.length || c.result.plan) ? c.result : null;
-      if (!(await call(c, req.system, req.prompt, outputCap(groups[i].length), [], base, true))) break;
+      if (!(await call(c, calls[i], reservation, base, true))) break;
     }
   } finally {
     finish(c);
@@ -206,6 +232,8 @@ export async function generate(c: TestPilotController): Promise<void> {
   if (c.busy || !c.proj.project) return;
   const { plans, req } = c.preview();
   if (!plans.length || !req) { c.error = 'Pick at least one target first.'; c.changedNow(); return; }
+  const plan = prepare(c, plans);
+  if (!plan) return;
   c.run = {
     id: uid(), at: Date.now(), project: c.proj.project.name, module: c.moduleId, type: c.prefs.type, framework: c.framework(), agents: c.agents(),
     targets: c.targets().map((u) => u.id), focus: c.focus.trim(), result: EMPTY, model: '', ms: 0, cost: null, revisions: 0,
@@ -225,7 +253,7 @@ export async function generate(c: TestPilotController): Promise<void> {
   c.activeFile = '';
   c.followWriting = true;
   setTimeout(() => c.scrollTo('tp-output'), 60);
-  await writeBatches(c, plans, 'generate');
+  await writeBatches(c, plan, 'generate');
 }
 
 /** Writes the planned files that are missing or were cut off. */
@@ -238,10 +266,12 @@ export async function finishMissing(c: TestPilotController): Promise<void> {
   const pending = new Set(c.planned.filter((path) => !done.has(path)));
   const plans = (hasRunSources(c) ? c.runPlans : reviewedPlans(c)).filter((p) => pending.has(p.path));
   if (!plans.length || !confirmSources(c)) return;
+  const plan = prepare(c, plans);
+  if (!plan) return;
   c.result = { ...c.result, files: c.result.files.filter((f) => f.done) };
   c.run.revisions++;
   c.followWriting = true;
-  await writeBatches(c, plans, 'revise');
+  await writeBatches(c, plan, 'revise');
 }
 
 /** A follow-up turn: the user's instruction, or tests for the targets the generated files never reference. */
@@ -256,12 +286,15 @@ export async function revise(c: TestPilotController, kind: 'refine' | 'missed'):
   if (!req) return c.flash('No files in this project match the saved plan.');
   const prompt = `${instruction}\n\nReturn only the files you add or change, each complete, in the same format (### FILE: <path> · <specialist id>, then one fenced block), followed by an updated ## Notes section. Do not repeat unchanged files.`;
   const history: ChatMessage[] = [{ role: 'user', content: req.prompt }, { role: 'assistant', content: renderResult(c.result) }];
+  const request = { system: req.system, prompt, history, maxTokens: outputCap(c.result.files.length) };
+  const reservation = authorize(c, [request]);
+  if (!reservation) return;
   if (kind === 'refine') c.refineText = '';
   c.followWriting = true;
   const run = c.run;
   begin(c, 'revise', kind === 'refine' ? 'Revising the tests…' : 'Covering the missed targets…');
   try {
-    if (await call(c, req.system, prompt, outputCap(c.result.files.length), history, c.result, false)) run.revisions++;
+    if (await call(c, request, reservation, c.result, false)) run.revisions++;
   } finally {
     finish(c);
   }

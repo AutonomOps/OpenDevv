@@ -209,6 +209,7 @@ export function testPilotView(c: TestPilotController) {
     location: c.prefs.options.location, onLocation: (e: { target: { value: string } }) => c.setOption('location', e.target.value as Location),
     isCustom: c.prefs.options.location === 'custom', customDir: c.prefs.options.customDir, onCustomDir: (e: { target: { value: string } }) => c.setOption('customDir', e.target.value),
     targetsGoal, focus: c.focus, onFocus: (e: { target: { value: string } }) => { c.focus = e.target.value; c.changedNow(); },
+    costLimit: c.costLimit, onCostLimit: (e: { target: { value: string } }) => { c.costLimit = e.target.value; c.changedNow(); },
     planned, hasPlanned: planned.length > 0, tokensLabel: req ? `≈${fmtTokens(req.tokens)} tokens of context · ${plural(callCount(c, plans), 'model call')}` : '', trimmed: req && req.trimmed.length ? `Shortened to fit: ${req.trimmed.join(', ')}` : '', hasTrimmed: !!(req && req.trimmed.length),
     // run bar
     runSummary: targets.length ? `${plural(targets.length, 'target')} → ${plural(plans.length, 'test file')} · ${type.label} · ${fw.label} · ${plural(agents.length, 'specialist')}` : 'Pick targets above to plan a run',

@@ -70,6 +70,7 @@ export class TestPilotController {
   })();
   selected = new Set<string>();
   focus = '';
+  costLimit = '';
   refineText = '';
   // A run in progress or the last one finished.
   run: Run | null = null;

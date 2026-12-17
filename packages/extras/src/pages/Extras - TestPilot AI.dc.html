@@ -32,6 +32,7 @@
     a{color:var(--e-accent)} a:hover{color:var(--e-blue-ink)}
     ::selection{background:var(--selection)}
     textarea:focus,input:focus,select:focus{outline:none}
+    input[aria-describedby="tp-budget"]:focus-visible{outline:2px solid var(--e-accent);outline-offset:2px}
     button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(120,160,255,.5)}
     button:disabled{opacity:.5;cursor:not-allowed}
     .x-strip::-webkit-scrollbar{display:none}
@@ -180,6 +181,10 @@
       <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:650;color:var(--e-text-2)">Coverage goal<div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--e-chip);align-self:flex-start"><sc-for list="{{ targetsGoal }}" as="tg"><button onClick="{{ tg.onClick }}" style="height:28px;padding:0 12px;border-radius:999px;border:0;background:{{ tg.bg }};color:{{ tg.fg }};box-shadow:{{ tg.shadow }};cursor:pointer;font-size:12px;font-weight:650">{{ tg.label }}</button></sc-for></div></div>
     </div>
     <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:650;color:var(--e-text-2)">Focus (optional)<input value="{{ focus }}" onInput="{{ onFocus }}" placeholder="For example: pin down the 401 path, empty carts and prices of zero" style="height:40px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card-2);padding:0 12px;font-size:13.5px;font-weight:400"></label>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+      <label style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;font-weight:650;color:var(--e-text-2)">Limit per action (USD)<input inputmode="decimal" value="{{ costLimit }}" onInput="{{ onCostLimit }}" disabled="{{ running }}" placeholder="No limit" aria-describedby="tp-budget" style="width:128px;height:40px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card-2);padding:0 12px;font-size:13.5px;font-weight:400"></label>
+      <span id="tp-budget" style="flex:1 1 240px;font-size:12px;line-height:1.5;color:var(--e-text-2)">With a limit, TestPilot reserves input and maximum output for all batches at list prices. Provider charges may differ.</span>
+    </div>
     <sc-if value="{{ hasPlanned }}"><div style="display:flex;flex-direction:column;gap:6px">
       <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-size:13.5px;font-weight:650">Files this run will write</span><span style="font-size:12px;color:var(--e-text-3)">{{ tokensLabel }}</span></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ planned }}" as="pl"><span style="display:inline-flex;flex-direction:column;gap:1px;padding:6px 10px;border-radius:12px;background:var(--e-card-2);border:1px solid var(--e-line)"><span style="font-family:var(--font-mono);font-size:12px;font-weight:600">{{ pl.path }}</span><span style="font-size:11px;color:var(--e-text-3)">{{ pl.covers }}</span></span></sc-for></div>
