@@ -95,6 +95,34 @@ test('lost permission during a write or restore leaves the original and requires
   assert.equal(disk.requests, 2)
 })
 
+test('a readable handle cannot publish an edit once its write grant expires', async () => {
+  const { disk, grant, name } = sharedNote()
+  const file = grant()
+  // Read and write permissions can differ. Keep getFile and the writer
+  // working so neither masks a missing permission check in the adapter.
+  file.getFile = async () => disk.file
+  const ws = await selectedFiles([file])
+  await ws.read(name)
+  const initial = ws.revision
+  disk.allowed = false
+  await assert.rejects(ws.write(name, 'early'), { name: 'AccessLostError' })
+  assert.equal(disk.aborts, 0)
+  assert.equal(disk.requests, 0)
+  assert.equal(await ws.source.ensureAccess(true), true)
+  disk.beforeClose = async () => { disk.allowed = false }
+  await assert.rejects(ws.write(name, 'late'), { name: 'AccessLostError' })
+  assert.equal(disk.aborts, 1)
+  assert.equal(disk.commits, 0)
+  assert.equal(disk.requests, 1)
+  assert.equal(ws.revision, initial)
+  assert.equal(await disk.file.text(), 'first')
+  assert.deepEqual(ws.changes(), [])
+  disk.beforeClose = async () => {}
+  assert.equal(await ws.source.ensureAccess(true), true)
+  await ws.write(name, 'recovered')
+  assert.equal(await disk.file.text(), 'recovered')
+})
+
 test('saving a read-only import rechecks the destination before publishing its swap file', async t => {
   const { disk, grant, name } = sharedNote()
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')

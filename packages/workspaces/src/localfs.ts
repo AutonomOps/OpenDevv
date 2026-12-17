@@ -181,6 +181,13 @@ export function fsAccessSource(handle: any) {
   const formats = new Map<string, TextFormat>();
   const serial = serialQueue();
 
+  // A readable handle can outlive its write grant. Do not let an edit
+  // implicitly request access. Only an explicit reconnect may do that.
+  const requireWriteAccess = async () => {
+    if (handle.queryPermission && await handle.queryPermission({ mode: 'readwrite' }) !== 'granted')
+      throw new DOMException('Write access expired', 'NotAllowedError');
+  };
+
   const locate = async (p: string, create: boolean) => {
     const parts = normPath(p).split('/');
     const file = parts.pop() as string;
@@ -276,6 +283,7 @@ export function fsAccessSource(handle: any) {
         const fmt = restoreFormat ?? current ?? { ...LF, eol: dominantEol(formats) };
         let fh: any;
         try {
+          await requireWriteAccess();
           fh = await fileHandle(p);
           if (fh) {
             const f = await fh.getFile();
@@ -290,6 +298,7 @@ export function fsAccessSource(handle: any) {
           const expected = stamps.get(p);
           const output = exportText(p, text, fmt, !!restoreFormat);
           await writeExclusive(fh, output, async () => {
+            await requireWriteAccess();
             const latest = await fileHandle(p);
             if (!latest) {
               if (existing) throw await conflict(p, null);
@@ -319,6 +328,7 @@ export function fsAccessSource(handle: any) {
           const f = await fh.getFile();
           if (!await unchanged(stamps.get(p), f)) throw await conflict(p, f);
           const { dir, file } = await locate(p, false);
+          await requireWriteAccess();
           await dir.removeEntry(file);
           stamps.delete(p);
           formats.delete(p);
