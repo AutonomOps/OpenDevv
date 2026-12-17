@@ -306,7 +306,7 @@ export class Store {
     if (!ws) ws = await createCloud('My sandbox', 'web');
     await this.useWorkspace(ws, { silent: true });
     if (this.disposed) return;
-    this.mcp.filter((m: any) => m.enabled).forEach((m: any) => this.connectMcp(m.id));
+    this.mcp.filter((m: any) => m.enabled && !this.mcpLive[m.id]).forEach((m: any) => this.connectMcp(m.id));
     this.ready = true;
     this.changed();
     this._tick = setInterval(() => {

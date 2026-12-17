@@ -3,6 +3,7 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { workspaceFiles } from './files.mjs'
 import { gateway } from './gateway.mjs'
+import { mcpProcesses } from './mcp.mjs'
 import { detect, execute, runRuntime, shellJobs } from './processes.mjs'
 import { createStore } from './store.mjs'
 
@@ -89,8 +90,11 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
     } finally { entry.reading = false }
   }
 
+  const store = createStore(home, vault, signal)
+  // Local MCP servers read their secrets from the same vault, by name, inside the host.
+  const mcp = mcpProcesses({ approve, secret: store.getSecret, files, signal })
   const methods = {
-    ...createStore(home, vault, signal),
+    ...store,
     pickFolder: files.pickFolder,
     projectId: files.projectId,
     scan: files.scan,
@@ -114,6 +118,7 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
       entry?.controller.abort()
       return !!entry
     },
+    ...mcp,
   }
   return {
     async invoke(method, args) {

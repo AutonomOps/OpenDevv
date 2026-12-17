@@ -5,6 +5,7 @@
  * so this file adds nothing to the bundle. It documents the event model that the activity stream, the execution
  * graph, the Gantt lanes and the trace all share.
  */
+import type { StdioHost } from '../../harness/src/mcp/stdio';
 
 /* ───────────── engine ───────────── */
 
@@ -338,6 +339,8 @@ export interface NativeBridge {
     detect(): Promise<Record<'claude-code' | 'codex', boolean>>;
     run(kind: 'claude-code' | 'codex', o: { prompt: string; root: string; requestId?: string }): Promise<{ ok: boolean; text?: string; error?: string }>;
   };
+  /** Local MCP servers over stdio (runtime/host/mcp.mjs). Absent from builds that do not provide them. */
+  mcp?: StdioHost;
 }
 
 /** Request accepted by the built-in Claude helper (window.claude.complete). */

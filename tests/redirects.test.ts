@@ -76,14 +76,16 @@ function checkGitHub(...methods: string[]) {
 
 test('MCP keeps custom authentication and the session id on the selected endpoint', async () => {
   const url = 'https://tools.example/mcp'
+  // This endpoint does not answer the modern probe with a discover result, so the client falls back to
+  // initialize: the probe and initialize carry no session id, and every later request replays the assigned one.
   await new McpClient({ url, headers: { 'X-Client-Key': token } }).connect()
-  assert.equal(calls.length, 3)
+  assert.equal(calls.length, 4)
   for (const [index, call] of calls.entries()) {
     assert.equal(call.url.href, url)
     assert.equal(call.method, 'POST')
     assert.equal(call.redirect, 'error')
     assert.equal(call.headers.get('X-Client-Key'), token)
-    assert.equal(call.headers.get('mcp-session-id'), index === 0 ? null : 'test-session')
+    assert.equal(call.headers.get('mcp-session-id'), index < 2 ? null : 'test-session')
   }
 })
 

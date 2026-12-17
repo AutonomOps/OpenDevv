@@ -7,7 +7,9 @@ import type { Settings } from '../../../protocol/src/domain';
 import type { Store } from './Store';
 import { Engine } from '../../../harness/src/Engine';
 import { recentHistory } from '../../../harness/src/context/compaction';
-import { slug, uid } from './constants';
+import { isReadOnlyMcpTool } from '../../../harness/src/mcp';
+import { isEnabledIn, mcpToolLimit, runServers } from '../../../harness/src/mcp/records';
+import { uid } from './constants';
 
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
 export const runsMethods = {
@@ -85,14 +87,14 @@ export const runsMethods = {
     // OpenDevvStore supplies runSettings() and runContext (provider gating, skills and memory); OpenDevv-v0 runs as-is.
     const hooks = this as Store & { runSettings?: () => Settings; runContext?: string };
     const settings = hooks.runSettings ? hooks.runSettings() : { ...this.settings };
-    const mcp = this.mcp
-      .filter((m: any) => m.enabled && this.mcpLive[m.id] && this.mcpLive[m.id].status === 'connected')
-      .map((m: any) => ({
-        name: m.name,
-        slug: slug(m.name).replace(/-/g, '_'),
-        client: this.mcpLive[m.id].client,
-        tools: this.mcpLive[m.id].tools,
-      }));
+    // Servers switched on for this workspace (a workspace setting wins over the server's own switch), with stable
+    // tool names, per-workspace trust and the per-run tool cap applied.
+    const workspaceId = this.ws?.id;
+    this.prepareMcp(workspaceId);
+    const connected = this.mcp
+      .filter((m: any) => isEnabledIn(m, workspaceId) && this.mcpLive[m.id] && this.mcpLive[m.id].status === 'connected')
+      .map((m: any) => ({ record: m, client: this.mcpLive[m.id].client, tools: this.mcpLive[m.id].tools || [] }));
+    const { servers: mcp, offered, total } = runServers(connected, workspaceId, mcpToolLimit(settings), isReadOnlyMcpTool);
     const engine = new Engine({
       settings,
       ws: this.ws,
@@ -133,6 +135,7 @@ export const runsMethods = {
       provider: engine.client.kind,
     };
     this.trace(s, 'harness', 'run', `${s.run.strategy} · ${mode} · ${engine.client.model}`);
+    if (offered < total) this.trace(s, 'harness', 'mcp', `${offered} of ${total} MCP tools offered (per-run limit)`);
     this.changed();
     let res = null;
     let failure = null;

@@ -7,18 +7,10 @@ import type { Store } from './Store';
 import { makeClient } from '../../../providers/src/clients/makeClient';
 import { trialApproved } from '../../../providers/src/trial';
 import { CLASSIC_GITHUB_TOKEN, DEFAULT_SETTINGS } from './constants';
+import { CLASSIC_KEY, RECORDS_KEY, classicServers, readRecords, storedRecords } from '../../../harness/src/mcp/records';
 
 const apiKeyId = 'opendevv.classic.anthropic';
 const mcpKey = (id: string) => 'opendevv.classic.mcp.' + id;
-
-interface ClassicServer {
-  id: string;
-  name: string;
-  url: string;
-  enabled: boolean;
-  header?: string;
-  hasHeader?: boolean;
-}
 
 /** Public preferences and per-server metadata are safe to reload independently of credentials. */
 export function persistPreferences(st: Store) {
@@ -26,10 +18,13 @@ export function persistPreferences(st: Store) {
   localStorage.setItem('opendevv-v0.settings', JSON.stringify(preferences));
 }
 
+/**
+ * The classic key keeps exactly the HTTP server fields the classic page reads; the full records (local servers,
+ * workspace settings, tool trust, slugs) go to their own key. Neither holds a credential.
+ */
 export function persistServers(st: Store) {
-  const servers = st.mcp.map(({ id, name, url, enabled, header, hasHeader }: ClassicServer) =>
-    ({ id, name, url, enabled, hasHeader: !!(header || hasHeader) }));
-  localStorage.setItem('opendevv-v0.mcp', JSON.stringify(servers));
+  localStorage.setItem(CLASSIC_KEY, JSON.stringify(classicServers(st.mcp)));
+  localStorage.setItem(RECORDS_KEY, JSON.stringify(storedRecords(st.mcp)));
 }
 
 /**
@@ -79,6 +74,8 @@ export class ClassicCredentials {
   }
 
   async load() {
+    // Join the full records to the classic list first, so credentials are restored onto the typed records.
+    this.st.mcp = readRecords(localStorage, this.st.mcp);
     const { settings, gh, mcp } = this.st;
     const restore = async (id: string, legacy: string) => {
       const saved = await this.read(id);

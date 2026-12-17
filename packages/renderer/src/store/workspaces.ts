@@ -73,6 +73,8 @@ export const workspacesMethods = {
       if (!(error instanceof DOMException)) throw error;
       remembered = false;
     }
+    // Servers switched on only for this workspace start connecting now, so the first run here can offer them.
+    this.prepareMcp(ws.id);
     if (!silent) this.notify(remembered ? `Opened ${ws.name}` : `Opened ${ws.name}. Could not remember this workspace for next time.`);
     this.changed();
   },

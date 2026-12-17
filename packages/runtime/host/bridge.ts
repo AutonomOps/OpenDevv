@@ -26,6 +26,17 @@ export type NetworkOptions = {
   requestId?: string
 }
 export type NetworkReply = { status: number; headers: Record<string, string>; body: string }
+/** A local MCP server to start. Secrets are environment variable names; the host reads their values from its vault. */
+export type McpLaunch = {
+  server: string
+  command: string
+  args?: string[]
+  env?: Record<string, string>
+  secrets?: string[]
+  root?: string
+}
+export type McpExit = { code: number | null; signal: string | null; error?: string; stderr: string }
+export type McpRead = { lines: string[]; exit: McpExit | null }
 
 export interface Operations {
   pickFolder(): string | null
@@ -49,6 +60,10 @@ export interface Operations {
   getSecret(key: string): string
   detect(): Record<Runtime, boolean>
   run(kind: Runtime, options: { prompt: string; root: string; requestId?: string }): RuntimeResult
+  mcpStart(spec: McpLaunch): { id: string; executable: string }
+  mcpSend(id: string, message: string): true
+  mcpRead(id: string, waitMs?: number): McpRead
+  mcpStop(id: string): boolean
 }
 
 export type Invoke = <K extends keyof Operations>(
@@ -83,6 +98,7 @@ export function createBridge(invoke: Invoke, platform: string, isElectron: boole
       secret: Object.freeze({ set: bind('setSecret'), get: bind('getSecret') }),
     }),
     runtime: Object.freeze({ detect: bind('detect'), run: bind('run') }),
+    mcp: Object.freeze({ start: bind('mcpStart'), send: bind('mcpSend'), read: bind('mcpRead'), stop: bind('mcpStop') }),
   })
 }
 

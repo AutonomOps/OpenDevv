@@ -45,7 +45,8 @@ test('Plan can use explicitly read-only MCP tools without asking for write acces
     const { engine, sample, approvals, calls } = session(annotations)
     const tool = sample('read')
     assert.ok(tool)
-    assert.equal(await engine.runTool('planner', tool, {}), 'ok')
+    const output = await engine.runTool('planner', tool, {})
+    assert.match(output, /^<mcp_result server="Docs" tool="sample" trust="untrusted">\n[^\n]+\nok\n<\/mcp_result>$/)
     assert.deepEqual(approvals, [])
     assert.deepEqual(calls, ['sample'])
   }
