@@ -14,9 +14,41 @@ const probe = (file, ...args) => JSON.parse(execFileSync('ffprobe', [
   '-v', 'error', '-of', 'json', ...args, file,
 ]))
 
-async function verifyFilm({ src, preview: filename, duration, chapters }, shots) {
+// Older FFprobe builds cannot read animated WebP durations. Read the RIFF
+// chunks directly, including padding, so CI needs no additional codecs.
+async function verifyPreview(filename, duration) {
+  const bytes = await readFile(join(root, filename))
+  assert.ok(bytes.length <= 10_000_000, 'README animation exceeds 10 MB')
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF')
+  assert.equal(bytes.readUInt32LE(4), bytes.length - 8)
+  assert.equal(bytes.toString('ascii', 8, 16), 'WEBPVP8X')
+  assert.ok(bytes[20] & 2, 'Missing animation flag')
+  assert.deepEqual([bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1], [1152, 648])
+  let animated = false
+  let milliseconds = 0
+  for (let i = 12; i < bytes.length;) {
+    const type = bytes.toString('ascii', i, i + 4)
+    const size = bytes.readUInt32LE(i + 4)
+    const payload = i + 8
+    i = payload + size + (size % 2)
+    assert.ok(i <= bytes.length, 'Truncated WebP chunk')
+    if (type === 'ANIM') {
+      assert.ok(!animated && size === 6, 'Invalid animation header')
+      assert.equal(bytes.readUInt16LE(payload + 4), 1, 'Play the entire film once')
+      animated = true
+    } else if (type === 'ANMF') {
+      assert.ok(animated && size > 16, 'Missing WebP frame data')
+      // The encoder merges identical frames and adds their delays.
+      const delay = bytes.readUIntLE(payload + 12, 3)
+      assert.ok(delay > 0 && delay <= 250 && delay % 50 === 0, 'Unexpected preview timing')
+      milliseconds += delay
+    }
+  }
+  assert.equal(milliseconds, duration * 1000, 'Preview must span the full movie')
+}
+
+async function verifyFilm({ src, preview, duration, chapters }, shots) {
   const film = join(root, src)
-  const gif = join(root, filename)
   const bytes = await readFile(film)
   assert.ok(bytes.length < 50 * 1024 ** 2, 'Film exceeds the download budget')
   // Parse actual top-level boxes. The characters "moov" can also appear
@@ -41,11 +73,7 @@ async function verifyFilm({ src, preview: filename, duration, chapters }, shots)
   for (const { start: at } of chapters) assert.ok(keys.frames.some(f => +f.pts_time === at), 'Missing keyframe at ' + at)
   for (const shot of shots) assert.ok(shot.focus[2] * screenWidth <= 5760, 'Upscaled capture ' + shot.image)
 
-  const preview = probe(gif, '-show_streams').streams[0]
-  assert.deepEqual([preview.width, preview.height, +preview.nb_frames, +preview.duration, preview.r_frame_rate],
-    [1152, 648, 120, 4.8, '25/1'])
-  const loop = Buffer.concat([Buffer.from('NETSCAPE2.0'), Buffer.from([3, 1, 0, 0, 0])])
-  assert.ok((await readFile(gif)).includes(loop), 'Preview must loop')
+  await verifyPreview(preview, duration)
 
   // Verify the delivered AAC after encoding. Peaks may differ from the PCM mix.
   const measured = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', film, '-vn', '-af',
@@ -82,4 +110,4 @@ const featureSizes = {
   testpilot: [2496, 1800],
 }
 await verifyGallery('features', Object.keys(featureSizes), name => featureSizes[name])
-console.log('Verified both 4K films, chapter keyframes, looping previews and twenty stills.')
+console.log('Verified both 4K films, chapter keyframes, full-length previews and twenty stills.')

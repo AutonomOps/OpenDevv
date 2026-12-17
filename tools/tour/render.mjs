@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
 import { fps, shots as signInShots, screenWidth } from './timeline.mjs'
+import { renderPreview } from './preview.mjs'
 
 process.chdir(import.meta.dirname)
 const destination = '../../docs/tour'
@@ -119,9 +120,7 @@ try {
       audio.channels !== 2 || +audio.sample_rate !== 48000) throw Error('Unexpected stream format')
     if ((await stat(movie)).size >= 50 * 1024 ** 2) throw Error('Film exceeds the download budget')
     const preview = join(output, film.preview)
-    const palette = 'trim=duration=4.8,fps=25,scale=1152:648:flags=lanczos,split[x][y];[x]palettegen[p];' +
-      '[y][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle'
-    execFileSync('ffmpeg', ['-v', 'error', '-ss', intro ? '16.9' : '15.2', '-i', movie, '-vf', palette, '-loop', '0', preview])
+    await renderPreview(movie, preview, duration)
     await rename(movie, join(destination, film.src))
     await rename(preview, join(destination, film.preview))
   }

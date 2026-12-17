@@ -5,10 +5,14 @@ The repository includes both finished films. The tools below are for changing
 the films. They stay separate from the web and Electron applications.
 
 Use `#intro` for the overview or `#sign-in` for the investigation. The player
-starts muted unless you prefer reduced motion. **Watch with sound** restarts
-the narration. Use the native volume control to unmute without restarting.
-Select a chapter to play it or use the arrow keys outside the native video
-controls to pause on a step.
+starts muted unless you prefer reduced motion. **Watch with sound** keeps
+your position. **Replay** starts over. Drag the timeline or use its arrow
+keys to scrub. Outside the video and timeline, the arrow keys pause on a step.
+
+Add a start time in seconds to a film link, for example `#intro?t=37` or
+`#sign-in?t=20`. README links point to a specific revision of the player on
+GitHack. After publishing a changed player or film, update the pinned revision
+and test every timestamp. Linking directly to raw MP4s can trigger a download.
 
 ## Capture the workspace
 
@@ -17,7 +21,7 @@ local Chrome installation and run `pnpm web` on port 3001. Reuse an existing
 server after `pnpm build` if one is already running.
 
 From the repository root, run the following commands with the server active.
-FFmpeg needs libx264 and FFprobe.
+Use FFmpeg with libx264, FFprobe and the libwebp tool `img2webp`.
 
 ```sh
 pnpm test:scenario
@@ -67,9 +71,12 @@ Review the full-size PNGs in `.opendevv/tour/intro-proofs` and `.opendevv/tour/s
 [intro-timeline.mjs](intro-timeline.mjs) or [timeline.mjs](timeline.mjs). Adjust the transcript, score, player and tests
 together when changing a chapter boundary. The renderer uses the shared
 transcript at each frame and pipes lossless PNGs to FFmpeg. It verifies the
-encoded streams before replacing the MP4 and the looping preview.
+encoded streams before replacing the MP4 and the README animation.
 
-The overview preview follows a question into the graph. The investigation preview follows approval into the corrected request count.
+To rebuild just the two README animations from the MP4s, run
+`node tools/tour/preview.mjs` from the repository root. Each silent WebP
+plays the whole film once at 20 fps. Keep each animation below 10 MB.
+
 The player checks require the server and exercise direct file playback too.
 Browser timing, font rasterization and codec versions may change exact pixels
 and output size. Keep each film under 50 MiB, well within the

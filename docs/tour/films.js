@@ -6,7 +6,7 @@ window.tourFilms = {
     summary: 'Find the code that sorts search results, put the newest entries first and review the change before it ships.',
     duration: 60,
     src: 'intro.mp4',
-    preview: 'intro.gif',
+    preview: 'intro.webp',
     captions: 'introCaptions',
     chapters: [
       { start: 0, label: 'Workspace' },
@@ -39,7 +39,7 @@ window.tourFilms = {
     summary: 'The header and dashboard both fetch /api/me. See how they can share one response, then check what happens when that request fails.',
     duration: 40,
     src: 'opendevv.mp4',
-    preview: 'watch.gif',
+    preview: 'watch.webp',
     captions: 'tourCaptions',
     chapters: [
       { start: 0, label: 'Coding harness' },
