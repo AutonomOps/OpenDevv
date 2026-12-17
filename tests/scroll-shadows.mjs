@@ -47,6 +47,13 @@ await exerciseHost(process.argv[2], async (page, host) => {
       await edges(1, [true, true, false])
       await dialog.getByText('Route map', { exact: true }).click()
       await dialog.getByText('Trial', { exact: true }).first().click()
+      await dialog.locator('[data-connect-card="ollama"]').waitFor({ state: 'detached' })
+      // Trial still scrolls on a compact laptop. Exercise both layouts
+      // explicitly so a runner's display size cannot choose the expected edges.
+      await page.setViewportSize({ width: 992, height: 600 })
+      await edges(0, [true, false, true])
+      await edges(1, [true, true, false])
+      await page.setViewportSize({ width: 1280, height: 860 })
       await edges(0, [false, false, false])
       await dialog.getByText('Classic', { exact: true }).click()
       await dialog.locator('[data-connect-card="ollama"]').waitFor()
