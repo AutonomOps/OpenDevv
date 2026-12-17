@@ -120,4 +120,8 @@ export function filesBlock(files: StudioFile[], perFile = 14_000): string {
 }
 
 /** Shared rules appended to every Studio system prompt. */
-export const HOUSE_RULES = `Write in clear, direct English. Use Markdown: short headings, bullet lists, tables where they help, fenced code with a language tag. Be specific to the user's input and files; never invent file names, APIs or numbers that are not in the input. If something needed is missing, say what and continue with stated assumptions.`;
+export function houseRules(language = 'English'): string {
+  return `Write in clear, direct ${language}. Use Markdown: short headings, bullet lists, tables where they help, fenced code with a language tag. Be specific to the user's input and files; never invent file names, APIs or numbers that are not in the input. If something needed is missing, say what and continue with stated assumptions.`;
+}
+
+export const HOUSE_RULES = houseRules();

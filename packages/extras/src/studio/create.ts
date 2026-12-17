@@ -4,7 +4,7 @@
  * Studio configurations for the writing and planning tools: What's on Your Mind, Experts Chat, Blueprint AI and
  * DocForge AI.
  */
-import { HOUSE_RULES, filesBlock, type StudioConfig, type StudioPersona } from './types';
+import { HOUSE_RULES, houseRules, filesBlock, type StudioConfig, type StudioPersona } from './types';
 
 /** The specialists of Experts Chat; Prompt Lab's Expert Network draws the same list. */
 export const EXPERTS: StudioPersona[] = [
@@ -24,10 +24,14 @@ export const EXPERTS: StudioPersona[] = [
 
 const LANGUAGE_NAMES: Record<string, string> = { es: 'Spanish', fr: 'French', de: 'German', pt: 'Portuguese', it: 'Italian', nl: 'Dutch', hi: 'Hindi', ja: 'Japanese', zh: 'Simplified Chinese', ko: 'Korean', ar: 'Arabic' };
 
-/** What's on Your Mind: the instructions that depend on language, length, wording and the chosen format. */
+// Resolve saved language preferences against the supported names before building a system prompt.
+function writingRules(language: string): string {
+  return Object.hasOwn(LANGUAGE_NAMES, language) ? houseRules(LANGUAGE_NAMES[language]) : HOUSE_RULES;
+}
+
+/** What's on Your Mind: the instructions that depend on length, wording and the chosen format. */
 function mindExtras(o: Record<string, string>): string {
   const parts: string[] = [];
-  if (LANGUAGE_NAMES[o.language]) parts.push(`Write it in ${LANGUAGE_NAMES[o.language]}.`);
   const words: Record<string, string> = { short: '50', medium: '120', long: '250' };
   if (words[o.length]) parts.push(`Keep it to about ${words[o.length]} words.`);
   if (o.wording === 'keep') parts.push("Keep the writer's own words and phrases wherever they are clear; only reorder, fix grammar and fill gaps in structure.");
@@ -63,7 +67,7 @@ function DOC_EXTRA(o: Record<string, string>): string {
     comments: `Use the standard doc-comment format of each file's language (JSDoc or TSDoc, docstrings, KDoc, XML documentation comments, rustdoc, GoDoc) and keep existing comments unchanged.${o.scope === 'all' ? ' Comment every function and type, private ones too.' : ' Comment only exported or public symbols.'}`,
   };
   const style = o.style === 'google' ? 'Follow the Google developer documentation style guide.' : o.style === 'microsoft' ? 'Follow the Microsoft Writing Style Guide.' : '';
-  const lang = LANGUAGE_NAMES[o.language] ? `Write the documentation in ${LANGUAGE_NAMES[o.language]}; keep code, commands and identifiers as they are.` : '';
+  const lang = Object.hasOwn(LANGUAGE_NAMES, o.language) ? 'Keep code, commands and identifiers as they are.' : '';
   return [t[o.doc] || '', style, lang].filter(Boolean).join(' ') + ' ';
 }
 
@@ -133,7 +137,7 @@ export const CREATE_STUDIOS: StudioConfig[] = [
       { id: 'ticket', group: 'For an AI model', label: 'Ticket to spec', text: 'ticket: [Title]. why: [User or business reason]. scope: [In scope]. out of scope: [Out of scope]. done when: [Acceptance criteria]', options: { format: 'spec', audience: 'dev' } },
     ],
     system: (o, action) =>
-      `You turn rough, unordered thoughts into clear writing. Output a ${o.format} in a ${o.tone} tone for ${o.audience === 'ai' ? 'an AI model (be explicit: goal, context, constraints, output format, acceptance criteria)' : 'the audience: ' + o.audience}. ${mindExtras(o)}Keep every fact from the input, add none, and put the most important point first. ${action === 'variants' ? 'Write three distinct versions under the headings "Version 1", "Version 2", "Version 3", each under 150 words, then a one-line note on when to use each.' : 'After the text, add a short "What I changed" list (three bullets at most).'} ${HOUSE_RULES}`,
+      `You turn rough, unordered thoughts into clear writing. Output a ${o.format} in a ${o.tone} tone for ${o.audience === 'ai' ? 'an AI model (be explicit: goal, context, constraints, output format, acceptance criteria)' : 'the audience: ' + o.audience}. ${mindExtras(o)}Keep every fact from the input, add none, and put the most important point first. ${action === 'variants' ? 'Write three distinct versions under the headings "Version 1", "Version 2", "Version 3", each under 150 words, then a one-line note on when to use each.' : 'After the text, add a short "What I changed" list (three bullets at most).'} ${writingRules(o.language)}`,
     prompt: (input) => `Thoughts:\n${input}`,
   },
   {
@@ -268,7 +272,7 @@ export const CREATE_STUDIOS: StudioConfig[] = [
       { id: 'oncall', group: 'Starting points', label: 'On-call runbook', text: 'Runbook for [Service]. Pages come from [Alerting tool]. Dashboards: [Links].', options: { doc: 'runbook', audience: 'ops' } },
     ],
     system: (o) =>
-      `You are a senior technical writer documenting real code. Write ${o.doc === 'comments' ? 'doc comments for every exported function, class and type, returned as the full files with comments added and nothing else changed' : 'a ' + o.doc + ' document'} for ${o.audience}, ${o.depth}. Stay in one documentation kind (Diátaxis): a tutorial teaches by doing one path, a how-to guide solves one task, reference describes without advising, explanation answers why. Derive every command, endpoint, option and file path from the attached files; never invent ones that are not there. Put runnable examples in fenced blocks. ${DOC_EXTRA(o)}${HOUSE_RULES}`,
+      `You are a senior technical writer documenting real code. Write ${o.doc === 'comments' ? 'doc comments for every exported function, class and type, returned as the full files with comments added and nothing else changed' : 'a ' + o.doc + ' document'} for ${o.audience}, ${o.depth}. Stay in one documentation kind (Diátaxis): a tutorial teaches by doing one path, a how-to guide solves one task, reference describes without advising, explanation answers why. Derive every command, endpoint, option and file path from the attached files; never invent ones that are not there. Put runnable examples in fenced blocks. ${DOC_EXTRA(o)}${writingRules(o.language)}`,
     prompt: (input, files) => `${input ? 'Notes: ' + input + '\n' : ''}Document these files.${filesBlock(files)}`,
   },
 ];
