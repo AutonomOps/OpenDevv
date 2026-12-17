@@ -68,7 +68,8 @@ function settingsFor(e: OpenDevvSettings, key: string, purpose: 'summary' | 'req
   if (!r) return null;
   const toolMode = needsJsonTools(e, r.provider, r.model) ? 'json' : undefined;
   const apiKey = purpose === 'request' ? r.apiKey : '';
-  return { ...base, provider: r.provider as Settings['provider'], apiKey, model: r.model, baseUrl: r.baseUrl, toolMode };
+  return { ...base, provider: r.provider as Settings['provider'], apiKey, model: r.model, baseUrl: r.baseUrl, toolMode,
+    ...(r.openaiResponses ? { openaiResponses: true } : {}) };
 }
 
 /** Tool views need the model and pricing, never the credential used to make a request. */

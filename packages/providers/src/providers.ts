@@ -10,8 +10,8 @@
  *   4. hosted  Hosted: the user's own inference server. Personal top 3 (Ollama, llama.cpp, LM Studio), enterprise
  *              top 3 (vLLM, SGLang, TensorRT-LLM) and any other OpenAI-compatible server.
  *
- * Everything that is not Anthropic, the built-in helper or a CLI speaks OpenAI Chat Completions (`api: 'openai'`),
- * so one client (OpenDevv-v0/engine/clients/openai.ts) serves all of them with a different base URL.
+ * OpenAI-compatible connections use Chat Completions by default. The OpenAI key route
+ * can also use Responses with the same endpoint binding and credential.
  *
  * Prices live in ./pricing.ts (checked against the vendors' pages in December 2026, see docs/model-integrations.md).
  * Setup guides for the hosted engines live in ./engines.ts.
@@ -86,7 +86,7 @@ const KEY: Provider[] = [
     id: 'openai', group: 'key', tier: 'frontier', api: 'openai', name: 'OpenAI API', vendor: 'OpenAI', mark: 'O', color: '#10A37F', logo: 'openai',
     keyHint: 'sk-…', keyUrl: 'https://platform.openai.com/api-keys', base: 'https://api.openai.com/v1', cors: 'open', discover: true,
     models: [], freeModel: true, modelHint: 'model id, or Load models',
-    blurb: 'Any Chat Completions model your key can use. Load the list from your account or type the model id.',
+    blurb: 'Choose the API your model supports. Load models from your account or type the model ID.',
   },
   {
     id: 'gemini', group: 'key', tier: 'frontier', api: 'openai', name: 'Google Gemini', vendor: 'Google AI Studio', mark: 'G', color: '#1A73E8', logo: 'gemini',
@@ -295,6 +295,7 @@ export function isLocalBase(base?: string): boolean {
 
 /** The persisted connection settings the route resolver reads (OpenDevv's `es`, also read by the Extras pages). */
 export interface RouteState {
+  openaiResponses?: boolean;
   testMode?: boolean;
   provider?: string;
   keys?: Record<string, string>;
@@ -304,6 +305,7 @@ export interface RouteState {
 
 /** What a run needs to reach the model: provider id, key, model and base URL. */
 export interface Route {
+  openaiResponses?: boolean;
   provider: string;
   apiKey: string;
   model: string;
@@ -324,7 +326,8 @@ export function routeFor(p: Provider | null, s: RouteState, hasRuntime: boolean)
   if (!model || !validEndpoint(p, baseUrl)) return null;
   if (needsKey(p) && !key) return null;
   if (p.api === 'openai' && !baseUrl) return null;
-  return { provider: p.id, apiKey: key, model, baseUrl: p.api === 'anthropic' ? undefined : baseUrl };
+  return { provider: p.id, apiKey: key, model, baseUrl: p.api === 'anthropic' ? undefined : baseUrl,
+    ...(p.id === 'openai' && s.openaiResponses === true ? { openaiResponses: true } : {}) };
 }
 
 /**

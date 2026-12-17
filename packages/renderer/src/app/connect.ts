@@ -65,6 +65,7 @@ export const connectMethods = {
       apiKey: r.apiKey,
       model: r.model,
       baseUrl: r.baseUrl,
+      openaiResponses: r.openaiResponses,
       // Set by the connection test when the server has no native tool calls (clients/openai.ts JSON tool mode).
       toolMode: needsJsonTools(this.es, r.provider, r.model) ? 'json' : undefined,
       // Harness enhancements (src/OpenDevv-v0/engine/enhance.ts): ids switched off in Settings; everything else is on.
@@ -220,6 +221,7 @@ export const connectMethods = {
       base,
       key: draft || savedKey(this, id),
       model: this.es.models[id] || p.defaultModel || '',
+      openaiResponses: id === 'openai' && this.es.openaiResponses === true,
       origin: typeof location !== 'undefined' ? location.origin : '',
     };
   },
@@ -239,6 +241,13 @@ export const connectMethods = {
     delete this.es.toolModes?.[id];
     delete this.es.toolChecks?.[id];
     savePreference(this, undefined, 'Server address changed for this session.');
+    this.changed();
+  },
+  setOpenAIResponses(this: OpenDevvStore, enabled: boolean) {
+    // Discard an outstanding probe so its result cannot certify the other API.
+    delete this.eui.doctor.openai;
+    this.es.openaiResponses = enabled;
+    savePreference(this);
     this.changed();
   },
   setModel(this: OpenDevvStore, id: string, value: string) {

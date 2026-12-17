@@ -1,0 +1,195 @@
+import type { ModelClient } from '../../../protocol/src/domain';
+import { ProviderError, failureKind } from '../../../protocol/src/errors';
+import { xfetch } from '../../../workspaces/src/net';
+import { normalizeBase, providerById, validEndpoint } from '../providers';
+import { uniqueToolCalls } from './toolCalls';
+
+type Item = {
+  type: string;
+  id?: string;
+  status?: string;
+  call_id?: string;
+  name?: string;
+  arguments?: string;
+  content?: { type: string; text?: string; refusal?: string }[];
+};
+type Reply = {
+  status: string;
+  output: Item[];
+  usage?: { input_tokens: number; output_tokens: number };
+};
+
+function interrupted(): never {
+  throw new Error('OpenAI Responses returned an incomplete or inconsistent stream.');
+}
+
+/** A UTF-8 code point, a CRLF or even the data prefix can straddle reads.
+ * Abort the reader too, including when a bridge has already returned headers. */
+async function* events(body: ReadableStream<Uint8Array>, signal?: AbortSignal) {
+  const reader = body.getReader();
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal?.addEventListener('abort', cancel, { once: true });
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let buffer = '';
+  const data: string[] = [];
+  try {
+    for (;;) {
+      signal?.throwIfAborted();
+      const { value, done } = await reader.read();
+      signal?.throwIfAborted();
+      if (done) interrupted();
+      buffer += decoder.decode(value, { stream: true });
+      let end;
+      while ((end = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, end).replace(/\r$/, '');
+        buffer = buffer.slice(end + 1);
+        if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+        if (!line && data.length) {
+          const payload = data.join('\n');
+          data.length = 0;
+          let parsed;
+          try { parsed = JSON.parse(payload); } catch { interrupted(); }
+          if (typeof parsed?.type !== 'string') interrupted();
+          yield parsed;
+        }
+      }
+    }
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+    cancel();
+    reader.releaseLock();
+  }
+}
+
+/** A function's arguments can finish before its siblings, or before the
+ * request fails. Only a consistent response.completed can authorize dispatch. */
+async function readReply(body: ReadableStream<Uint8Array>, signal?: AbortSignal, onDelta?: (value: string) => void): Promise<Reply> {
+  const calls = new Map<number, Item>();
+  for await (const event of events(body, signal)) {
+    signal?.throwIfAborted();
+    const index = event.output_index;
+    switch (event.type) {
+      case 'error':
+      case 'response.failed':
+      case 'response.incomplete':
+      case 'response.cancelled':
+        interrupted();
+        break;
+      case 'response.output_text.delta':
+      case 'response.refusal.delta':
+        if (typeof event.delta !== 'string') interrupted();
+        onDelta?.(event.delta);
+        break;
+      case 'response.output_item.added':
+        if (event.item?.type === 'function_call') {
+          if (!Number.isSafeInteger(index) || index < 0 || calls.has(index)) interrupted();
+          calls.set(index, { ...event.item, arguments: event.item.arguments ?? '' });
+        }
+        break;
+      case 'response.function_call_arguments.delta':
+      case 'response.function_call_arguments.done': {
+        const call = calls.get(index);
+        if (!call || !call.id || call.id !== event.item_id) interrupted();
+        if (event.type === 'response.function_call_arguments.delta') {
+          if (typeof event.delta !== 'string') interrupted();
+          call.arguments += event.delta;
+        } else if (call.arguments !== event.arguments) interrupted();
+        break;
+      }
+      case 'response.completed': {
+        const reply: Reply = event.response;
+        if (reply?.status !== 'completed' || !Array.isArray(reply.output)) interrupted();
+        for (const [i, call] of calls) {
+          const item = reply.output[i];
+          if (item?.type !== 'function_call' || item.id !== call.id || item.name !== call.name ||
+              item.call_id !== call.call_id || item.arguments !== call.arguments) interrupted();
+        }
+        return reply;
+      }
+    }
+  }
+  return interrupted();
+}
+
+/** Opt-in OpenAI protocol. Keep context local to a single completion and
+ * replay reasoning items alongside tool results without server-side storage. */
+export function responsesClient(apiKey: string, model: string, base?: string, onDelta?: (delta: string) => void): ModelClient {
+  const provider = providerById('openai');
+  const root = normalizeBase(base || provider?.base);
+  const maxCalls = 14;
+  return {
+    kind: 'openai', model, maxCalls,
+    async complete({ system, messages, tools = [], max_tokens, onTool, onText, signal }) {
+      signal?.throwIfAborted();
+      if (!apiKey?.trim()) throw new Error('Connect an OpenAI API key to use Responses.');
+      if (!provider || !validEndpoint(provider, root)) throw new Error('Check the OpenAI endpoint.');
+      const input: unknown[] = messages.map(({ role, content }) => ({
+        role, content: typeof content === 'string' ? content : content.map((p: any) => p?.text || '').join('\n'),
+      }));
+      const functions = tools.map(({ name, description, input_schema }) => ({
+        type: 'function', name, description, parameters: input_schema, strict: false,
+      }));
+      let usage: { in: number; out: number } | null = { in: 0, out: 0 };
+      let text = '';
+      for (let step = 0; step < maxCalls; step++) {
+        signal?.throwIfAborted();
+        const response = await xfetch(root + '/responses', {
+          method: 'POST', redirect: 'error', signal,
+          headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey },
+          body: JSON.stringify({
+            model, instructions: system, input, store: false, stream: true,
+            // https://developers.openai.com/api/docs/guides/reasoning
+            include: ['reasoning.encrypted_content'],
+            max_output_tokens: max_tokens || 4096, ...(functions.length ? { tools: functions } : {}),
+          }),
+        });
+        if (!response.ok) {
+          if ('body' in response) await response.body?.cancel().catch(() => {});
+          throw new ProviderError(response.status, 'OpenAI Responses HTTP ' + response.status);
+        }
+        // The native bridge returns a bounded SSE transcript. The browser
+        // exposes the original readable stream so deltas can arrive live.
+        const body = 'body' in response ? response.body : new Response(await response.text()).body;
+        if (!body) interrupted();
+        const reply = await readReply(body, signal, onDelta);
+        signal?.throwIfAborted();
+        if (usage && reply.usage && Number.isSafeInteger(reply.usage.input_tokens) && reply.usage.input_tokens >= 0 &&
+            Number.isSafeInteger(reply.usage.output_tokens) && reply.usage.output_tokens >= 0) {
+          usage.in += reply.usage.input_tokens;
+          usage.out += reply.usage.output_tokens;
+        } else usage = null;
+        const output = uniqueToolCalls(reply.output, item => item.type === 'function_call' ? item.call_id : undefined);
+        // Validate the entire batch before any file can change.
+        const pending = output.filter(item => item.type === 'function_call').map(item => {
+          const tool = tools.find(t => t.name === item.name);
+          if (!tool || !onTool || !item.call_id?.trim() || typeof item.arguments !== 'string' ||
+              (item.status && item.status !== 'completed')) interrupted();
+          let args;
+          try { args = JSON.parse(item.arguments); } catch { interrupted(); }
+          if (!args || typeof args !== 'object' || Array.isArray(args)) interrupted();
+          return { tool, args, id: item.call_id };
+        });
+        text = output.filter(item => item.type === 'message').flatMap(item => item.content || [])
+          .map(block => block.type === 'output_text' ? block.text : block.type === 'refusal' ? block.refusal : '').join('');
+        if (text) onText?.(text);
+        if (!pending.length) {
+          if (!text) interrupted();
+          return { text, usage };
+        }
+        input.push(...output);
+        for (const { tool, args, id } of pending) {
+          signal?.throwIfAborted();
+          let result;
+          try { result = await onTool!(tool, args); }
+          catch (error) {
+            if (failureKind(error) === 'cancelled') throw error;
+            result = 'Error: ' + (error instanceof Error ? error.message : String(error));
+          }
+          signal?.throwIfAborted();
+          input.push({ type: 'function_call_output', call_id: id, output: typeof result === 'string' ? result : JSON.stringify(result) });
+        }
+      }
+      return { text, usage, exhausted: true };
+    },
+  };
+}

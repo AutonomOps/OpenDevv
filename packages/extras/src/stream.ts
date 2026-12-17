@@ -10,6 +10,7 @@
  */
 import { currentProjectModel } from './projectModel';
 import { OPENAI_COMPAT } from '../../providers/src/clients/openai';
+import { responsesClient } from '../../providers/src/clients/responses';
 import { fetchHints, normalizeBase, providerById, validEndpoint } from '../../providers/src/providers';
 import { costOf } from '../../providers/src/pricing';
 import { trialCompletion } from '../../providers/src/trial';
@@ -91,6 +92,18 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
     });
     if (!finished) throw new Error('Trial response interrupted. Check your allowance before retrying.');
     return done(usage);
+  }
+  if (s.provider === 'openai' && s.openaiResponses === true) {
+    const client = responsesClient(s.apiKey, s.model, s.baseUrl, delta => {
+      text += delta;
+      o.onDelta(text);
+    });
+    const result = await untilAborted(client.complete({
+      system: o.system, messages, signal: o.signal, max_tokens: o.maxTokens,
+    }), o.signal);
+    if (text !== result.text) o.onDelta(result.text);
+    text = result.text;
+    return done(result.usage ?? undefined);
   }
   if (window.opendevvNative) {
     const result = await ask(o, s, project);

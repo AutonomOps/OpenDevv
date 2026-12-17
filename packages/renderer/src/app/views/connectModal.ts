@@ -234,6 +234,9 @@ export function connectModal(ctx: ViewCtx) {
         };
       }),
       // free model id + discovery
+      hasOpenAIProtocol: p.id === 'openai',
+      protocol: es.openaiResponses === true ? 'responses' : 'chat',
+      onProtocol: (ev: Event) => st.setOpenAIResponses((ev.target as HTMLSelectElement).value === 'responses'),
       freeModel: expanded && !!p.freeModel,
       modelValue: es.models[p.id] || '',
       modelHint: p.modelHint || 'model id',

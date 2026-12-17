@@ -16,6 +16,7 @@
  * Every failed check carries a one-line fix (the exact command, with this page's origin filled in).
  */
 import { trialStatus } from '../trial';
+import { responsesClient } from '../clients/responses';
 import { xfetch } from '../../../workspaces/src/net';
 import { ENGINES, withOrigin } from '../engines';
 import { fetchHints, isLocalBase, normalizeBase, validEndpoint, type Provider } from '../providers';
@@ -46,6 +47,7 @@ export interface DoctorResult {
 }
 
 export interface Target {
+  openaiResponses?: boolean;
   p: Provider;
   base: string;
   key: string;
@@ -157,6 +159,18 @@ function answerText(content: unknown): string {
 
 /** One chat request. Returns ms and the first words, or an error. */
 async function chatProbe(t: Target, model: string, withTools: boolean): Promise<{ ok: boolean; ms: number; text: string; toolCalls: number; status: number; error: string }> {
+  if (t.p.id === 'openai' && t.openaiResponses === true) {
+    const start = performance.now();
+    const ms = () => Math.round(performance.now() - start);
+    try {
+      const result = await probe(30000, signal => responsesClient(t.key, model, t.base).complete({
+        system: 'Reply with a single word.', messages: [{ role: 'user', content: 'Reply with OK.' }], max_tokens: 512, signal,
+      }));
+      return { ok: true, ms: ms(), text: result.text, toolCalls: 0, status: 200, error: '' };
+    } catch (error) {
+      return { ok: false, ms: ms(), text: '', toolCalls: 0, status: 0, error: error instanceof Error ? error.message : 'Responses request failed.' };
+    }
+  }
   const headers = { 'content-type': 'application/json', ...authHeaders(t.p, t.key) };
   const messages = t.p.api === 'anthropic';
   const url = messages ? 'https://api.anthropic.com/v1/messages' : normalizeBase(t.base) + '/chat/completions';

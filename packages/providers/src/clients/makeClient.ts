@@ -7,6 +7,7 @@
 import { anthropicClient } from './anthropic';
 import { builtinClient } from './builtin';
 import { OPENAI_COMPAT, openaiClient } from './openai';
+import { responsesClient } from './responses';
 import { runtimeClient } from './runtime';
 import type { NativeProject } from '../../../workspaces/src/sources';
 
@@ -15,6 +16,7 @@ export function makeClient(s?: any, project?: NativeProject) {
   if (s.provider === 'builtin') return builtinClient(s.model);
   const model = s.model === 'custom' ? s.customModel || 'claude-haiku-4-5' : s.model;
   if (s.provider === 'anthropic') return anthropicClient(s.apiKey, model);
+  if (s.provider === 'openai' && s.openaiResponses === true) return responsesClient(s.apiKey, model, s.baseUrl);
   if (s.provider === 'claude-code' || s.provider === 'codex')
     return runtimeClient(s.provider, project);
   const compat = OPENAI_COMPAT[s.provider];

@@ -52,6 +52,8 @@ export interface Settings {
   model: string;
   customModel?: string;
   baseUrl?: string;
+  /** Opt into the Responses API only on the OpenAI connection. */
+  openaiResponses?: boolean;
   /** 'json' when the connection test found no native tool calls on the server (clients/openai.ts JSON tool mode). */
   toolMode?: 'native' | 'json';
   maxRounds: number;

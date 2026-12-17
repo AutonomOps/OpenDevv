@@ -151,6 +151,14 @@
                               </div>
                             </sc-if>
                             <sc-if value="{{ cd.hasModels }}"><div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ cd.models }}" as="md"><button onClick="{{ md.onClick }}" style="height:28px;padding:0 9px;border-radius:8px;border:0;cursor:pointer;font-size:11.5px;font-weight:500;background:{{ md.bg }};color:{{ md.fg }};display:flex;align-items:center;gap:6px">{{ md.label }}<span style="font-family:var(--font-mono);font-weight:400;opacity:.75">{{ md.price }}</span></button></sc-for></div></sc-if>
+                            <sc-if value="{{ cd.hasOpenAIProtocol }}">
+                              <label style="display:flex;flex-direction:column;gap:5px"><span style="font-size:11.5px;font-weight:600;color:var(--e-text-2)">OpenAI protocol</span>
+                                <select value="{{ cd.protocol }}" onChange="{{ cd.onProtocol }}" style="height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-input);color:var(--e-text);font:inherit;font-size:12.5px;cursor:pointer">
+                                  <option value="chat">Chat Completions</option>
+                                  <option value="responses">Responses API</option>
+                                </select>
+                              </label>
+                            </sc-if>
                             <sc-if value="{{ cd.freeModel }}">
                               <label style="display:flex;flex-direction:column;gap:5px"><span style="font-size:11.5px;font-weight:600;color:var(--e-text-2)">Model</span><input value="{{ cd.modelValue }}" onChange="{{ cd.onModel }}" placeholder="{{ cd.modelHint }}" list="{{ cd.dlId }}" spellcheck="false" autocomplete="off" style="height:36px;padding:0 11px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-input);color:var(--e-text);font-family:var(--font-mono);font-size:12px;outline:none"></label>
                               <datalist id="{{ cd.dlId }}"><sc-for list="{{ cd.discovered }}" as="dm"><option value="{{ dm.id }}"></option></sc-for></datalist>
