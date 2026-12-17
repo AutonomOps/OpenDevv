@@ -20,6 +20,8 @@ const signalCode = signal => 128 + (constants.signals[signal] ?? 0)
 const ELECTRON_UNSAFE = new Set(['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS'])
 const missingPayload = 'The OpenDevv application files are missing. Reinstall the package. ' +
   'In a checkout, run pnpm --filter @autonomops/opendevv build first.'
+// Read before the server starts, so a parent that ends meanwhile is noticed.
+const launchedBy = process.ppid
 
 export const usage = `Usage: npx @autonomops/opendevv [options]
 
@@ -187,14 +189,34 @@ async function openDesktop({ warn }) {
   return desktopExit(ended, { warn })
 }
 
-/** Waits for a stop signal, then closes the server. Repeated signals, such as
- * the copy npx forwards, are ignored. Open connections get three seconds. */
+/** Calls `onGone` once when the launcher's parent process ends. npm runs npx
+ * and package scripts through `sh -c`, and it passes SIGTERM to that shell
+ * only. dash, the sh of Debian and Ubuntu, then ends without passing the
+ * signal on, so the server would keep running with no parent. Watches only
+ * when a package manager started the launcher, and not on Windows, where an
+ * orphan keeps its parent's process ID. Returns a function that stops it. */
+export function watchParent(onGone, { host = process, platform = process.platform, every = 1000, parent = host.ppid } = {}) {
+  if (platform === 'win32' || !host.env.npm_lifecycle_event) return () => {}
+  const timer = setInterval(() => {
+    if (host.ppid === parent) return
+    clearInterval(timer)
+    onGone()
+  }, every)
+  timer.unref()
+  return () => clearInterval(timer)
+}
+
+/** Waits for a stop signal, or for npx to end, then closes the server.
+ * Repeated signals, such as the copy npx forwards, are ignored. Open
+ * connections get three seconds. */
 function serveUntilStopped(server, log) {
   return new Promise(resolve => {
     let stopping = false
+    const unwatch = watchParent(stop, { parent: launchedBy })
     function stop() {
       if (stopping) return
       stopping = true
+      unwatch()
       log('OpenDevv · Stopping')
       setTimeout(() => process.exit(0), 3000).unref()
       void server.stop().then(() => {

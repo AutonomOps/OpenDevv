@@ -6,7 +6,7 @@ import { constants } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import {
-  desktopExit, finish, launcherEnv, linuxGuidance, linuxProblems, main, readOptions, runElectron, usage,
+  desktopExit, finish, launcherEnv, linuxGuidance, linuxProblems, main, readOptions, runElectron, usage, watchParent,
 } from '../lib/cli.mjs'
 import { browserCommand, openBrowser } from '../lib/open-browser.mjs'
 
@@ -171,6 +171,36 @@ test('Electron shares the console on Windows, and exit codes and spawn errors pr
   second.child.emit('error', Object.assign(new Error('spawn missing ENOENT'), { code: 'ENOENT' }))
   await assert.rejects(failed, /ENOENT/)
   assert.equal(second.host.listenerCount('SIGINT'), 0)
+})
+
+test('under a package manager, the browser app stops once its parent process ends', async () => {
+  // Real timers: mocked ones ignore clearInterval inside the interval's callback.
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+  // npm's sh ended, so the launcher now has another parent.
+  const npx = { env: { npm_lifecycle_event: 'npx' }, ppid: 40 }
+  let gone = 0
+  watchParent(() => gone++, { host: npx, platform: 'linux', every: 5 })
+  await pause(40)
+  assert.equal(gone, 0)
+  npx.ppid = 1
+  await pause(60)
+  assert.equal(gone, 1)
+  // A parent that ended while the server was starting counts too.
+  let early = 0
+  watchParent(() => early++, { host: npx, platform: 'linux', every: 5, parent: 40 })
+  await pause(60)
+  assert.equal(early, 1)
+  // Started directly, on Windows, or after it stopped watching: nothing to do.
+  const stray = []
+  const cases = [[{}, 'linux', false], [{ npm_lifecycle_event: 'npx' }, 'win32', false], [{ npm_lifecycle_event: 'start' }, 'darwin', true]]
+  for (const [env, platform, cancel] of cases) {
+    const host = { env, ppid: 40 }
+    const stop = watchParent(() => stray.push(platform), { host, platform, every: 5 })
+    if (cancel) stop()
+    host.ppid = 1
+  }
+  await pause(60)
+  assert.deepEqual(stray, [])
 })
 
 test('the browser opener runs each platform command directly and reports failures', async () => {
