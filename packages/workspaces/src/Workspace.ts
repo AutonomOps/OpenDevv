@@ -32,6 +32,7 @@ export class Workspace {
   revision: string = crypto.randomUUID();
   private restoring = false;
   private writes = 0;
+  private savingDraft = false;
   // Live sources can drop a file's format on deletion or replace it on conflict.
   // Keep the original format with the baseline that a downloaded patch will target.
   private baseFormats = new Map<string, TextFormat>();
@@ -53,8 +54,8 @@ export class Workspace {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }
-  emit(change?: any) {
-    if (change?.type !== 'access-lost') this.revision = crypto.randomUUID();
+  emit(change?: any, committedRevision?: string) {
+    if (change?.type !== 'access-lost') this.revision = committedRevision ?? crypto.randomUUID();
     this.listeners.forEach((fn) => {
       try {
         fn(change);
@@ -75,7 +76,7 @@ export class Workspace {
     if (this.restoring) throw new Error('A restore is in progress');
     const revision = this.revision;
     const entries = await this.source.scan();
-    if (this.restoring || this.revision !== revision) throw new Error('Files changed while scanning. Scan again.');
+    if (this.restoring || this.savingDraft || this.revision !== revision) throw new Error('Files changed while scanning. Scan again.');
     this.paths = new Map();
     for (const e of entries) if (!skipPath(e.path)) this.paths.set(e.path, e.size || 0);
     this.emit({ type: 'scan' });
@@ -144,10 +145,43 @@ export class Workspace {
   }
   async write(p?: any, text?: any) {
     if (this.restoring) throw new Error('A restore is in progress');
+    if (this.savingDraft) throw new Error('A file is being saved');
     this.writes++;
     try {
       await this.writeFile(p, text);
     } finally {
+      this.writes--;
+    }
+  }
+  /** Manual edits must commit before previews, agents or checkpoints see them.
+   * Comparing only this tab's map misses saves made in another window. */
+  async saveDraft(path: string, text: string, base: string) {
+    if (this.kind !== 'cloud') return this.write(path, text);
+    if (this.restoring || this.writes) throw new Error('Wait for pending file changes before saving');
+    const revision = crypto.randomUUID();
+    const p = normPath(path);
+    type Sandbox = { id: string; kind: string; revision?: string; files: Record<string, string> };
+    this.savingDraft = true;
+    this.writes++;
+    try {
+      await kv.update<Sandbox>('ws:' + this.id, stored => {
+        if (!stored || stored.id !== this.id || stored.kind !== 'cloud' || !stored.files) {
+          throw new Error('Sandbox unavailable. Check browser storage and retry.');
+        }
+        // Legacy records have no revision. Upgrade only if every file still matches.
+        const matches = stored.revision === undefined
+          ? Object.keys(stored.files).length === this.cur.size &&
+            [...this.cur].every(([key, value]) => Object.hasOwn(stored.files, key) && stored.files[key] === value)
+          : stored.revision === this.revision;
+        if (!matches || this.cur.get(p) !== base || stored.files[p] !== base) {
+          throw new Error('Sandbox changed. Switch projects and reopen this sandbox to review your draft.');
+        }
+        return { ...stored, revision, files: { ...stored.files, [p]: text } };
+      });
+      this.cur.set(p, text);
+      this.emit({ type: 'write', path: p }, revision);
+    } finally {
+      this.savingDraft = false;
       this.writes--;
     }
   }
@@ -165,6 +199,7 @@ export class Workspace {
   }
   async remove(p?: any) {
     if (this.restoring) throw new Error('A restore is in progress');
+    if (this.savingDraft) throw new Error('A file is being saved');
     this.writes++;
     try {
       await this.removeFile(p);
@@ -296,6 +331,7 @@ export class Workspace {
   /** Advance only the published snapshot. A writer can edit or revert a file while a remote push is pending. */
   commitBaseline(published: ReadonlyMap<string, string | null> = this.cur) {
     if (this.restoring) throw new Error('A restore is in progress');
+    if (this.savingDraft) throw new Error('A file is being saved');
     const pending = new Map(this.cur);
     for (const [p, v] of published) {
       const local = this.cur.has(p) ? this.cur.get(p) : this.base.get(p) ?? null;

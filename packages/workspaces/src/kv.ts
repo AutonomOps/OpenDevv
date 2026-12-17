@@ -75,11 +75,12 @@ export interface KvBackend {
   del?(k: string): Promise<void>;
 }
 let BACKEND: KvBackend | null = null;
+let backendUpdate = Promise.resolve();
 export function setKvBackend(b: KvBackend | null): void {
   BACKEND = b;
 }
 
-/** Promise-based key-value API over the "kv" object store. Failures are logged and never thrown at callers. */
+/** Preference reads and writes are best-effort. Use update for a checked, durable edit. */
 export const kv = {
   _db: null as Promise<IDBDatabase> | null,
 
@@ -123,6 +124,38 @@ export const kv = {
     } catch (e) {
       console.warn('[opendevv-v0] kv.set failed', k, e);
     }
+  },
+
+  /** Keep the read, synchronous validation and write in one transaction.
+   * A successful put request can still be rolled back before commit. */
+  async update<T>(k: string, apply: (current: T | undefined) => T): Promise<void> {
+    const backend = BACKEND;
+    if (backend) {
+      // The Node backend has no transactions. Serialize updates in this process.
+      const update = backendUpdate.then(async () => {
+        const current = await backend.get(k);
+        await backend.set(k, apply(current as T | undefined));
+      });
+      backendUpdate = update.catch(() => {});
+      return update;
+    }
+    const db = await this.db();
+    return new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, 'readwrite');
+      const store = transaction.objectStore(STORE);
+      const request = store.get(k);
+      let failure: unknown;
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(failure ?? transaction.error ?? new Error('Storage transaction cancelled.'));
+      request.onsuccess = () => {
+        try {
+          store.put(apply(request.result), k);
+        } catch (error) {
+          failure = error;
+          transaction.abort();
+        }
+      };
+    });
   },
 
   /** Deletes one key (fire and forget). */

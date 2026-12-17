@@ -1,5 +1,4 @@
 import type { Store } from './Store';
-import { kv } from '../../../workspaces/src/kv';
 
 type Draft = {
   base: string;
@@ -13,6 +12,15 @@ type Draft = {
 // window restores its drafts, but a new access grant must still pass the
 // content check below. Display names are never used as identity.
 const drafts = new WeakMap<Store, Map<string, Map<string, Draft>>>();
+
+// A textarea always returns LF. Restore raw line endings on save without
+// changing the editor's cursor offsets or the live folder encoding policy.
+function sourceText({ base, text }: Draft) {
+  if (!base.includes('\r') || text === base) return text;
+  const ends = base.match(/\r\n?|\n/g)!;
+  let index = 0;
+  return text.replace(/\r\n?|\n/g, () => ends[index++] ?? ends[0]);
+}
 
 export function forgetDrafts(store: Store, id: string) {
   drafts.get(store)?.delete(id);
@@ -62,17 +70,11 @@ export function editorValues(st: Store) {
       if (ws.revision !== revision || st.running || st.restoring || st.ship?.busy) {
         throw new Error('The workspace changed. Review your draft and try again.');
       }
-      await ws.write(path, draft.text);
-      if (ws.kind === 'cloud') {
-        // The general preference store tolerates storage failures. A manual
-        // save must report them and leave the text available for another try.
-        draft.base = draft.text;
-        const stored = await kv.get('ws:' + ws.id);
-        if (stored?.files?.[path] !== draft.text) throw new Error('Could not persist this draft. Check browser storage and retry.');
-      }
+      const text = sourceText(draft);
+      await ws.saveDraft(path, text, draft.base);
       drafts.get(st)?.get(ws.id)?.delete(path);
       if (active()) {
-        st.fileCache = { path, text: draft.text };
+        st.fileCache = { path, text };
         st.notify(ws.live ? 'Saved to disk' : ws.kind === 'cloud' ? 'Saved in this sandbox' : 'Saved in Changes');
       }
     } catch (error) {
@@ -81,6 +83,11 @@ export function editorValues(st: Store) {
       } else draft.error = error instanceof Error ? error.message : 'Could not save. Your draft is still here.';
     } finally {
       st.savingFile = false;
+      if (st.queueWaitingForSave) {
+        st.queueWaitingForSave = false;
+        const next = st.queue[0];
+        if (next?.workspace === ws && next.session === st.session && st.ws === ws) st.drainQueue();
+      }
       if (!st.disposed) st.changed();
     }
   }
@@ -103,7 +110,8 @@ export function editorValues(st: Store) {
       if (!draft || !current() || st.savingFile) return;
       draft.text = (event.target as HTMLTextAreaElement).value;
       draft.discard = false;
-      st.changed();
+      // A frame-delayed render lets React restore the previous keystroke.
+      st.onChange();
     },
     onEditMerge() {
       if (!draft || draft.conflict === undefined || !current() || st.savingFile) return;
@@ -113,7 +121,7 @@ export function editorValues(st: Store) {
     },
     onEditDiscard() {
       if (!draft || !current() || st.savingFile) return;
-      if (draft.text !== draft.base && !draft.discard) draft.discard = true;
+      if (sourceText(draft) !== draft.base && !draft.discard) draft.discard = true;
       else {
         drafts.get(st)?.get(ws.id)?.delete(path);
         void st.openFile(path);

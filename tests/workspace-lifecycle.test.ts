@@ -3,6 +3,7 @@ import test, { type TestContext } from 'node:test'
 import { applyRename, type RenamePlan } from '../packages/graph/src/refactor'
 import { Engine } from '../packages/harness/src/Engine'
 import { OpenDevvStore } from '../packages/renderer/src/app/OpenDevvStore'
+import { editorValues } from '../packages/renderer/src/store/editor'
 import { Store } from '../packages/renderer/src/store/Store'
 import { setKvBackend } from '../packages/workspaces/src/kv'
 import { PreviewHost } from '../packages/workspaces/src/preview'
@@ -32,7 +33,7 @@ function setup(t: TestContext, workspace = folder()) {
   const store: Store = Object.assign(Object.create(Store.prototype), {
     ui: {}, preview: {}, frameRef: {}, ws: workspace, queue: [], workspaces: [], mcp: [], approvals: {},
     mode: 'ask', strategy: 'solo', settings: { provider: 'builtin', model: 'test' },
-    changed() {}, autoscroll() {}, notify() {},
+    changed() {}, onChange() {}, autoscroll() {}, notify() {},
   })
   store.sessions = [store.makeSession()]
   store.activeId = store.session.id
@@ -43,6 +44,116 @@ function setup(t: TestContext, workspace = folder()) {
   })
   return { store, workspace, records, run }
 }
+
+async function prepareDraft(store: Store, path: string, text: string) {
+  await store.openFile(path)
+  editorValues(store).onEditFile!()
+  editorValues(store).onEditText!({ target: { value: text } } as unknown as Event)
+  return editorValues(store)
+}
+
+test('a manual save rejects a stale or deleted sandbox, including changes to unrelated files', async t => {
+  const ws = new Workspace({ name: 'shared', kind: 'cloud', source: {} })
+  const { store, records } = setup(t, ws)
+  await ws.write('a', 'old A')
+  await ws.write('b', 'old B')
+  const revision = ws.revision
+  const draft = await prepareDraft(store, 'a', 'new A')
+  const newer = await loadCloud(ws.id)
+  await newer!.write('b', 'new B')
+  await draft.onEditSave!()
+  assert.match(editorValues(store).editStatus!, /Sandbox changed/)
+  assert.equal(editorValues(store).editText, 'new A')
+  assert.equal(ws.revision, revision)
+  assert.equal(await ws.read('a'), 'old A')
+  assert.equal(await (await loadCloud(ws.id))!.read('b'), 'new B')
+  records.delete('ws:' + ws.id)
+  await draft.onEditSave!()
+  assert.match(editorValues(store).editStatus!, /Sandbox unavailable/)
+  assert.equal(await loadCloud(ws.id), null)
+})
+
+test('rejected storage reads and writes leave the draft dirty and the previous revision intact', async t => {
+  const ws = new Workspace({ name: 'sandbox', kind: 'cloud', source: {} })
+  const { store, records } = setup(t, ws)
+  await ws.write('a', 'one\r\ntwo\r\n')
+  const revision = ws.revision
+  const draft = await prepareDraft(store, 'a', 'edited\ntwo\n')
+  const changes: unknown[] = []
+  ws.on((change: unknown) => changes.push(change))
+  setKvBackend({
+    async get() { throw Error('read refused') },
+    async set() { assert.fail('unexpected write') },
+  })
+  await draft.onEditSave!()
+  assert.match(editorValues(store).editStatus!, /read refused/)
+  setKvBackend({
+    async get(k) { return records.get(k) },
+    async set() { throw Error('quota') },
+  })
+  await draft.onEditSave!()
+  assert.match(editorValues(store).editStatus!, /quota/)
+  draft.onEditDiscard!()
+  assert.equal(editorValues(store).editDiscardLabel, 'Confirm discard')
+  assert.equal(ws.revision, revision)
+  assert.equal(await ws.read('a'), 'one\r\ntwo\r\n')
+  assert.deepEqual(changes, [])
+  setKvBackend({
+    async get(k) { return records.get(k) },
+    async set(k, v) { records.set(k, v) },
+  })
+  await draft.onEditSave!()
+  const saved = await loadCloud(ws.id)
+  assert.equal(await saved!.read('a'), 'edited\r\ntwo\r\n')
+  assert.equal(saved!.revision, ws.revision)
+  assert.notEqual(ws.revision, revision)
+  assert.deepEqual(changes, [{ type: 'write', path: 'a' }])
+})
+
+test('save keeps unsent composer text and re-arms blocked queue entries in order', async t => {
+  const pending = Promise.withResolvers<void>()
+  const { store, workspace } = setup(t, folder({ save: () => pending.promise }))
+  workspace.cur.set('notes', 'before')
+  const draft = await prepareDraft(store, 'notes', 'after')
+  const submit = t.mock.method(store, 'submit', async () => {})
+  store.enqueue('first')
+  store.enqueue('second')
+  store.drainQueue()
+  const saving = draft.onEditSave!()
+  store.composer = 'still writing'
+  store.submitComposer()
+  t.mock.timers.tick(400)
+  assert.equal(store.composer, 'still writing')
+  assert.equal(submit.mock.callCount(), 0)
+  assert.deepEqual(store.queue.map(item => item.text), ['first', 'second'])
+  pending.resolve()
+  await saving
+  t.mock.timers.tick(400)
+  assert.equal(submit.mock.calls[0].arguments[0], 'first')
+  assert.deepEqual(store.queue.map(item => item.text), ['second'])
+})
+
+test('a save during @file expansion retries with fresh contents and the captured mode', async t => {
+  const pending = Promise.withResolvers<void>()
+  const { store, workspace, run } = setup(t, folder({ save: () => pending.promise }))
+  workspace.cur.set('notes', 'before')
+  const draft = await prepareDraft(store, 'notes', 'after')
+  const submit = t.mock.method(store, 'submit')
+  const request = store.submit('read @notes')
+  const saving = draft.onEditSave!()
+  store.mode = 'auto'
+  await request
+  assert.equal(run.mock.callCount(), 0)
+  assert.deepEqual(store.queue.map(item => item.text), ['read @notes'])
+  pending.resolve()
+  await saving
+  t.mock.timers.tick(400)
+  await submit.mock.calls[1].result
+  assert.equal(run.mock.callCount(), 1)
+  assert.equal(run.mock.calls[0].arguments[0].mode, 'ask')
+  assert.match(await workspace.read('main.ts'), /after/)
+  assert.doesNotMatch(await workspace.read('main.ts'), /before/)
+})
 
 test('undo, redo and fork keep snapshots and previous turn flags bound to their owner', async t => {
   const { store, workspace } = setup(t)

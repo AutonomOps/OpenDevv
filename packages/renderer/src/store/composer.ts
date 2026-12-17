@@ -45,6 +45,7 @@ export const composerMethods = {
     if (!m) return;
     const it: { cmd?: string; path?: string } = m.items[Math.max(0, Math.min(i, m.items.length - 1))];
     if (m.kind === 'slash') {
+      if (this.savingFile) return this.notify('Wait for the file to finish saving');
       this.composer = '';
       this.changed();
       this.command('/' + it.cmd);
@@ -106,6 +107,7 @@ export const composerMethods = {
     this.changed();
   },
   submitComposer(this: Store) {
+    if (this.savingFile) return this.notify('Wait for the file to finish saving');
     if (this.restoring) return this.notify('Wait for the restore to finish');
     const t = this.composer.trim();
     if (!t) return;

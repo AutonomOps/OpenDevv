@@ -16,6 +16,7 @@ export const runsMethods = {
     // the same session while a permission prompt or @file read is pending.
     this.requestGeneration = Symbol();
     clearTimeout(this._queueT);
+    this.queueWaitingForSave = false;
     this.queue = [];
     this.redo_ = null;
     if (this.ui) {
@@ -23,11 +24,14 @@ export const runsMethods = {
       this.ui.hold = null;
     }
   },
-  enqueue(this: Store, text: string, opts: Record<string, any> = {}): void {
-    this.queue.push({
+  enqueue(this: Store, text: string, opts: Record<string, any> = {}, first = false): void {
+    const next = {
       id: uid('q_'), text, session: this.session, workspace: this.ws,
       opts: { mode: this.mode, strategy: this.strategy, ...opts },
-    });
+    };
+    if (first) this.queue.unshift(next);
+    else this.queue.push(next);
+    if (this.savingFile) this.queueWaitingForSave = true;
     this.changed();
   },
   drainQueue(this: Store): void {
@@ -37,6 +41,10 @@ export const runsMethods = {
       // Leave the item removable until dispatch. If a new run has begun,
       // its completion will re-arm the timer.
       if (this.running || this.restoring || this.disposed) return;
+      if (this.savingFile) {
+        this.queueWaitingForSave = true;
+        return;
+      }
       const next = this.queue.shift();
       if (!next) return;
       if (next.workspace !== this.ws || next.session !== this.session) return this.clearPending();
@@ -47,16 +55,25 @@ export const runsMethods = {
   async submit(this: Store, text?: any, opts: Record<string, any> = {}): Promise<void> {
     const workspace = this.ws;
     if (!workspace || this.disposed) return;
-    if (this.savingFile) return this.notify('Wait for the file to finish saving');
+    // A save may have begun while waiting for the folder permission prompt.
+    if (this.savingFile) return this.enqueue(text, opts, true);
     if (this.restoring) return this.notify('Wait for the restore to finish');
     if (this.running) return this.enqueue(text, opts);
     const generation = this.requestGeneration;
     const s = this.session;
     const mode = opts.mode || this.mode;
     const strategy = opts.strategy || this.strategy;
+    const revision = workspace.revision;
     const { prompt, mentions } = await this.expandMentions(text);
-    if (this.savingFile || generation !== this.requestGeneration || this.ws !== workspace || this.session !== s || this.disposed) return;
+    if (generation !== this.requestGeneration || this.ws !== workspace || this.session !== s || this.disposed) return;
     if (this.running) return this.enqueue(text, { ...opts, mode, strategy });
+    // Never reuse file contents read across a save. Retry the original
+    // request before any following queued work, with the same permissions.
+    if (this.savingFile || revision !== workspace.revision) {
+      this.enqueue(text, { ...opts, mode, strategy }, true);
+      if (!this.savingFile) this.drainQueue();
+      return;
+    }
     const cpId = uid('cp_');
     this.captureCheckpoint(s, cpId);
     this.push(s, { type: 'user', text, mentions, cpId, mode, strategy, label: opts.label || '' });

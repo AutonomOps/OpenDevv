@@ -74,6 +74,7 @@ export class Store {
   declare ready: boolean;
   declare fileCache: { path: any; text: string; failed?: boolean };
   declare savingFile?: boolean;
+  declare queueWaitingForSave?: boolean;
   declare _raf: number;
   declare _rafT: number;
   declare _toastT: number;
