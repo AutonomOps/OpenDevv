@@ -6,7 +6,7 @@
  */
 import { Workspace } from './Workspace';
 import { kv } from './kv';
-import { assertWritable, decodeText, encodeText, fsAccessSource, nativeSource, type TextFormat } from './localfs';
+import { assertWritable, decodeText, encodeText, fsAccessSource, nativeSource, writeExclusive, type TextFormat } from './localfs';
 import { normPath, skipPath } from './paths';
 import { TEMPLATES } from './templates';
 import type { NativeBridge } from '../../protocol/src/domain';
@@ -193,9 +193,13 @@ export async function saveChangesToFolder(ws: Workspace, anyName = false): Promi
           failed.push(c.path + ' (not UTF-8)');
           continue;
         }
-        const w = await (await dir.getFileHandle(file, { create: true })).createWritable();
-        await w.write(encodeText(c.after, fmt || undefined));
-        await w.close();
+        const handle = await dir.getFileHandle(file, { create: disk === null });
+        await writeExclusive(handle, encodeText(c.after, fmt || undefined), async () => {
+          const current = await handle.getFile();
+          if (disk === null && current.size === 0) return;
+          const latest = decodeText(await current.arrayBuffer());
+          if (latest.format.lossy || latest.text !== disk) throw new Error('File changed on disk');
+        });
         written++;
       }
     } catch {

@@ -12,7 +12,7 @@
  *      model with LF line ends and written back with CRLF, so a one-line edit stays a one-line diff in Windows repos.
  *      New files follow the line ending most files in the repository use. Files that are not valid UTF-8 can be read
  *      but are never written back (that would corrupt their characters).
- *   2. Conflict detection. Every file OpenDevv reads or writes gets a stamp (lastModified + size; the desktop app keeps
+ *   2. Conflict detection. Every file OpenDevv reads or writes gets a stamp (lastModified + size + digest; desktop keeps
  *      the raw text). Before a write or delete the stamp is compared with the disk; if the file changed outside
  *      OpenDevv (an editor save, git checkout), nothing is written and ConflictError carries the disk version, so the
  *      workspace shows it and the agent re-reads and re-applies its change.
@@ -42,6 +42,7 @@ export interface TextFormat {
 export interface Stamp {
   lastModified: number;
   size: number;
+  digest?: string;
 }
 
 const LF: TextFormat = { eol: '\n', bom: false, lossy: false };
@@ -137,7 +138,8 @@ export function describeFsError(e: any, folder: string, p: string): Error {
     return Object.assign(new Error(`"${folder}" is no longer where it was (moved, renamed or deleted), so ${p} was not written. Choose the folder again.`), { name: 'NotFoundError' });
   if (name === 'QuotaExceededError') return new Error(`The disk is full: ${p} was not written.`);
   if (name === 'NoModificationAllowedError' || name === 'InvalidStateError')
-    return new Error(`${p} is locked by another program or another OpenDevv tab. Close it there and try again.`);
+    return Object.assign(new Error(`${p} is locked by another program or another OpenDevv tab. Close it there and try again.`),
+      { name: 'WriteConflictError' });
   if (name === 'TypeError' && /name/i.test(String(e && e.message))) return new Error(`${p} is not a valid file name on this system.`);
   return e instanceof Error ? e : new Error(String(e));
 }
@@ -153,6 +155,21 @@ function serialQueue() {
 }
 
 /* ───────────── File System Access API source ───────────── */
+
+/** A queue covers one source only. Ask the browser for a lock across all
+ * handles, then check the original again before publishing the swap file. */
+export async function writeExclusive(handle: FileSystemFileHandle, text: string, verify: () => Promise<void>) {
+  const options = { mode: 'exclusive', keepExistingData: false } as const;
+  const writer = await handle.createWritable(options);
+  try {
+    await writer.write(text);
+    await verify();
+    await writer.close();
+  } catch (error) {
+    await writer.abort().catch(() => undefined);
+    throw error;
+  }
+}
 
 /**
  * A workspace source backed by a FileSystemDirectoryHandle. Implements scan / load / save / remove (the Workspace
@@ -183,14 +200,21 @@ export function fsAccessSource(handle: any) {
   };
   const stampOf = (f: File): Stamp => ({ lastModified: f.lastModified, size: f.size });
   const same = (a?: Stamp, b?: Stamp) => !!a && !!b && a.lastModified === b.lastModified && a.size === b.size;
+  // Last-modified clocks can be coarse enough for two equal-length saves
+  // to look identical. A fingerprint avoids keeping another file copy.
+  const digest = async (bytes: BufferSource) =>
+    String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
+  const unchanged = async (expected: Stamp | undefined, file: File, bytes?: ArrayBuffer) =>
+    same(expected, stampOf(file)) && expected?.digest === await digest(bytes ?? await file.arrayBuffer());
   /** Reads the disk version, records its stamp and format, and returns a ConflictError carrying it. */
   const conflict = async (p: string, f: File | null) => {
     if (!f) {
       stamps.delete(p);
       return new ConflictError(p, null);
     }
-    const { text, format } = decodeText(await f.arrayBuffer());
-    stamps.set(p, stampOf(f));
+    const bytes = await f.arrayBuffer();
+    const { text, format } = decodeText(bytes);
+    stamps.set(p, { ...stampOf(f), digest: await digest(bytes) });
     formats.set(p, format);
     return new ConflictError(p, text);
   };
@@ -222,15 +246,17 @@ export function fsAccessSource(handle: any) {
       const fh = await fileHandle(p);
       if (!fh) throw new Error('missing ' + p);
       const file = await fh.getFile();
-      if (stamps.has(p) && !same(stamps.get(p), stampOf(file))) throw new Error('File changed: ' + p);
-      return new Uint8Array(await file.arrayBuffer());
+      const bytes = await file.arrayBuffer();
+      if (stamps.has(p) && !await unchanged(stamps.get(p), file, bytes)) throw new Error('File changed: ' + p);
+      return new Uint8Array(bytes);
     },
     async load(p: string) {
       const fh = await fileHandle(p);
       if (!fh) throw Object.assign(new Error('missing ' + p), { name: 'NotFoundError' });
       const f = await fh.getFile();
-      const { text, format } = decodeText(await f.arrayBuffer());
-      stamps.set(p, stampOf(f));
+      const bytes = await f.arrayBuffer();
+      const { text, format } = decodeText(bytes);
+      stamps.set(p, { ...stampOf(f), digest: await digest(bytes) });
       formats.set(p, format);
       return text;
     },
@@ -239,7 +265,7 @@ export function fsAccessSource(handle: any) {
       const known = stamps.get(p);
       if (!known) return false;
       const fh = await fileHandle(p);
-      return !fh || !same(known, stampOf(await fh.getFile()));
+      return !fh || !await unchanged(known, await fh.getFile());
     },
     formatOf: (p: string) => formats.get(p) || null,
     save(p: string, text: string, restoreFormat?: TextFormat) {
@@ -256,19 +282,23 @@ export function fsAccessSource(handle: any) {
             // Changed since OpenDevv last saw it, or created outside OpenDevv while OpenDevv thought it was new.
             if (!same(stamps.get(p), stampOf(f))) throw await conflict(p, f);
           } else if (stamps.has(p)) throw await conflict(p, null);
+          const existing = !!fh;
           if (!fh) {
             const { dir, file } = await locate(p, true);
             fh = await dir.getFileHandle(file, { create: true });
           }
-          const w = await fh.createWritable();
-          try {
-            await w.write(exportText(p, text, fmt, !!restoreFormat));
-            await w.close(); // the swap file replaces the original here, in one step
-          } catch (e) {
-            await w.abort().catch(() => undefined); // the original stays as it was
-            throw e;
-          }
-          stamps.set(p, stampOf(await fh.getFile()));
+          const expected = stamps.get(p);
+          const output = exportText(p, text, fmt, !!restoreFormat);
+          await writeExclusive(fh, output, async () => {
+            const latest = await fileHandle(p);
+            if (!latest) {
+              if (existing) throw await conflict(p, null);
+              return;
+            }
+            const file = await latest.getFile();
+            if (existing ? !await unchanged(expected, file) : file.size !== 0) throw await conflict(p, file);
+          });
+          stamps.set(p, { ...stampOf(await fh.getFile()), digest: await digest(new TextEncoder().encode(output)) });
           formats.set(p, fmt);
         } catch (e: any) {
           if (e instanceof ConflictError) throw e;
@@ -287,7 +317,7 @@ export function fsAccessSource(handle: any) {
             return;
           }
           const f = await fh.getFile();
-          if (!same(stamps.get(p), stampOf(f))) throw await conflict(p, f);
+          if (!await unchanged(stamps.get(p), f)) throw await conflict(p, f);
           const { dir, file } = await locate(p, false);
           await dir.removeEntry(file);
           stamps.delete(p);

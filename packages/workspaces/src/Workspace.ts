@@ -199,12 +199,13 @@ export class Workspace {
       await op();
     } catch (e: any) {
       if (e && e.name === 'ConflictError') this.acceptDisk(p, e.disk);
-      if (e && e.name === 'AccessLostError') {
-        this.meta.accessLost = true;
-        this.emit({ type: 'access-lost', path: p, message: e.message });
-      }
+      if (e?.name === 'AccessLostError') this.accessLost(p, e.message);
       throw e;
     }
+  }
+  private accessLost(path: string, message: string) {
+    this.meta.accessLost = true;
+    this.emit({ type: 'access-lost', path, message });
   }
   /**
    * The disk wins after a conflict. A file OpenDevv never changed takes the disk version as its new baseline (the
@@ -275,6 +276,9 @@ export class Workspace {
       } catch (e: any) {
         skipped.push({ path: p, reason: (e && e.message) || String(e) });
         if (e && e.name === 'ConflictError') conflicts.set(p, e.disk);
+        // Restore handles partial writes itself rather than using toDisk.
+        // The same reconnect action must be available after a failed undo.
+        if (e?.name === 'AccessLostError') this.accessLost(p, e.message);
       }
     }
     const next = new Map(snap);
