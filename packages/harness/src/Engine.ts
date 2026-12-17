@@ -86,6 +86,9 @@ export class Engine {
     this.s = settings;
     this.ws = ws;
     this.preview = preview;
+    // What the preview page reported before this run (a person's clicks, an earlier run's checks) is not this run's to
+    // report: its preview tools report what comes after it starts (tools/previewReport.ts takeUnread).
+    if (typeof preview?.seq === 'number') preview.reported = preview.seq;
     this.mcp = mcp;
     this.emitFn = emit;
     this.approve = approve;

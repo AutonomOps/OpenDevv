@@ -22,6 +22,7 @@ import { missHint } from './tools/edits';
 import { hostRejection, jobTools, startJob } from './tools/jobs';
 import { commandOutput, type CommandReply } from './tools/shell';
 import { askUserTool } from './tools/ask';
+import { loadReport, scriptFailure, scriptReport, takeUnread } from './tools/previewReport';
 import { subagentTool } from './tools/subagent';
 import { webTools } from './tools/web';
 import { fitTools, lineNumbers, type ToolPhase } from './context/profile';
@@ -271,7 +272,7 @@ export const toolbeltMethods = {
       T.push({
         name: 'check_preview',
         description:
-          'Load an HTML page from the workspace in the live preview. Returns console errors/warnings and a DOM snapshot (title, headings, buttons, inputs, visible text).',
+          'Load an HTML page from the workspace in the live preview. Returns console errors/warnings, the dialogs (alert, confirm, prompt) the page opened while loading, which get the browser\'s answer (confirm false, prompt null), and a DOM snapshot (title, headings, buttons, inputs, visible text). What the page it replaced reported after your last preview call, such as a dialog a timer opened, comes under "earlier".',
         input_schema: {
           type: 'object',
           properties: { entry: { type: 'string', description: 'HTML file, default index.html' } },
@@ -284,6 +285,8 @@ export const toolbeltMethods = {
           if (revision !== ws.revision) throw new Error('Workspace changed while loading the preview. Check it again.');
           if (!built.html) return 'No HTML entry point in this workspace. Review the code by reading files instead.';
           self.emit({ type: 'preview', agent, entry: built.entry, html: built.html, driving: true });
+          // What the page in the preview reported after the last report: loading the new page clears it.
+          const earlier = takeUnread(self.preview);
           const res = await self.preview.load(built.html, undefined, revision);
           self.checkAbort();
           if (revision !== ws.revision) throw new Error('Workspace changed while loading the preview. Check it again.');
@@ -293,38 +296,35 @@ export const toolbeltMethods = {
           const snap = JSON.parse(String(await self.preview.evaluate('return window.__opendevv.snapshot()', 5000, revision)));
           self.checkAbort();
           if (revision !== ws.revision) throw new Error('Workspace changed while inspecting the preview. Check it again.');
-          const errors = res.logs.filter((l) => l.level === 'error').map((l) => l.text);
-          self.emit({ type: 'verify', agent, errors: errors.length, entry: built.entry });
-          return JSON.stringify({
-            entry: built.entry,
-            loaded: res.ok,
-            errors,
-            warnings: res.logs
-              .filter((l) => l.level === 'warn')
-              .map((l) => l.text)
-              .slice(0, 8),
-            snapshot: snap,
-          });
+          // The new page's console and dialogs, the snapshot's included; what comes later goes into the next report.
+          const page = takeUnread(self.preview);
+          const report = loadReport(built.entry, { ok: res.ok, logs: page.logs, dialogs: page.dialogs }, snap, earlier);
+          self.emit({ type: 'verify', agent, errors: report.errors.length, entry: built.entry });
+          return JSON.stringify(report);
         },
       });
       T.push({
         name: 'run_in_preview',
         description:
-          'Run an async JavaScript function body inside the loaded preview page and return its result. Helpers: window.__opendevv.click(sel), .type(sel, text), .key(key, sel?), .text(sel?), .all(sel), .exists(sel), .wait(ms), .snapshot(). Use `return` to send a value back. Call check_preview first.',
+          'Run an async JavaScript function body inside the loaded preview page and return its result. Helpers: window.__opendevv.click(sel), .type(sel, text), .key(key, sel?), .text(sel?), .all(sel), .exists(sel), .wait(ms), .snapshot(), .answer(...answers). Dialogs never open in the preview. While this script runs, confirm answers true and prompt its default text, unless .answer() queued answers in this script before the action: true or false for confirm, text or null for prompt, or {confirm: false} / {prompt: "text"}. Timers that fire while the script runs count as the script\'s, the page\'s own included, so await .wait(ms) before returning when a click opens a dialog later. Outside a script (page load, timers after it returned, a person\'s clicks) dialogs get the browser\'s answer: confirm false, prompt null. The reply lists the dialogs the script caused under "dialogs" and at most 20 console errors and warnings under "console", and what came after your last preview call but before this script, such as a dialog a timer opened after an earlier script returned, under "earlier". Use `return` to send a value back. Call check_preview first.',
         input_schema: { type: 'object', properties: { script: { type: 'string' } }, required: ['script'] },
         run: async ({ script }: any, agent?: any) => {
           self.checkAbort();
           const revision = ws.revision;
-          const n = self.preview.logs.length;
+          // The log keeps its last 300 entries, so a position in it moves; a sequence number does not.
+          const mark = self.preview.seq;
           self.emit({ type: 'probe', agent, script });
-          const result = await self.preview.evaluate(script, 15000, revision);
+          let result: unknown;
+          try {
+            result = await self.preview.evaluate(script, 15000, revision);
+          } catch (e) {
+            self.checkAbort();
+            // A script that throws or times out still shows the dialogs and console lines the page reported.
+            throw new Error(scriptFailure(String(e?.message || e), self.preview, mark));
+          }
           self.checkAbort();
           if (revision !== ws.revision) throw new Error('Workspace changed while running the preview script. Check it again.');
-          const logs = self.preview.logs
-            .slice(n)
-            .filter((l) => l.level === 'error' || l.level === 'warn')
-            .map((l) => `${l.level}: ${l.text}`);
-          return JSON.stringify({ result: tryJSON(result), console: logs });
+          return JSON.stringify(scriptReport(tryJSON(result), self.preview, mark));
         },
       });
     }

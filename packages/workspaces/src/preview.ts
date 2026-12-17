@@ -2,14 +2,38 @@
  * OpenDevv-v0/workspace/preview.ts
  *
  * Live preview. buildPreview() inlines a workspace's HTML, CSS and JS into one document and injects BRIDGE, which
- * forwards console output and errors to the host and gives agents click/type/read/snapshot helpers. PreviewHost owns
- * the sandboxed iframe and the message protocol.
+ * forwards console output, errors and dialogs to the host and gives agents click/type/read/snapshot helpers.
+ * PreviewHost owns the sandboxed iframe and the message protocol.
  */
 import { dirOf, normPath } from './paths';
 
 /* ================================================================ preview */
-/** Bridge injected into every preview: console capture, error capture, and helpers the evaluator drives. */
-const BRIDGE = `(function(){
+/**
+ * Bridge injected into every preview: console and error capture, dialog stand-ins and helpers the evaluator drives.
+ * The frame is sandboxed without allow-modals (a real modal would stop the page and every check driving it), so the
+ * browser answers alert, confirm, prompt and print by itself and tells nobody: confirm false, prompt null. A Delete
+ * button behind confirm() then looks broken to an agent while its code is right.
+ *
+ * While a script the host sent (run_in_preview) runs, the stand-ins answer for the agent the same way every time:
+ * confirm true, prompt its default value, or what __opendevv.answer queued in that script. Timers that fire while a
+ * script runs count as the script's, the page's own included: the bridge cannot tell them apart. The page keeps each
+ * running script by its id, and drops it when it settles, when the host gives up on it after its time limit (an abort
+ * message), or a second after that limit if the message never comes; with none left, dialogs are the page's own again.
+ *
+ * A person's click or key press never gets those answers, nor does a page that asks on its own (load, timers): the
+ * person and the agent share this frame, and a person who clicks Delete must not have it confirmed for them. The
+ * bridge counts trusted pointer, mouse, key and touch presses in the capture phase, before the page's own handlers;
+ * the agent's helpers dispatch untrusted events. From the first trusted press after a script started, that script's
+ * dialogs are a person's. Outside a script, a dialog within 5 seconds of one is labelled a person's, a later one the
+ * page's own. The browser's user activation cannot tell: it lasts about 5 seconds, so a script that starts just after
+ * a person's click would pass for theirs. Those dialogs get the answer the sandboxed browser gives (confirm false,
+ * prompt null), returned without calling it, which would only print an error in its console, and a note in the page
+ * says what was asked and that the answer was Cancel.
+ *
+ * Every dialog goes to the host as a record, apart from the console, so a page's console.warn cannot pass for one. A
+ * script's queued answers that no dialog used are reported when it ends.
+ */
+export const BRIDGE = `(function(){
 try{window.localStorage.getItem('__opendevv')}catch(e){var mk=function(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}};try{Object.defineProperty(window,'localStorage',{value:mk(),configurable:true});Object.defineProperty(window,'sessionStorage',{value:mk(),configurable:true})}catch(_){}}
 var ticket=location.hash.slice(1);
 var P=function(m){try{m.__opendevv=1;m.ticket=ticket;parent.postMessage(m,'*')}catch(e){}};
@@ -17,6 +41,22 @@ var fmt=function(a){try{return typeof a==='string'?a:(a instanceof Error?a.messa
 ['log','info','warn','error'].forEach(function(l){var o=console[l];console[l]=function(){P({kind:'console',level:l,text:[].map.call(arguments,fmt).join(' ').slice(0,500)});o.apply(console,arguments)}});
 addEventListener('error',function(e){P({kind:'console',level:'error',text:(e.message||'Error')+(e.lineno?' (line '+e.lineno+')':'')})});
 addEventListener('unhandledrejection',function(e){P({kind:'console',level:'error',text:'Unhandled rejection: '+fmt(e.reason&&e.reason.message||e.reason)})});
+var scripts={},args=function(a){return [].slice.call(a,0,2).map(function(v){return String(v).slice(0,200)})};
+var said=function(name,a,answer,how){P({kind:'dialog',dialog:name,args:args(a),answer:answer,how:how})};
+var inputs=0,lastInput=0;
+['pointerdown','mousedown','click','keydown','touchstart'].forEach(function(t){addEventListener(t,function(e){if(e.isTrusted){inputs++;lastInput=Date.now()}},true)});
+var end=function(id){var s=scripts[id];if(!s)return;delete scripts[id];var left=s.queue.confirm.map(function(a){return 'confirm '+a}).concat(s.queue.prompt.map(function(a){return 'prompt '+(a===null?'null':JSON.stringify(a))}));if(left.length)P({kind:'dialog',dialog:'unused',args:left,answer:null,how:'queued'})};
+var current=function(){var s=null,now=Date.now();for(var id in scripts){if(scripts[id].until<now)end(id);else s=scripts[id]}return s};
+var how=function(s){return s?(inputs>s.inputs?'person':'auto'):Date.now()-lastInput<5000?'person':'browser'};
+var noteT,note=function(text){try{var n=document.getElementById('__opendevv-note');if(!n){n=document.createElement('div');n.id='__opendevv-note';n.setAttribute('role','status');n.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;padding:10px 14px;border-radius:10px;background:#111827;color:#f9fafb;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.28);pointer-events:none'}n.textContent=text;document.documentElement.appendChild(n);clearTimeout(noteT);noteT=setTimeout(function(){n.remove()},8000)}catch(e){}};
+var own=function(name,a){var q='"'+String(a.length?a[0]:'').slice(0,120)+'"';note(name==='alert'?'This page said '+q+'. Dialogs cannot open in the preview.':name==='print'?'This page asked to print. Printing is not available in the preview.':'This page asked '+q+'. Dialogs cannot open in the preview, so the answer was Cancel.');return name==='confirm'?false:name==='prompt'?null:undefined};
+var answerOf=function(v){var t=typeof v==='string'?v.trim().toLowerCase():'';if(v===true||v===false)return['confirm',v];if(t==='true'||t==='false')return['confirm',t==='true'];if(v===null||typeof v==='string'||typeof v==='number')return['prompt',v===null?null:String(v)];
+ if(v&&typeof v==='object'&&!Array.isArray(v)){if('confirm' in v){var c=answerOf(v.confirm);if(c[0]==='confirm')return c}else if('prompt' in v&&(v.prompt===null||typeof v.prompt==='string'||typeof v.prompt==='number'))return['prompt',v.prompt===null?null:String(v.prompt)]}
+ throw new Error('answer() takes true or false for confirm, text or null for prompt, or {confirm: false} or {prompt: "text"}; it got '+fmt(v))};
+window.alert=function(){var h=how(current());if(h!=='auto')own('alert',arguments);said('alert',arguments,null,h)};
+window.print=function(){var h=how(current());if(h!=='auto')own('print',arguments);said('print',arguments,null,h)};
+window.confirm=function(){var s=current(),h=how(s),a;if(h!=='auto')a=own('confirm',arguments);else if(s.queue.confirm.length){a=s.queue.confirm.shift();h='queued'}else a=true;said('confirm',arguments,a,h);return a};
+window.prompt=function(m,d){var s=current(),h=how(s),a;if(h!=='auto')a=own('prompt',arguments);else if(s.queue.prompt.length){a=s.queue.prompt.shift();h='queued'}else a=String(d===undefined?'':d);said('prompt',arguments,a,h);return a};
 var el=function(s){var n=typeof s==='string'?document.querySelector(s):s;if(!n)throw new Error('No element matches '+s);return n};
 window.__opendevv={
  flash:function(n){try{var r=n.getBoundingClientRect(),d=document.createElement('div');d.style.cssText='position:fixed;left:'+(r.left-4)+'px;top:'+(r.top-4)+'px;width:'+(r.width+8)+'px;height:'+(r.height+8)+'px;border:2px solid #0FA6A8;border-radius:10px;box-shadow:0 0 0 6px rgba(15,166,168,.18);pointer-events:none;z-index:2147483647;transition:opacity .5s';document.documentElement.appendChild(d);setTimeout(function(){d.style.opacity='0';setTimeout(function(){d.remove()},500)},650)}catch(e){}},
@@ -27,12 +67,52 @@ window.__opendevv={
  all:function(s){return [].map.call(document.querySelectorAll(s),function(n){return (n.innerText||n.value||n.getAttribute('aria-label')||'').trim().slice(0,80)})},
  exists:function(s){return !!document.querySelector(s)},
  wait:function(ms){return new Promise(function(r){setTimeout(r,ms||300)})},
+ answer:function(){var add=[].map.call(arguments,answerOf),s=current();if(!s)return 0;add.forEach(function(e){s.queue[e[0]].push(e[1])});return s.queue.confirm.length+s.queue.prompt.length},
  snapshot:function(){var q=function(s){return [].slice.call(document.querySelectorAll(s))};var lab=function(n){return (n.innerText||n.value||n.placeholder||n.getAttribute('aria-label')||n.id||n.className||'').toString().trim().slice(0,40)};
   return {title:document.title,headings:q('h1,h2,h3').slice(0,12).map(lab),buttons:q('button,[role=button],input[type=button],input[type=submit]').slice(0,30).map(lab),inputs:q('input:not([type=button]):not([type=submit]),textarea,select').slice(0,20).map(function(n){return (n.type||n.tagName.toLowerCase())+':'+lab(n)}),links:q('a[href]').length,canvas:q('canvas').length,images:q('img,svg').length,elements:q('*').length,text:(document.body&&document.body.innerText||'').trim().slice(0,1500),viewport:innerWidth+'x'+innerHeight,scrollHeight:document.documentElement.scrollHeight}}
 };
-addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||!d.__opendevvEval||d.ticket!==ticket)return;var AF=Object.getPrototypeOf(async function(){}).constructor;Promise.resolve().then(function(){return new AF(d.script)()}).then(function(r){P({kind:'eval',id:d.id,ok:true,result:fmt(r===undefined?null:r)})},function(err){P({kind:'eval',id:d.id,ok:false,result:String(err&&err.message||err)})})});
+addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.ticket!==ticket)return;if(d.__opendevvAbort){end(d.id);return}if(!d.__opendevvEval)return;var AF=Object.getPrototypeOf(async function(){}).constructor;scripts[d.id]={inputs:inputs,until:Date.now()+(Number(d.timeout)||15000)+1000,queue:{confirm:[],prompt:[]}};var done=function(ok,r){end(d.id);P({kind:'eval',id:d.id,ok:ok,result:r})};Promise.resolve().then(function(){return new AF(d.script)()}).then(function(r){done(true,fmt(r===undefined?null:r))},function(err){done(false,String(err&&err.message||err))})});
 addEventListener('load',function(){P({kind:'ready',title:document.title})});
 })();`;
+
+/** A dialog the page opened (alert, confirm, prompt or print) and how the bridge answered it. */
+export interface PreviewDialog {
+  /** unused: the answers a script queued that no dialog used, listed in `args`. */
+  dialog: 'alert' | 'confirm' | 'prompt' | 'print' | 'unused';
+  /** The call's arguments as text: the message, and a prompt's default value. */
+  args: string[];
+  /** confirm's true or false, prompt's text or null; null for alert and print. */
+  answer: boolean | string | null;
+  /**
+   * auto: answered for an agent's script with the stand-in's own answer; queued: with an answer the script queued;
+   * browser: no agent's script was running, so the browser answered; person: a person's click or key press, so the
+   * browser answered.
+   */
+  how: 'auto' | 'queued' | 'browser' | 'person';
+  at: number;
+  seq: number;
+}
+
+const DIALOGS = ['alert', 'confirm', 'prompt', 'print', 'unused'];
+const ANSWERS = ['auto', 'queued', 'browser', 'person'];
+const WHY: Record<string, string> = { browser: "not during an agent's script", person: "a person's click or key press" };
+
+/** A dialog record from the page, checked field by field: the page's own scripts share the bridge's window. */
+export function dialogEntry(d: any): PreviewDialog | null {
+  if (!DIALOGS.includes(d?.dialog) || !ANSWERS.includes(d.how)) return null;
+  const args = Array.isArray(d.args) ? d.args.slice(0, d.dialog === 'unused' ? 10 : 2).map((a: unknown) => String(a).slice(0, 200)) : [];
+  const answer = d.dialog === 'confirm' ? d.answer === true : d.dialog === 'prompt' && d.answer != null ? String(d.answer).slice(0, 200) : null;
+  return { dialog: d.dialog, args, answer, how: d.how, at: Date.now(), seq: 0 };
+}
+
+/** One line for a dialog: `confirm("Delete Ann?") answered true`, `alert("Saved")`. */
+export function dialogText(d: PreviewDialog) {
+  if (d.dialog === 'unused') return `queued answers not used: ${d.args.join(', ')}`;
+  const call = `${d.dialog}(${d.args.map((a) => JSON.stringify(a)).join(', ')})`;
+  const why = WHY[d.how];
+  if (d.dialog !== 'confirm' && d.dialog !== 'prompt') return why ? `${call} (${why})` : call;
+  return `${call} answered ${d.answer === null ? 'null' : JSON.stringify(d.answer)}${d.how === 'queued' ? ' (queued)' : why ? ` (${why}: the browser's answer)` : ''}`;
+}
 
 /** Build a self-contained srcdoc from the workspace: relative CSS/JS/SVG are inlined, the bridge is injected first. */
 export async function buildPreview(ws?: any, entry?: any) {
@@ -83,6 +163,15 @@ export class PreviewHost {
   declare onLog: any;
   declare pending: Map<any, any>;
   declare logs: any[];
+  /** The sequence number of the last console entry or dialog: it keeps counting when the log drops old entries or is
+   * reset, so a reader can take the entries after a point it noted (check_preview, run_in_preview). */
+  declare seq: number;
+  /** The dialogs the current page opened, at most 300, numbered in the same sequence as the console entries. */
+  declare dialogs: PreviewDialog[];
+  /** The sequence number up to which the agent's preview tools have reported entries (harness tools/previewReport.ts
+   * takeUnread). What came after it, such as a dialog a timer opened after a script returned, goes into the next
+   * report. */
+  declare reported: number;
   declare readyWaiters: any[];
   declare _onMsg: (e: any) => void;
   declare title: any;
@@ -94,12 +183,18 @@ export class PreviewHost {
   private loadedRevision?: string;
   private ready = false;
   private disposed = false;
+  /** The last script sent to the page, which the next one waits for, and the scripts sent or waiting (evaluate). */
+  private turn: Promise<unknown> = Promise.resolve();
+  private inLine = 0;
 
   constructor(getFrame?: any, onLog?: any) {
     this.getFrame = getFrame;
     this.onLog = onLog || (() => {});
     this.pending = new Map();
     this.logs = [];
+    this.seq = 0;
+    this.reported = 0;
+    this.dialogs = [];
     this.readyWaiters = [];
     this._onMsg = (e?) => {
       const f = this.getFrame();
@@ -117,10 +212,18 @@ export class PreviewHost {
       }
       if (this.bootstrap) return;
       if (d.kind === 'console') {
-        const entry = { level: d.level, text: d.text, at: Date.now() };
+        const entry = { level: d.level, text: d.text, at: Date.now(), seq: ++this.seq };
         this.logs.push(entry);
         if (this.logs.length > 300) this.logs.shift();
         this.onLog(entry);
+      } else if (d.kind === 'dialog') {
+        const dialog = dialogEntry(d);
+        if (!dialog) return;
+        dialog.seq = ++this.seq;
+        this.dialogs.push(dialog);
+        if (this.dialogs.length > 300) this.dialogs.shift();
+        // The preview's own console shows dialogs too. The agent's tools read them from `dialogs`, apart from the page's lines.
+        this.onLog({ level: 'info', text: 'Dialog: ' + dialogText(dialog), at: dialog.at, seq: dialog.seq });
       } else if (d.kind === 'ready') {
         this.ready = true;
         this.title = d.title;
@@ -175,6 +278,7 @@ export class PreviewHost {
     this.transfer = undefined;
     this.ready = false;
     this.logs = [];
+    this.dialogs = [];
     this.title = '';
     this.readyWaiters.splice(0).forEach(resolve => resolve(false));
     for (const finish of this.pending.values()) finish({ ok: false, result: 'Preview was replaced' });
@@ -230,6 +334,11 @@ export class PreviewHost {
     if (ticket !== this.activeTicket) return { ok: false, title: '', logs: [] };
     return { ok, title: this.title, logs: this.logs.slice() };
   }
+  /**
+   * Runs `script` in the page after the scripts sent before it have settled: one at a time, so the dialogs that come
+   * while a script runs and the answers it queued are its own. Swarm workers share one preview, and two scripts in the
+   * page at once took each other's answers.
+   */
   evaluate(script?: any, timeout = 10000, revision?: string) {
     const f = this.getFrame();
     if (!f) return Promise.reject(new Error('Preview is not mounted'));
@@ -237,17 +346,34 @@ export class PreviewHost {
     // A workspace edit can precede the script while its live reload is still queued.
     if (revision !== undefined && revision !== this.loadedRevision)
       return Promise.reject(new Error('Workspace changed since the preview loaded. Run check_preview again.'));
+    const ticket = this.activeTicket;
+    const run = () => this.send(f, ticket, String(script), timeout);
+    // With none in line, the script goes to the page at once; otherwise after the last one settles.
+    const result = this.inLine ? this.turn.then(run, run) : run();
+    this.inLine++;
+    const settled = () => {
+      this.inLine--;
+    };
+    this.turn = result.then(settled, settled);
+    return result;
+  }
+  /** Sends one script to the page; settles with its reply, or fails after `timeout`. */
+  private send(f: any, ticket: string, script: string, timeout: number) {
+    // A script that waited for its turn runs only in the page it was sent to.
+    if (ticket !== this.activeTicket || this.getFrame() !== f) return Promise.reject(new Error('Preview was replaced'));
     const id = Math.random().toString(36).slice(2);
     return new Promise((res, rej) => {
       const t = setTimeout(() => {
         this.pending.delete(id);
+        // The page stops answering dialogs for a script that never settled (BRIDGE).
+        if (ticket === this.activeTicket) f.contentWindow.postMessage({ __opendevvAbort: 1, id, ticket }, '*');
         rej(new Error('Preview script timed out after ' + timeout / 1000 + 's'));
       }, timeout);
       this.pending.set(id, (d: any) => {
         clearTimeout(t);
         d.ok ? res(d.result) : rej(new Error(d.result));
       });
-      f.contentWindow.postMessage({ __opendevvEval: 1, id, ticket: this.activeTicket, script: String(script) }, '*');
+      f.contentWindow.postMessage({ __opendevvEval: 1, id, ticket, script, timeout }, '*');
     });
   }
 }

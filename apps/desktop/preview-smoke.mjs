@@ -85,6 +85,85 @@ export async function verifyPreview(page) {
     }
   })
   assert.deepEqual(result, { value: '1', isolated: true, node: 'undefined', native: 'undefined' })
+  // The frame has no allow-modals, so on its own the browser answers confirm() with false and prompt() with null and
+  // tells nobody. The bridge answers the agent's scripts predictably and reports each dialog to the host, apart from the
+  // console. A person's click in the same frame gets the browser's answer and a note, never the agent's answer.
+  const opened = await page.evaluate(async () => {
+    const frame = document.createElement('iframe')
+    frame.name = 'dialog-check'
+    // Above the app, so a real click reaches it.
+    frame.style.cssText = 'position:fixed;left:0;top:0;width:480px;height:320px;z-index:2147483647;background:#fff'
+    document.body.append(frame)
+    const { PreviewHost, buildPreview } = window.OpenDevvPreviewTest
+    const host = new PreviewHost(() => frame)
+    window.dialogCheck = { host, frame }
+    const files = {
+      // The page's first script runs after the bridge: it sees the bridge's helpers and stand-ins, not the browser's.
+      'index.html': '<html><head><script>window.seen = [typeof window.__opendevv, /native code/.test(String(window.confirm))]</script></head>' +
+        '<body><button id="remove">Remove</button><output id="out"></output><script src="remove.js"></script></body></html>',
+      'remove.js': "alert('Welcome'); document.getElementById('remove').onclick = () => { const name = prompt('Name?', 'Ann'); document.getElementById('out').textContent = [confirm('Remove ' + name + '?'), name, alert('Removed')].join('|') }",
+    }
+    const { html } = await buildPreview({
+      list: () => Object.keys(files).map(path => ({ path })),
+      has: path => Object.hasOwn(files, path),
+      read: async path => files[path],
+    })
+    return (await host.load(html)).ok
+  })
+  assert.equal(opened, true, 'Dialog preview failed to load.')
+  const remove = "window.__opendevv.click('#remove'); return window.__opendevv.text('#out')"
+  const agent = await page.evaluate(async remove => {
+    const { host } = window.dialogCheck
+    const { dialogText } = window.OpenDevvPreviewTest
+    const seen = await host.evaluate('return JSON.stringify(window.seen)')
+    const answered = await host.evaluate(remove)
+    const queued = await host.evaluate("window.__opendevv.answer('Bo', false); " + remove)
+    return { seen, answered, queued, logged: host.dialogs.map(dialogText), console: host.logs.length }
+  }, remove)
+  assert.deepEqual(agent, {
+    seen: '["object",false]', answered: 'true|Ann|', queued: 'false|Bo|',
+    logged: [
+      `alert("Welcome") (not during an agent's script)`,
+      'prompt("Name?", "Ann") answered "Ann"', 'confirm("Remove Ann?") answered true', 'alert("Removed")',
+      'prompt("Name?", "Ann") answered "Bo" (queued)', 'confirm("Remove Bo?") answered false (queued)', 'alert("Removed")',
+    ],
+    console: 0,
+  })
+  // A person clicks Remove in the same frame: a trusted click, which must never be confirmed for them.
+  const frame = page.frame({ name: 'dialog-check' })
+  await frame.locator('#remove').click()
+  await frame.locator('#out').filter({ hasText: 'false||' }).waitFor()
+  assert.equal(await frame.locator('#__opendevv-note').innerText(), 'This page said "Removed". Dialogs cannot open in the preview.')
+  // The browser now counts the page as user-activated for a few seconds. A script the agent starts in that time is
+  // still the agent's; a person's click while a script runs makes the script's later dialogs the person's.
+  const afterClick = await page.evaluate(() => window.dialogCheck.host.evaluate("return confirm('Agent after a click?')"))
+  await page.evaluate(() => {
+    window.dialogCheck.waiting = window.dialogCheck.host.evaluate("await window.__opendevv.wait(1500); return confirm('Agent after a person?')")
+  })
+  await frame.locator('#remove').click()
+  const duringClick = await page.evaluate(() => window.dialogCheck.waiting)
+  const person = await page.evaluate(async () => {
+    const { host, frame } = window.dialogCheck
+    const { dialogText } = window.OpenDevvPreviewTest
+    try {
+      return host.dialogs.slice(-8).map(dialogText)
+    } finally {
+      host.dispose()
+      frame.remove()
+    }
+  })
+  assert.deepEqual([afterClick, duringClick], ['true', 'false'])
+  const byPerson = `a person's click or key press`
+  assert.deepEqual(person, [
+    `prompt("Name?", "Ann") answered null (${byPerson}: the browser's answer)`,
+    `confirm("Remove null?") answered false (${byPerson}: the browser's answer)`,
+    `alert("Removed") (${byPerson})`,
+    'confirm("Agent after a click?") answered true',
+    `prompt("Name?", "Ann") answered null (${byPerson}: the browser's answer)`,
+    `confirm("Remove null?") answered false (${byPerson}: the browser's answer)`,
+    `alert("Removed") (${byPerson})`,
+    `confirm("Agent after a person?") answered false (${byPerson}: the browser's answer)`,
+  ])
 }
 
 /** Run the same sample executor that backs the test and document tools. */
