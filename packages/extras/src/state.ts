@@ -122,13 +122,15 @@ export function syncTheme(onChange?: (theme: 'light' | 'dark') => void): () => v
 
 /**
  * Switches to another Extras tool. Inside the OpenDevv app the parent swaps its Extras frame (message
- * opendevv:open-extras); when no parent handles it within half a second (another host page, a design preview), or the
- * page runs on its own, this page navigates itself. Hand-offs are written to localStorage before calling this.
+ * opendevv:open-extras). Only other hosts need a timed fallback. Navigating a registered frame independently
+ * would invalidate its bridge if the workspace takes longer to render. Standalone pages navigate directly.
  */
 export function openTool(id: string): void {
   const f = featureById(id);
   if (!f) return;
-  if (window.parent !== window) {
+  if (isEmbedded()) {
+    window.parent.postMessage({ type: 'opendevv:open-extras', id }, window.location.origin);
+  } else if (window.parent !== window) {
     window.parent.postMessage({ type: 'opendevv:open-extras', id }, '*');
     setTimeout(() => { location.href = featureUrl(f, undefined, true); }, 500);
   } else location.href = featureUrl(f);

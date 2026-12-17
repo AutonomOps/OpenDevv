@@ -12,8 +12,7 @@ import { svgToPng, slug } from '../exporters';
 import type { XProject } from '../files';
 import { layoutContract, parseDiagram } from '../flowiq/parse';
 import { ProjectState } from '../project';
-import { featureById, featureUrl } from '../registry';
-import { copyText, downloadText, isEmbedded, loadPrefs, savePrefs, syncUrlTab } from '../state';
+import { copyText, downloadText, isEmbedded, loadPrefs, openTool, savePrefs, syncUrlTab } from '../state';
 import { askStream } from '../stream';
 import { filesBlock } from '../studio/types';
 import { HANDOFF } from '../workspace/registry';
@@ -321,8 +320,9 @@ export class CodeVizController {
     const near = [path, ...a.edges.filter((e) => e.from === path).map((e) => e.to), ...a.edges.filter((e) => e.to === path).map((e) => e.from)].slice(0, 12);
     localStorage.setItem(HANDOFF.project, JSON.stringify({ kind: p.kind, at: Date.now() }));
     localStorage.setItem(HANDOFF.workflow, JSON.stringify({ name: `CodeViz: ${path}`, instructions: `Review ${path} and the files around it. Explain the design, then suggest improvements.`, files: near, decorators: [], format: 'xml', at: Date.now() }));
-    const f = featureById('amplify');
-    if (f) location.href = featureUrl(f, undefined, this.embedded);
+    // The workspace checks the live iframe URL against the selected tool.
+    // Let it switch both before Amplify sends a prompt back to the composer.
+    openTool('amplify');
   }
 
   private toast(t: string): void {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isEmbedded, sendToAICoding } from '../packages/extras/src/state'
+import { isEmbedded, openTool, sendToAICoding } from '../packages/extras/src/state'
 import { bindExtrasBridge } from '../packages/renderer/src/app/extras'
 
 test('embedded prompts stay with the originating workspace on web and desktop', t => {
@@ -22,6 +22,8 @@ test('embedded prompts stay with the originating workspace on web and desktop', 
     child.location.origin = origin
     parent.location = { origin, pathname }
     assert.equal(isEmbedded(), true)
+    openTool('amplify')
+    assert.deepEqual(messages.splice(0), [[{ type: 'opendevv:open-extras', id: 'amplify' }, origin]])
     sendToAICoding('Plan a change')
     assert.deepEqual(messages.splice(0), [[{ type: 'opendevv:compose', text: 'Plan a change' }, origin]])
   }
