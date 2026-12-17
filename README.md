@@ -1,18 +1,28 @@
 # OpenDevv - Your personal AI software engineer
 
-**AI coding, graph context and code review. One source-available coding harness.**
+**AI coding, a searchable code graph and pull request review in one workspace.** OpenDevv runs in Chrome and Electron.
 
-Ask where a feature lives. Follow the answer into your code, approve a change and try it in Preview. Review the same diff before you merge, in **Chrome or Electron**.
+Ask where search results get sorted. Open the function, review the proposed edit and try a search in Preview. You can follow the same change all the way to the pull request.
 
-**Code offline with no per-token API bill.** Download a compatible model once and run it on your own hardware. OpenDevv puts no daily quota on local inference.
+**Working offline?** Run a compatible model on your machine. Once you’ve downloaded the model and project dependencies, you can code without an API bill or a daily OpenDevv quota.
 
 [Set up local inference](#work-offline-with-a-local-model) · [Quick start](#quick-start) · [CLI & MCP](#cli--mcp) · [More tools](#beyond-coding-graph-context-and-code-review) · [Contributing](#contributing) · [License](#license)
 
-[![Watch OpenDevv in 60 seconds. Follow a search result from its sort function to a reviewed change.](docs/tour/intro.gif)](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/intro.mp4)
+[![Open the 60-second player to follow a search result from its sort function to a reviewed change](docs/tour/intro.webp)][overview]
 
-**[OpenDevv in 60 seconds · 4K with sound](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/intro.mp4)** · [Interactive tour on your local server](http://127.0.0.1:3001/tour/#intro)
+**[Watch OpenDevv in 60 seconds][overview]** · [00:06 Local model](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro?t=6) · [00:14 Ask Code](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro?t=14) · [00:25 Preparation](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro?t=25) · [00:37 Approval](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro?t=37) · [00:50 Review](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro?t=50)
 
-`00:06` Choose a local model　 `00:14` Find the sort function　 `00:25` Prepare the task　 `00:37` Approve the edit　 `00:50` Review it
+Click the film or a timestamp to open the 4K player. If GitHack asks, choose **Open the page**. Drag the timeline to jump anywhere, or choose **Watch with sound** to hear the narration.
+
+[overview]: https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#intro
+
+## Ask Code
+
+**Which parts of the page use the profile after sign-in?**
+
+[![Ask Code traces signIn to the header and dashboard alongside the source it cites](docs/tour/frames/ask.png)](docs/tour/frames/ask.png)
+
+Here, `signIn` loads the profile once. Follow the two lines to `renderHeader` and `renderDashboard` to see where the result goes. Open a citation to check the code in `login.js` or `dashboard.js`.
 
 ## What happens before your model starts coding?
 
@@ -36,11 +46,11 @@ Prompt enhancement can make an extra model request. Context costs tokens, too. C
 
 The header and dashboard both fetch `GET /api/me`. Can they share one response and still recover if the request fails?
 
-[![Watch the sign-in investigation. Approve the edit, sign in and check the request counter.](docs/tour/watch.gif)](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)
+[![Watch the sign-in investigation. Approve the edit, sign in and check the request counter.](docs/tour/watch.webp)][sign-in]
 
-**[Watch the 40-second investigation · 4K with sound](https://raw.githubusercontent.com/AutonomOps/OpenDevv/main/docs/tour/opendevv.mp4)** · [Inspect each step locally](http://127.0.0.1:3001/tour/#sign-in)
+**[Watch the 40-second fix][sign-in]** · [00:00 Reproduce the bug][sign-in] · [00:20 Trace the callers](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#sign-in?t=20) · [00:30 Test a failed request](https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#sign-in?t=30)
 
-`00:00` Reproduce and fix　 `00:20` Trace the callers　 `00:30` Review the failure path
+[sign-in]: https://rawcdn.githack.com/AutonomOps/OpenDevv/4705dfc1115055c0dc88ff3d8b07b4d405825efacce20c10a47b09538bf43200/docs/tour/index.html#sign-in
 
 | **01 · Reproduce** | **02 · Approve** |
 | --- | --- |
@@ -50,15 +60,9 @@ The header and dashboard both fetch `GET /api/me`. Can they share one response a
 | [![One successful request updates both views](docs/tour/frames/verified.png)](docs/tour/frames/verified.png) | [![CodeHawk AI flags missing coverage for retrying a failed request](docs/tour/frames/findings.png)](docs/tour/frames/findings.png) |
 | Repeat the same sign-in. Both views agree, and the counter now reads **1 request**. | Force a 503 response. Sign in again and confirm that a fresh request succeeds. |
 
-### Ask Code · What else depends on this function?
-
-Ask a question in plain English, follow a connection and open the cited file. Here, the graph connects a sign-in handler to the header and dashboard that use its result.
-
-[![Glossy Ask Code graph showing signIn, loadProfile, the two rendering functions and cited source](docs/tour/frames/ask.png)](docs/tour/frames/ask.png)
-
 Both films use real OpenDevv screens, sample projects and simulated model responses. The sign-in sample counts calls to an in-memory API and uses a simulated pull request. [Reproduce the walkthroughs](tools/tour/README.md).
 
-After cloning, open `docs/tour/index.html#intro` in Chrome for offline playback. Choose a film, select **Watch with sound**, or pause on any of its 15 steps. Each transcript line jumps to the corresponding scene.
+To watch offline, open `docs/tour/index.html` in Chrome after cloning, or [use the local player](http://127.0.0.1:3001/tour/#intro) with the server running. Click any line in the transcript to play that scene.
 
 ## Quick start
 
@@ -148,7 +152,7 @@ node /path/to/OpenDevv/tools/opendevv-graph-mcp.mjs --repo /path/to/project
 | `pnpm check` | Type-check, build and run unit, integration and CLI tests |
 | `pnpm test:web` | Exercise the running web app in Chrome, including the tour |
 | `pnpm test:scenario` | Rehearse both walkthroughs in Chrome with simulated services |
-| `pnpm verify:tour` | Check both films, audio, looping previews and screenshot galleries |
+| `pnpm verify:tour` | Check both films, audio, full-length previews and screenshot galleries |
 | `pnpm test:desktop` | Test the built app using an isolated profile |
 | `pnpm test:recovery` | Repeat scenarios in Chrome and Electron with missing inputs or unavailable storage, then check recovery |
 | `pnpm package:desktop` | Produce an unpacked development app for the current platform |
