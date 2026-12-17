@@ -14,6 +14,7 @@
 import { ENGINES, withOrigin } from '../../../../providers/src/engines';
 import { MODEL_LABEL, priceOf } from '../../../../providers/src/pricing';
 import { PROVIDERS, ROUTES, TIERS, needsKey, normalizeBase, routeFor, type Provider, type ProviderGroup, type ProviderTier } from '../../../../providers/src/providers';
+import { needsJsonTools } from '../../../../providers/src/diagnostics/capabilities';
 import type { CheckState } from '../../../../providers/src/diagnostics/doctor';
 import type { TrialStatus } from '../../../../providers/src/trial';
 import { routeGraph } from './connectGraph';
@@ -116,6 +117,7 @@ export function connectModal(ctx: ViewCtx) {
     const lg = logoOf(p, dark);
     const g = ENGINES[p.id];
     const doc = e.doctor[p.id] || null;
+    const jsonTools = needsJsonTools(es, p.id, es.models[p.id] || p.defaultModel || '');
     const disc = e.discover[p.id] || null;
     const curModel = es.models[p.id] || p.defaultModel || '';
     const keyField = p.api === 'openai' || p.api === 'anthropic';
@@ -264,8 +266,8 @@ export function connectModal(ctx: ViewCtx) {
       doctorSummary: doc && doc.summary ? doc.summary : 'Checking the route…',
       doctorFg: doc && doc.checks ? (doc.ok ? 'var(--e-green-ink)' : 'var(--e-red-ink)') : 'var(--e-text-3)',
       doctor: doctorRows,
-      toolNote: es.toolModes && es.toolModes[p.id] === 'json' ? 'JSON tool mode (the server has no native tool calls)' : '',
-      hasToolNote: !!(es.toolModes && es.toolModes[p.id] === 'json'),
+      toolNote: jsonTools ? 'JSON tool mode (the server has no native tool calls)' : '',
+      hasToolNote: jsonTools,
       // primary action
       cta,
       ctaBg: on ? 'var(--e-green-soft)' : ctaMuted ? 'var(--e-chip)' : 'var(--e-accent)',

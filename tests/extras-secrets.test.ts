@@ -4,7 +4,7 @@ import { ask, connectionLabel, enableTestMode, KEYS, NotConnectedError, requestS
 import { MillionController } from '../packages/extras/src/library/millionController'
 import { syncUrlTab } from '../packages/extras/src/state'
 import { askStream } from '../packages/extras/src/stream'
-import { encodeProviderKey, providerSecretId } from '../packages/providers/src/secrets'
+import { encodeProviderKey, providerEndpoint, providerSecretId } from '../packages/providers/src/secrets'
 
 function storage() {
   const data = new Map<string, string>()
@@ -17,6 +17,7 @@ function storage() {
 
 const select = (provider: string, base?: string) => localStorage.setItem(KEYS.openDevv, JSON.stringify({
   provider, models: { [provider]: 'example-model' }, bases: { [provider]: base }, toolModes: { [provider]: 'json' },
+  toolChecks: { [provider]: { at: Date.now(), base: providerEndpoint(provider, base), model: 'example-model' } },
 }))
 
 beforeEach(() => {

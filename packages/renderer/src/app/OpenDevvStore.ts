@@ -46,6 +46,7 @@ export class OpenDevvStore extends Store {
     /** Connect window: hosted server URLs per provider, tool mode found by the connection test, and the view. */
     bases?: Record<string, string>;
     toolModes?: Record<string, 'native' | 'json'>;
+    toolChecks?: import('../../../providers/src/diagnostics/capabilities').ToolChecks;
     connectView?: 'graph' | 'classic';
   };
   readonly providerSecrets: ProviderSecrets;

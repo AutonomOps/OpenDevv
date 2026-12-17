@@ -152,3 +152,51 @@ test('unexpected errors still reach the caller', () => {
     restore()
   }
 })
+
+test('tool capability expires at the boundary and is scoped to the tested server and model', async t => {
+  const { toolCheckLifetime } = await import('../packages/providers/src/diagnostics/capabilities')
+  const { makeClient } = await import('../packages/providers/src/clients/makeClient')
+  const { app } = setup()
+  let now = 100_000_000
+  t.mock.method(Date, 'now', () => now)
+  let supportsTools = false
+  const requests: any[] = []
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith('/models')) return Response.json({ data: [{ id: 'first' }, { id: 'second' }] })
+    const body = JSON.parse(String(init?.body))
+    requests.push(body)
+    const message = body.tools && supportsTools
+      ? { tool_calls: [{ id: 'check', type: 'function', function: { name: 'get_time', arguments: '{}' } }] }
+      : { content: 'OK' }
+    return Response.json({ choices: [{ message }] })
+  }
+  app.openConnect()
+  app.setModel('lmstudio', 'first')
+  await app.testProvider('lmstudio')
+  await app.pickProvider('lmstudio')
+  const count = requests.length
+  now += toolCheckLifetime - 1
+  assert.equal(app.runSettings().toolMode, 'json')
+  assert.equal(requests.length, count)
+  now++
+  assert.equal(app.runSettings().toolMode, undefined)
+  assert.equal(requests.length, count)
+  await makeClient(app.runSettings()).complete({
+    system: 'Check native support', messages: [], max_tokens: 256,
+    tools: [{ name: 'get_time', description: 'Clock', input_schema: { type: 'object' } }],
+  })
+  assert.equal(requests.at(-1).tools[0].function.name, 'get_time')
+  await app.testProvider('lmstudio')
+  assert.equal(app.runSettings().toolMode, 'json')
+  now--
+  assert.equal(app.runSettings().toolMode, undefined)
+  now++
+  app.setModel('lmstudio', 'second')
+  assert.equal(app.runSettings().toolMode, undefined)
+  supportsTools = true
+  await app.testProvider('lmstudio')
+  assert.equal(app.es.toolModes?.lmstudio, 'native')
+  assert.equal(app.es.toolChecks?.lmstudio.model, 'second')
+  app.setBase('lmstudio', 'http://127.0.0.1:9876/v1')
+  assert.equal(app.es.toolChecks?.lmstudio, undefined)
+})

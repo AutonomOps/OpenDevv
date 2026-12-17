@@ -14,6 +14,7 @@ import type { OpenDevvStore } from './OpenDevvStore';
 import * as H from '../../../harness/src/context';
 import { needsKey, normalizeBase, providerById, routeFor, type ProviderGroup } from '../../../providers/src/providers';
 import { providerEndpoint } from '../../../providers/src/secrets';
+import { needsJsonTools } from '../../../providers/src/diagnostics/capabilities';
 import { listModels, runDoctor, type Target } from '../../../providers/src/diagnostics/doctor';
 import { acceptTrial, forgetConsent, logoutTrial, redeemTrial, trialApproved, trialStatus } from '../../../providers/src/trial';
 
@@ -65,7 +66,7 @@ export const connectMethods = {
       model: r.model,
       baseUrl: r.baseUrl,
       // Set by the connection test when the server has no native tool calls (clients/openai.ts JSON tool mode).
-      toolMode: ((this.es.toolModes || {}) as Record<string, string>)[r.provider] === 'json' ? 'json' : undefined,
+      toolMode: needsJsonTools(this.es, r.provider, r.model) ? 'json' : undefined,
       // Harness enhancements (src/OpenDevv-v0/engine/enhance.ts): ids switched off in Settings; everything else is on.
       enh,
     };
@@ -235,14 +236,19 @@ export const connectMethods = {
     this.es.bases = { ...(this.es.bases || {}), [id]: next };
     delete this.eui.doctor[id];
     // A different server may support native tool calls: let the next run (or Test) find out again.
-    if (this.es.toolModes) delete this.es.toolModes[id];
+    delete this.es.toolModes?.[id];
+    delete this.es.toolChecks?.[id];
     savePreference(this, undefined, 'Server address changed for this session.');
     this.changed();
   },
   setModel(this: OpenDevvStore, id: string, value: string) {
     const next = String(value || '').trim();
     // Tool support is per model (Ollama's "tools" badge, a vLLM parser): forget the old model's tool mode.
-    if (next !== this.es.models[id] && this.es.toolModes) delete this.es.toolModes[id];
+    if (next !== this.es.models[id]) {
+      delete this.eui.doctor[id];
+      delete this.es.toolModes?.[id];
+      delete this.es.toolChecks?.[id];
+    }
     this.es.models[id] = next;
     savePreference(this);
     this.changed();
@@ -288,7 +294,13 @@ export const connectMethods = {
     this.eui.doctor[id] = { busy: false, ...r };
     if (r.models.length) this.eui.discover[id] = { busy: false, ids: r.models, error: '' };
     if (r.picked && !this.es.models[id]) this.es.models[id] = r.picked;
-    if (r.toolMode) this.es.toolModes = { ...(this.es.toolModes || {}), [id]: r.toolMode };
+    if (r.ok && r.toolMode) {
+      this.es.toolModes = { ...this.es.toolModes, [id]: r.toolMode };
+      this.es.toolChecks = { ...this.es.toolChecks, [id]: { at: r.at, base: t.base, model: r.picked || t.model } };
+    } else {
+      delete this.es.toolModes?.[id];
+      delete this.es.toolChecks?.[id];
+    }
     savePreference(this, `${t.p.name} · ${r.summary}`);
     this.changed();
   },
@@ -337,6 +349,8 @@ export const connectMethods = {
     const p = providerById(id);
     if (!p || (p.api !== 'openai' && p.api !== 'anthropic')) return;
     const removed = this.providerSecrets.forget(id);
+    delete this.es.toolModes?.[id];
+    delete this.es.toolChecks?.[id];
     delete this.eui.keyDraft[id];
     delete this.eui.doctor[id];
     delete this.eui.discover[id];

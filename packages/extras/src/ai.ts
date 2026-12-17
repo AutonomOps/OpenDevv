@@ -13,6 +13,7 @@
  * Automatic retries are disabled for metered trial requests.
  */
 import { currentProjectModel } from './projectModel';
+import { needsJsonTools, type ToolChecks } from '../../providers/src/diagnostics/capabilities';
 import { makeClient } from '../../providers/src/clients/makeClient';
 import { DEFAULT_SETTINGS } from '../../renderer/src/store/constants';
 import { parseJSON } from '../../harness/src/json';
@@ -37,6 +38,7 @@ export class NotConnectedError extends Error {
 /** Shared connection preferences. Persisted key entries are presence markers only. */
 interface OpenDevvSettings extends RouteState {
   toolModes?: Record<string, 'native' | 'json'>;
+  toolChecks?: ToolChecks;
 }
 
 const read = <T>(key: string, fallback: T): T => {
@@ -64,7 +66,7 @@ function settingsFor(e: OpenDevvSettings, key: string, purpose: 'summary' | 'req
   if (p.keyOptional && !key && marked && !hostSummary) return null;
   const r = routeFor(hostSummary ? { ...p, keyOptional: true } : p, { ...e, keys: { [p.id]: key } }, !!window.opendevvNative?.runtime);
   if (!r) return null;
-  const toolMode = (e.toolModes || {})[r.provider] === 'json' ? 'json' : undefined;
+  const toolMode = needsJsonTools(e, r.provider, r.model) ? 'json' : undefined;
   const apiKey = purpose === 'request' ? r.apiKey : '';
   return { ...base, provider: r.provider as Settings['provider'], apiKey, model: r.model, baseUrl: r.baseUrl, toolMode };
 }
