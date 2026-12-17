@@ -1,16 +1,17 @@
 # Reproduce the OpenDevv tour
 
 Open [the player](../../docs/tour/index.html) from a local copy in Chrome.
-The repository includes both finished films. The tools below are for changing
+The repository includes the finished films. The tools below are for changing
 the films. They stay separate from the web and Electron applications.
 
-Use `#intro` for the overview or `#sign-in` for the investigation. The player
+Use `#overview` for the overview, `#intro` for the detailed walkthrough or
+`#sign-in` for the investigation. Other hashes open the overview. The player
 starts muted unless you prefer reduced motion. **Watch with sound** keeps
 your position. **Replay** starts over. Drag the timeline or use its arrow
 keys to scrub. Outside the video and timeline, the arrow keys pause on a step.
 
-Add a start time in seconds to a film link, for example `#intro?t=37` or
-`#sign-in?t=20`. README links point to a specific revision of the player on
+Add a start time in seconds to a film link, for example `#overview?t=27.5`,
+`#intro?t=37` or `#sign-in?t=20`. README links point to a specific revision of the player on
 GitHack. After publishing a changed player or film, update the pinned revision
 and test every timestamp. Linking directly to raw MP4s can trigger a download.
 
@@ -33,7 +34,7 @@ node tools/tour/features.mjs
 node tools/tour/preparation.mjs
 ```
 
-The rehearsal checks both projects at normal resolution. The full pass captures a 1440 × 900 CSS viewport at
+The rehearsal checks every sample project at normal resolution. The full pass captures a 1440 × 900 CSS viewport at
 four device pixels per CSS pixel, including intermediate input states
 and the bounds of clicked controls. Keep the original PNGs and coordinates
 under `.opendevv/tour/intro` and `.opendevv/tour/capture`. The gallery command
@@ -96,5 +97,5 @@ sign-in film keeps its original names; [catalog.mjs](catalog.mjs) maps them.
 `narration.py`, `verify.mjs` and `preview.mjs` take the film id, for example
 `node tools/tour/render.mjs overview --proof`. A film is a draft until
 `index.html` links it: the player and `pnpm verify:tour` cover linked films only.
-The [overview](overview.mjs) is a draft. Its run fails a cart test, fixes
-one line and passes, and the rehearsal checks both states in the preview.
+In the [overview](overview.mjs), the run fails a cart test, fixes one line
+and passes, and the rehearsal checks both states in the preview.

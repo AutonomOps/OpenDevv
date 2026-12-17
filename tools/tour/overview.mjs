@@ -60,9 +60,18 @@ async function type(locator, text, name) {
   positions[name + 'Box'] = await locator.boundingBox()
   positions[name + 'Text'] = text
 }
+// The test page stays loaded while its preview is folded, so wait for the
+// text rather than for a visible element.
 async function expectText(locator, text) {
-  await locator.filter({ hasText: text }).waitFor()
+  await locator.filter({ hasText: text }).waitFor({ state: 'attached' })
   assert.equal((await locator.textContent()).trim(), text)
+}
+// The floating preview would cover the test runs. Fold it into its pill
+// after reading the test page, which stays loaded in the preview.
+async function foldPreview() {
+  const minimize = page.locator('button[title="Minimize"]')
+  if (await minimize.isVisible()) await minimize.click()
+  await minimize.waitFor({ state: 'hidden' })
 }
 function centerNode(el) {
   const panel = el.closest('[data-graph-scroll]')
@@ -161,19 +170,21 @@ try {
   await settled('run_in_preview', 'error')
   const runs = await tool('run_in_preview', 'runTests')
   await checkFiles(page, false)
-  await runs.evaluate(centerNode)
   await expectText(preview.locator('output'), failing)
+  await foldPreview()
+  await runs.evaluate(centerNode)
   await shot('failing', runs, 900)
   gates.run_tests.resolve()
 
   // The second run passes. Capture it while the preview still shows the tests.
   await settled('run_in_preview', 'done')
+  await expectText(preview.locator('output'), passing)
+  await foldPreview()
   const fix = await tool('edit_file', 'cart.js')
   await fix.evaluate(centerNode)
   await shot('fixed', fix, 700)
   const rerun = await tool('run_in_preview', 'runTests')
   await rerun.evaluate(centerNode)
-  await expectText(preview.locator('output'), passing)
   await shot('passing', rerun, 900)
   gates.rerun_tests.resolve()
   await page.waitForFunction(() => !window.__opendevv.running)

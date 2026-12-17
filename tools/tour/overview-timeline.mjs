@@ -2,7 +2,7 @@
 // Cuts land on the 2.5 s bar grid at chapter starts. Keep the preparation
 // inspectors and the test runs registered to one another.
 const panel = [528, 608, 1.62]
-const run = [700, 600, 1.2]
+const run = [770, 560, 1.3]
 const inspector = [645, 612]
 const scenes = [
   [0, 'ready', 'Code with\nagents.', 'Northline checkout', [1060, 560, 1.4], [930, 373]],

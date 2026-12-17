@@ -2,7 +2,7 @@
 // "from" follows the cut. "pause" lands after the pointer and camera settle.
 window.tourFilms = {
   intro: {
-    title: 'OpenDevv in 60 seconds',
+    title: 'Detailed walkthrough',
     summary: 'Find the code that sorts search results, put the newest entries first and review the change before it ships.',
     duration: 60,
     src: 'intro.mp4',
@@ -64,7 +64,6 @@ window.tourFilms = {
       { from: 38, pause: 39.1, label: 'Verify a fresh sign-in' },
     ],
   },
-  // A draft until index.html links it. Render overview.mp4 and overview.webp first.
   overview: {
     title: 'OpenDevv in 50 seconds',
     summary: 'Connect a local model, follow tool calls through the execution graph, watch a failing test pass after a one-line fix, then ask the code graph and review the change.',

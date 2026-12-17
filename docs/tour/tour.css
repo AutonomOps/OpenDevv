@@ -200,6 +200,10 @@ footer { color: var(--secondary); margin-top: 20px; font-size: 14px; }
   #films { order: 1; width: 100%; gap: 8px; }
   #films a { flex: 1; justify-content: center; padding-bottom: 0; min-height: 48px; }
 }
+/* Three film links share the narrowest screens. Stack each title over its length. */
+@media (max-width: 420px) {
+  #films a { min-width: 0; flex-direction: column; gap: 0; text-align: center; line-height: 1.25; }
+}
 @media (max-width: 740px), (min-width: 1000px) and (max-width: 1100px) {
   #replay span { display: none; }
   .position { flex-direction: column; gap: 2px; align-items: flex-start; flex: 1; }

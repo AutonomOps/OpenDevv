@@ -20,7 +20,7 @@ Keep the model, virtual environment and finished WAVs under the ignored
 
 ## Edit the performance
 
-1. Edit the JSON array in the [overview](../../docs/tour/intro-transcript.js) or [investigation](../../docs/tour/transcript.js) transcript.
+1. Edit the JSON array in the [overview](../../docs/tour/overview-transcript.js), [detailed walkthrough](../../docs/tour/intro-transcript.js) or [investigation](../../docs/tour/transcript.js) transcript.
    Each time is in seconds. Keep captions contiguous and align the chapters
    with [the chapter list](../../docs/tour/films.js).
 2. Adjust the film's entry in `DIRECTION` in [narration.py](narration.py) when changing a phrase.
