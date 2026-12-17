@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import validator from 'gltf-validator'
 import { chromium } from 'playwright'
+import { checkDiagramPresentation } from './diagram-presentation.mjs'
 
 const base = new URL('http://127.0.0.1:3001/')
 const browser = await chromium.launch({
@@ -36,6 +37,8 @@ try {
   const review = evidence.filter({ hasText: 'Cross-repository graph, MCP server and CI review' })
   assert.match(await review.innerText(), /tools\/opendevv-graph-mcp\.mjs/)
   assert.match(await review.innerText(), /tools\/codehawk-ci\.mjs/)
+
+  await checkDiagramPresentation(page)
 
   await page.goto(new URL('Design Library.dc.html?tab=themes', base).href)
   const sections = page.getByRole('tablist', { name: 'Library sections' })

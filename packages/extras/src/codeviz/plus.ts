@@ -13,6 +13,7 @@
  *   compare     two projects, monorepo packages, language graphs (Python, Java, Go, Rust, C#) as edge counts
  */
 import { downloadText, sendToAICoding } from '../state';
+import { presentCanvas } from '../components/presentCanvas';
 import { docHealth } from '../studio/docHealth';
 import type { Analysis } from './graph';
 import type { CodeVizController } from './controller';
@@ -317,7 +318,7 @@ export function codeVizPlus(c: CodeVizController) {
     onCvSummary: () => sendToAICoding(`CodeViz summary of ${a.project}: ${a.files.length} files, ${a.edges.length} imports, ${a.cycles.length} cycles, health ${h.score}/100 (${h.reasons.join('; ')}). Hotspots: ${hot.slice(0, 5).map((y) => y.path).join(', ')}. Reading order: ${readingOrder(a).slice(0, 6).join(', ')}.`),
     onCvTour: () => c.ask(`Write an onboarding tour of this codebase for a new developer: 6 to 8 stops in this order (${readingOrder(a).slice(0, 8).join(', ')}), one paragraph each on what the file does and what to look at.`, 'Onboarding tour'),
     onCvAskNode: () => sel && c.ask(`About ${sel}: what does it do, who depends on it (${impactOf(a, sel).slice(0, 8).join(', ') || 'nothing'}), and what is risky to change?`, `About ${sel}`),
-    onCvPresent: () => { const el = document.querySelector('[aria-label="Code graph"]') || document.querySelector('svg'); const t = el && (el.closest('section') || el.parentElement); if (t && (t as HTMLElement).requestFullscreen) (t as HTMLElement).requestFullscreen(); },
+    onCvPresent: presentCanvas,
     onCvPrint: () => window.print(),
     cvOut: x.out, cvOutTitle: x.outTitle, cvHasOut: !!x.out, onCvOutClose: () => { x.out = ''; changed(); }, onCvCopyOut: () => c.copy(x.out),
   };

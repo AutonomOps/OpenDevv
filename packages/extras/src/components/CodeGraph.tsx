@@ -175,7 +175,7 @@ export function CodeGraph(p: CodeGraphProps) {
   const btn = { minWidth: 30, height: 30, padding: '0 8px', borderRadius: 9, border: '1px solid rgba(255,255,255,.14)', background: 'rgba(15,23,42,.82)', color: '#E6ECF7', cursor: 'pointer', fontSize: 13, fontWeight: 600, display: 'grid', placeItems: 'center', backdropFilter: 'blur(6px)' };
 
   return (
-    <div style={{ position: 'relative', height: '100%', minHeight: 320, background: BG, backgroundImage: 'radial-gradient(circle, rgba(140,180,255,.13) 1px, transparent 1.3px)', backgroundSize: '22px 22px' }}>
+    <div data-presentation-canvas="" style={{ position: 'relative', height: '100%', minHeight: 320, background: BG, backgroundImage: 'radial-gradient(circle, rgba(140,180,255,.13) 1px, transparent 1.3px)', backgroundSize: '22px 22px' }}>
       <div ref={frame} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { drag.current = null; }} style={{ position: 'absolute', inset: 0, overflow: 'hidden', cursor: 'grab', touchAction: 'none' }}>
         <svg ref={svgRef} width="100%" height="100%" style={{ display: 'block', fontFamily: 'Geist, ui-sans-serif, system-ui, sans-serif' }}>
           <defs>

@@ -11,6 +11,7 @@
  *   sharing    share links, notes on nodes, a text alternative, collaboration notes, presenter and print views
  */
 import { copyText, downloadText, openTool } from '../state';
+import { presentCanvas } from '../components/presentCanvas';
 import { downloadBlob } from '../exporters';
 import { zipFiles } from '../zip';
 import { parseStructured, type Json } from '../compare/structure';
@@ -491,7 +492,7 @@ export function flowIqPlus(c: FlowIQController) {
     onFqNotesExport: () => { const all = notesAll(); downloadText('flow-iq-notes.md', Object.entries(all).map(([t, ns]) => `## ${t}\n\n${Object.entries(ns).filter(([, v]) => v).map(([k, v]) => `- **${k}**: ${v}`).join('\n')}`).join('\n\n') + '\n', 'text/markdown'); },
     onFqShare: async () => { const payload = btoa(unescape(encodeURIComponent(JSON.stringify({ tab, mermaid: code || (c as unknown as { erCode: string }).erCode })))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); const ok = await copyText(location.href.split('#')[0] + '#flow=' + payload); c.flashMsg(ok ? 'Share link copied' : 'Clipboard blocked'); },
     fqAlt: s && tab === 'db-schema' ? describeSchema(s).join(' ') : code ? `${code.split('\n')[0]} with ${nodes.length} nodes: ${nodes.slice(0, 12).join(', ')}.` : '',
-    onFqPresent: () => { const el = document.querySelector('[data-flow-canvas]') || document.querySelector('svg'); const target = el && (el.closest('section') || el.parentElement); if (target && (target as HTMLElement).requestFullscreen) (target as HTMLElement).requestFullscreen(); },
+    onFqPresent: presentCanvas,
     onFqPrint: () => window.print(),
     fqTplQuery: x.tplQuery, onFqTplQuery: (e: Ev) => { x.tplQuery = e.target.value; changed(); },
     fqTpls: tpls.map((t) => ({ key: t.id, label: t.label, preview: `${t.blurb} · ${t.build().tables.map((y) => y.name).join(' · ')}`, onClick: () => c.loadTemplate(t.id) })),

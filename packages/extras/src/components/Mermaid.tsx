@@ -220,7 +220,7 @@ export function Mermaid(props: MermaidProps) {
   const dark = props.theme === 'dark';
   const btn = { minWidth: 30, height: 30, padding: '0 8px', borderRadius: 9, border: dark ? '1px solid rgba(255,255,255,.14)' : '1px solid var(--e-line)', background: dark ? 'rgba(15,23,42,.8)' : 'var(--e-card)', color: dark ? '#E6ECF7' : 'var(--e-text-2)', cursor: 'pointer', fontSize: 13, fontWeight: 600, display: 'grid', placeItems: 'center', backdropFilter: 'blur(6px)' };
   return (
-    <div style={{ position: 'relative', height: '100%', minHeight: props.minHeight || 260, background: full ? (dark ? '#0A1222' : 'var(--e-card-2)') : 'transparent' }}>
+    <div data-presentation-canvas="" style={{ position: 'relative', height: '100%', minHeight: props.minHeight || 260, background: full ? (dark ? '#0A1222' : 'var(--e-card-2)') : 'transparent' }}>
       <div ref={frame} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} style={{ position: 'absolute', inset: 0, overflow: 'hidden', cursor: drag.current ? 'grabbing' : 'grab', touchAction: 'none' }}>
         <div ref={host} style={{ position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`, transition: drag.current ? 'none' : 'transform .12s ease-out', willChange: 'transform' }} />
       </div>
