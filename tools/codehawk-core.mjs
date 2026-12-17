@@ -83,14 +83,23 @@ async function aiOverview(markdown, title) {
 /**
  * Reviews base...head of the checkout at `root`. Returns { review, body, lines } where `lines` maps each changed path
  * to the lines GitHub accepts comments on. `feedback`: optional learned category weights.
+ * An isolated worker passes a fresh runtime. Keep its cache in memory, ignore
+ * host and checkout registries and never send review content to a provider.
  */
-export async function reviewPullRequest({ G, root, base, head, title = '', feedback, includeOverview = false }) {
-  useDiskCache(G, root);
+export async function reviewPullRequest({ G, root, base, head, title = '', feedback, includeOverview = false, isolated = false }) {
+  if (isolated) {
+    const cache = new Map();
+    G.setKvBackend({
+      get: async key => cache.get(key),
+      set: async (key, value) => { cache.set(key, value); },
+      del: async key => { cache.delete(key); },
+    });
+  } else useDiskCache(G, root);
   const { g, k } = await indexFolder(G, root);
   const changes = rangeChanges(root, base, head);
   log(`${changes.length} changed files between ${base.slice(0, 8)} and ${head.slice(0, 8)}`);
-  const review = G.reviewChange(g, k, { changes, registry: readRegistry([root]), title, feedback });
-  const overview = includeOverview === true ? await aiOverview(review.markdown, title) : '';
+  const review = G.reviewChange(g, k, { changes, registry: isolated ? undefined : readRegistry([root]), title, feedback });
+  const overview = !isolated && includeOverview === true ? await aiOverview(review.markdown, title) : '';
   const body = overview ? review.markdown.replace(SUMMARY_MARK + '\n', () => `${SUMMARY_MARK}\n${overview}\n\n`) : review.markdown;
   const lines = Object.create(null);
   for (const [p, set] of commentableLines(root, base, head)) lines[p] = [...set];

@@ -2,7 +2,7 @@
  * opendevv-graph/review.ts
  *
  * The graph review that runs without OpenDevv open: in CI (tools/codehawk-ci.mjs as a GitHub Action) or as a webhook
- * service (tools/codehawk-server.mjs). Given the indexed head of a pull request and its changed files it reports,
+ * service (tools/codehawk-webhook.mjs). Given the indexed head of a pull request and its changed files it reports,
  * each finding tied to a file and line:
  *   - changed symbols whose callers sit outside the diff (what the change reaches; detect_changes + impact)
  *   - changed symbols no test reaches
