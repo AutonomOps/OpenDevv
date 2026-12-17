@@ -199,6 +199,43 @@ try {
   await page.getByRole('link', { name: 'OpenDevv docs', exact: true }).click()
   await visible('How the harness works')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+  // The classic rail stays fixed at 64px even on phones. Playwright can
+  // scroll a clipped control into view, so check its position before clicking.
+  const reachable = async (controls, count) => {
+    assert.equal(await controls.count(), count)
+    const hidden = await controls.evaluateAll(buttons => buttons.filter(button => {
+      const rect = button.getBoundingClientRect()
+      const target = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      return rect.left < 0 || rect.right > innerWidth || rect.top < 0 || rect.bottom > innerHeight
+        || !button.contains(target)
+    }).map(button => button.title || button.innerText))
+    assert.deepEqual(hidden, [], 'Clipped or covered controls at ' + page.viewportSize().width)
+  }
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(base + 'OpenDevv-v0.dc.html')
+    await page.waitForFunction(() => window.__opendevvV0?.ready)
+    await page.locator('main textarea').waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    const docked = width === 1440
+    await reachable(page.locator('main header button'), docked ? 3 : 4)
+    await reachable(page.locator('main textarea + div button'), 8)
+    const open = page.getByText('Workbench', { exact: true })
+    if (!docked) await open.click()
+    const tabs = page.locator('section > div > div:first-child button')
+    await tabs.first().click({ trial: true })
+    await reachable(tabs, docked ? 5 : 6)
+    await reachable(page.locator('section button[title="tablet"]').locator('..').locator('button'), 6)
+    await tabs.filter({ hasText: 'Code' }).click()
+    await page.waitForFunction(() => window.__opendevvV0.ui.tab === 'code')
+    if (!docked) {
+      await page.locator('section button[title="Close"]').click()
+      await open.click({ trial: true })
+      await page.getByTitle('Sessions', { exact: true }).click()
+    }
+    await page.locator('aside').waitFor()
+    await reachable(page.locator('aside'), 1)
+  }
   assert.deepEqual(errors, [])
   console.info('Chrome passed navigation, isolated previews and workers, graph indexing, settings and', viewports.length, 'viewport sizes.')
 } finally {

@@ -39,6 +39,31 @@
     @keyframes v0-orb{to{transform:rotate(360deg)}}
     html[data-motion="reduced"] *{animation-duration:0s!important;animation-iteration-count:1!important;transition-duration:0s!important}
     @media (prefers-reduced-motion: reduce){*{animation-duration:0s!important;animation-iteration-count:1!important;transition-duration:0s!important}}
+    /* The fixed rail leaves 230px of header content on the smallest phones. */
+    @media (max-width:720px) {
+      .v0-session-head{flex-wrap:wrap;gap:8px!important;padding:12px!important}
+      .v0-session-head>div:first-child{flex-basis:84px!important}
+      .v0-session-actions{flex:1 0 100%;flex-wrap:wrap}
+      .v0-session-actions>button:last-child{margin-left:auto;padding-inline:10px!important}
+      .v0-panel-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 6px!important}
+      .v0-panel-tabs>div{display:none}
+      .v0-panel-tabs>button{justify-content:center;padding-inline:2px!important;gap:4px!important}
+      .v0-panel-tabs>button[title="Close"]{justify-self:center}
+      .v0-preview-tools{flex-wrap:wrap;justify-content:space-between}
+      .v0-preview-tools>span{flex-basis:100%!important}
+      .v0-session-list{max-width:calc(100vw - 64px)}
+    }
+    @media (max-width:460px) {
+      .v0-panel-tabs>button:not([title="Close"]) svg,.v0-composer-actions>div svg{display:none}
+      .v0-panel-tabs>button{gap:2px!important;font-size:12px!important}
+      .v0-composer-actions>div{width:100%}
+      .v0-composer-actions>div:empty{display:none}
+      .v0-composer-actions>div button{flex:1;justify-content:center;padding-inline:4px!important}
+      .v0-composer-actions>button[title="Model settings"]{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    }
+    @media (max-width:360px) {
+      .v0-session-head>div:first-child{flex-basis:100%!important}
+    }
   </style>
 </helmet>
 <div style="position:fixed;inset:0;display:grid;grid-template-columns:{{ gridCols }};grid-template-rows:minmax(0,1fr);background:radial-gradient(1100px 520px at 48% -12%, var(--atmo-fog), transparent 62%), radial-gradient(800px 700px at 105% 40%, var(--atmo-fog-2), transparent 60%), linear-gradient(180deg, var(--atmo-2) 0%, var(--atmo-1) 46%, var(--atmo-base) 100%);color:var(--text-1);font-family:var(--font-sans);font-size:14px;overflow:hidden">
@@ -83,7 +108,7 @@
     </sc-if>
 
     <sc-if value="{{ showSidebar }}">
-      <aside style="grid-column:2;grid-row:1;position:{{ workPos }};left:{{ sbLeft }};top:0;bottom:0;width:{{ sbW }};z-index:40;display:flex;flex-direction:column;min-height:0;padding:12px 0 12px 4px">
+      <aside class="v0-session-list" style="grid-column:2;grid-row:1;position:{{ workPos }};left:{{ sbLeft }};top:0;bottom:0;width:{{ sbW }};z-index:40;display:flex;flex-direction:column;min-height:0;padding:12px 0 12px 4px">
         <div style="flex:1;display:flex;flex-direction:column;min-height:0;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);overflow:hidden">
           <button onClick="{{ openWsModal }}" style="all:unset;box-sizing:border-box;cursor:pointer;margin:12px;padding:12px 14px;border-radius:18px;background:var(--surface-card);box-shadow:var(--shadow-card);display:flex;gap:12px;align-items:center" style-hover="box-shadow:var(--shadow-lift)">
             <span style="width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink);flex:none">
@@ -137,7 +162,7 @@
     <sc-if value="{{ pgCode }}">
       <main style="grid-column:{{ mainCol }};grid-row:1;display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px">
         <div style="flex:1;display:flex;flex-direction:column;min-height:0;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);overflow:hidden">
-          <header style="display:flex;align-items:center;gap:12px;padding:14px 16px 10px 20px;border-bottom:1px solid var(--line-1)">
+          <header class="v0-session-head" style="display:flex;align-items:center;gap:12px;padding:14px 16px 10px 20px;border-bottom:1px solid var(--line-1)">
             <div style="min-width:0;flex:1">
               <div style="display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3)">
                 <span style="width:7px;height:7px;border-radius:50%;background:{{ statusColor }}"></span>
@@ -159,7 +184,7 @@
               <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-1);white-space:nowrap">{{ costPrefix }}{{ cost }}</span>
               <span style="font-size:10.5px;color:var(--text-3)">{{ tokens }} tok</span>
             </div>
-            <div style="display:flex;gap:4px">
+            <div class="v0-session-actions" style="display:flex;gap:4px">
               <button onClick="{{ onUndo }}" title="Undo last request (/undo)" style="width:34px;height:34px;border-radius:999px;border:0;background:transparent;color:var(--text-2);cursor:pointer;display:grid;place-items:center" style-hover="background:var(--surface-control);color:var(--text-1)">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3"></path></svg>
               </button>
@@ -204,7 +229,7 @@
                 <div style="font-family:var(--font-mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-ink)">{{ wsKindLine }}</div>
                 <h1 style="font-size:42px;font-weight:400;letter-spacing:-.035em;line-height:1.06;margin:12px 0 12px">What should we build?</h1>
                 <p style="color:var(--text-2);font-size:15px;line-height:1.55;max-width:580px;margin:0 0 26px;text-wrap:pretty">Describe it in a sentence. OpenDevv-v0 plans, writes and tests the code while you watch — in this sandbox, in a folder on your machine, or in a GitHub repository.</p>
-                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px">
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:12px">
                   <sc-for list="{{ examples }}" as="e" hint-placeholder-count="4">
                     <button onClick="{{ e.onClick }}" style="all:unset;box-sizing:border-box;cursor:pointer;padding:16px 16px 14px;border-radius:20px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);display:flex;flex-direction:column;gap:8px;transition:transform var(--dur-hover) var(--ease-glide), box-shadow var(--dur-hover)" style-hover="transform:translateY(-2px);box-shadow:var(--shadow-lift)">
                       <span style="display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -580,7 +605,7 @@
                 </div>
               </sc-if>
               <textarea ref="{{ inputRef }}" value="{{ composer }}" onChange="{{ onInput }}" onKeyDown="{{ onKeyDown }}" placeholder="{{ placeholder }}" rows="2" style="display:block;width:100%;border:0;outline:none;resize:none;background:transparent;padding:14px 18px 6px;font-size:14.5px;line-height:1.55;color:var(--text-1);field-sizing:content;min-height:58px;max-height:220px"></textarea>
-              <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px 8px 10px">
+              <div class="v0-composer-actions" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 8px 8px 10px">
                 <div style="display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--surface-control)">
                   <sc-for list="{{ modes }}" as="m">
                     <button onClick="{{ m.onClick }}" title="{{ m.tip }}" style="height:28px;padding:0 11px;border-radius:999px;border:0;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:12.5px;background:{{ m.bg }};color:{{ m.fg }};transition:background var(--dur-ui) var(--ease-glide)">
@@ -742,7 +767,7 @@
 
     <section style="grid-column:4;grid-row:1;position:{{ workPos }};right:{{ wkRight }};top:0;bottom:0;width:{{ workW }};transform:{{ workShift }};display:{{ workDisplay }};flex-direction:column;min-width:0;min-height:0;padding:12px 12px 12px 0;z-index:45;transition:transform var(--dur-panel) var(--ease-glide)">
       <div style="flex:1;display:flex;flex-direction:column;min-height:0;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);overflow:hidden">
-        <div style="display:flex;align-items:center;gap:4px;padding:10px 10px 10px 12px;border-bottom:1px solid var(--line-1);overflow-x:auto">
+        <div class="v0-panel-tabs" style="display:flex;align-items:center;gap:4px;padding:10px 10px 10px 12px;border-bottom:1px solid var(--line-1);overflow-x:auto">
           <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
             <button onClick="{{ t.onClick }}" style="position:relative;height:32px;padding:0 12px;border-radius:999px;border:0;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:12.5px;white-space:nowrap;background:{{ t.bg }};color:{{ t.fg }};transition:background var(--dur-ui) var(--ease-glide)" style-hover="filter:brightness(1.05)">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ t.icon }}"></path></svg>{{ t.label }}
@@ -756,7 +781,7 @@
         </div>
         <div style="position:relative;flex:1;min-height:0">
           <div style="position:absolute;inset:0;display:flex;flex-direction:column;opacity:{{ previewOpacity }};pointer-events:{{ previewEvents }}">
-            <div style="display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line-1)">
+            <div class="v0-preview-tools" style="display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line-1)">
               <span style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;height:30px;padding:0 12px;border-radius:999px;background:var(--surface-sunken);font-family:var(--font-mono);font-size:11.5px;color:var(--text-2)">
                 <span style="width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none"></span>
                 <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">opendevv://{{ previewEntry }}</span>
