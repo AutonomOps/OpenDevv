@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
 import { MillionController } from '../packages/extras/src/library/millionController'
 import { comparisonRoute, ModelPair, testPrompt } from '../packages/extras/src/library/millionModels'
+import { bindExtrasBridge } from '../packages/renderer/src/app/extras'
 import { KEYS } from '../packages/extras/src/ai'
 
 const connect = (base = 'https://test.example/v1') =>
@@ -94,4 +95,48 @@ test('changing prompts cancels both in-flight answers and clears their state', a
   assert.equal(c.secondModel, '')
   assert.equal(c.error, '')
   assert.equal(c.open?.index, 1)
+})
+
+test('an embedded comparison cannot send a prompt to a different host endpoint', async t => {
+  const origin = location.origin
+  const src = origin + '/Extras%20-%20File%20Compare.dc.html?embed=1'
+  const source = { location: { href: src } }
+  const host = window
+  const parent = {
+    postMessage(data: unknown, _origin: string, ports: MessagePort[]) {
+      // Run the parent listener in the top-level window context. The
+      // sender remains embedded for each subsequent comparison request.
+      Object.assign(host, { parent: host })
+      try {
+        host.dispatchEvent(Object.assign(new Event('message'), { origin, source, data, ports }))
+      } finally {
+        Object.assign(host, { parent })
+      }
+    },
+  }
+  Object.assign(host, { parent })
+  Object.assign(globalThis, { location: new URL(src), document: {
+    baseURI: origin, querySelectorAll: () => [{ src, contentWindow: source }],
+  } })
+  t.after(() => { Reflect.deleteProperty(globalThis, 'document') })
+  let baseUrl = 'https://other.example/v1'
+  const store = {
+    eui: { page: 'extras', extras: { feature: 'compare', tab: null } },
+    connected: () => true,
+    runSettings: () => ({ provider: 'custom', model: 'first', baseUrl }),
+  }
+  t.after(bindExtrasBridge(store as unknown as Parameters<typeof bindExtrasBridge>[0]))
+  const sent: string[] = []
+  globalThis.fetch = async url => {
+    sent.push(String(url))
+    return Response.json({ choices: [{ message: { content: 'ok' } }] })
+  }
+  const pair = new ModelPair(comparisonRoute()!, 'private input', 'second', () => {})
+  await Promise.all(pair.runs.map(row => pair.run(row)))
+  assert.ok(pair.runs.every(row => row.error && !row.result))
+  assert.deepEqual(sent, [])
+  baseUrl = 'https://test.example/v1/'
+  await pair.run(pair.runs[0])
+  assert.equal(pair.runs[0].result?.text, 'ok')
+  assert.deepEqual(sent, ['https://test.example/v1/chat/completions'])
 })

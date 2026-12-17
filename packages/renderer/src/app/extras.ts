@@ -88,13 +88,14 @@ async function answerTool(st: OpenDevvStore, event: MessageEvent, port: MessageP
     if (typeof options?.system !== 'string' || (options.prompt !== undefined && typeof options.prompt !== 'string') ||
         (options.model !== undefined && (typeof options.model !== 'string' || options.model.length > 200)) ||
         (options.reservedProvider !== undefined && (typeof options.reservedProvider !== 'string' || !options.reservedProvider || options.reservedProvider.length > 100)) ||
+        (options.expectedConnection !== undefined && (typeof options.expectedConnection !== 'string' || event.data.stream)) ||
         (options.maxTokens !== undefined && (!Number.isSafeInteger(options.maxTokens) || options.maxTokens < 1 || options.maxTokens > 1_000_000)) ||
         (options.history !== undefined && (!Array.isArray(options.history) ||
           options.history.some((m: any) => !['user', 'assistant'].includes(m?.role) || typeof m.content !== 'string'))) ||
         JSON.stringify(options).length > 2_000_000) throw new Error('Invalid tool request.');
     // A reservation can veto a different provider. The host still selects the route.
-    const { system, prompt, history, maxTokens, model, reservedProvider } = options;
-    const request: AskOptions = { system, prompt, history, maxTokens, model, reservedProvider,
+    const { system, prompt, history, maxTokens, model, reservedProvider, expectedConnection } = options;
+    const request: AskOptions = { system, prompt, history, maxTokens, model, reservedProvider, expectedConnection,
       signal: controller.signal, onRetry: retry => reply({ retry }) };
     const route = st.runSettings() as Settings;
     const project = nativeProject(st.ws);

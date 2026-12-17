@@ -18,7 +18,7 @@ import { failureKind, ProviderError } from '../../protocol/src/errors';
 import { makeClient } from '../../providers/src/clients/makeClient';
 import { DEFAULT_SETTINGS } from '../../renderer/src/store/constants';
 import { parseJSON } from '../../harness/src/json';
-import { providerById, routeFor, type RouteState } from '../../providers/src/providers';
+import { normalizeBase, providerById, routeFor, type RouteState } from '../../providers/src/providers';
 import { readProviderKey, readTabProviderKey } from '../../providers/src/secrets';
 import { trialApproved } from '../../providers/src/trial';
 import { MODEL_LABEL, costOf } from '../../providers/src/pricing';
@@ -101,6 +101,13 @@ export function enableTestMode(): void {
   else location.assign('OpenDevv.dc.html?connect=trial');
 }
 
+/** A comparison may reject a different connection, never supply the host
+ * with a replacement URL or read the host credential. */
+export function comparisonConnection(s: Settings): string {
+  const endpoint = normalizeBase(s.baseUrl || providerById(s.provider)?.base);
+  return JSON.stringify([s.provider, endpoint, s.provider === 'openai' && s.openaiResponses === true]);
+}
+
 export interface AskOptions {
   system: string;
   prompt?: string;
@@ -114,6 +121,7 @@ export interface AskOptions {
   model?: string;
   /** An existing reservation restricts the route and permits only one attempt. */
   reservedProvider?: string;
+  expectedConnection?: string;
 }
 
 export interface AskResult {
@@ -179,9 +187,9 @@ export function askParent(o: AskOptions, onDelta?: (text: string) => void): Prom
       if (data.error) reject(data.notConnected ? new NotConnectedError() : new Error(data.error));
       else resolve(data.result);
     };
-    const { system, prompt, history, maxTokens, model, reservedProvider } = o;
+    const { system, prompt, history, maxTokens, model, reservedProvider, expectedConnection } = o;
     window.parent.postMessage({
-      type: 'opendevv:ask', stream: !!onDelta, options: { system, prompt, history, maxTokens, model, reservedProvider },
+      type: 'opendevv:ask', stream: !!onDelta, options: { system, prompt, history, maxTokens, model, reservedProvider, expectedConnection },
     }, location.origin, [port2]);
   });
 }
@@ -218,6 +226,9 @@ export async function ask(o: AskOptions, route?: Settings, project?: NativeProje
   const settings = want ? { ...connected, model: want } : connected;
   if (o.reservedProvider && (settings.provider !== o.reservedProvider || settings.model !== o.model)) {
     throw new Error('The connection changed. Check your spending limit and try again.');
+  }
+  if (o.expectedConnection !== undefined && o.expectedConnection !== comparisonConnection(settings)) {
+    throw new Error('The connection changed. Start a new comparison.');
   }
   const client = makeClient(settings, project, !!o.reservedProvider);
   const messages: ChatMessage[] = [...(o.history || []), ...(o.prompt != null ? [{ role: 'user' as const, content: o.prompt }] : [])];

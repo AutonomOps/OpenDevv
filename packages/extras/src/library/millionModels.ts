@@ -1,4 +1,4 @@
-import { ask, resolveSettings, type AskResult } from '../ai';
+import { ask, comparisonConnection, resolveSettings, type AskResult } from '../ai';
 import { currentProjectModel } from '../projectModel';
 import { estimateTokens } from '../tokens';
 import { providerById } from '../../../providers/src/providers';
@@ -28,7 +28,8 @@ export function comparisonRoute() {
   return {
     provider: provider.id, label: provider.name, primary,
     models: (provider.models || []).filter(id => id !== primary && id !== 'custom'),
-    key: JSON.stringify([route.provider, route.baseUrl, route.openaiResponses, primary]),
+    connection: comparisonConnection(route),
+    key: JSON.stringify([comparisonConnection(route), primary]),
   };
 }
 
@@ -71,7 +72,7 @@ export class ModelPair {
     try {
       const result = await ask({
         system: TEST_SYSTEM, prompt: this.prompt, model: row.model, maxTokens: 1200,
-        reservedProvider: this.route.provider, signal: request.signal,
+        reservedProvider: this.route.provider, expectedConnection: this.route.connection, signal: request.signal,
       });
       if (row.request !== request) return;
       if (result.model !== row.model || !result.text.trim()) {
