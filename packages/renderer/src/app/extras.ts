@@ -110,7 +110,11 @@ async function answerTool(st: OpenDevvStore, event: MessageEvent, port: MessageP
 export function bindExtrasBridge(st: OpenDevvStore): () => void {
   const requests = new Set<AbortController>();
   const compose = (text: string) => {
-    if (!text) return;
+    if (typeof text !== 'string' || !text.trim()) return;
+    // The composer stays alive while Extras is open. Ask before leaving
+    // the tool so cancelling keeps both drafts available for review.
+    if (st.composer && st.composer !== text &&
+        !window.confirm('Replace your unsent AI Coding draft with this prompt?')) return;
     st.goE('code');
     st.setComposer ? st.setComposer(text) : ((st as any).composer = text);
     st.notify('Prompt from Extras is in the composer. Review it and send.');
