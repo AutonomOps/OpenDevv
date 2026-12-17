@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from 'playwright'
 import { ENTRY } from '../apps/desktop/protocol.mjs'
+import { defaultWindowSize } from '../apps/desktop/window-size.mjs'
 import { checkStore, checkTransport, installTransport } from './desktop-services.mjs'
 
 const desktop = resolve(import.meta.dirname, '../apps/desktop')
@@ -73,19 +74,22 @@ async function inspectWindow(page, stage) {
 }
 
 async function menuWindow(stage) {
-  const [page, shortcut] = await Promise.all([
+  const [page, { shortcut, workArea }] = await Promise.all([
     app.waitForEvent('window', { timeout: 15000 }),
-    app.evaluate(({ Menu }) => {
+    app.evaluate(({ Menu, screen }) => {
       const file = Menu.getApplicationMenu().items.find(item => item.label === 'File')
       const next = file.submenu.items.find(item => item.label === 'New Window')
       if (!next.enabled) throw Error('New Window unavailable')
+      // The available height can change between launches, even on the same
+      // screen. Sample it in the same main-process task as window creation.
+      const workArea = screen.getPrimaryDisplay().workAreaSize
       next.click()
-      return next.accelerator
+      return { shortcut: next.accelerator, workArea }
     }),
   ])
   await ready(page)
   check(stage + ' menu', [shortcut, app.windows().length], ['CmdOrCtrl+Shift+N', 2])
-  return page
+  return { page, workArea }
 }
 
 async function pick(page, folder) {
@@ -184,12 +188,10 @@ try {
   const initial = await inspectWindow(first, 'initial')
   await keyboard(first)
 
-  // The OS can constrain the default size to the display work area. Compare
-  // malformed preferences with a fresh window on this same display.
   await writeFile(state, '{bad json')
-  const second = await menuWindow('damaged preferences')
+  const { page: second, workArea } = await menuWindow('damaged preferences')
   const fallback = await inspectWindow(second, 'damaged preferences')
-  check('invalid state falls back', fallback, initial)
+  check('invalid state falls back', fallback, defaultWindowSize(workArea))
   check('no eager rewrite', await readFile(state, 'utf8'), '{bad json')
   const left = await fileAccess(first, second)
   const handle = await app.browserWindow(second)
@@ -207,7 +209,7 @@ try {
     window.opendevvNative.readFile(id, 'file.txt'), left)], [1, 'first'])
   check('size persisted', JSON.parse(await readFile(state, 'utf8')), chosen)
   await installTransport(app)
-  const restored = await menuWindow('restored')
+  const { page: restored } = await menuWindow('restored')
   check('size restored', await inspectWindow(restored, 'restored'), chosen)
   check('original window retained', await inspectWindow(first, 'survivor'), initial)
   check('state retained', JSON.parse(await readFile(state, 'utf8')), chosen)
@@ -223,10 +225,14 @@ try {
   app = await launch()
   const reopened = await app.firstWindow()
   await ready(reopened)
-  check('damaged startup', await inspectWindow(reopened, 'restart'), initial)
+  const restarted = await inspectWindow(reopened, 'restart')
+  // A cold launch may have a different work area too. The recovery contract
+  // is a usable default, no eager rewrite and persistence of this window.
+  check('damaged startup', [await readFile(state, 'utf8'), restarted.width >= 900 && restarted.height >= 600],
+    ['{bad json', true])
   await app.close()
   app = undefined
-  check('startup repairs preferences', JSON.parse(await readFile(state, 'utf8')), initial)
+  check('startup repairs preferences', JSON.parse(await readFile(state, 'utf8')), restarted)
   await unchanged('final file integrity')
 } finally {
   try { await app?.close() }
