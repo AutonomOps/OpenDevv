@@ -9,6 +9,7 @@ import { _electron as electron } from 'playwright'
 import { ENTRY } from '../apps/desktop/protocol.mjs'
 import { defaultWindowSize } from '../apps/desktop/window-size.mjs'
 import { checkStore, checkTransport, installTransport } from './desktop-services.mjs'
+import { checkStreaming } from './desktop-streaming.mjs'
 
 const desktop = resolve(import.meta.dirname, '../apps/desktop')
 const binary = process.argv[2]
@@ -208,6 +209,8 @@ try {
   check('close one window', [app.windows().length, await first.evaluate(id =>
     window.opendevvNative.readFile(id, 'file.txt'), left)], [1, 'first'])
   check('size persisted', JSON.parse(await readFile(state, 'utf8')), chosen)
+  await checkStreaming(app, first, check)
+  await unchanged('stream file integrity')
   await installTransport(app)
   const { page: restored } = await menuWindow('restored')
   check('size restored', await inspectWindow(restored, 'restored'), chosen)

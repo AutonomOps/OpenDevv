@@ -1,6 +1,6 @@
 import type { ModelClient } from '../../../protocol/src/domain';
 import { ProviderError, failureKind } from '../../../protocol/src/errors';
-import { xfetch } from '../../../workspaces/src/net';
+import { xstream } from '../../../workspaces/src/net';
 import { normalizeBase, providerById, validEndpoint } from '../providers';
 import { uniqueToolCalls } from './toolCalls';
 
@@ -133,7 +133,7 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
       let text = '';
       for (let step = 0; step < maxCalls; step++) {
         signal?.throwIfAborted();
-        const response = await xfetch(root + '/responses', {
+        const response = await xstream(root + '/responses', {
           method: 'POST', redirect: 'error', signal,
           headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey },
           body: JSON.stringify({
@@ -144,12 +144,10 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
           }),
         });
         if (!response.ok) {
-          if ('body' in response) await response.body?.cancel().catch(() => {});
+          await response.body?.cancel().catch(() => {});
           throw new ProviderError(response.status, 'OpenAI Responses HTTP ' + response.status);
         }
-        // The native bridge returns a bounded SSE transcript. The browser
-        // exposes the original readable stream so deltas can arrive live.
-        const body = 'body' in response ? response.body : new Response(await response.text()).body;
+        const body = response.body;
         if (!body) interrupted();
         const reply = await readReply(body, signal, onDelta);
         signal?.throwIfAborted();

@@ -8,7 +8,7 @@ import { createStore } from './store.mjs'
 
 /** One host per desktop window or authenticated browser session. Inputs to
  * pickFolder and confirm are supplied by trusted host code, never an RPC. */
-export function createHost({ pickFolder, confirm, vault, transport, home = path.join(os.homedir(), '.opendevv') }) {
+export function createHost({ pickFolder, confirm, vault, transport, streaming = false, home = path.join(os.homedir(), '.opendevv') }) {
   const lifetime = new AbortController()
   const { signal } = lifetime
   const files = workspaceFiles(pickFolder, signal)
@@ -22,16 +22,68 @@ export function createHost({ pickFolder, confirm, vault, transport, home = path.
   }
 
   const request = gateway(approve, transport)
-  async function job(requestId = randomUUID(), run) {
+  function reserve(requestId) {
     if (typeof requestId !== 'string' || !requestId || requestId.length > 128 || jobs.has(requestId)) {
       throw new Error('Invalid or duplicate request ID.')
     }
     if (jobs.size >= 32) throw new Error('Too many operations in progress.')
     const controller = new AbortController()
-    jobs.set(requestId, controller)
+    const entry = {
+      controller,
+      signal: AbortSignal.any([controller.signal, signal, AbortSignal.timeout(1_200_000)]),
+      release() {
+        if (jobs.get(requestId) !== entry) return
+        jobs.delete(requestId)
+        entry.signal.removeEventListener('abort', entry.release)
+        // A buffered write can hold pipeThrough's abort until the next pull.
+        // Release backpressure even when the renderer stops reading entirely.
+        if (entry.signal.aborted) void entry.reader?.cancel().catch(() => {})
+      },
+    }
+    jobs.set(requestId, entry)
+    return entry
+  }
+
+  async function job(requestId = randomUUID(), run) {
+    const entry = reserve(requestId)
     try {
-      return await run(AbortSignal.any([controller.signal, signal, AbortSignal.timeout(1_200_000)]))
-    } finally { jobs.delete(requestId) }
+      return await run(entry.signal)
+    } finally { entry.release() }
+  }
+
+  // A desktop request owns one job slot until EOF, cancellation or window
+  // teardown. Pulling one chunk per invocation keeps IPC backpressure bounded.
+  async function openStream(url, options) {
+    const entry = reserve(options?.requestId)
+    try {
+      const { head, reader } = await request(url, options, entry.signal, true)
+      entry.reader = reader
+      entry.signal.throwIfAborted()
+      if (reader) {
+        entry.signal.addEventListener('abort', entry.release, { once: true })
+      } else entry.release()
+      return { ...head, hasBody: !!reader }
+    } catch (error) {
+      entry.release()
+      throw error
+    }
+  }
+
+  async function readStream(id) {
+    const entry = jobs.get(id)
+    if (!entry?.reader || entry.reading) throw new Error('Unknown or busy network stream.')
+    entry.reading = true
+    try {
+      const { value, done } = await entry.reader.read()
+      entry.signal.throwIfAborted()
+      // Never expose the rest of a pooled backing buffer over IPC.
+      if (!done) return Uint8Array.from(value)
+      entry.release()
+      return null
+    } catch (error) {
+      entry.release()
+      throw error
+    } finally { entry.reading = false }
   }
 
   const methods = {
@@ -46,10 +98,11 @@ export function createHost({ pickFolder, confirm, vault, transport, home = path.
     exec: (root, command, id) => job(id, s => execute(files, approve, root, command, s)),
     run: (kind, options) => job(options?.requestId, s => runRuntime(files, approve, kind, options, s)),
     fetch: (url, options = {}) => job(options.requestId, s => request(url, options, s)),
+    ...(streaming && { openStream, readStream }),
     cancel(id) {
-      const controller = jobs.get(id)
-      if (controller) controller.abort()
-      return !!controller
+      const entry = jobs.get(id)
+      entry?.controller.abort()
+      return !!entry
     },
   }
   return {

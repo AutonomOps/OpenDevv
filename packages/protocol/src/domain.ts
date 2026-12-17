@@ -312,6 +312,11 @@ export interface NativeBridge {
     url: string,
     init?: { method?: string; headers?: Record<string, string>; body?: string; requestId?: string },
   ): Promise<{ status: number; headers: Record<string, string>; body: string }>;
+  openStream?(
+    url: string,
+    init: { method?: string; headers?: Record<string, string>; body?: string; requestId: string },
+  ): Promise<{ status: number; headers: Record<string, string>; hasBody: boolean }>;
+  readStream?(requestId: string): Promise<Uint8Array | null>;
   opendevv: {
     load(project: string, name: 'memory' | 'context' | 'sessions'): Promise<unknown>;
     save(project: string, name: 'memory' | 'context' | 'sessions', data: unknown): Promise<true>;

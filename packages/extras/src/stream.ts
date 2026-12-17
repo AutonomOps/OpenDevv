@@ -4,9 +4,9 @@
  * askStream(): the same call as ask(), delivered as it is written.
  *   - API keys, the GLM Coding Plan and hosted servers (every OpenAI-compatible route) and Anthropic: real
  *     server-sent-events streaming from the provider. Hosted servers without a key get no Authorization header.
- *   - Trial streams come from the same-origin service. Desktop subscriptions
- *     and the native transport return a complete answer.
- * If a streaming request fails before any text arrives, it falls back to ask() so the user still gets an answer.
+ *   - Trial streams come from the same-origin service. CLI subscriptions and
+ *     the paired browser companion return a complete answer.
+ * Native streams never resubmit a failed request.
  */
 import { currentProjectModel } from './projectModel';
 import { OPENAI_COMPAT } from '../../providers/src/clients/openai';
@@ -16,6 +16,7 @@ import { costOf } from '../../providers/src/pricing';
 import { trialCompletion } from '../../providers/src/trial';
 import type { Settings } from '../../protocol/src/domain';
 import type { NativeProject } from '../../workspaces/src/sources';
+import { xstream } from '../../workspaces/src/net';
 import { ask, askParent, embedded, requestSettings, untilAborted, type AskOptions, type AskResult } from './ai';
 
 export interface StreamOptions extends AskOptions {
@@ -24,21 +25,32 @@ export interface StreamOptions extends AskOptions {
 }
 
 /** Reads an SSE body and calls `onData` with each `data:` payload. */
-async function readSSE(res: Response, onData: (data: string) => void): Promise<void> {
+async function readSSE(res: Response, onData: (data: string) => boolean | void, signal?: AbortSignal): Promise<void> {
   if (!res.body) throw new Error('No response body');
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i: number;
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim();
-      buf = buf.slice(i + 1);
-      if (line.startsWith('data:')) onData(line.slice(5).trim());
+  try {
+    for (;;) {
+      signal?.throwIfAborted();
+      const { done, value } = await reader.read();
+      signal?.throwIfAborted();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i: number;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (line.startsWith('data:')) {
+          const payload = line.slice(5).trim();
+          if (payload && onData(payload)) return;
+        }
+        signal?.throwIfAborted();
+      }
     }
+  } finally {
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }
 
@@ -108,14 +120,15 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
     text = result.text;
     return done(result.usage ?? undefined);
   }
-  if (window.opendevvNative) {
+  const native = window.opendevvNative;
+  if (native && (!native.openStream || !native.readStream || !native.cancel)) {
     const result = await ask(o, s, project);
     await reveal(result.text, o.onDelta, o.signal);
     return result;
   }
   try {
     if (s.provider === 'anthropic') {
-      const res = await fetch('https://api.anthropic.com/v1/messages', {
+      const res = await xstream('https://api.anthropic.com/v1/messages', {
         method: 'POST', redirect: 'error',
         signal: o.signal,
         headers: { 'content-type': 'application/json', 'x-api-key': s.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
@@ -123,14 +136,16 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
       });
       if (!res.ok) throw new Error(`Anthropic ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const usage = { in: 0, out: 0 };
+      let finished = false;
       await readSSE(res, (d) => {
-        try {
-          const ev = JSON.parse(d);
-          if (ev.type === 'content_block_delta' && ev.delta && ev.delta.text) { text += ev.delta.text; o.onDelta(text); }
-          if (ev.type === 'message_start' && ev.message?.usage) usage.in = ev.message.usage.input_tokens || 0;
-          if (ev.type === 'message_delta' && ev.usage) usage.out = ev.usage.output_tokens || 0;
-        } catch { /* keep-alive or partial line */ }
-      });
+        const ev = JSON.parse(d);
+        if (ev.type === 'message_stop') { finished = true; return true; }
+        if (ev.type === 'error') throw new Error('Anthropic stream interrupted.');
+        if (ev.type === 'content_block_delta' && ev.delta && ev.delta.text) { text += ev.delta.text; o.onDelta(text); }
+        if (ev.type === 'message_start' && ev.message?.usage) usage.in = ev.message.usage.input_tokens || 0;
+        if (ev.type === 'message_delta' && ev.usage) usage.out = ev.usage.output_tokens || 0;
+      }, o.signal);
+      if (native && !finished) throw new Error('Anthropic stream interrupted.');
       return done(usage.in || usage.out ? usage : undefined);
     }
     const compat = OPENAI_COMPAT[s.provider];
@@ -145,7 +160,7 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
       const base = normalizeBase(s.baseUrl || compat.base);
       if (!provider || !validEndpoint(provider, base)) throw new Error('Check the provider endpoint.');
       const url = base + '/chat/completions';
-      const res = await fetch(url, {
+      const res = await xstream(url, {
         ...fetchHints(url),
         method: 'POST', redirect: 'error',
         signal: o.signal,
@@ -153,18 +168,33 @@ export async function askStream(o: StreamOptions, route?: Settings, project?: Na
         body: JSON.stringify({ model: s.model, max_tokens: o.maxTokens || 4096, stream: true, messages: [{ role: 'system', content: o.system }, ...messages] }),
       });
       if (!res.ok) throw new Error(`${s.provider} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      // Some hosted servers ignore stream:true and send a complete Chat
+      // response. Consume it once without buying the same answer again.
+      if (res.headers.get('content-type')?.includes('application/json')) {
+        const reply = await res.json();
+        o.signal?.throwIfAborted();
+        const content = reply.choices?.[0]?.message?.content;
+        if (typeof content !== 'string') throw new Error('Invalid Chat response.');
+        text = content;
+        o.onDelta(text);
+        return done(reply.usage && { in: reply.usage.prompt_tokens, out: reply.usage.completion_tokens });
+      }
+      let finished = false;
       await readSSE(res, (d) => {
-        if (d === '[DONE]') return;
-        try {
-          const delta = JSON.parse(d).choices?.[0]?.delta?.content;
-          if (delta) { text += delta; o.onDelta(text); }
-        } catch { /* partial line */ }
-      });
+        if (d === '[DONE]') { finished = true; return true; }
+        const event = JSON.parse(d);
+        if (event.error) throw new Error('Chat stream interrupted.');
+        const choice = event.choices?.[0];
+        if (choice?.finish_reason) finished = true;
+        const delta = choice?.delta?.content;
+        if (delta) { text += delta; o.onDelta(text); }
+      }, o.signal);
+      if (native && !finished) throw new Error('Chat stream interrupted.');
       return done();
     }
   } catch (e) {
     // A capped request has no reservation for a second transport.
-    if (o.reservedProvider || o.signal?.aborted || text) throw e;
+    if (native || o.reservedProvider || o.signal?.aborted || text) throw e;
     o.onRetry?.('Streaming was not available, waiting for the full answer…');
   }
   const r = await untilAborted(ask(o, s, project), o.signal);

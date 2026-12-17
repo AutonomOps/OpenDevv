@@ -31,8 +31,8 @@ export async function installTransport(app) {
       if (model !== 'fixture') throw Error('Unexpected model')
       const text = messages.at(-1).content
       if (text === 'offline') return new Response('Offline', { status: 503 })
-      // Split a multibyte character across transport chunks. The desktop
-      // gateway buffers the full response before the renderer reveals it.
+      // A server may ignore stream:true and return JSON. Split a multibyte
+      // character across transport chunks to verify decoding across IPC.
       const bytes = Buffer.from(JSON.stringify({ choices: [{ message: { content: 'Ready → ' + text } }] }))
       const split = bytes.indexOf('→') + 1
       return new Response(new ReadableStream({
@@ -41,9 +41,17 @@ export async function installTransport(app) {
           controller.enqueue(bytes.subarray(split))
           controller.close()
         },
-      }))
+      }), { headers: { 'content-type': 'application/json' } })
     }
   })
+}
+
+export async function installStream(page) {
+  const { outputFiles } = await build({
+    entryPoints: [join(import.meta.dirname, '../packages/extras/src/stream.ts')],
+    write: false, bundle: true, format: 'iife', globalName: 'Stream',
+  })
+  await page.evaluate(outputFiles[0].text + '\nwindow.runStream = Stream.askStream;')
 }
 
 export async function checkTransport(app, page, check) {
@@ -63,11 +71,7 @@ export async function checkTransport(app, page, check) {
     window.opendevvNative.fetch('https://model.invalid/ready', { requestId }), id)
   check('reuse request id', [recovered.status, recovered.body], [200, 'ready'])
 
-  const { outputFiles } = await build({
-    entryPoints: [join(import.meta.dirname, '../packages/extras/src/stream.ts')],
-    write: false, bundle: true, format: 'iife', globalName: 'Stream',
-  })
-  await page.evaluate(outputFiles[0].text + '\nwindow.runStream = Stream.askStream;')
+  await installStream(page)
   const ask = prompt => page.evaluate(async prompt => {
     const updates = []
     try {

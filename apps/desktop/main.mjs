@@ -44,6 +44,7 @@ function dimensions() {
 function services(win, createHost) {
   return createHost({
     vault,
+    streaming: true,
     async pickFolder() {
       const selected = await dialog.showOpenDialog(win, {
         title: 'Grant OpenDevv read and write access to a project',

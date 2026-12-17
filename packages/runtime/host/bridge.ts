@@ -20,6 +20,8 @@ export interface Operations {
   deleteFile(root: string, path: string): true
   exec(root: string, command: string, requestId?: string): CommandResult
   fetch(url: string, options?: NetworkOptions): NetworkReply
+  openStream(url: string, options: NetworkOptions & { requestId: string }): Omit<NetworkReply, 'body'> & { hasBody: boolean }
+  readStream(requestId: string): Uint8Array | null
   cancel(requestId: string): boolean
   load(project: string, store: Store): unknown
   save(project: string, store: Store, data: unknown): true
@@ -33,8 +35,8 @@ export type Invoke = <K extends keyof Operations>(
   method: K, ...args: Parameters<Operations[K]>
 ) => Promise<ReturnType<Operations[K]>>
 
-/** The browser and desktop expose exactly the same capabilities. The transport
- * and underlying IPC primitives never cross the isolation boundary. */
+/** Only Electron supports pulling response bytes. The transport and underlying
+ * IPC primitives never cross the isolation boundary. */
 export function createBridge(invoke: Invoke, platform: string, isElectron: boolean) {
   function bind<K extends keyof Operations>(name: K) {
     return (...args: Parameters<Operations[K]>) => invoke(name, ...args)
@@ -49,6 +51,7 @@ export function createBridge(invoke: Invoke, platform: string, isElectron: boole
     deleteFile: bind('deleteFile'),
     exec: bind('exec'),
     fetch: bind('fetch'),
+    ...(isElectron && { openStream: bind('openStream'), readStream: bind('readStream') }),
     cancel: bind('cancel'),
     opendevv: Object.freeze({
       load: bind('load'),

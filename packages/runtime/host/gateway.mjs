@@ -12,7 +12,7 @@ const LIMIT = 16 * 1024 * 1024
 
 export function gateway(approve, transport = fetch) {
   const allowed = new Set(SERVICES)
-  return async function request(url, { body, headers, method = 'GET' }, signal) {
+  return async function request(url, { body, headers, method = 'GET' }, signal, stream = false) {
     if (typeof url !== 'string' || url.length > 8192 || !['GET', 'POST', 'DELETE', 'PATCH', 'PUT'].includes(method)) {
       throw new Error('Invalid network operation.')
     }
@@ -39,16 +39,24 @@ export function gateway(approve, transport = fetch) {
     for (const [name, value] of response.headers) {
       if (!['set-cookie', 'set-cookie2'].includes(name)) incoming[name] = value
     }
-    const decoder = new TextDecoder()
-    let text = '', bytes = 0
-    if (response.body) {
-      for await (const chunk of response.body) {
+    // Apply the same cumulative limit before either transport consumes bytes.
+    // Cancelling the downstream reader also cancels the upstream HTTP body.
+    let bytes = 0
+    const bounded = response.body?.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
         signal.throwIfAborted()
         bytes += chunk.byteLength
         if (bytes > LIMIT) throw new Error('Network response exceeds 16 MiB.')
-        text += decoder.decode(chunk, { stream: true })
-      }
+        controller.enqueue(chunk)
+      },
+    }), stream ? undefined : { signal })
+    const head = { status: response.status, headers: incoming }
+    if (stream) return { head, reader: bounded?.getReader() }
+    const decoder = new TextDecoder()
+    let text = ''
+    if (bounded) {
+      for await (const chunk of bounded) text += decoder.decode(chunk, { stream: true })
     }
-    return { status: response.status, headers: incoming, body: text + decoder.decode() }
+    return { ...head, body: text + decoder.decode() }
   }
 }

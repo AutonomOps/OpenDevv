@@ -275,3 +275,75 @@ test('approved shell commands receive no inherited trial, API or miscellaneous c
     })
   }
 })
+
+test('only opted-in hosts can open streams and the ordinary gateway rules still apply', async t => {
+  const url = 'https://api.openai.com/v1/responses'
+  const options = { requestId: 'demo' }
+  const companion = await setup(t)
+  await assert.rejects(companion.call('openStream', url, options), /Unsupported/)
+  const { call } = await setup(t, {
+    streaming: true,
+    transport: async (_url, init) => {
+      assert.equal(init.redirect, 'error')
+      assert.equal(init.credentials, 'omit')
+      return new Response('OK', { headers: { 'set-cookie': 'secret', 'x-trace': 'hello' } })
+    },
+  })
+  await assert.rejects(call('openStream', url, {}), /request ID/)
+  await assert.rejects(call('openStream', 'https://other.invalid', options), /declined/)
+  await assert.rejects(call('openStream', 'http://127.0.0.1:3001', options), /companion/)
+  await assert.rejects(call('openStream', url, { ...options, headers: { Cookie: 'secret' } }), /header/)
+  const head = await call('openStream', url, options)
+  assert.equal(head.headers['set-cookie'], undefined)
+  assert.equal(head.headers['x-trace'], 'hello')
+  assert.equal(head.hasBody, true)
+  await assert.rejects(call('fetch', url, options), /duplicate/)
+  assert.deepEqual(await call('readStream', 'demo'), new TextEncoder().encode('OK'))
+  assert.equal(await call('readStream', 'demo'), null)
+  assert.equal(await call('cancel', 'demo'), false)
+  assert.equal((await call('fetch', url, options)).body, 'OK')
+})
+
+test('an unread or pending stream belongs to one host and closes on cancellation or shutdown', async t => {
+  let cancelled = 0
+  const options = {
+    streaming: true,
+    transport: async url => new Response(new ReadableStream({
+      start(controller) {
+        if (url.pathname === '/unread') controller.enqueue(new Uint8Array(1))
+      },
+      cancel() { cancelled++ },
+    })),
+  }
+  const a = await setup(t, options)
+  const b = await setup(t, options)
+  const open = host => host.call('openStream', 'https://api.openai.com', { requestId: 'same' })
+  await open(a)
+  await assert.rejects(b.call('readStream', 'same'), /Unknown/)
+  await b.call('openStream', 'https://api.openai.com/unread', { requestId: 'same' })
+  const pending = a.call('readStream', 'same')
+  await assert.rejects(a.call('readStream', 'same'), /busy/)
+  assert.equal(await a.call('cancel', 'same'), true)
+  await assert.rejects(pending, /abort/i)
+  assert.equal(cancelled, 1)
+  assert.equal(await a.call('cancel', 'same'), false)
+  b.host.close()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(cancelled, 2)
+})
+
+test('stream limit accumulates across reads and releases the job after overflow', async t => {
+  const { call } = await setup(t, {
+    streaming: true,
+    transport: async () => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(1))
+        controller.enqueue(new Uint8Array(16 * 1024 * 1024))
+      },
+    })),
+  })
+  await call('openStream', 'https://api.openai.com', { requestId: 'large' })
+  assert.equal((await call('readStream', 'large')).length, 1)
+  await assert.rejects(call('readStream', 'large'), /16 MiB/)
+  assert.equal(await call('cancel', 'large'), false)
+})
