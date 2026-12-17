@@ -7,6 +7,7 @@
 import { parseJSON } from './json';
 import { est, priceFor } from './models';
 import type { Engine } from './Engine';
+import { failureKind } from '../../protocol/src/errors';
 import type { StoppedError } from '../../protocol/src/domain';
 
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
@@ -23,6 +24,9 @@ export const loopMethods = {
         history: est(JSON.stringify(messages)),
         files: 0,
       };
+      // A retry restarts the entire provider loop. Do not replay an edit
+      // when a later request fails after tool dispatch.
+      const toolsBefore = this.toolCount;
       this.readChars = 0;
       this.observed = [];
       this.emit({ type: 'context', agent, parts });
@@ -73,15 +77,17 @@ export const loopMethods = {
         return r;
       } catch (e) {
         this.emit({ type: 'thinking', agent, on: false });
-        if (this.signal.aborted || e.aborted) {
+        const kind = failureKind(e);
+        if (this.signal.aborted || kind === 'cancelled') {
           const err: StoppedError = new Error('Run stopped by user');
           err.aborted = true;
           throw err;
         }
         const msg = String((e && e.message) || e);
         if (
-          attempt < delays.length &&
-          /rate|429|too many|overload|529|503|502|timeout|network|failed to fetch/i.test(msg)
+          attempt < delays.length && this.toolCount === toolsBefore &&
+          (kind === 'retryable' || (kind === 'unknown' &&
+            /rate|429|too many|overload|529|503|502|timeout|network|failed to fetch/i.test(msg)))
         ) {
           this.emit({
             type: 'wait',

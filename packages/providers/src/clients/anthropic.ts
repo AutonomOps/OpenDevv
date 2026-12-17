@@ -5,6 +5,7 @@
  */
 import type { ModelClient } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
+import { ProviderError } from '../../../protocol/src/errors';
 import { uniqueToolCalls } from './toolCalls';
 
 /** Direct Messages API with the user's key; our own tool loop so every intermediate thought is visible. */
@@ -36,7 +37,7 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): Model
         });
         if (!r.ok) {
           const t = await r.text();
-          throw new Error(`Anthropic API ${r.status}: ${t.slice(0, 240)}`);
+          throw new ProviderError(r.status, `Anthropic API ${r.status}: ${t.slice(0, 240)}`);
         }
         const j = await r.json();
         usage.in += (j.usage && j.usage.input_tokens) || 0;

@@ -16,6 +16,7 @@
 import type { ModelClient } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
 import { parseJSON } from '../../../harness/src/json';
+import { ProviderError } from '../../../protocol/src/errors';
 import { uniqueToolCalls } from './toolCalls';
 import { PROVIDERS, fetchHints, isLocalBase, normalizeBase, providerById, validEndpoint } from '../providers';
 
@@ -172,7 +173,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
             step--;
             continue;
           }
-          throw new Error(`${label} API ${r.status}: ${t.slice(0, 240)}`);
+          throw new ProviderError(r.status, `${label} API ${r.status}: ${t.slice(0, 240)}`);
         }
         const j = await r.json();
         const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
