@@ -161,19 +161,26 @@ export const games = [
   },
   {
     id: 'fruit-slash', label: 'Fruit Slash',
-    async play({ page, board, stat }) {
+    async play({ page, board }) {
       const { x, y, width, height } = await board.boundingBox()
       const line = y + height * 0.65
       await page.mouse.move(x + 5, line)
       await page.mouse.down()
       try {
-        for (let i = 0; i < 10; i++) {
-          await page.mouse.move(x + (i % 2 ? 5 : width - 5), line, { steps: 6 })
+        // The first toss depends on simulation time. Sweep the whole board
+        // between frames so short pointer segments cannot miss a moving fruit.
+        for (let frame = 0; frame < 180; frame++) {
+          await page.mouse.move(x + (frame % 2 ? 5 : width - 5), line)
+          const score = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
+            const row = window.OpenDevvGames.hub().session.stats.find(stat => stat.k === 'Score')
+            resolve(parseInt(row?.v, 10))
+          })))
+          if (score > 0) return
         }
+        assert.fail('Fruit Slash did not score after 180 frames of swiping')
       } finally {
         await page.mouse.up()
       }
-      await stat('Score', 1, 'atLeast')
     },
   },
   {

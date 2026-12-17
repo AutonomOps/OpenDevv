@@ -9,28 +9,6 @@ const snapshot = page => page.evaluate(() => ({
   local: { ...localStorage }, session: { ...sessionStorage },
 }))
 
-// Fruit first appears after the game has advanced its simulation. A fixed
-// number of mouse events can finish before that first toss on Electron.
-async function sliceFruit(page, board) {
-  const { x, y, width, height } = await board.boundingBox()
-  const line = y + height * 0.65
-  await page.mouse.move(x + 5, line)
-  await page.mouse.down()
-  try {
-    for (let frame = 0; frame < 180; frame++) {
-      await page.mouse.move(x + (frame % 2 ? 5 : width - 5), line)
-      const score = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
-        const row = window.OpenDevvGames.hub().session.stats.find(stat => stat.k === 'Score')
-        resolve(parseInt(row?.v, 10))
-      })))
-      if (score > 0) return
-    }
-    assert.fail('Fruit Slash did not score after 180 frames of swiping')
-  } finally {
-    await page.mouse.up()
-  }
-}
-
 // Only the active title may add a record. A full progress store still has
 // to support the same moves in memory without altering the saved history.
 function checkWrites(id, before, after, blocked) {
@@ -117,8 +95,7 @@ export async function checkGames(page) {
             document.querySelector('[data-bb-host] canvas'))
           assert.equal(await page.evaluate(() => window.OpenDevvGames.hub().session.error), '')
           await board.waitFor()
-          if (id === 'fruit-slash') await sliceFruit(page, board)
-          else await play({ board, dialog, page, stat })
+          await play({ board, dialog, page, stat })
           const info = await page.evaluate(() => {
             const { store, hub } = window.OpenDevvGames
             const session = hub().session
