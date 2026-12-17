@@ -236,3 +236,27 @@ test('large parse caches are written in parts, head last, and read back whole', 
   await new Promise(resolve => setTimeout(resolve, 10))
   assert.equal([...store.keys()].filter(k => k.startsWith('graph:parts')).length, 0)
 })
+
+// The page side: half a second into a first index, AI Coding shows the build-up only for a project worth watching.
+// The 3-file sandbox indexes in a moment, so only a slow machine (software WebGL, a CI runner) ever reaches the check.
+test('a slow first index builds up on screen, except for a project under 100 files', async t => {
+  const { OpenDevvStore } = await import('../packages/renderer/src/app/OpenDevvStore')
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const shows = (files: number, page = 'code') => {
+    const g = {
+      status: 'indexing', files: Array.from({ length: files }, (_, i) => ({ path: `src/m${i}.ts` })),
+      progress: { phase: 'reading', done: 24, total: files, cached: 0 },
+    }
+    const store = Object.assign(Object.create(OpenDevvStore.prototype), {
+      eui: { page, gx: { build: false } }, changed() {}, graphNow: () => g,
+    })
+    store.gbConsider(g)
+    t.mock.timers.tick(500)
+    return store.eui.gx.build
+  }
+  assert.equal(shows(3), false, 'the sandbox never covers AI Coding')
+  assert.equal(shows(99), false)
+  assert.equal(shows(100), true)
+  assert.equal(shows(1600), true)
+  assert.equal(shows(1600, 'home'), false, 'only over AI Coding')
+})

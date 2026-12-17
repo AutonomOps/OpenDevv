@@ -45,6 +45,11 @@ export const gxDefault = (): GxState => ({ open: false, mode: 'lookup', turnId: 
 
 /** A first index slower than this, and mostly not from the cache, is shown building up. */
 const BUILD_UP_AFTER_MS = 500;
+/**
+ * Smaller projects never show the build-up. Their index is over in a moment, and only a busy or slow machine (software
+ * WebGL, a CI runner) stretches it past BUILD_UP_AFTER_MS, where a full-bleed view would only cover AI Coding.
+ */
+const BUILD_UP_MIN_FILES = 100;
 /** Graphs whose first index this page has already considered for the build-up view. */
 const BUILD_UP_SEEN = new WeakSet<CodeGraph>();
 
@@ -282,12 +287,13 @@ export const graphStoreMethods = {
   },
   /**
    * Decides, half a second into the first index of a repository, whether to show it building up: only while it is
-   * still running, on AI Coding, and when fewer than 80% of the files read so far came from the parse cache.
+   * still running, on AI Coding, for at least BUILD_UP_MIN_FILES files, and when fewer than 80% of the files read so
+   * far came from the parse cache.
    */
   gbConsider(this: OpenDevvStore, g: CodeGraph): void {
     BUILD_UP_SEEN.add(g);
     setTimeout(() => {
-      if (this.disposed || this.graphNow() !== g || g.status !== 'indexing' || this.eui.page !== 'code') return;
+      if (this.disposed || this.graphNow() !== g || g.status !== 'indexing' || this.eui.page !== 'code' || g.files.length < BUILD_UP_MIN_FILES) return;
       const p = g.progress;
       if ((p.done || 0) >= 24 && (p.cached || 0) / p.done > 0.8) return;
       this.eui.gx = { ...this.eui.gx, build: true };
