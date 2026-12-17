@@ -66,6 +66,8 @@ export function studioPlus3(c: StudioController, prev: Record<string, AnyObj> = 
   const cfg = c.studioCfg;
   const files = c.proj.files.map((f) => ({ path: f.path, text: f.text }));
   const project = c.proj.project as unknown as { name?: string; handle?: FileSystemDirectoryHandle } | null;
+  // Older and project-free answers open the whole library, even after another project is selected.
+  const libraryProject = c.output ? c.output.project || '' : project?.name || '';
   const suite = c.suite;
   const cur = suite.docs.length ? suite.current : undefined;
   const text = cur ? cur.text : c.currentText();
@@ -213,8 +215,8 @@ export function studioPlus3(c: StudioController, prev: Record<string, AnyObj> = 
       }
       return 'Pull request opened';
     }),
-    p3Project: project && project.name ? project.name : '', p3HasProject: !!(project && project.name),
-    p3LibraryHref: 'Extras - Document Library.dc.html' + (project && project.name ? '?project=' + encodeURIComponent(project.name) : ''),
+    p3Project: libraryProject, p3HasProject: !!libraryProject,
+    p3LibraryHref: 'Extras - Document Library.dc.html' + (libraryProject ? '?project=' + encodeURIComponent(libraryProject) : ''),
     onP3Plan: () => { if (text.trim()) { sendToAICoding(`Plan the implementation of this ${docLabel}:\n\n${text.slice(0, 20000)}`); c.flash('Sent to AI Coding'); } },
     // health (DocForge)
     p3HasHealth: !!health,

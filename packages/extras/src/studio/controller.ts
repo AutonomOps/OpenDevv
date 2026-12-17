@@ -40,6 +40,8 @@ interface Output {
   input?: string;
   /** The options it was written with (Translate shows only after the language option changes). */
   opts?: Record<string, string>;
+  /** Project recorded in the Document Library for this version, independent of the current picker. */
+  project?: string;
 }
 interface Saved {
   input: string;
@@ -261,7 +263,7 @@ export class StudioController {
         },
       });
       if (live) live.text = r.text;
-      else this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action, at: Date.now(), label: 'Answer', input: text, opts });
+      else this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action, at: Date.now(), label: 'Answer', input: text, opts, project });
       this.liveMsg = `${cfg.outputTitle} ready.`;
       this.history = pushHistory<Saved>(this.featureId, text || files.map((f) => f.path).join(', ') || action, { input: text, opts, action, output: r.text, files: files.map((f) => f.path), project });
     } catch (e) {
@@ -351,7 +353,7 @@ export class StudioController {
         maxTokens: cfg.maxTokens || 4096,
         signal: ctl.signal,
         onDelta: (t) => {
-          this.output = { ...prev, opts, text: t, model: '', ms: 0, cost: null, at: Date.now(), label };
+          this.output = { ...prev, opts, project: undefined, text: t, model: '', ms: 0, cost: null, at: Date.now(), label };
           this.status = 'Writing…';
           const now = performance.now();
           if (now - painted > 40) { painted = now; this.changed(); }
@@ -361,7 +363,7 @@ export class StudioController {
           this.changed();
         },
       });
-      this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action: prev.action, at: Date.now(), label, input, opts });
+      this.pushVersion({ text: r.text, model: r.model, ms: r.ms, cost: r.cost, action: prev.action, at: Date.now(), label, input, opts, project });
       this.liveMsg = `${label}: revision ready.`;
       this.ask = '';
       this.history = pushHistory<Saved>(this.featureId, `${label}: ${input || prev.action}`, { input, opts, action: prev.action, output: r.text, files: files.map((f) => f.path), project });
@@ -400,7 +402,7 @@ export class StudioController {
       this.suiteResume = false;
       const combined = await this.suite.run(wrapped as typeof cfg, text, files, opts, s.option, steps, { parallel: this.suiteParallel, resume, onSave: (docs) => { if (this.onSuiteSave) this.onSuiteSave(text, docs); } });
       if (combined.trim()) {
-        this.pushVersion({ text: combined, model: '', ms: Date.now() - this.suite.startedAt, cost: null, action: 'suite', at: Date.now(), label: 'Complete suite', input: text, opts });
+        this.pushVersion({ text: combined, model: '', ms: Date.now() - this.suite.startedAt, cost: null, action: 'suite', at: Date.now(), label: 'Complete suite', input: text, opts, project });
         this.history = pushHistory<Saved>(this.featureId, `Suite: ${text || 'blueprint'}`, { input: text, opts, action: 'suite', output: combined, files: files.map((f) => f.path), project });
       }
     } catch (e) {
@@ -517,7 +519,7 @@ export class StudioController {
     this.input = h.data.input;
     this.saveDraft();
     this.opts = { ...this.opts, ...h.data.opts };
-    this.output = { text: h.data.output, model: '', ms: 0, cost: null, action: h.data.action, at: h.at, label: 'From Recent', input: h.data.input };
+    this.output = { text: h.data.output, model: '', ms: 0, cost: null, action: h.data.action, at: h.at, label: 'From Recent', input: h.data.input, project: h.data.project };
     this.versions = [this.output];
     this.vIndex = 0;
     if (h.data.action === 'suite') this.suite.load(splitSuite(h.data.output));
