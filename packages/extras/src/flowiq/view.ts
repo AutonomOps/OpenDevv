@@ -25,6 +25,11 @@ const tabPill = (on: boolean) => ({ bg: on ? '#FFFFFF' : 'transparent', fg: on ?
 
 const QUERY_SUGGESTIONS = ['Top 10 customers by revenue in the last 90 days', 'Rows created per day this month', 'Records with no related rows (orphans)', 'Monthly totals with month-over-month change'];
 
+function withProject(label: string, name?: string): string {
+  // Multi-file SQL imports already name their project.
+  return name && !label.startsWith(name + ' (') ? `${name} · ${label}` : label;
+}
+
 export function flowView(c: FlowIQController) {
   const f = featureById('flowiq');
   const t = c.type;
@@ -73,7 +78,7 @@ export function flowView(c: FlowIQController) {
     canvasEmpty: !c.canvasCode && !c.isLive,
     canvasWaiting: c.isLive && !c.liveCode,
     canvasTitle: c.isSchema ? (s ? s.name : 'Schema') : c.isLive ? 'Drawing…' : doc ? doc.title : t.label,
-    canvasMeta: c.isSchema ? (s ? `${stats.tables} tables · ${stats.relations} relations · ${c.schemaSource}` : '') : doc && !c.isLive ? [doc.model === 'edited' ? 'edited by hand' : doc.model, ago(doc.at)].filter(Boolean).join(' · ') : '',
+    canvasMeta: c.isSchema ? (s ? `${stats.tables} tables · ${stats.relations} relations · ${withProject(c.schemaSource, c.schemaProject?.name)}` : '') : doc && !c.isLive ? [doc.model === 'edited' ? 'edited by hand' : doc.model, ago(doc.at)].filter(Boolean).join(' · ') : '',
     onRendered: (svg: string) => { c.svg = svg; },
 
     /* dock */
@@ -135,7 +140,7 @@ export function flowView(c: FlowIQController) {
     hasDeckCode: !!deck.code,
 
     /* versions */
-    versions: versions.map((h, i) => ({ key: h.id, title: h.title.replace(/^[^:]+:\s*/, ''), when: ago(h.at), n: `v${versions.length - i}`, onClick: () => c.restore(h) })),
+    versions: versions.map((h, i) => ({ key: h.id, title: withProject(h.title.replace(/^[^:]+:\s*/, ''), h.data.sourceProject?.name), when: ago(h.at), n: `v${versions.length - i}`, onClick: () => c.restore(h) })),
     hasVersions: versions.length > 1,
   };
 }

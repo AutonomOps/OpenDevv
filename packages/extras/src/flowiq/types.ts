@@ -4,6 +4,7 @@
  * Shared Flow IQ types and constants: output dialects of the schema designer, saved diagram documents and versions,
  * the artefact-deck tabs, and the system prompt plus JSON shape used when the model designs a schema.
  */
+import type { XProject } from '../files';
 import type { SqlDialect } from './schema/dialects';
 import type { Schema } from './schema/model';
 
@@ -38,6 +39,8 @@ export interface Version {
   doc?: DiagramDoc;
   schema?: Schema;
   source?: string;
+  /** Project registry fields for display only. Never save file contents or access handles here. */
+  sourceProject?: Pick<XProject, 'kind' | 'name'>;
 }
 
 export type SchemaDeck = 'code' | 'crud' | 'types' | 'query' | 'lint' | 'json';

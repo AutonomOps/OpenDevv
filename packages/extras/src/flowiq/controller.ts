@@ -38,6 +38,10 @@ export type { Dialect, DiagramDeck, DiagramDoc, SchemaDeck, Version };
 
 const FEATURE = 'flowiq';
 
+function projectRef(project: Version['sourceProject'] | null): Version['sourceProject'] {
+  return project ? { kind: project.kind, name: project.name } : undefined;
+}
+
 export class FlowIQController {
   tab: string;
   readonly proj: ProjectState;
@@ -52,6 +56,8 @@ export class FlowIQController {
   streamTab = '';
   schema: Schema | null = null;
   schemaSource = '';
+  schemaProject?: Version['sourceProject'];
+  private readonly diagramProjects: Record<string, Version['sourceProject']> = {};
   schemaNotes: string[] = [];
   schemaAt = 0;
   /** ER diagram of the schema, updated a moment after edits stop. */
@@ -93,8 +99,8 @@ export class FlowIQController {
     this.history = loadHistory<Version>(FEATURE);
     // Restore the newest result of every type, so the page reopens where the user left it.
     for (const h of [...this.history].reverse()) {
-      if (h.data.schema) { this.schema = h.data.schema; this.schemaSource = h.data.source || 'Saved'; this.schemaAt = h.at; }
-      else if (h.data.doc) { const doc = { ...h.data.doc, mermaid: unquoteSequence(h.data.doc.mermaid) }; this.docs[h.data.tab] = doc; this.drafts[h.data.tab] = doc.mermaid; }
+      if (h.data.schema) { this.schema = h.data.schema; this.schemaSource = h.data.source || 'Saved'; this.schemaAt = h.at; this.schemaProject = projectRef(h.data.sourceProject); }
+      else if (h.data.doc) { const doc = { ...h.data.doc, mermaid: unquoteSequence(h.data.doc.mermaid) }; this.docs[h.data.tab] = doc; this.diagramProjects[h.data.tab] = projectRef(h.data.sourceProject); this.drafts[h.data.tab] = doc.mermaid; }
     }
     if (!this.schema) this.loadTemplate('ecommerce', false);
     this.erCode = this.schema ? schemaToMermaid(this.schema) : '';
@@ -207,6 +213,8 @@ export class FlowIQController {
       this.changed();
       return;
     }
+    // Snapshot the input before awaiting the provider. Refinement sends the saved design, not the picker.
+    const sourceProject = refine && this.schema ? this.schemaProject : files.length ? projectRef(this.proj.project) : undefined;
     const prompt = refine && this.schema
       ? `Current schema (JSON):\n${JSON.stringify(this.schema)}\n\nChange request: ${desc}\n\nReturn the complete updated schema.`
       : `Design the schema for: ${desc || 'the entities in the attached code (models, migrations, repositories, SQL)'}${filesBlock(files.map((f) => ({ path: f.path, text: f.text })), 9000)}`;
@@ -216,7 +224,7 @@ export class FlowIQController {
       const s = normalizeSchema(r.data, desc ? desc.slice(0, 48) : 'Schema from code');
       if (!s.tables.length) throw new Error('The answer had no tables. Try again, or describe the domain in more detail.');
       const notes = Array.isArray(r.data.notes) ? r.data.notes.map(String).slice(0, 5) : [];
-      this.setSchema(s, `AI · ${r.model}`, notes);
+      this.setSchema(s, `AI · ${r.model}`, notes, true, sourceProject);
       this.prompts[this.tab] = '';
       this.refine = true;
       this.flashMsg(`${s.tables.length} tables in ${(r.ms / 1000).toFixed(1)}s`);
@@ -240,6 +248,7 @@ export class FlowIQController {
       return;
     }
     const system = `You are a senior software architect who draws precise, readable Mermaid diagrams. ${t.guide} Use only syntax supported by Mermaid 11. ${/^(flowchart|erDiagram)/.test(t.kind) ? 'Put node labels that contain spaces or punctuation in double quotes.' : 'Never wrap participant, class or state names in quotes (Mermaid prints them); use a short ID with an alias instead, e.g. participant API as Checkout API.'} Keep it readable: at most about 25 nodes. Name things after the request or the attached files and do not invent components.\n\n${layoutContract(t.kind, t.artefact)}`;
+    const sourceProject = kind === 'new' ? (files.length ? projectRef(this.proj.project) : undefined) : this.diagramProjects[t.id];
     const prompt = kind === 'fix'
       ? `This diagram fails to render.\nError: ${this.error || 'unknown'}\n\n\`\`\`mermaid\n${this.drafts[t.id] || (cur && cur.mermaid) || ''}\n\`\`\`\n\nReturn it corrected, keeping the same content, notes and artefact.`
       : kind === 'refine' && cur
@@ -258,8 +267,9 @@ export class FlowIQController {
       if (!p.mermaid) throw new Error('The answer contained no diagram. Try again, or rephrase the request.');
       const doc: DiagramDoc = { title: p.title || t.label, mermaid: p.mermaid, notes: p.notes, artefact: p.artefact, at: Date.now(), model: r.model, prompt: desc || (cur ? cur.prompt : '') };
       this.docs[t.id] = doc;
+      this.diagramProjects[t.id] = sourceProject;
       this.drafts[t.id] = doc.mermaid;
-      this.history = pushHistory(FEATURE, `${t.short}: ${doc.title}`, { tab: t.id, doc }, 40);
+      this.history = pushHistory(FEATURE, `${t.short}: ${doc.title}`, { tab: t.id, doc, sourceProject }, 40);
       if (kind !== 'fix') this.prompts[t.id] = '';
       this.refine = true;
     } catch (e) {
@@ -319,14 +329,16 @@ Reply in Markdown: one fenced code block (language ${d.lang}) with the query, th
 
   /* ───────────── schema sources ───────────── */
 
-  setSchema(s: Schema, source: string, notes: string[] = [], record = true): void {
+  setSchema(s: Schema, source: string, notes: string[] = [], record = true, sourceProject?: Version['sourceProject']): void {
+    this.savePendingEdit();
+    this.schemaProject = projectRef(sourceProject);
     this.schema = s;
     this.schemaSource = source;
     this.schemaNotes = notes;
     this.schemaAt = Date.now();
     if (!s.tables.some((t) => t.name === this.selTable)) this.selTable = s.tables[0]?.name || '';
     this.erCode = schemaToMermaid(s);
-    if (record) this.history = pushHistory(FEATURE, `Schema: ${s.name}`, { tab: 'db-schema', schema: s, source }, 40);
+    if (record) this.history = pushHistory(FEATURE, `Schema: ${s.name}`, { tab: 'db-schema', schema: s, source, sourceProject: this.schemaProject }, 40);
     this.changed();
   }
 
@@ -339,11 +351,12 @@ Reply in Markdown: one fenced code block (language ${d.lang}) with the query, th
     if (record) this.flashMsg(`${tp.label} template loaded`);
   }
 
-  importSqlText(text: string, name: string): void {
+  importSqlText(text: string, name: string, sourceProject?: Version['sourceProject']): void {
     const r = importSql(text, name.replace(/\.sql$/i, ''));
     this.importNotes = r.warnings.slice(0, 6);
     if (!r.schema.tables.length) { this.error = `${name}: no CREATE TABLE statements found.`; this.changed(); return; }
-    this.setSchema(r.schema, name, []);
+    this.error = '';
+    this.setSchema(r.schema, name, [], true, sourceProject);
     this.flashMsg(`Imported ${r.schema.tables.length} tables from ${name}`);
   }
 
@@ -363,7 +376,7 @@ Reply in Markdown: one fenced code block (language ${d.lang}) with the query, th
     if (!p) return;
     const sql = p.files.filter((f) => /\.sql$/i.test(f.path));
     if (sql.length) {
-      this.importSqlText(sql.map((f) => f.text).join(';\n'), sql.length === 1 ? sql[0].path.split('/').pop() || sql[0].path : `${p.name} (${sql.length} .sql files)`);
+      this.importSqlText(sql.map((f) => f.text).join(';\n'), sql.length === 1 ? sql[0].path.split('/').pop() || sql[0].path : `${p.name} (${sql.length} .sql files)`, projectRef(p));
       return;
     }
     this.proj.smartPick('database model entity schema table migration repository orm prisma sequelize typeorm hibernate jpa', 10);
@@ -374,6 +387,16 @@ Reply in Markdown: one fenced code block (language ${d.lang}) with the query, th
 
   /* ───────────── editing ───────────── */
 
+  // Flush the previous design before replacing it so delayed edits never label a new project as edited.
+  private savePendingEdit(): void {
+    if (!this.saveTimer || !this.schema) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    this.history = pushHistory(FEATURE, `Schema: ${this.schema.name} (edited)`, {
+      tab: 'db-schema', schema: this.schema, source: 'Edited', sourceProject: this.schemaProject,
+    }, 40);
+  }
+
   /** Applies an edit; the ER diagram follows after a short pause and the version is saved when typing stops. */
   edit(fn: (s: Schema) => Schema): void {
     if (!this.schema) return;
@@ -382,7 +405,7 @@ Reply in Markdown: one fenced code block (language ${d.lang}) with the query, th
     if (this.erTimer) clearTimeout(this.erTimer);
     this.erTimer = setTimeout(() => { if (this.schema) { this.erCode = schemaToMermaid(this.schema); this.changed(); } }, 380);
     if (this.saveTimer) clearTimeout(this.saveTimer);
-    this.saveTimer = setTimeout(() => { if (this.schema) this.history = pushHistory(FEATURE, `Schema: ${this.schema.name} (edited)`, { tab: 'db-schema', schema: this.schema, source: 'Edited' }, 40); }, 2500);
+    this.saveTimer = setTimeout(() => this.savePendingEdit(), 2500);
     this.changed();
   }
 
@@ -425,11 +448,12 @@ Reply in Markdown: one fenced code block (language ${d.lang}) with the query, th
     const v = entry.data;
     if (v.schema) {
       this.tab = 'db-schema';
-      this.setSchema(v.schema, v.source || 'Restored', [], false);
+      this.setSchema(v.schema, v.source || 'Restored', [], false, v.sourceProject);
     } else if (v.doc) {
       this.tab = v.tab;
       const doc = { ...v.doc, mermaid: unquoteSequence(v.doc.mermaid) };
       this.docs[v.tab] = doc;
+      this.diagramProjects[v.tab] = projectRef(v.sourceProject);
       this.drafts[v.tab] = doc.mermaid;
     }
     this.error = '';
