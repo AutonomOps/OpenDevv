@@ -65,6 +65,7 @@ async function* events(body: ReadableStream<Uint8Array>, signal?: AbortSignal) {
  * request fails. Only a consistent response.completed can authorize dispatch. */
 async function readReply(body: ReadableStream<Uint8Array>, signal?: AbortSignal, onDelta?: (value: string) => void): Promise<Reply> {
   const calls = new Map<number, Item>();
+  const nonCalls = new Set<number>();
   const sealed = new Set<number>();
   const done = new Set<number>();
   function checkCall(call: Item, item: Item) {
@@ -75,6 +76,17 @@ async function readReply(body: ReadableStream<Uint8Array>, signal?: AbortSignal,
   for await (const event of events(body, signal)) {
     signal?.throwIfAborted();
     const index = event.output_index;
+    // A message, refusal or reasoning slot cannot become a tool call
+    // in a later snapshot, even if the terminal call looks valid alone.
+    if (event.type === 'response.output_item.added' || event.type === 'response.output_item.done' ||
+        event.type === 'response.output_text.delta' || event.type === 'response.refusal.delta') {
+      const isCall = event.item?.type === 'function_call';
+      if (isCall && nonCalls.has(index)) interrupted();
+      if (!isCall && index !== undefined) {
+        if (!Number.isSafeInteger(index) || index < 0 || calls.has(index)) interrupted();
+        nonCalls.add(index);
+      }
+    }
     switch (event.type) {
       case 'error':
       case 'response.failed':
@@ -118,6 +130,7 @@ async function readReply(body: ReadableStream<Uint8Array>, signal?: AbortSignal,
       case 'response.completed': {
         const reply: Reply = event.response;
         if (reply?.status !== 'completed' || !Array.isArray(reply.output)) interrupted();
+        for (const i of nonCalls) if (reply.output[i]?.type === 'function_call') interrupted();
         for (const [i, call] of calls) checkCall(call, reply.output[i]);
         return reply;
       }

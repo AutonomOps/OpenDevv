@@ -79,8 +79,12 @@ test('Responses assembles interleaved tool arguments and replays reasoning with 
 test('Responses rejects partial, failed and contradictory batches before dispatch and accepts a fresh retry', async t => {
   const a = call(1, 'notes')
   const first = [start(0, a), chunk(0, a, a.arguments), end(0, a)]
+  const message = { type: 'response.output_item.added', output_index: 0, item: answer('No changes') }
   const cases = [
     first,
+    [message, { ...message, type: 'response.output_item.done' }, completed(a)],
+    [message, ...first, completed(a)],
+    [...first, message, completed(a)],
     [...first, { type: 'error' }],
     [...first, { type: 'response.failed' }],
     [...first, { type: 'response.incomplete' }],
