@@ -36,6 +36,20 @@ try {
   }
   const nav = name => page.locator('[aria-label="' + name + '"]').first().click()
   const visible = label => page.getByText(label, { exact: typeof label === 'string' }).first().waitFor()
+  const checkTyping = async store => {
+    const field = page.locator('textarea:visible').first()
+    const task = 'Fix sign-in. Preserve user preferences.'
+    await field.click()
+    // A batched fill skips the separate input events that expose lost keys.
+    await field.pressSequentially(task)
+    assert.equal(await field.inputValue(), task)
+    assert.equal(await page.evaluate(key => window[key].composer, store), task)
+    await field.press('Home')
+    await field.pressSequentially('Please ')
+    assert.equal(await field.inputValue(), 'Please ' + task)
+    await field.clear()
+    await field.blur()
+  }
   // Denying access to the storage getter itself used to stop both bundles
   // before the workspace could mount. Keep this fault to a single navigation.
   await page.addInitScript(() => {
@@ -55,6 +69,7 @@ try {
   await open()
   assert.equal(await page.evaluate(() => localStorage.getItem('opendevv.local-mode')), null)
   assert.equal(await page.evaluate(() => typeof window.opendevvNative), 'undefined')
+  await checkTyping('__opendevv')
   await verifyPreview(page)
   await verifyWorker(page)
   // A cold app can spend longer loading its frame than the entire sample
@@ -218,6 +233,7 @@ try {
     await page.locator('main textarea').waitFor()
     await page.evaluate(() => document.fonts.ready)
     const docked = width === 1440
+    if (docked) await checkTyping('__opendevvV0')
     await reachable(page.locator('main header button'), docked ? 3 : 4)
     await reachable(page.locator('main textarea + div button'), 8)
     const open = page.getByText('Workbench', { exact: true })

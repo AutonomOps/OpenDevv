@@ -13,7 +13,9 @@ export const composerMethods = {
     this.composer = v;
     this.ui.menuOff = false;
     this.ui.menuIdx = 0;
-    this.changed();
+    // React restores a controlled textarea at the end of each input event.
+    // A frame-delayed update lets the next keystroke overwrite the last one.
+    if (!this.disposed) this.onChange();
   },
   menu(this: Store) {
     if (this.ui.menuOff) return null;
