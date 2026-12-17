@@ -100,7 +100,7 @@ const PROP = {
   stamp(K, m, P) { const { T, mesh, grp } = K; return grp('stamp', [mesh(new T.SphereGeometry(0.024, 20, 14), m.wood, 'knob', [0, 0.02, 0]), mesh(new T.CylinderGeometry(0.01, 0.012, 0.05, 14), m.trim, 'stem', [0, -0.015, 0]), mesh(K.box(0.075, 0.026, 0.055, 0.008), m.accent, 'die', [0, -0.05, 0])]); },
   telescope(K, m, P) { const { T, mesh, grp } = K; const g = grp('telescope', [mesh(new T.CylinderGeometry(0.022, 0.026, 0.11, 24), m.accent, 'tube', [0, 0.05, 0]), mesh(new T.CylinderGeometry(0.03, 0.03, 0.05, 24), m.trim, 'barrel', [0, 0.12, 0]), mesh(new T.CylinderGeometry(0.027, 0.027, 0.004, 24), m.glass, 'objective', [0, 0.146, 0])], [0, 0.02, 0.03]); g.rotation.x = 0.9; P.lens = g.children[2]; return g; },
   brush(K, m) { const { T, mesh, grp } = K; return grp('brush', [mesh(new T.CylinderGeometry(0.008, 0.01, 0.12, 12), m.wood, 'handle', [0, 0.04, 0]), mesh(new T.CylinderGeometry(0.012, 0.01, 0.025, 14), m.trim, 'ferrule', [0, 0.11, 0]), mesh(new T.ConeGeometry(0.014, 0.04, 14), m.accent, 'bristles', [0, 0.14, 0])]); },
-  broom(K, m) { const { T, mesh, grp } = K; return grp('broom', [mesh(new T.CylinderGeometry(0.007, 0.007, 0.32, 10), m.wood, 'stick', [0, -0.05, 0]), mesh(K.box(0.1, 0.06, 0.035, 0.012), m.straw, 'bristles', [0, -0.22, 0]), mesh(K.box(0.104, 0.014, 0.038, 0.004), m.accent, 'band', [0, -0.19, 0])]); },
+  broom(K, m) { const { T, mesh, grp } = K; return grp('broom', [mesh(new T.CylinderGeometry(0.007, 0.007, 0.32, 10), m.wood, 'stick', [0, -0.05, 0]), mesh(K.box(0.1, 0.06, 0.035, 0.012), m.straw, 'bristles', [0, -0.22, 0]), mesh(K.box(0.104, 0.014, 0.038, 0.004), m.accent, 'band', [0, -0.19, 0])], [0, 0.045, 0]); }, // held 4.5 cm up the stick: the bristles rest on the floor, not under it
   hammer(K, m) { const { T, mesh, grp } = K; return grp('hammer', [mesh(new T.CylinderGeometry(0.009, 0.01, 0.17, 12), m.wood, 'handle', [0, 0.06, 0]), mesh(K.box(0.1, 0.045, 0.045, 0.01), m.steel, 'head', [0, 0.15, 0])]); },
   wrench(K, m) { const { T, mesh, grp } = K; return grp('wrench', [mesh(K.box(0.024, 0.15, 0.012, 0.006), m.steel, 'shank', [0, 0.06, 0]), mesh(new T.TorusGeometry(0.026, 0.011, 10, 28, PI * 1.45), m.steel, 'jaw', [0, 0.155, 0], [0, 0, -PI * 0.22])]); },
   flask(K, m, P) { const { T, mesh, grp } = K; P.liquid = mesh(K.lathe([0, 0, 0.042, 0.004, 0.048, 0.03, 0.03, 0.06, 0, 0.062], 32), m.liquid, 'liquid', [0, 0.012, 0]);
@@ -608,12 +608,15 @@ const MO = window.OPENDEVV_MOTION;
 // emotion length grows with the choreography around the act (2.4 to 4.4 s, guide §7)
 const durOf = (id, act) => { const [a, b] = MO && SCRIPT[id] ? MO.parse(SCRIPT[id]).act : [0, 1]; return Math.max(2.4, Math.min(4.4, (DUR[act] || 2.8) * (0.6 + 0.4 / Math.max(0.4, b - a)))); };
 CAT.robots = ROWS.map(([id, name, col, body, head, ant, base, prop, act, sh, emotion, use], i) => ({ id: 'bot-' + id, n: i + 1, name, col, emotion, use, act, prop, story: MO && SCRIPT[id] ? MO.story(SCRIPT[id], emotion, true) : '' }));
+// props that reach the floor in front of the robot (the stamp's paper, the broom): the camera aims 5 cm lower so they
+// stay in the frame; the robot keeps the same size as the others
+const FLOOR = { stamp: 1, broom: 1 };
 ROWS.forEach(([id, name, col, body, head, ant, base, prop, act, sh, emotion, use]) => {
   const dur = durOf(id, act);
-  def('bot-' + id, { name, group: 'robot', col, dur, emotion, use, fit: [0.52, 0.47, 0.08], yaw: -0.42, sway: 0.16, shadow: 0.85, shadowOp: 0.42,
+  def('bot-' + id, { name, group: 'robot', col, dur, emotion, use, fit: [0.52, FLOOR[prop] ? 0.42 : 0.47, 0.08], yaw: -0.42, sway: 0.16, shadow: 0.85, shadowOp: 0.42,
     build(K) { return makeRobot(K, { id, col, body, head, ant, base, prop, act, sh, dur, markX: id === 'injection-guard' }); } });
 });
 })();
 
 /* Kit stamp: read by the 3D Studio's About panel (version per kit file). */
-(window.X3G = window.X3G || { defs: {}, order: [] }).kits = Object.assign(window.X3G.kits || {}, { robots: { name: "Robots", file: "opendevv-gl-robots.js", version: '1.1.0', date: '2026-12-14', count: 100, note: "Expression override (opts.face) for the 3D Studio" } });
+(window.X3G = window.X3G || { defs: {}, order: [] }).kits = Object.assign(window.X3G.kits || {}, { robots: { name: "Robots", file: "opendevv-gl-robots.js", version: '1.1.1', date: '2026-12-18', count: 100, note: "Stamp and broom robots keep the paper and the broom in the frame; the broom rests on the floor" } });
