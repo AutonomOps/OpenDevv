@@ -14,6 +14,7 @@ export const MODELS = [
 
 import { priceOf } from '../../providers/src/pricing';
 import { flatRate } from '../../providers/src/providers';
+import { DEFAULT_PROFILE } from './context/profile';
 
 /* Estimated USD per million tokens [input, output]. Actual rates depend on provider and tier. */
 export const EXTRA_PRICES = {
@@ -24,7 +25,9 @@ export const EXTRA_PRICES = {
   'gemini-2.5-flash': [0.3, 2.5],
 };
 
-export const CONTEXT_WINDOW = 200000;
+/** The default profile's window. modelProfile(settings) resolves the window of the model a run actually uses. */
+export const CONTEXT_WINDOW = DEFAULT_PROFILE.window;
+export { modelProfile, type ModelProfile } from './context/profile';
 
 /**
  * List price [input, output] in USD per million tokens for a model on a provider, or null when OpenDevv does not know

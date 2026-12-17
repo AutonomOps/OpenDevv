@@ -14,10 +14,12 @@ function tree(ws?: any, max = 220) {
   return lines.join('\n') || '  (empty)';
 }
 
+// `instructions` arrives fitted to the model's window, one "### <file>" section per instruction file
+// (context/instructions.ts), so the header names no single file and does not cut the text again.
 export function wsHeader(ws?: any, instructions?: any) {
   const d = ws.describe();
   const where = d.kind === 'github' ? ` on branch ${ws.meta.branch}` : '';
-  return `Workspace: ${d.kindLabel} "${d.name}"${where} · ${d.fileCount} files\n${tree(ws)}${instructions ? `\n\nProject instructions (AGENTS.md):\n${instructions.slice(0, 6000)}` : ''}`;
+  return `Workspace: ${d.kindLabel} "${d.name}"${where} · ${d.fileCount} files\n${tree(ws)}${instructions ? `\n\nProject instructions:\n${instructions}` : ''}`;
 }
 
 export const buildRules = (ws?: any, extra = '') => `How you work:

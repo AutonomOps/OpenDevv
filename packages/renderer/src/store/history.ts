@@ -5,7 +5,10 @@
  * slash-command dispatcher.
  */
 import type { Store } from './Store';
+import type { Settings } from '../../../protocol/src/domain';
 import { Engine } from '../../../harness/src/Engine';
+import { compactHistory } from '../../../harness/src/context/compaction';
+import { modelProfile } from '../../../harness/src/context/profile';
 
 // The transcript can outlive a folder grant or a shared workspace revision.
 // Keep older checkpoints readable for diffs, but never replay unbound bytes.
@@ -155,6 +158,41 @@ export const historyMethods = {
       this.notify('Session compacted');
     } catch (e) {
       this.notify('Compact failed: ' + e.message);
+    }
+  },
+  /**
+   * Automatic compaction before a run. Once the session history plus the last run's system prompt, instructions and
+   * tool schemas pass 70% of the model's window (COMPACT_AT), the oldest turns become one summary and the newest turns
+   * stay. Returns true when the history changed; a failed or empty summary leaves it as it was. Call it before s.run is
+   * replaced, so the last run's context sizes are still there; `signal` stops the summary together with the run.
+   */
+  async autoCompact(this: Store, s: any, signal?: AbortSignal) {
+    const hooks = this as Store & { runSettings?: () => Settings };
+    const settings = hooks.runSettings ? hooks.runSettings() : this.settings;
+    const parts = s.run?.context?.parts;
+    const overhead = parts ? Math.max(0, (parts.system || 0) + (parts.instructions || 0) + (parts.tools || 0)) : 0;
+    try {
+      const done = await compactHistory(
+        s.history,
+        modelProfile(settings),
+        (older) => {
+          const e = new Engine({ settings, ws: this.ws, emit: () => {}, approve: async () => 'no' });
+          if (signal?.aborted) e.stop();
+          else signal?.addEventListener('abort', () => e.stop(), { once: true });
+          return e.compact(older);
+        },
+        overhead,
+      );
+      if (!done) return false;
+      s.history = done.history;
+      this.push(s, {
+        type: 'note',
+        text: `Compacted ${done.summarised} older messages automatically: ${done.before.toLocaleString()} → ${done.after.toLocaleString()} tokens of history.`,
+      });
+      this.saveSessions();
+      return true;
+    } catch {
+      return false;
     }
   },
   buildFromPlan(this: Store, b?: any) {

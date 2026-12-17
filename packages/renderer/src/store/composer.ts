@@ -4,7 +4,9 @@
  * The composer: slash-command and @file menus, keyboard handling, modes, strategies and the follow-up queue.
  */
 import type { Store } from './Store';
+import type { Settings } from '../../../protocol/src/domain';
 import { COMMANDS } from './constants';
+import { mentionBlock, mentionBudget, modelProfile } from '../../../harness/src/context/profile';
 
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
 export const composerMethods = {
@@ -153,11 +155,19 @@ export const composerMethods = {
     const paths = [...new Set([...text.matchAll(/(?:^|\s)@([\w./-]+)/g)].map((m) => m[1]))].filter((p) =>
       ws.has(p),
     );
+    // Mentioned files share one budget sized to the model's window (six files of 20,000 characters at the default).
+    // A file that does not fit is cut with a marker that tells the agent to read the rest with read_file.
+    const hooks = this as Store & { runSettings?: () => Settings };
+    const budget = mentionBudget(modelProfile(hooks.runSettings ? hooks.runSettings() : this.settings));
+    let left = budget.total;
     let ctx = '';
     for (const p of paths.slice(0, 6)) {
       if (this.ws !== ws || this.requestGeneration !== generation) break;
       try {
-        ctx += `\n\n<file path="${p}">\n${(await ws.read(p)).slice(0, 20000)}\n</file>`;
+        const cap = Math.min(budget.perFile, left);
+        const block = mentionBlock(p, cap > 0 ? await ws.read(p) : null, cap);
+        left -= block.shown;
+        ctx += block.text;
       } catch {}
     }
     return { prompt: text + ctx, mentions: paths };

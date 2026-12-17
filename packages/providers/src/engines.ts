@@ -34,6 +34,8 @@ export interface EngineGuide {
   tools: string;
   /** How to give the model enough context (OpenDevv's agents want 64K or more). */
   context: string;
+  /** Context window in tokens that the setup commands above configure; the connection test can report the real one. */
+  window: number;
   auth: string;
   /** Hardware and platform, in a few words. */
   runsOn: string;
@@ -55,6 +57,7 @@ export const ENGINES: Record<string, EngineGuide> = {
     corsFix: 'OLLAMA_ORIGINS="{origin}" ollama serve',
     tools: 'Native for models with the "tools" badge in the Ollama library (Qwen3.8, gpt-oss, Gemma 4, Granite 4.2).',
     context: 'The default window follows your VRAM: 4K under 24 GiB, 32K up to 48 GiB, 256K above. Agents need 64K: set OLLAMA_CONTEXT_LENGTH=64000.',
+    window: 64000,
     auth: 'No key on a local server. Leave the key empty.',
     docsUrl: 'https://docs.ollama.com/openai',
   },
@@ -71,6 +74,7 @@ export const ENGINES: Record<string, EngineGuide> = {
     corsFix: 'llama-server … --port 8080   (CORS is open by default; check a proxy in front of it)',
     tools: 'Start with --jinja so the model\u2019s chat template handles tool calls.',
     context: 'Set the window with -c 65536 (more context costs more memory).',
+    window: 65536,
     auth: 'Optional: start with --api-key <key> and paste the same key here.',
     docsUrl: 'https://github.com/ggml-org/llama.cpp/tree/master/tools/server',
   },
@@ -88,6 +92,7 @@ export const ENGINES: Record<string, EngineGuide> = {
     corsFix: 'lms server start --port 1234 --cors',
     tools: 'Native through the OpenAI-compatible tools parameter for models that support tool use.',
     context: 'Set Context Length when loading the model (lms load … --context-length 65536).',
+    window: 65536,
     auth: 'No key unless you turned on authentication in the server settings.',
     docsUrl: 'https://lmstudio.ai/docs/developer',
   },
@@ -104,6 +109,7 @@ export const ENGINES: Record<string, EngineGuide> = {
     corsFix: 'vllm serve <model> --allowed-origins \'["{origin}"]\'',
     tools: 'Add --enable-auto-tool-choice and a --tool-call-parser that matches the model.',
     context: 'Set --max-model-len 65536 (or the model\u2019s full window if the GPU has room).',
+    window: 65536,
     auth: 'Start with --api-key and paste the same key here.',
     docsUrl: 'https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html',
   },
@@ -120,6 +126,7 @@ export const ENGINES: Record<string, EngineGuide> = {
     corsFix: 'python -m sglang.launch_server … --port 30000   (CORS is open; check a proxy in front of it)',
     tools: 'Add --tool-call-parser for the model family (qwen25, llama3, deepseekv3, kimi_k2, glm45 …).',
     context: 'Set --context-length 65536.',
+    window: 65536,
     auth: 'Start with --api-key and paste the same key here.',
     docsUrl: 'https://docs.sglang.ai',
   },
@@ -136,6 +143,7 @@ export const ENGINES: Record<string, EngineGuide> = {
     corsFix: 'Desktop app, or a reverse proxy that adds: Access-Control-Allow-Origin: {origin}',
     tools: 'Depends on the model\u2019s chat template. OpenDevv tests it and switches to JSON tool mode when native tool calls are missing.',
     context: 'Set the token budget when you serve (--max_num_tokens) and pick a model built for long context.',
+    window: 65536,
     auth: 'None by default. If your gateway adds a key, paste it here.',
     docsUrl: 'https://nvidia.github.io/TensorRT-LLM/commands/trtllm-serve/trtllm-serve.html',
   },
@@ -151,6 +159,7 @@ export const ENGINES: Record<string, EngineGuide> = {
     corsFix: 'Allow the origin {origin} on the server or its proxy (Access-Control-Allow-Origin).',
     tools: 'OpenDevv tests native tool calls and falls back to JSON tool mode when they are missing.',
     context: 'Give the model at least a 64K window if the server lets you choose.',
+    window: 65536,
     auth: 'Paste the bearer key your server or gateway expects, if any.',
     docsUrl: '',
   },

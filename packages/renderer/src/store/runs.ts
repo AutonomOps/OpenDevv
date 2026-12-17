@@ -6,6 +6,7 @@
 import type { Settings } from '../../../protocol/src/domain';
 import type { Store } from './Store';
 import { Engine } from '../../../harness/src/Engine';
+import { recentHistory } from '../../../harness/src/context/compaction';
 import { slug, uid } from './constants';
 
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
@@ -107,6 +108,9 @@ export const runsMethods = {
     this.running = true;
     this.preview.checks = 0;
     this.preview.showUntil = 0;
+    // Near the model's window the oldest turns are summarised first; otherwise this returns without a model call.
+    // It reads the last run's context sizes, which s.run still holds here.
+    await this.autoCompact(s, engine.signal);
     s.status = 'running';
     s.run = {
       id: uid('r_'),
@@ -207,9 +211,8 @@ export const runsMethods = {
     this.drainQueue();
   },
   historyFor(this: Store, s?: any) {
-    const h = s.history.slice(-8);
-    while (h.length && h[0].role !== 'user') h.shift();
-    return h;
+    // The newest eight messages, starting at a user turn; a compaction summary at the start always comes along.
+    return recentHistory(s.history, 8);
   },
   stop(this: Store) {
     this.clearPending();

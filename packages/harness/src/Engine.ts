@@ -9,7 +9,9 @@
  */
 import { makeClient } from '../../providers/src/clients/makeClient';
 import { wsHeader } from './rules';
-import { CONTEXT_LIMIT } from './context/context';
+import { contextLimit, instructionLimit, modelProfile, transcriptLimit } from './context/profile';
+import { loadInstructions, type InstructionFile } from './context/instructions';
+import { fitHistory, KEEP_SHARE, transcript } from './context/compaction';
 import { stopJobs } from './tools/jobs';
 import type { Workspace } from '../../workspaces/src/Workspace';
 import { nativeProject } from '../../workspaces/src/sources';
@@ -50,6 +52,7 @@ export class Engine {
   declare mode: string;
   declare t0: number;
   declare agentsMd: string;
+  declare instructionFiles: InstructionFile[];
   private preparedContext = '';
   /** The latest model call of each agent (loop.ts CallState), kept per agent because swarm workers run side by side. */
   declare calls?: Record<string, CallState>;
@@ -122,14 +125,15 @@ export class Engine {
     this.emit({ type: 'node', id, state, sub });
   }
 
+  /**
+   * Project instructions: AGENTS.md and CLAUDE.md together, then .cursorrules and .github/copilot-instructions.md,
+   * deduplicated and fitted to the model's window. Each file's name and sizes stay on the engine for the context
+   * inspector.
+   */
   async instructions() {
-    for (const p of ['AGENTS.md', 'CLAUDE.md', 'agents.md'])
-      if (this.ws.has(p)) {
-        try {
-          return await this.ws.read(p);
-        } catch {}
-      }
-    return '';
+    const { text, files } = await loadInstructions(this.ws, instructionLimit(modelProfile(this.s)));
+    this.instructionFiles = files;
+    return text;
   }
 
   /** Public entry. Returns { text } with the final summary. */
@@ -138,8 +142,12 @@ export class Engine {
     this.t0 = Date.now();
     // Keep the project's full existing allowance. Appending before wsHeader clips
     // long instructions used to silently discard some or all of the prepared text.
-    this.agentsMd = (await this.instructions()).slice(0, 6000);
-    this.preparedContext = context.slice(0, CONTEXT_LIMIT);
+    const profile = modelProfile(this.s);
+    this.agentsMd = await this.instructions();
+    if (this.instructionFiles.length) this.emit({ type: 'instructions', files: this.instructionFiles });
+    this.preparedContext = context.slice(0, contextLimit(profile));
+    // A small window cannot hold eight long messages beside the system prompt and tools; the newest turns stay.
+    history = fitHistory(history, Math.floor(profile.window * KEEP_SHARE));
     try {
       if (mode === 'plan') return await this.runPlan(prompt, history);
       if (strategy === 'harness') return await this.runHarness(prompt, history);
@@ -165,10 +173,8 @@ export class Engine {
       messages: [
         {
           role: 'user',
-          content: history
-            .map((m: any) => `${m.role.toUpperCase()}: ${m.content}`)
-            .join('\n\n')
-            .slice(0, 60000),
+          // The newest text wins when the session is longer than the model can read in one call.
+          content: transcript(history, transcriptLimit(modelProfile(this.s))),
         },
       ],
       max_tokens: 1200,

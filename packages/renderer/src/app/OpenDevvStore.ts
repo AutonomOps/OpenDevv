@@ -17,6 +17,8 @@ import { Memory } from '../../../harness/src/context/memory';
 import { priceFor } from '../../../harness/src/models';
 import { ProviderSecrets, providerEndpoint } from '../../../providers/src/secrets';
 import * as H from '../../../harness/src/context';
+import { contextLimit, modelProfile } from '../../../harness/src/context/profile';
+import type { Settings } from '../../../protocol/src/domain';
 import { mixin } from '../../../runtime/src/shared/mixin';
 import { connectMethods, type ConnectMethods } from './connect';
 import { shellMethods, type ShellMethods } from './shell';
@@ -435,8 +437,11 @@ export class OpenDevvStore extends Store {
             step('workflow', { state: 'skipped', sub: 'workflow library unavailable', ms: Date.now() - t0 });
           }
         }
+        // The engine keeps at most contextLimit characters of this, so the sections are fitted to the same budget
+        // here rather than cut mid-section on a small window.
         const context = H.prepareContext({
           skills: picks, bodies, memories: turn.memories, graph: graphCtx, workflow: turn.workflow,
+          limit: contextLimit(modelProfile(this.runSettings() as Partial<Settings>)),
         });
         turn.prepared = context.sections;
         this.runContext = context.text;
