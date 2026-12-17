@@ -22,7 +22,7 @@ import { ensureGraph } from '../../../graph/src/indexer';
 import { projectWorkspace } from '../amplify/related';
 import { detectStack } from './detect';
 import { AGENTS } from './catalog';
-import { revise } from './runner';
+import { dropGeneratedFile, revise } from './runner';
 import type { TestPilotController } from './controller';
 import type { GenFile, Unit } from './types';
 
@@ -228,7 +228,6 @@ class Plus {
   repo = '';
   pickA = '';
   pickB = '';
-  dropped = new Set<string>();
   celebrated = new Set<string>();
 }
 const STATE = new WeakMap<TestPilotController, Plus>();
@@ -260,7 +259,7 @@ export function testPilotPlus(c: TestPilotController) {
   if (x.sort === 'size') mods.sort((m1, m2) => m2.units - m1.units);
   else if (x.sort === 'tested') mods.sort((m1, m2) => m1.tested / Math.max(1, m1.units) - m2.tested / Math.max(1, m2.units));
   else mods.sort((m1, m2) => m2.high - m1.high || risk(m2.id) - risk(m1.id));
-  const gen = result ? result.files.filter((f) => !x.dropped.has(f.path)) : [];
+  const gen = result ? result.files : [];
   const checks = gen.map((f) => {
     const syn = /js|ts|javascript|typescript|tsx|jsx/i.test(f.fence + f.path) ? syntaxCheck(f.code, /\.tsx?$/.test(f.path) ? 'ts' : 'js') : '';
     const imports = badImports(f, paths);
@@ -293,7 +292,12 @@ export function testPilotPlus(c: TestPilotController) {
     tpGaps: units.filter((u) => !u.tested).slice(0, 6).map((u) => ({ key: u.id, text: gapSentence(u) })),
     tpChecks: checks.map((k) => ({ key: k.f.path, path: k.f.path, line: [k.syn ? `syntax: ${k.syn}` : 'syntax ok', k.imports.length ? `missing imports: ${k.imports.join(', ')}` : 'imports resolve', k.path ? 'path follows the plan' : 'path not in the plan', k.flaky.length ? `flaky: ${k.flaky.join(', ')}` : '', k.smells.length ? `smells: ${k.smells.join(', ')}` : ''].filter(Boolean).join(' · '), bad: !!(k.syn || k.imports.length || k.flaky.length || k.smells.length), canRun: /\.(m?js|cjs)$|\.test\.ts$|\.spec\.ts$/.test(k.f.path) && /js|ts/.test(fw + k.f.fence), exists: paths.has(k.f.path),
       onRun: async () => { const srcs = plansFor(c, k.f.path).filter((p) => /\.m?js$/.test(p)).map((p) => files.find((y) => y.path === p)?.text || ''); x.run = { ...(await runJsTests(k.f.code, srcs)), file: k.f.path }; changed(); },
-      onDrop: () => { x.dropped.add(k.f.path); c.flash(`Dropped ${k.f.path} from the result`); changed(); },
+      onDrop: () => {
+        if (c.busy) return c.flash('Wait for the current operation to finish before dropping files.');
+        if (!c.result?.files.includes(k.f)) return;
+        if (x.run?.file === k.f.path) x.run = null;
+        dropGeneratedFile(c, k.f.path);
+      },
       onMerge: () => { const ex = files.find((y) => y.path === k.f.path); if (!ex || !c.result) return; const merged = mergeInto(ex.text, k.f.code); c.result = { ...c.result, files: c.result.files.map((y) => (y.path === k.f.path ? { ...y, code: merged } : y)) }; c.flash('Merged into the existing file (imports deduplicated)'); changed(); } })),
     tpHasChecks: checks.length > 0,
     tpDups: dups.length ? `Duplicate test names: ${dups.slice(0, 6).join(', ')}` : '', tpHasDups: dups.length > 0,
@@ -318,7 +322,11 @@ export function testPilotPlus(c: TestPilotController) {
     onTpBadge: () => downloadText('tested.svg', badgeSvg('tested', share), 'image/svg+xml'),
     onTpCodeHawk: () => { const f = mod ? mod.files[0] : ''; const src = files.find((y) => y.path === f); if (!src) return; localStorage.setItem('opendevv.codehawk.handoff', JSON.stringify({ diff: `--- a/${f}\n+++ b/${f}\n@@ -1,0 +1,${src.text.split('\n').length} @@\n${src.text.split('\n').map((l) => '+' + l).join('\n')}`, review: '', title: `Untested code in ${f}`, at: Date.now() })); openTool('codehawk'); },
     onTpAskCode: () => { const u = units.find((y) => !y.tested); try { localStorage.setItem('opendevv.openPage', 'ask'); localStorage.setItem('opendevv.ask.prefill', JSON.stringify({ text: u ? `Why is ${u.name} in ${u.file} hard to test, and what should its tests cover?` : 'Which parts of this project are least tested and riskiest?', at: Date.now() })); } catch { /* storage */ } if (window.parent !== window) window.parent.postMessage({ type: 'opendevv:open-page', page: 'ask' }, '*'); else location.href = 'OpenDevv.dc.html'; },
-    onTpResume: () => { const h = c.history[0]; if (!h) return c.flash('No earlier run to resume.'); (c as unknown as { restoreRun?: (e: unknown) => void }).restoreRun ? (c as unknown as { restoreRun: (e: unknown) => void }).restoreRun(h) : null; c.flash('Restored the last run; use "Write the missing files" to finish it.'); },
+    onTpResume: () => {
+      const latest = c.history[0];
+      if (!latest) return c.flash('No earlier run to resume.');
+      c.restore(latest);
+    },
     tpTokens: req ? estimateTokens(req.prompt) : 0,
   };
 }

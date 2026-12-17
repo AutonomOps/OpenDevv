@@ -68,6 +68,23 @@ function targetsOf(c: TestPilotController, run: Run): Unit[] {
   return run.targets.map((id) => c.units.get(id)).filter((u): u is Unit => !!u);
 }
 
+/** Keep all destinations on the same reviewed file set. The saved generation
+ *  remains a snapshot that can be restored even after dropping the last file. */
+export function dropGeneratedFile(c: TestPilotController, path: string): void {
+  if (c.busy || !c.result || !c.result.files.some((f) => f.path === path)) return;
+  const files = c.result.files.filter((f) => f.path !== path);
+  c.result = { ...c.result, files, truncated: files.some((f) => !f.done) };
+  if (c.run) c.run.result = c.result;
+  c.raw = '';
+  c.planned = c.planned.filter((p) => p !== path);
+  c.runPlans = c.runPlans.filter((p) => p.path !== path);
+  if (c.run) c.run.planned = c.planned;
+  c.saveReport = c.saveReport.filter((report) => report.path !== path);
+  if (c.activeFile === path) c.activeFile = files[0]?.path || '';
+  c.quality = analyzeQuality(c.result, c.run ? targetsOf(c, c.run) : c.targets());
+  c.flash(`Dropped ${path} from the result`);
+}
+
 /** How many model calls a run of these files takes (shown before generating). */
 export const callCount = (c: TestPilotController, plans: FilePlan[]): number => batches(c, plans).length;
 
@@ -163,6 +180,7 @@ export async function generate(c: TestPilotController): Promise<void> {
   c.lastRequest = req;
   c.runPlans = plans;
   c.planned = plans.map((x) => x.path);
+  c.run.planned = c.planned;
   c.result = EMPTY;
   c.raw = '';
   c.quality = null;
@@ -177,7 +195,10 @@ export async function generate(c: TestPilotController): Promise<void> {
 export async function finishMissing(c: TestPilotController): Promise<void> {
   if (c.busy || !c.run || !c.result) return;
   const done = new Set(c.result.files.filter((f) => f.done).map((f) => f.path));
-  const plans = (c.runPlans.length ? c.runPlans : c.preview().plans).filter((p) => !done.has(p.path));
+  // Restored runs reconstruct their inputs from the project. Never add a
+  // dropped file or a newly selected target to the saved plan during recovery.
+  const pending = new Set(c.planned.filter((path) => !done.has(path)));
+  const plans = (c.runPlans.length ? c.runPlans : c.preview().plans).filter((p) => pending.has(p.path));
   if (!plans.length) return;
   c.result = { ...c.result, files: c.result.files.filter((f) => f.done) };
   c.run.revisions++;
@@ -228,7 +249,10 @@ export function restore(c: TestPilotController, e: HistoryEntry<Run>): void {
   c.run = { ...run };
   c.result = run.result;
   c.raw = '';
-  c.planned = run.result.files.map((f) => f.path);
+  c.error = '';
+  c.notConnected = false;
+  c.saveReport = [];
+  c.planned = Array.isArray(run.planned) ? [...run.planned] : run.result.files.map((f) => f.path);
   c.runPlans = [];
   c.quality = analyzeQuality(run.result, targetsOf(c, run));
   c.activeFile = run.result.files.length ? run.result.files[0].path : '';

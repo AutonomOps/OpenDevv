@@ -202,6 +202,8 @@ export interface Run {
   agents: AgentId[];
   /** Unit ids the run targeted. */
   targets: string[];
+  /** Retain unfinished batches on reload. Earlier snapshots only have the returned files. */
+  planned?: string[];
   focus: string;
   result: GenResult;
   model: string;
