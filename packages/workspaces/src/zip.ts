@@ -81,7 +81,8 @@ export function zip(files?: any) {
 // baseline for cached UTF-8 files, and the original bytes for a lossy decode.
 // Live sources check for changes without altering their write-conflict stamps.
 async function archiveContent(ws: any, path: string, size: number) {
-  const edited = ws.cur?.has(path);
+  // An edit reverted to its original text can still have an overlay entry.
+  const edited = ws.cur?.has(path) && ws.cur.get(path) !== ws.base?.get(path);
   const format = ws.source?.formatOf?.(path);
   if (ws.source?.loadForExport && (ws.live || (!edited && (!ws.base?.has(path) || format?.lossy))))
     return ws.source.loadForExport(path);
