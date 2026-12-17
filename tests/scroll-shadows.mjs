@@ -1,29 +1,9 @@
 // Exercise the actual scroll states in both shells. The connection dialog
 // can switch between a long catalogue and a short route without a model key.
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { chromium, _electron as electron } from 'playwright'
+import { exerciseHost } from './host.mjs'
 
-const host = process.argv[2]
-assert.ok(['web', 'desktop'].includes(host), 'Pass web or desktop')
-const profile = await mkdtemp(join(tmpdir(), 'opendevv-scroll-'))
-const desktop = resolve('apps/desktop')
-let driver
-try {
-  driver = host === 'web'
-    ? await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
-    : await electron.launch({
-        executablePath: createRequire(join(desktop, 'package.json'))('electron'),
-        args: [desktop, '--user-data-dir=' + profile],
-        env: { ...process.env, HOME: profile, USERPROFILE: profile },
-      })
-  const page = host === 'web' ? await driver.newPage() : await driver.firstWindow()
-  if (host === 'web') await page.goto('http://127.0.0.1:3001/')
-  await page.waitForFunction(() => window.__opendevv?.ready)
-  assert.equal(await page.evaluate(() => !!window.opendevvNative?.isElectron), host === 'desktop')
+await exerciseHost(process.argv[2], async (page, host) => {
   const snapshot = () => page.evaluate(() => {
     const { ws, sessions, running } = window.__opendevv
     return [ws.id, ws.revision, [...ws.cur], sessions.length, running]
@@ -77,6 +57,4 @@ try {
       console.log(host, theme, reducedMotion, 'top middle bottom short restored, workspace unchanged')
     }
   }
-} finally {
-  try { await driver?.close() } finally { await rm(profile, { recursive: true, force: true }) }
-}
+})

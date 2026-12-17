@@ -9,6 +9,7 @@
  */
 import type { Community, FileFacts, GraphEdge, GraphNode, GraphProgress, GraphStats, Process } from './types';
 import { INDEXABLE, LOCKFILE, langOf, parseFile } from './parse';
+import { openParser } from './input';
 import { buildGraph } from './resolve';
 import { cluster } from './community';
 import { detectProcesses } from './process';
@@ -124,24 +125,35 @@ export class CodeGraph {
       let done = 0;
       const remote = ws.kind === 'github';
       const queue = [...code];
-      const worker = async (): Promise<void> => {
+      // Keep small indexes and the Node CLI on the synchronous parser.
+      // Only start a worker for an actual cache miss.
+      let closed = false;
+      let parser: ReturnType<typeof openParser> | undefined;
+      const readNext = async (): Promise<void> => {
         while (queue.length) {
           if (signal?.aborted) throw new Error('Indexing stopped');
           const f = queue.shift()!;
           const c = cached[f.path];
+          let text: string | undefined;
           try {
             // A rename or branch change can leave the byte count unchanged.
             // Workspace.read already caches downloaded source within a session.
-            const text = await ws.read(f.path);
+            text = await ws.read(f.path);
+          } catch {
+            /* unreadable file: it stays a plain file node */
+          }
+          // Another reader may have failed while a remote read was pending.
+          if (closed) return;
+          if (signal?.aborted) throw new Error('Indexing stopped');
+          if (text !== undefined) {
             if (c && c.hash === hashText(text)) {
               facts.set(f.path, c.facts);
               reused++;
             } else {
-              facts.set(f.path, parseFile(f.path, text));
+              if (code.length >= 24 && typeof Worker !== 'undefined') parser ??= openParser(signal);
+              facts.set(f.path, parser ? await parser.parse(f.path, text) : parseFile(f.path, text));
               parsed++;
             }
-          } catch {
-            /* unreadable file: it stays a plain file node */
           }
           done++;
           if (done % 24 === 0) {
@@ -150,7 +162,13 @@ export class CodeGraph {
           }
         }
       };
-      await Promise.all(Array.from({ length: remote ? 6 : 12 }, worker));
+      try {
+        await Promise.all(Array.from({ length: remote ? 6 : 12 }, readNext));
+      } finally {
+        closed = true;
+        queue.length = 0;
+        parser?.close();
+      }
       signal?.throwIfAborted();
       this.facts = facts;
       this.rebuild();
