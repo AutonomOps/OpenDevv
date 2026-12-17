@@ -24,6 +24,7 @@ import { ALL_ROLES, TOTAL, asAgentsSection, asCursorRule, asSlashCommand, narrow
 import { fillPlaceholders, loadPrompts, upsertPrompt, PROMPT_CATEGORIES } from './prompts';
 import * as S from './millionStore';
 import { millionView } from './millionView';
+import { comparisonRoute, ModelPair, TEST_SYSTEM, testPrompt } from './millionModels';
 
 export const PAGE = 48;
 const EMPTY: Query = { text: '', role: null, category: null, stack: null, output: null, pack: null };
@@ -46,6 +47,8 @@ export class MillionController {
   testInput = '';
   testOut = '';
   testBusy = false;
+  secondModel = '';
+  pair: ModelPair | null = null;
   compareA: number | null = null;
   focusIdx = -1;
   narrowScreen = typeof window !== 'undefined' && window.innerWidth < 600;
@@ -135,6 +138,7 @@ export class MillionController {
   }
 
   show(p: MillionPrompt): void {
+    this.cancelActions();
     this.open = p;
     this.values = {};
     this.remix = '';
@@ -153,7 +157,7 @@ export class MillionController {
   }
 
   close(): void {
-    this.ctl?.abort();
+    this.cancelActions();
     this.open = null;
     this.menu = '';
     try { if (window.parent === window && /^#\d+$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch { /* sandboxed frame */ }
@@ -265,24 +269,39 @@ export class MillionController {
 
   /* ───────────── model calls: remix and test ───────────── */
 
+  /** A response to the previous prompt must never populate the new drawer. */
+  cancelActions(): void {
+    this.ctl?.abort();
+    this.ctl = null;
+    this.busy = this.testBusy = this.notConnected = false;
+    this.pair?.stop();
+    this.pair = null;
+    this.testInput = '';
+    this.secondModel = '';
+  }
+
   private async stream(system: string, prompt: string, onText: (t: string) => void, maxTokens: number): Promise<void> {
-    this.ctl = new AbortController();
+    const ctl = this.ctl = new AbortController();
     this.error = '';
     this.notConnected = false;
     this.changed();
     try {
-      await askStream({ system, prompt, maxTokens, signal: this.ctl.signal, onDelta: (t) => { onText(t); this.changed(); } });
+      await askStream({ system, prompt, maxTokens, signal: ctl.signal, onDelta: (t) => {
+        if (!ctl.signal.aborted) { onText(t); this.changed(); }
+      } });
     } catch (e) {
+      if (ctl.signal.aborted) return;
       if (e instanceof NotConnectedError || (e && (e as { notConnected?: boolean }).notConnected)) this.notConnected = true;
-      else if (!this.ctl.signal.aborted) this.error = String((e && (e as Error).message) || e);
+      else this.error = String((e && (e as Error).message) || e);
     } finally {
-      this.ctl = null;
+      if (this.ctl === ctl) this.ctl = null;
     }
   }
 
   /** The model rewrites the open prompt (sharper, or one of the variant styles); the result is kept in its history. */
   async doRemix(kind = 'sharper'): Promise<void> {
-    if (!this.open || this.busy) return;
+    if (!this.open || this.busy || this.testBusy || this.pair?.busy) return;
+    const original = this.open;
     const how: Record<string, string> = {
       sharper: 'more specific and testable: keep the role, task and output format, add concrete acceptance criteria and two edge cases to handle',
       shorter: 'at most half as long, keeping the goal, the key constraint and the output format',
@@ -295,6 +314,7 @@ export class MillionController {
     this.remixKind = kind;
     const n = this.open.index + 1;
     await this.stream(`You improve prompts for coding models. Rewrite the prompt so it is ${how[kind] || how.sharper}. Keep square-bracket placeholders for anything project-specific. Output only the improved prompt.`, this.text(), (t) => (this.remix = t), 900);
+    if (this.open !== original || this.ctl) return;
     this.busy = false;
     if (this.remix.trim()) this.store(S.pushRemix(this.st, n, kind, this.remix));
     this.changed();
@@ -302,17 +322,36 @@ export class MillionController {
 
   /** Runs the prompt on a sample input and shows the answer. */
   async test(): Promise<void> {
-    if (!this.open || this.testBusy) return;
+    if (!this.open || this.busy || this.testBusy || this.pair?.busy) return;
+    const original = this.open;
+    this.pair = null;
     this.testBusy = true;
     this.testOut = '';
-    const input = this.testInput.trim();
-    await this.stream('Follow the instructions in the user message. Keep the answer under 400 words.', this.current().replace('[paste code, files or details]', input || '[no input given: answer with the plan and the questions you would ask]'), (t) => (this.testOut = t), 1200);
+    await this.stream(TEST_SYSTEM, testPrompt(this.current(), this.testInput), (t) => (this.testOut = t), 1200);
+    if (this.open !== original || this.ctl) return;
     this.testBusy = false;
     this.changed();
   }
 
+  async compareModels(routeKey: string): Promise<void> {
+    if (!this.open || this.busy || this.testBusy || this.pair?.busy) return;
+    const route = comparisonRoute();
+    if (!route || route.key !== routeKey) return this.toast('The connection changed. Check both models and try again.');
+    try {
+      this.pair = new ModelPair(route, testPrompt(this.current(), this.testInput), this.secondModel, this.changed);
+    } catch (e) {
+      return this.toast((e as Error).message);
+    }
+    this.error = this.testOut = '';
+    this.notConnected = false;
+    const pair = this.pair;
+    await Promise.all(pair.runs.map(row => pair.run(row)));
+  }
+
   stop(): void {
     this.ctl?.abort();
+    this.pair?.stop();
+    this.changed();
   }
 
   testMode(): void {

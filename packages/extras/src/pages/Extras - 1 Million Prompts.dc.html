@@ -32,6 +32,12 @@
     a{color:var(--e-accent)} a:hover{color:var(--e-blue-ink)}
     input:focus,textarea:focus,select:focus{outline:none}
     button:focus-visible,[role="button"]:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(120,160,255,.6)}
+    .model-test{font-size:12.5px;line-height:1.5;color:var(--e-text-2);min-width:0}
+    .model-test textarea,.model-test input{min-width:0;border:1px solid var(--e-line-2);border-radius:8px;background:var(--e-card-2);padding:9px 11px;color:var(--e-text)}
+    .model-test button{min-height:38px;padding:0 14px;border:0;border-radius:8px;background:var(--e-text);color:var(--e-card);font-weight:650;cursor:pointer;transition:background .2s}
+    .model-test button:enabled:hover{background:var(--e-blue-ink);color:var(--e-blue-soft)}
+    .model-test button:disabled{opacity:.55;cursor:default}
+    .model-test :focus-visible{outline:2px solid var(--e-accent);outline-offset:2px}
     .x-ribbon::-webkit-scrollbar,.x-strip::-webkit-scrollbar{display:none}
     @keyframes x-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
     @keyframes x-slide{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
@@ -170,10 +176,50 @@
         <pre style="margin:0;padding:14px 16px;border-radius:16px;background:#0B1324;color:#E6ECF7;font-family:var(--font-mono);font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word">{{ openText }}</pre>
         <sc-if value="{{ notConnected }}"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--e-amber);border-radius:14px;padding:10px 12px"><span style="flex:1;min-width:180px;font-size:12.5px;color:var(--e-text-2)">Remix and Test need a model.</span><button onClick="{{ onTestMode }}" style="height:32px;padding:0 12px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">Check trial access</button></div></sc-if>
         <sc-if value="{{ hasError }}"><div role="alert" style="border-radius:12px;background:var(--e-red-soft);color:var(--e-red-ink);padding:9px 12px;font-size:12.5px">{{ error }}</div></sc-if>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;font-weight:650">Remix with AI</span><sc-for list="{{ remixKinds }}" as="k"><button onClick="{{ k.onClick }}" disabled="{{ busy }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:11.5px;font-weight:600">{{ k.label }}</button></sc-for><sc-if value="{{ busy }}"><button onClick="{{ onStop }}" style="height:28px;padding:0 10px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:11.5px;font-weight:650">Stop</button></sc-if></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;font-weight:650">Remix with AI</span><sc-for list="{{ remixKinds }}" as="k"><button onClick="{{ k.onClick }}" disabled="{{ actionsBusy }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:11.5px;font-weight:600">{{ k.label }}</button></sc-for><sc-if value="{{ busy }}"><button onClick="{{ onStop }}" style="height:28px;padding:0 10px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:11.5px;font-weight:650">Stop</button></sc-if></div>
         <sc-if value="{{ hasRemix }}"><div style="border-radius:16px;border:1px solid var(--e-accent);background:var(--e-blue-soft);padding:12px 14px"><div style="display:flex;align-items:center;margin-bottom:6px"><span style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--e-blue-ink)">{{ remixTitle }}</span><button onClick="{{ onClearRemix }}" style="margin-left:auto;height:24px;padding:0 9px;border-radius:999px;border:0;background:var(--e-card);cursor:pointer;font-size:11px">Use the original</button></div><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ remix }}" compact="{{ true }}" hint-size="100%,60px"></x-import></div></sc-if>
         <sc-if value="{{ hasRemixHistory }}"><div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center"><span style="font-size:11.5px;color:var(--e-text-3)">Earlier remixes:</span><sc-for list="{{ remixHistory }}" as="h"><button onClick="{{ h.onClick }}" style="height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:11px">{{ h.label }}</button></sc-for></div></sc-if>
-        <details><summary style="cursor:pointer;font-size:12.5px;font-weight:650">Test it on a sample input</summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:8px"><textarea value="{{ testInput }}" onInput="{{ onTestInput }}" rows="4" placeholder="Paste a small piece of code or a description; it replaces [paste code, files or details]" style="resize:vertical;padding:9px 11px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card-2);font-family:var(--font-mono);font-size:12px"></textarea><button onClick="{{ onTest }}" disabled="{{ testBusy }}" style="align-self:flex-start;height:32px;padding:0 14px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:12px;font-weight:650">Run the prompt</button><sc-if value="{{ hasTestOut }}"><div style="border-radius:12px;border:1px solid var(--e-line);padding:10px 12px"><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ testOut }}" compact="{{ true }}" hint-size="100%,60px"></x-import></div></sc-if></div></details>
+        <details class="model-test">
+          <summary style="cursor:pointer;font-size:13px;font-weight:650">Test it on a sample input</summary>
+          <div style="display:grid;gap:12px;margin-top:12px">
+            <textarea aria-label="Sample input" value="{{ testInput }}" onInput="{{ onTestInput }}" rows="4" placeholder="Paste sample code or describe the problem" style="resize:vertical;font-family:var(--font-mono)"></textarea>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button onClick="{{ onTest }}" disabled="{{ actionsBusy }}">Run the prompt</button>
+              <sc-if value="{{ canCompareModels }}"><span style="overflow-wrap:anywhere">{{ activeModel }}</span></sc-if>
+              <sc-if value="{{ testBusy }}"><button onClick="{{ onStop }}">Stop</button></sc-if>
+            </div>
+            <sc-if value="{{ hasTestOut }}"><div style="border:1px solid var(--e-line);border-radius:8px;padding:12px"><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ testOut }}" compact="{{ true }}" hint-size="100%,60px"></x-import></div></sc-if>
+            <sc-if value="{{ canCompareModels }}">
+              <label for="model-b" style="font-weight:650">Compare with another model on this connection</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input id="model-b" list="model-options" aria-label="Second model ID" placeholder="Second model ID" value="{{ secondModel }}" onInput="{{ onSecondModel }}" disabled="{{ actionsBusy }}" style="flex:1 1 180px">
+                <datalist id="model-options"><sc-for list="{{ otherModels }}" as="m"><option value="{{ m.key }}"></option></sc-for></datalist>
+                <button onClick="{{ onCompareModels }}" disabled="{{ compareDisabled }}">Run both models</button>
+              </div>
+              <span>Both receive the same prompt and sample. Your provider may charge for each request.</span>
+            </sc-if>
+            <sc-if value="{{ paired }}">
+              <details>
+                <summary style="cursor:pointer;font-weight:600">Prompt sent to both models</summary>
+                <pre style="white-space:pre-wrap;overflow-wrap:anywhere">{{ originalSample }}</pre>
+              </details>
+              <sc-if value="{{ changedSample }}"><span role="status" style="color:var(--e-amber-ink)">Your input changed. Retry uses the original prompt.</span></sc-if>
+              <div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))">
+                <sc-for list="{{ modelRuns }}" as="run">
+                  <section aria-label="{{ run.model }}" style="display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;padding:12px;border:1px solid var(--e-line);border-radius:10px;overflow-wrap:anywhere">
+                    <strong style="font-family:var(--font-mono);color:var(--e-text)">{{ run.model }}</strong>
+                    <span role="status">{{ run.attempts }} · {{ run.status }}</span>
+                    <sc-if value="{{ run.complete }}">
+                      <span style="font-size:11.5px;font-variant-numeric:tabular-nums">Est. tokens {{ run.usage }}</span>
+                      <div style="width:100%;max-height:320px;overflow:auto;border-top:1px solid var(--e-line);padding-top:8px"><x-import component-from-global-scope="OpenDevvMarkdown" text="{{ run.output }}" compact="{{ true }}" hint-size="100%,60px"></x-import></div>
+                    </sc-if>
+                    <sc-if value="{{ run.retry }}"><button onClick="{{ run.onRetry }}" disabled="{{ busy }}">Retry</button></sc-if>
+                  </section>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </details>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:12px;font-weight:650">Did it work?</span><button onClick="{{ onUp }}" aria-pressed="{{ rateUp }}" style="height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:{{ upBg }};color:{{ upFg }};cursor:pointer;font-size:12px;font-weight:650">Yes</button><button onClick="{{ onDown }}" aria-pressed="{{ rateDown }}" style="height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:{{ downBg }};color:{{ downFg }};cursor:pointer;font-size:12px;font-weight:650">No</button><span style="margin-left:10px;font-size:12px;font-weight:650">Lists</span><sc-for list="{{ collectionsFor }}" as="k"><button onClick="{{ k.onClick }}" aria-pressed="{{ k.pressed }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid {{ k.border }};background:{{ k.bg }};color:{{ k.fg }};cursor:pointer;font-size:11.5px;font-weight:600">{{ k.label }}</button></sc-for></div>
         <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:650">Prompts like this</span><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px"><sc-for list="{{ related }}" as="r"><button onClick="{{ r.onClick }}" style="text-align:left;padding:8px 10px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card-2);cursor:pointer;display:flex;flex-direction:column;gap:2px"><span style="font-family:var(--font-mono);font-size:10px;color:var(--e-text-4)">{{ r.num }}</span><span style="font-size:12px;font-weight:650">{{ r.title }}</span><span style="font-size:11px;color:var(--e-text-3)">{{ r.meta }}</span></button></sc-for></div></div>
       </div>
@@ -239,7 +285,7 @@ class Component extends DCLogic {
     if (!visible) r.scrollTo({ left: Math.max(0, card.offsetLeft - 50), behavior: this._shown ? 'smooth' : 'auto' });
     this._shown = this._roleKey;
   }
-  componentWillUnmount() { clearTimeout(this._t); clearInterval(this._watch); if (this._io) this._io.disconnect(); if (this.untheme) this.untheme(); document.removeEventListener('keydown', this._key); window.removeEventListener('resize', this._resize); }
+  componentWillUnmount() { this.ctl?.cancelActions(); clearTimeout(this._t); clearInterval(this._watch); if (this._io) this._io.disconnect(); if (this.untheme) this.untheme(); document.removeEventListener('keydown', this._key); window.removeEventListener('resize', this._resize); }
   scroll(dir) { const r = this.ribbonRef.current; if (r) r.scrollBy({ left: dir * Math.max(320, r.clientWidth * 0.8), behavior: 'smooth' }); }
   renderVals() {
     if (!this.ctl) return { ready: false, loading: true };

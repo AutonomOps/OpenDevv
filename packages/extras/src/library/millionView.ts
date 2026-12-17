@@ -11,6 +11,7 @@ import { ALL_OUTPUTS, ALL_ROLES, ALL_STACKS, ALL_TASKS, CATEGORIES, LANGUAGES, P
 import { placeholders } from './prompts';
 import { usageStats } from './millionStore';
 import { PAGE, type MillionController } from './millionController';
+import { comparisonRoute, testPrompt } from './millionModels';
 
 /** UI strings (English). Keys are stable; a translation replaces the values. */
 export const MIL_STRINGS: Record<string, string> = {
@@ -67,6 +68,8 @@ export function millionView(c: MillionController) {
   for (const p of nqc.parts) { const per = p.r.length * p.s.length * p.o.length; for (const k of p.t) catCount.set(ALL_TASKS[k].category, (catCount.get(ALL_TASKS[k].category) || 0) + per); }
   const packCount = (id: string | null) => narrow({ ...q, pack: id }).count;
   const p = c.open;
+  const route = p ? comparisonRoute() : null;
+  const testing = c.testBusy || !!c.pair?.busy;
   const fields = p ? placeholders(c.text(p).replace(/\[([^\]\n]{2,40})\]/g, (m) => m)) : [];
   const ph = p ? placeholders(promptAtText(c, p)) : [];
   const quality = p ? qualityOf(p) : null;
@@ -245,7 +248,19 @@ export function millionView(c: MillionController) {
     onTest: () => c.test(),
     testOut: c.testOut,
     hasTestOut: !!c.testOut || c.testBusy,
-    testBusy: c.testBusy,
+    testBusy: testing,
+    actionsBusy: c.busy || testing,
+    canCompareModels: !!route,
+    activeModel: route ? `${route.label} · ${route.primary}` : '',
+    otherModels: route?.models.map(id => ({ key: id })) || [],
+    secondModel: c.secondModel,
+    onSecondModel: (e: Ev) => { c.secondModel = e.target.value; changed(); },
+    compareDisabled: c.busy || testing || !c.secondModel.trim(),
+    onCompareModels: () => route && c.compareModels(route.key),
+    paired: !!c.pair,
+    modelRuns: c.pair?.cards() || [],
+    originalSample: c.pair?.prompt || '',
+    changedSample: c.pair && testPrompt(c.current(), c.testInput) !== c.pair.prompt,
     onStop: () => c.stop(),
     busy: c.busy,
     idle: !c.busy,
