@@ -125,13 +125,21 @@ export const composerMethods = {
     this.changed();
   },
   useExample(this: Store, ex?: any) {
-    this.composer = `${ex.title}: ${ex.desc}`;
+    const starter = `${ex.title}: ${ex.desc}`;
+    const input = this.inputRef.current;
+    const focus = input?.ownerDocument.activeElement;
+    this.composer = starter;
     this.strategy = ex.strategy;
     if (this.mode === 'plan') this.mode = 'ask';
     this.changed();
     setTimeout(() => {
       const el = this.inputRef.current;
-      if (el) {
+      // Selecting text, editing it or moving to another control takes
+      // precedence over the starter's deferred focus request.
+      if (
+        el && el === input && !this.disposed && this.composer === starter &&
+        el !== focus && el.ownerDocument.activeElement === focus
+      ) {
         el.focus();
         el.setSelectionRange(el.value.length, el.value.length);
       }
