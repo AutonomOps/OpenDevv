@@ -353,7 +353,7 @@ export class CompareController {
 
   patch(): string {
     if (this.mode !== 'folders') return toPatch([{ path: this.current().name || 'file', before: this.left, after: this.right }]);
-    return toPatch(this.folder().entries.filter((e) => e.status !== 'unchanged').map((e) => ({ path: e.path, before: e.before, after: e.after })));
+    return toPatch(this.folder().entries.filter((e) => e.status !== 'unchanged'));
   }
 
   /** "left → right" for reports and exports. */

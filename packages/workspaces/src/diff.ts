@@ -5,9 +5,14 @@
  * folded context, and toPatch() writes a unified diff that `git apply` accepts.
  */
 /* ================================================================ diff (Myers, line based) */
-export function diffLines(a?: any, b?: any) {
-  const A = a == null ? [] : String(a).split('\n');
-  const B = b == null ? [] : String(b).split('\n');
+export function diffLines(a?: any, b?: any, keepEndings = false) {
+  // File Compare serializes this function into its worker, so keep the
+  // splitter local. Only exports need to distinguish "x" from "x\n".
+  const lines = (text: string | null) => text == null ? [] : keepEndings
+    ? String(text).match(/[^\n]*\n|[^\n]+$/g) || []
+    : String(text).split('\n');
+  const A = lines(a);
+  const B = lines(b);
   let pre = 0;
   while (pre < A.length && pre < B.length && A[pre] === B[pre]) pre++;
   let suf = 0;
@@ -117,16 +122,51 @@ export function diffRows(before?: any, after?: any, ctx = 3) {
   return rows;
 }
 
-/** Unified patch text for exporting changes from read-only imports. */
-export function toPatch(changes?: any) {
-  return changes
-    .map((c: any) => {
-      const rows = diffRows(c.before, c.after);
-      return [
-        `--- ${c.before == null ? '/dev/null' : 'a/' + c.path}`,
-        `+++ ${c.after == null ? '/dev/null' : 'b/' + c.path}`,
-        ...rows.map((r) => (r.t === '@' ? r.s : r.t + r.s)),
-      ].join('\n');
-    })
-    .join('\n');
+// Git reads quoted paths using C escapes. Control characters must never
+// become patch headers or hunk lines, even for a pasted comparison.
+function patchPath(path: string) {
+  if (!/[\s"\\\x00-\x1f\x7f]/.test(path)) return path;
+  return '"' + path.replace(/["\\\x00-\x1f\x7f]/g, c => '\\' + c.charCodeAt(0).toString(8).padStart(3, '0')) + '"';
+}
+
+/** Emit applicable hunks with three lines of context on each side. */
+export function toPatch(changes: { path: string; oldPath?: string; before: string | null; after: string | null }[]) {
+  const output: string[] = [];
+  for (const { path, oldPath = path, before, after } of changes) {
+    if (before === after && oldPath === path) continue;
+    const a = patchPath('a/' + oldPath), b = patchPath('b/' + path);
+    output.push('diff --git ' + a + ' ' + b);
+    if (before == null) output.push('new file mode 100644');
+    else if (after == null) output.push('deleted file mode 100644');
+    else if (oldPath !== path) output.push('rename from ' + patchPath(oldPath), 'rename to ' + patchPath(path));
+    // A mode or rename header alone represents an empty file or a pure move.
+    if ((before ?? '') === (after ?? '')) continue;
+    output.push('--- ' + (before == null ? '/dev/null' : a), '+++ ' + (after == null ? '/dev/null' : b));
+
+    const ops = diffLines(before, after, true);
+    let oldLine = 0, newLine = 0, cursor = 0;
+    for (let i = 0; i < ops.length; i++) {
+      if (ops[i].t === ' ') continue;
+      const start = Math.max(0, i - 3);
+      let end = Math.min(ops.length, i + 4);
+      // Touching context windows belong in one hunk.
+      while (i + 1 < ops.length && i + 1 <= end + 3) {
+        if (ops[++i].t !== ' ') end = Math.min(ops.length, i + 4);
+      }
+      oldLine += start - cursor;
+      newLine += start - cursor;
+      const oldStart = oldLine, newStart = newLine;
+      const header = output.push('') - 1;
+      for (cursor = start; cursor < end; cursor++) {
+        const { t, s } = ops[cursor];
+        if (t !== '+') oldLine++;
+        if (t !== '-') newLine++;
+        if (s.endsWith('\n')) output.push(t + s.slice(0, -1));
+        else output.push(t + s, '\\ No newline at end of file');
+      }
+      const range = (from: number, to: number) => (to === from ? from : from + 1) + ',' + (to - from);
+      output[header] = '@@ -' + range(oldStart, oldLine) + ' +' + range(newStart, newLine) + ' @@';
+    }
+  }
+  return output.length ? output.join('\n') + '\n' : '';
 }
