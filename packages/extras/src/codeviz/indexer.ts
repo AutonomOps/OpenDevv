@@ -1,7 +1,7 @@
 import type { XProject } from '../files';
 import type { Analysis } from './graph';
 
-export type IndexInput = Pick<XProject, 'name' | 'kind' | 'files'>;
+export type IndexInput = Pick<XProject, 'name' | 'kind' | 'files' | 'projectId'>;
 export interface IndexResult { analysis: Analysis; refs: Map<string, string> }
 
 /** One worker per project. Termination also interrupts synchronous parsing of a large file. */
@@ -25,8 +25,8 @@ export function indexProject(project: XProject, signal: AbortSignal): Promise<In
     worker.onmessageerror = cancel;
     try {
       // Never pass a folder handle or permission state to the parser.
-      const { name, kind, files } = project;
-      worker.postMessage({ name, kind, files } satisfies IndexInput);
+      const { name, kind, files, projectId } = project;
+      worker.postMessage({ name, kind, files, projectId } satisfies IndexInput);
     } catch {
       cancel();
     }

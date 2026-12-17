@@ -1,16 +1,20 @@
 import type { XProject } from '../files';
 
-type ProjectInfo = Pick<XProject, 'kind' | 'name' | 'files'>;
+type ProjectInfo = Pick<XProject, 'kind' | 'name' | 'files' | 'projectId'>;
 
 /** References select a path in a project the user already opened. They never grant access. */
-export async function fileReferences({ kind, name, files }: ProjectInfo): Promise<Map<string, string>> {
+export async function fileReferences({ kind, name, files, projectId }: ProjectInfo): Promise<Map<string, string>> {
   const refs = new Map<string, string>();
   // The graph itself remains available in contexts without Web Crypto.
   if (!globalThis.crypto?.subtle) return refs;
   const encoder = new TextEncoder();
   const scope = kind === 'sample' ? 'sample' : 'project';
   await Promise.all(files.map(async ({ path }) => {
-    const input = encoder.encode(JSON.stringify(['codeviz-v1', kind, name, path]));
+    // Only the sample and a verified project can be selected automatically.
+    // A plain file import needs a user confirmation after matching the path.
+    const input = encoder.encode(JSON.stringify(projectId
+      ? ['codeviz-v2', kind, projectId, path]
+      : ['codeviz-v1', kind, name, path]));
     const digest = await crypto.subtle.digest('SHA-256', input);
     const hex = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
     refs.set(path, scope + '.' + hex);

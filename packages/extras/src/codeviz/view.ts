@@ -55,6 +55,8 @@ export function vizView(c: CodeVizController) {
     indexError: c.indexError,
     onRetryIndex: () => c.retryIndex(),
     linkNotice: c.linkNotice,
+    canConfirmLink: !!c.confirmLink,
+    onConfirmLink: c.confirmLink,
     onDismissLink: () => c.select(null),
     canLink: !!c.selectionLink,
     onCopyLink: () => c.copy(c.selectionLink, 'File link copied'),
@@ -112,11 +114,11 @@ export function vizView(c: CodeVizController) {
     onFlowKey: (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); c.traceFlow(); } },
     onTrace: () => c.traceFlow(),
     flowBusy: c.flowBusy,
-    flowIdle: !c.flowBusy,
+    flowIdle: !c.busy,
     flowCode: c.flowCode,
     flowLive: c.flowBusy,
     hasFlow: !!c.flowCode,
-    flowEmpty: !c.flowCode && !c.flowBusy,
+    flowEmpty: !c.flowCode && !c.busy,
     flowWaiting: c.flowBusy && !c.flowCode,
     flowTitle: c.flowTitle,
     flowNotes: c.flowNotes.map((n, i) => ({ key: i, text: n })),
@@ -136,8 +138,8 @@ export function vizView(c: CodeVizController) {
     onQuery: (e: { target: { value: string } }) => { c.query = e.target.value; c.changedNow(); },
     onQueryKey: (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); c.ask(); } },
     onAsk: () => c.ask(),
-    asking: c.asking,
-    askIdle: !c.asking,
+    asking: c.asking || (c.flowBusy && c.tab !== 'flow-diagrams'),
+    askIdle: !c.busy,
     onStop: () => c.stop(),
     suggestions: SUGGESTIONS[c.tab].map((s, i) => ({ key: i, label: s, onClick: () => c.ask(s) })),
     hasAnswer: !!c.answer || c.asking,
@@ -220,7 +222,7 @@ function inspector(c: CodeVizController) {
         { key: 'i', k: 'Instability', v: m ? m.instability.toFixed(2) : '0' }, { key: 'fx', k: 'Effects', v: file.effects.join(', ') || 'none' },
       ],
       inspSections: sections,
-      canExplain: true, onExplain: () => c.explain(file.path),
+      canExplain: !c.busy, onExplain: () => c.explain(file.path),
       canAmplify: true, onAmplify: () => c.openInAmplify(file.path),
       onCopyPath: () => c.copy(file.path, 'Path copied'),
       onCloseInspector: close,
@@ -233,7 +235,7 @@ function inspector(c: CodeVizController) {
     return { ...none, hasInspector: true, inspTitle: `${name}()`, inspKind: `function${fn.async ? ' · async' : ''}`, inspPath: `${file.path}:${fn.line}`,
       inspStats: [{ key: 'c', k: 'Calls', v: String(fn.calls.length) }, { key: 'e', k: 'Effects', v: fn.effects.join(', ') || 'none' }, { key: 'x', k: 'Exported', v: fn.exported ? 'yes' : 'no' }],
       inspSections: [{ key: 'calls', label: 'Calls', items: fn.calls.slice(0, 18).map((x) => ({ key: x, label: `${x}()`, clickable: false })) }],
-      canExplain: true, onExplain: () => c.ask(`Explain ${name}() in ${file.path}: what it does, what it calls, its side effects and its failure modes.`, `Explain ${name}()`),
+      canExplain: !c.busy, onExplain: () => c.ask(`Explain ${name}() in ${file.path}: what it does, what it calls, its side effects and its failure modes.`, `Explain ${name}()`),
       onCopyPath: () => c.copy(`${file.path}:${fn.line}`, 'Location copied'), onCloseInspector: close };
   }
   if (c.tab === 'architecture') {
@@ -251,7 +253,7 @@ function inspector(c: CodeVizController) {
     return { ...none, hasInspector: true, inspTitle: name, inspKind: id[0] === 'c' ? 'component' : id[0] === 'h' ? 'hook / store' : 'context', inspPath: def ? def.path : '',
       inspStats: def ? [{ key: 's', k: 'State', v: def.state.map((s) => s.name).join(', ') || 'none' }, { key: 'h', k: 'Hooks', v: String(def.hooks.length) }] : [],
       inspSections: [{ key: 'u', label: `Used in · ${users.length}`, items: users.slice(0, 14).map((x) => ({ key: x.path, label: x.path, clickable: false })) }],
-      canExplain: !!def, onExplain: () => def && c.explain(def.path), onCopyPath: () => def && c.copy(def.path), onCloseInspector: close };
+      canExplain: !!def && !c.busy, onExplain: () => def && c.explain(def.path), onCopyPath: () => def && c.copy(def.path), onCloseInspector: close };
   }
   return none;
 }

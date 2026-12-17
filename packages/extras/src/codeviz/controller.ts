@@ -77,6 +77,7 @@ export class CodeVizController {
   private refs = new Map<string, string>();
   private target: string | null = null;
   linkNotice = '';
+  confirmLink: (() => void) | null = null;
   indexError = '';
   private cache: { key: string; data: GraphData } | null = null;
   private abort: AbortController | null = null;
@@ -126,7 +127,8 @@ export class CodeVizController {
       this.flowNotes = [];
       this.asking = this.flowBusy = this.pickerOpen = false;
       this.abort = null;
-      this.error = this.linkNotice = '';
+      this.error = this.linkNotice = this.query = this.flowPrompt = '';
+      this.confirmLink = null;
       void this.startIndex(p);
     }
     this.changed();
@@ -166,6 +168,8 @@ export class CodeVizController {
 
   dispose(): void {
     this.stop();
+    this.abort = this.confirmLink = null;
+    this.asking = this.flowBusy = false;
     this.cancelIndex();
     this.indexing = null;
     this.analysis = null;
@@ -180,12 +184,13 @@ export class CodeVizController {
     if (window.parent !== window) return;
     this.target = readReference(location.hash);
     this.selected = null;
+    this.confirmLink = null;
     this.linkNotice = '';
     this.restoreSelection();
     this.changed();
   }
 
-  private restoreSelection(): void {
+  private restoreSelection(confirmed = false): void {
     if (this.target === null) return;
     if (!this.target) {
       this.linkNotice = 'This file link is invalid. Select a file to make a new link.';
@@ -203,6 +208,21 @@ export class CodeVizController {
       this.linkNotice = 'The linked file isn’t in this project. Open the original project or select another file.';
       return;
     }
+    // A file input exposes names and relative paths, not a directory identity.
+    // Require a fresh decision for each import and invalidate stale buttons.
+    const project = this.proj.project;
+    if (!confirmed && project && project.kind !== 'sample' && !project.projectId) {
+      const target = this.target;
+      this.linkNotice = `This import contains ${path}. Is this the original project?`;
+      this.confirmLink = () => {
+        if (this.proj.project !== project || this.target !== target || !this.analysis) return;
+        this.restoreSelection(true);
+        this.changed();
+      };
+      return;
+    }
+    this.confirmLink = null;
+    this.linkNotice = '';
     this.target = null;
     this.selected = path;
     if (this.analysis.byPath.get(path)?.isTest) this.opts.tests = true;
@@ -225,6 +245,7 @@ export class CodeVizController {
 
   select(id: string | null): void {
     this.target = null;
+    this.confirmLink = null;
     this.linkNotice = '';
     this.selected = id;
     syncReference(id && this.tab === 'code-graphs' ? this.refs.get(id) : undefined);
@@ -250,6 +271,9 @@ export class CodeVizController {
     else if (!/stopped|aborted/i.test(msg)) this.error = msg;
   }
 
+  // Ask and Trace share the Stop button and the active provider stream.
+  get busy(): boolean { return this.asking || this.flowBusy; }
+
   stop(): void {
     this.abort?.abort();
   }
@@ -258,7 +282,7 @@ export class CodeVizController {
   async ask(question = this.query, title?: string): Promise<void> {
     const a = this.analysis;
     const q = question.trim();
-    if (!a || !q || this.asking) return;
+    if (!a || !q || this.busy) return;
     const sel = this.selected && a.byPath.has(this.selected) ? this.selected : '';
     const selFile = sel ? this.proj.project?.files.find((f) => f.path === sel) : undefined;
     this.asking = true;
@@ -266,22 +290,22 @@ export class CodeVizController {
     this.answerTitle = title || q;
     this.error = '';
     this.notConnected = false;
-    this.abort = new AbortController();
+    const job = this.abort = new AbortController();
     this.changed();
     try {
       await askStream({
         system: 'You are a staff engineer answering questions about a codebase. You get a structural summary computed from the real files (paths, imports, metrics, cycles, packages, routes, components) and sometimes one file\u2019s source. Answer in Markdown, concretely: cite file paths in backticks, name functions, and give the next step. When the summary is not enough, say which files to open. Never invent files.',
         prompt: `${structureSummary(a, sel)}${selFile ? filesBlock([{ path: selFile.path, text: selFile.text }], 8000) : ''}\n\nQuestion: ${q}`,
         maxTokens: 2200,
-        signal: this.abort.signal,
-        onDelta: (t) => { if (a === this.analysis) { this.answer = t; this.changed(); } },
-        onRetry: (m) => { if (a === this.analysis) { this.status = m; this.changed(); } },
+        signal: job.signal,
+        onDelta: (t) => { if (this.abort === job && !job.signal.aborted) { this.answer = t; this.changed(); } },
+        onRetry: (m) => { if (this.abort === job && !job.signal.aborted) { this.status = m; this.changed(); } },
       });
-      if (a === this.analysis) this.query = '';
+      if (this.abort === job && !job.signal.aborted && this.query === question) this.query = '';
     } catch (e) {
-      if (a === this.analysis) this.fail(e);
+      if (this.abort === job && !job.signal.aborted) this.fail(e);
     } finally {
-      if (a === this.analysis) {
+      if (this.abort === job) {
         this.asking = false;
         this.status = '';
         this.abort = null;
@@ -291,6 +315,7 @@ export class CodeVizController {
   }
 
   explain(path: string): Promise<void> {
+    if (this.busy) return Promise.resolve();
     this.select(path);
     return this.ask(`Explain what ${path} does, who depends on it, what it depends on, and what could break if it changes.`, `Explain ${path.split('/').pop()}`);
   }
@@ -300,7 +325,7 @@ export class CodeVizController {
     const a = this.analysis;
     const p = this.proj.project;
     const want = this.flowPrompt.trim() || SUGGESTIONS['flow-diagrams'][0];
-    if (!a || !p || this.flowBusy) return;
+    if (!a || !p || this.busy) return;
     this.proj.smartPick(want, 8);
     const files = this.proj.files.map((f) => ({ path: f.path, text: f.text }));
     this.flowBusy = true;
@@ -309,7 +334,7 @@ export class CodeVizController {
     this.flowTitle = want;
     this.error = '';
     this.notConnected = false;
-    this.abort = new AbortController();
+    const job = this.abort = new AbortController();
     this.lastLive = 0;
     this.changed();
     try {
@@ -317,27 +342,27 @@ export class CodeVizController {
         system: `You trace how a request or user action flows through a codebase and draw it as a Mermaid flowchart. Use flowchart TD: the entry point at the top, then validation, business logic, data access and the response; label nodes "file: function()" with names that exist in the files; use subgraphs for client, server and database; mark external I/O with cylinder ([( )]) or stadium shapes. At most about 22 nodes.\n\n${layoutContract('flowchart TD')}`,
         prompt: `Trace: ${want}\n\nStructure:\n${structureSummary(a).slice(0, 5000)}${filesBlock(files, 7000)}`,
         maxTokens: 3500,
-        signal: this.abort.signal,
+        signal: job.signal,
         onDelta: (t) => {
-          if (a !== this.analysis) return;
+          if (this.abort !== job || job.signal.aborted) return;
           const d = parseDiagram(t);
           const now = Date.now();
           if (d.mermaid && d.mermaid !== this.flowCode && (d.mermaidDone || now - this.lastLive > 450)) { this.flowCode = d.mermaid; this.lastLive = now; }
           this.status = d.mermaid ? (d.mermaidDone ? 'Finishing…' : `Drawing · ${d.mermaid.split('\n').length} lines`) : 'Reading the code…';
           this.changed();
         },
-        onRetry: (m) => { if (a === this.analysis) { this.status = m; this.changed(); } },
+        onRetry: (m) => { if (this.abort === job && !job.signal.aborted) { this.status = m; this.changed(); } },
       });
-      if (a !== this.analysis) return;
+      if (this.abort !== job || job.signal.aborted) return;
       const d = parseDiagram(r.text);
       this.flowCode = d.mermaid;
       this.flowTitle = d.title || want;
       this.flowNotes = d.notes;
       if (!d.mermaid) this.error = 'The answer contained no diagram. Try again or rephrase.';
     } catch (e) {
-      if (a === this.analysis) this.fail(e);
+      if (this.abort === job && !job.signal.aborted) this.fail(e);
     } finally {
-      if (a === this.analysis) {
+      if (this.abort === job) {
         this.flowBusy = false;
         this.status = '';
         this.abort = null;
