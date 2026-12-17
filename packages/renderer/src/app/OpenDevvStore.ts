@@ -11,7 +11,7 @@ import { makeClient } from '../../../providers/src/clients/makeClient';
 import { nativeProject } from '../../../workspaces/src/sources';
 import { Store } from '../store/Store';
 import { uid } from '../store/constants';
-import { EDEF, ESET_KEY, ensureSkills } from './constants';
+import { DOCK, EDEF, ESET_KEY, ensureSkills } from './constants';
 import { lookupWorkflow } from '../../../extras/src/workspace/guidance';
 import { Memory } from '../../../harness/src/context/memory';
 import { priceFor } from '../../../harness/src/models';
@@ -150,6 +150,13 @@ export class OpenDevvStore extends Store {
       localStorage.setItem('opendevv.design', 'opendevv');
     } catch {}
   }
+  /** Shared run summaries request a tab even after the floating preview has folded. */
+  override setTab(tab?: string) {
+    const tool = DOCK.find(item => item.tab === tab);
+    if (!tool) return super.setTab(tab);
+    // The dock icons toggle, but an explicit Open action should stay open.
+    if (this.eui.dock !== tool.id) this.openDock(tool.id);
+  }
   /**
    * Slash commands, routed for the OpenDevv shell. OpenDevv-v0's /model, /mcp and /diff switch its own page and tab;
    * here they open the Settings page, the MCP page and the Changes tool of the dock. Everything else is handled by
@@ -161,7 +168,7 @@ export class OpenDevvStore extends Store {
     if (c === 'mcp') return this.goE('mcp');
     if (c === 'diff') {
       this.goE('code');
-      if (this.eui.dock !== 'changes') this.openDock('changes');
+      this.setTab('changes');
       return;
     }
     return super.command(text);

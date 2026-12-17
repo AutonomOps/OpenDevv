@@ -228,11 +228,21 @@ async function exercise(browser, strategy) {
     assert.deepEqual(await snapshot(), edited)
     await page.getByText(summary, { exact: true }).waitFor()
     assert.equal(await page.getByText(/STATUS: DONE/).count(), 0)
+    // Receipt approval can outlast the temporary preview. Exercise the same
+    // explicit summary controls that remain available after it folds.
+    if (strategy === 'Harness') await button('Preview').filter({ hasText: /^Preview$/ }).waitFor({ timeout: 20_000 })
+    await button('Review changes').click()
+    await page.getByText('Changes', { exact: true }).waitFor()
+    await button('Close').click()
+    await button('Open preview').click()
+    await page.waitForFunction(() => window.__opendevv.eui.dock === 'preview')
     await preview(heading).waitFor()
+    await button('Close').click()
 
     await page.getByTitle('Undo the last request (/undo)').click()
     await page.getByText('Files restored to before this request.', { exact: true }).waitFor()
     assert.deepEqual(await snapshot(), before)
+    await button('Preview').and(page.getByTitle('Preview', { exact: true })).click()
     await preview('Ready when you are').waitFor()
     await checkLocalStorage()
     assert.deepEqual(errors, [])
