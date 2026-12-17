@@ -21,7 +21,7 @@
 import { ago, copyText, downloadText, openTool } from '../state';
 import { HANDOFF } from '../workspace/registry';
 import { textStats, extractCode, proseOf } from './text';
-import { OPEN_IN, openIn } from './openIn';
+import { openIn, openInMenu } from './openIn';
 import { RIBBON_FOR } from './ribbon';
 import { toCompare, health } from './power';
 import { htmlDocument } from './mdhtml';
@@ -34,8 +34,8 @@ export const EXPERTS_PREFILL_KEY = 'opendevv.experts.prefill';
 interface ExtraState {
   pins: string[];
   asks: string[];
-  /** Product id whose "Open in" click was held back by the sensitive-data warning (a second click opens it). */
-  openArmed: string;
+  /** The second click must confirm the same answer and the same destination. */
+  openArmed?: { id: string; text: string };
   issueRepo: string;
 }
 
@@ -61,7 +61,7 @@ function stateOf(ctl: StudioController): ExtraState {
   if (!s) {
     let repo = '';
     try { repo = localStorage.getItem('opendevv.extras.issueRepo') || ''; } catch { /* storage blocked */ }
-    s = { pins: readList(`opendevv.extras.${ctl.featureId}.pins`), asks: readList(`opendevv.extras.${ctl.featureId}.asks`), openArmed: '', issueRepo: repo };
+    s = { pins: readList(`opendevv.extras.${ctl.featureId}.pins`), asks: readList(`opendevv.extras.${ctl.featureId}.asks`), issueRepo: repo };
     STATE.set(ctl, s);
   }
   return s;
@@ -250,21 +250,19 @@ export function studioExtra(ctl: StudioController) {
     onCompareNotes: () => toCompare(notesText, text, 'Your notes', 'Your message'),
 
     // Open in with the sensitive-data check (overrides power.ts)
-    openInItems: OPEN_IN.map((p) => ({
-      key: p.id, label: p.name, color: p.color,
-      onClick: async () => {
-        const txt = ctl.currentText();
-        const found = scanText(txt);
-        if (found.length && s.openArmed !== p.id) {
-          s.openArmed = p.id;
-          ctl.flash(`This answer contains ${describeFindings(found)}. Click ${p.name} again to open it anyway.`);
-          setTimeout(() => { if (s.openArmed === p.id) s.openArmed = ''; }, 8000);
-          return;
-        }
-        s.openArmed = '';
-        ctl.flash(await openIn(p.id, txt));
-      },
-    })),
+    openInItems: openInMenu(async (id, name) => {
+      const text = ctl.currentText();
+      const found = scanText(text);
+      if (found.length && (s.openArmed?.id !== id || s.openArmed.text !== text)) {
+        const pending = { id, text };
+        s.openArmed = pending;
+        ctl.flash(`This answer contains ${describeFindings(found)}. Click ${name} again to open it anyway.`);
+        setTimeout(() => { if (s.openArmed === pending) s.openArmed = undefined; }, 8000);
+        return;
+      }
+      s.openArmed = undefined;
+      ctl.flash(await openIn(id, text));
+    }),
     hasRedact: personal.length > 0 && !!out && !showSuite,
     redactLabel: `Redact ${describeFindings(personal).replace(/ \([^)]*\)/g, '')}`,
     onRedact: () => { const r = redactPersonal(text); if (r.count) ctl.adopt(r.text, `Redacted ${r.count}`); },

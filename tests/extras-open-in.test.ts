@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { StudioController } from '../packages/extras/src/studio/controller'
+import { studioExtra } from '../packages/extras/src/studio/extra'
+import { openIn, openInMenu, openUrl, PREFILL_LIMIT } from '../packages/extras/src/studio/openIn'
+
+// No test touches a real clipboard or navigates to a chat service.
+function browser() {
+  const copies: string[] = []
+  const launches: string[][] = []
+  const io = { copies, launches, clipboard: true, popup: 'null' }
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
+    clipboard: { async writeText(text: string) {
+      if (!io.clipboard) throw new Error('Permission denied')
+      copies.push(text)
+    } },
+  } })
+  Object.assign(globalThis, { window: {
+    open(...args: string[]) {
+      launches.push(args)
+      if (io.popup === 'throw') throw new Error('Navigation denied')
+      return io.popup === 'handle' ? {} : null
+    },
+  } })
+  return io
+}
+
+test('a null noopener handle gives paste guidance without claiming either success or blockage', async () => {
+  const io = browser()
+  const text = 'Why is x > 7? #42 & résumé'
+  const msg = await openIn('chatgpt', text)
+  assert.match(msg, /Text copied.*ChatGPT.*paste/i)
+  assert.doesNotMatch(msg, /blocked|opened/i)
+  assert.deepEqual(io.launches, [['https://chatgpt.com/?q=' + encodeURIComponent(text), '_blank', 'noopener']])
+  assert.deepEqual(io.copies, [text])
+
+  io.clipboard = false
+  for (const popup of ['null', 'handle']) {
+    io.popup = popup
+    const denied = await openIn('chatgpt', text)
+    assert.match(denied, /clipboard unavailable.*copy.*manually/i)
+    assert.doesNotMatch(denied, /copied|blocked|opened/i)
+  }
+  assert.deepEqual(io.copies, [text])
+  io.popup = 'throw'
+  assert.match(await openIn('gemini', text), /couldn't open Gemini.*copy.*manually/i)
+  io.clipboard = true
+  assert.match(await openIn('gemini', text), /couldn't open Gemini.*copied/i)
+  io.popup = 'null'
+  assert.equal(await openIn('gemini', text), 'Text copied. Paste it in Gemini.')
+  assert.deepEqual(io.launches.at(-1), ['https://gemini.google.com/app', '_blank', 'noopener'])
+})
+
+test('blank or unknown actions preserve the clipboard and long prompts use paste only', async () => {
+  const io = browser()
+  assert.match(await openIn('chatgpt', '  \n '), /add some text/i)
+  assert.match(await openIn('constructor', 'draft'), /valid chat/i)
+  assert.deepEqual([io.copies, io.launches], [[], []])
+  const limit = 'a'.repeat(PREFILL_LIMIT)
+  assert.equal(openUrl('chatgpt', limit).prefilled, true)
+  await openIn('chatgpt', limit + 'b')
+  assert.deepEqual(io.copies, [limit + 'b'])
+  assert.deepEqual(io.launches, [['https://chatgpt.com/', '_blank', 'noopener']])
+})
+
+test('Studio shares the menu and confirms the exact sensitive answer and destination once', async t => {
+  const io = browser()
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const c = new StudioController('whisper', () => {}, { createRef: () => ({ current: null }) })
+  const messages: string[] = []
+  c.flash = msg => { messages.push(msg) }
+  c.addVersion('first@example.org', 'Answer')
+  const menu = () => studioExtra(c).openInItems
+  const metadata = ({ onClick, ...item }: ReturnType<typeof openInMenu>[number]) => item
+  assert.deepEqual(menu().map(metadata), openInMenu(() => {}).map(metadata))
+  const click = async (id: string) => menu().find(item => item.key === id)!.onClick()
+  await click('chatgpt')
+  assert.match(messages.at(-1)!, /email address.*Click ChatGPT again/)
+  assert.doesNotMatch(messages.at(-1)!, /first@example/)
+  c.addVersion('second@example.org', 'Revision')
+  await click('chatgpt')
+  await click('gemini')
+  t.mock.timers.tick(8001)
+  await click('gemini')
+  assert.deepEqual([io.copies, io.launches], [[], []])
+  await click('gemini')
+  await click('gemini')
+  assert.deepEqual(io.copies, ['second@example.org'])
+  assert.deepEqual(io.launches, [['https://gemini.google.com/app', '_blank', 'noopener']])
+})
