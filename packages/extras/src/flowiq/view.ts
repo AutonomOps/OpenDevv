@@ -141,7 +141,8 @@ export function flowView(c: FlowIQController) {
 
     /* versions */
     versions: versions.map((h, i) => ({ key: h.id, title: withProject(h.title.replace(/^[^:]+:\s*/, ''), h.data.sourceProject?.name), when: ago(h.at), n: `v${versions.length - i}`, onClick: () => c.restore(h) })),
-    hasVersions: versions.length > 1,
+    // A new OpenAPI handoff leaves the canvas empty until the first draw.
+    hasVersions: versions.length > 1 || (!hasResult && versions.length === 1),
   };
 }
 

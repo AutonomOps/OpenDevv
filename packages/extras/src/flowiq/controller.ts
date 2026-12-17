@@ -236,10 +236,10 @@ export class FlowIQController {
   }
 
   /** Replace the document, editable draft and origin together, including unlinked Studio handoffs. */
-  setDiagram(tab: string, doc: DiagramDoc, sourceProject?: Version['sourceProject']): void {
+  setDiagram(tab: string, doc: DiagramDoc | undefined, sourceProject?: Version['sourceProject']): void {
     this.docs[tab] = doc;
-    this.drafts[tab] = doc.mermaid;
-    this.diagramProjects[tab] = projectRef(sourceProject);
+    this.drafts[tab] = doc?.mermaid ?? '';
+    this.diagramProjects[tab] = doc && projectRef(sourceProject);
   }
 
   async generateDiagram(kind: 'new' | 'refine' | 'fix'): Promise<void> {

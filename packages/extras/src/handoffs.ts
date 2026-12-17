@@ -31,7 +31,12 @@ export function takeFlowIqHandoff(ctl: FlowIQController): string {
     return `Schema from ${title} imported`;
   }
   if (h.kind === 'openapi') {
+    // This is a new design. Leaving the restored diagram in place would re-enable
+    // refinement on a tab switch and send the old diagram with the specification.
     ctl.setTab('api');
+    ctl.setDiagram('api', undefined);
+    ctl.refine = false;
+    if (ctl.proj.selected.size) ctl.proj.setAll(false);
     ctl.prompts = { ...(ctl.prompts || {}), api: `Design the API described by this OpenAPI document (from ${title}):\n\n${h.text.slice(0, 12000)}` };
     return `The API from ${title} is ready in the API designer: press Draw`;
   }

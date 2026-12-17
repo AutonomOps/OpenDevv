@@ -76,8 +76,7 @@ test('unassociated SQL, templates and legacy versions never inherit the project 
   assert.equal(restored.schemaSource, 'local.sql')
 })
 
-test('schema and diagram versions reference the files supplied at request time', async () => {
-  const c = open()
+function capturePrompts(c: FlowIQController) {
   const prompts: string[] = []
   const parent = {
     postMessage(message: { stream?: boolean, options: { prompt: string } }, origin: string, [port]: MessagePort[]) {
@@ -94,6 +93,12 @@ test('schema and diagram versions reference the files supplied at request time',
     location: new URL('https://app.example/tool?embed=1'),
     fetch: () => assert.fail('Unexpected network request'),
   })
+  return prompts
+}
+
+test('schema and diagram versions reference the files supplied at request time', async () => {
+  const c = open()
+  const prompts = capturePrompts(c)
   c.proj.setProject({ ...project('portal'), files: [toFile('model.ts', 'export interface Profile { id: string }')] }, true, false)
   const run = c.importFromProject()
   c.proj.setProject(project('reports'), true, false)
@@ -129,4 +134,46 @@ test('schema and diagram versions reference the files supplied at request time',
   assert.match(prompts[3], /Profile --> Dashboard/)
   assert.equal(handedOff.history[0].data.sourceProject, undefined)
   assert.deepEqual(handedOff.history[1].data.sourceProject, { kind: 'files', name: 'reports' })
+})
+
+test('an OpenAPI handoff draws from the specification alone, even after switching tabs', async () => {
+  const c = open()
+  const prompts = capturePrompts(c)
+  c.setTab('api')
+  c.useCode = true
+  c.proj.setProject(project('portal'), true, false)
+  await c.run()
+  assert.equal(c.error, '')
+  const previous = c.history[0]
+  assert.equal(previous.data.sourceProject?.name, 'portal')
+
+  const received = open()
+  received.setTab('api')
+  assert.equal(received.refine, true)
+  received.useCode = true
+  received.proj.setProject(project('billing'), true, false)
+  localStorage.setItem('opendevv.flowiq.handoff', JSON.stringify({
+    kind: 'openapi', title: 'Orders', text: 'openapi: 3.1.0\npaths:\n  /orders: {}', at: Date.now(),
+  }))
+  takeFlowIqHandoff(received)
+  assert.equal(flowView(received).runLabel, 'Draw')
+  assert.equal(flowView(received).hasVersions, true)
+  assert.equal(received.proj.project?.name, 'billing')
+  assert.equal(received.proj.selected.size, 0)
+  received.setTab('flow')
+  received.setTab('api')
+  await received.run()
+  assert.equal(received.error, '')
+  assert.match(prompts[1], /\/orders/)
+  assert.doesNotMatch(prompts[1], /Current diagram|Input --> Output|<files>|schema\.sql/)
+  assert.equal(received.history[0].data.sourceProject, undefined)
+  assert.deepEqual(received.history[1], previous)
+
+  // The previous API remains restorable and keeps its own project.
+  flowView(received).versions[1].onClick()
+  received.prompts.api = 'Add authentication'
+  await received.run()
+  assert.equal(received.error, '')
+  assert.match(prompts[2], /Current diagram/)
+  assert.equal(received.history[0].data.sourceProject?.name, 'portal')
 })
