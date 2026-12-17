@@ -10,6 +10,9 @@ import { DOCK, ensureSkills } from './constants';
 export const shellMethods = {
   /* ------------------------------------------------------------ shell */
   goE(this: OpenDevvStore, page?: any) {
+    // The rail is keyboard accessible while Extras is open. Dismiss its
+    // backdrop in the same render as the destination, even on a reselect.
+    if (this.eui.extras?.menu) this.eui.extras.menu = false;
     this.eui.page = page;
     this.ui.page = page === 'settings' ? 'settings' : page === 'mcp' ? 'mcp' : 'code';
     this.changed();

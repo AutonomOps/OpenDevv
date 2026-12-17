@@ -61,9 +61,14 @@ export async function checkShell(page) {
     })
     record('Bundled workspace fonts load with site data disabled', fonts, [['Geist', true], ['Geist Mono', true]])
 
+    // Keyboard navigation can leave the open menu without clicking its backdrop.
+    await nav('Extras').click()
+    const extras = page.locator('aside[aria-label="Extras"]')
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Find an Extras tool')
     await nav('Settings').focus()
     await page.keyboard.press('Enter')
     await text('Harness steps').waitFor()
+    await extras.waitFor({ state: 'hidden' })
     const sections = ['Design', 'Model', 'Harness steps', 'Harness enhancements', 'Appearance']
     const visible = []
     for (const name of sections) if (await text(name).isVisible()) visible.push(name)
