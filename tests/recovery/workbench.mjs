@@ -156,7 +156,13 @@ export async function checkWorkbench(page) {
     await engine.getByPlaceholder(/^e\.g\./).fill('sample-model')
     await engine.getByRole('button', { name: 'Connect', exact: true }).click()
     await dialog.waitFor({ state: 'detached' })
-    await opener.getByText('sample-model', { exact: true }).waitFor()
+    // Narrow windows keep the provider in the header and show the full
+    // selection beside the composer. Verify both layouts on their own terms.
+    await opener.getByText('Ollama', { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Ollama · sample-model', exact: true }).waitFor()
+    const headerModel = opener.getByText('sample-model', { exact: true })
+    await headerModel.waitFor({ state: 'attached' })
+    assert.equal(await headerModel.isVisible(), await page.evaluate(() => matchMedia('(width > 1080px)').matches))
     const handoff = await page.evaluate(() => {
       const app = window.__opendevv
       const route = app.runSettings()

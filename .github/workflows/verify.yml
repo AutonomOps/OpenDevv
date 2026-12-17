@@ -34,6 +34,10 @@ jobs:
             runner: ubuntu-24.04
             node: 22
             browser: routes
+          - suite: Recovery in Chrome
+            runner: ubuntu-24.04
+            node: 22
+            browser: recovery
           - suite: Gallery and games
             runner: ubuntu-24.04
             node: 22
@@ -96,7 +100,8 @@ jobs:
           case "$SUITE" in
             agents) pnpm test:agent && pnpm test:diagnostics ;;
             workspace) node tests/web.mjs && pnpm test:tour && pnpm test:scenario ;;
-            routes) pnpm test:routes && node tests/recovery/runner.mjs web ;;
+            routes) pnpm test:routes ;;
+            recovery) node tests/recovery/runner.mjs web ;;
             gallery) pnpm test:gallery && pnpm test:games ;;
             *) echo "Unknown browser suite" >&2; exit 1 ;;
           esac

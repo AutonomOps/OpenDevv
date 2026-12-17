@@ -47,7 +47,7 @@ async function checkLanding(page, narrow) {
   return layout.width
 }
 
-export async function checkPages(page) {
+export async function preparePageChecks(page) {
   const base = new URL('/', page.url())
   const sentinel = 'unrelated-storage-check'
   await page.evaluate(k => localStorage.setItem(k, 'retained'), sentinel)
@@ -57,13 +57,16 @@ export async function checkPages(page) {
       Object.defineProperty(window, key, { get() { throw new DOMException('Storage disabled', 'SecurityError') } })
     }
   })
-  const rows = []
   // Run the narrow navigation last so renderer emulation cannot affect other pages.
-  for (const [index, route] of [...routes, landing, landing].entries()) {
+  return [...routes, landing, landing].map((route, index) => {
     const narrow = index === routes.length + 1
+    const name = narrow ? 'Narrow landing navigation' : 'Standalone ' + route.replace(/\.dc\.html$/, '')
+    return { name, run: () => checkRoute(route, narrow, name) }
+  })
+
+  async function checkRoute(route, narrow, name) {
     if (narrow) await page.setViewportSize({ width: 320, height: 800 })
     const url = new URL(route, base)
-    const name = narrow ? 'Narrow landing navigation' : 'Standalone ' + route.replace(/\.dc\.html$/, '')
     const storage = () => page.evaluate(onLanding => {
       try {
         return JSON.stringify([localStorage, sessionStorage].map(store => {
@@ -117,7 +120,6 @@ export async function checkPages(page) {
     const writes = { ok: unchanged, expected: route === landing ? 'Only the playback position may change' :
       'No browser storage changes', observed: 'Same protected keys and values = ' + unchanged }
     const result = [normal, unavailable, recovery, writes].every(s => s.ok) ? 'pass' : 'fail'
-    rows.push({ name, normal, unavailable, recovery, writes, result })
+    return { name, normal, unavailable, recovery, writes, result }
   }
-  return rows
 }

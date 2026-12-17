@@ -7,12 +7,13 @@ The [Verify workflow](../.github/workflows/verify.yml) runs on pull requests, pu
 | Agent flows and release checks | Ubuntu 24.04, Node 22 | Type checks, build, unit and integration tests, CLI tools, release inventory, approvals and diagnostics |
 | Workspace and tour | Ubuntu 24.04, Node 22 | Responsive workspace, isolated previews, encoded media, both rehearsals and the web and offline players |
 | Standalone routes | Ubuntu 24.04, Node 22 | Browser acceptance checks for every template |
+| Recovery in Chrome | Ubuntu 24.04, Node 22 | Domain checks, workspace interactions and standalone pages with storage available, blocked and restored |
 | Gallery and games | Ubuntu 24.04, Node 22 | Graph guide, design library, 3D export and interactive games |
 | Electron smoke and packaging | macOS 15, Apple silicon, Node 24 | The source app and unpacked desktop bundle both launch and pass the same workspace checks |
 
 ## Browser and release checks
 
-The Linux jobs run the groups in `pnpm test:web` on independent runners.
+The Linux jobs run the groups in `pnpm test:web` and the Chrome recovery suite on independent runners.
 Each starts a browser-only server on its own loopback interface. To isolate
 one group locally, reuse your running server and run the corresponding
 commands in the [workflow](../.github/workflows/verify.yml).

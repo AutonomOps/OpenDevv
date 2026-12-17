@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir, platform, arch } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
-import { checkPages } from './pages.mjs'
+import { preparePageChecks } from './pages.mjs'
 import { checkGames } from './games.mjs'
 import { checkWorkbench } from './workbench.mjs'
 import { checkShell } from './shell.mjs'
@@ -28,11 +28,10 @@ function recordFailure(error) {
 
 // page.evaluate has no Playwright timeout. A suspended renderer can also
 // stop its own timers, so enforce the outer deadline in the test process.
-async function bounded(file, run) {
+async function bounded(file, run, timeout = process.env.CI ? 600_000 : 300_000) {
   let timer
   const limit = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Recovery deadline exceeded in ' + file)),
-      process.env.CI ? 600_000 : 300_000)
+    timer = setTimeout(() => reject(new Error('Recovery deadline exceeded in ' + file)), timeout)
   })
   try { return await Promise.race([run(), limit]) }
   finally { clearTimeout(timer) }
@@ -55,6 +54,11 @@ try {
   await page.waitForFunction(() => window.__opendevv?.ready)
   assert.equal(await page.evaluate(() => !!window.opendevvNative?.isElectron), !remote)
   const environment = [platform(), arch(), await page.evaluate(() => navigator.userAgent)].join(' ')
+  function record(row, test) {
+    assert.ok(!rows.some(other => other.name === row.name), row.name)
+    rows.push({ ...row, test, host, environment })
+    if (row.result !== 'pass') errors.push(row)
+  }
   for (const filename of files) {
     const test = 'tests/recovery/' + filename
     // Bundle the actual implementation together with its assertions. Do not
@@ -66,23 +70,23 @@ try {
     const results = await bounded(test, () =>
       page.evaluate('(() => {\n' + outputFiles[0].text + '\nreturn cases.run()\n})()'))
     assert.ok(results.length > 0, test)
-    for (const row of results) {
-      assert.ok(!rows.some(other => other.name === row.name), row.name)
-      rows.push({ ...row, test, host, environment })
-      if (row.result !== 'pass') errors.push(row)
-    }
+    for (const row of results) record(row, test)
   }
   page.setDefaultTimeout(process.env.CI ? 30_000 : 8000)
   // The standalone layout checks resize the host. Keep them last.
   for (const [file, check] of [
     ['shell.mjs', checkShell], ['games.mjs', checkGames],
-    ['workbench.mjs', checkWorkbench], ['pages.mjs', checkPages],
+    ['workbench.mjs', checkWorkbench],
   ]) {
-    for (const row of await bounded(file, () => check(page))) {
-      assert.ok(!rows.some(other => other.name === row.name), row.name)
-      rows.push({ ...row, test: 'tests/recovery/' + file, host, environment })
-      if (row.result !== 'pass') errors.push(row)
-    }
+    for (const row of await bounded(file, () => check(page))) record(row, 'tests/recovery/' + file)
+  }
+  // Each page needs three navigations. Bound those together so a slow early
+  // page cannot consume a later page's deadline or erase its predecessors.
+  const checks = await bounded('pages.mjs setup', () => preparePageChecks(page))
+  assert.ok(checks.length)
+  for (const { name, run } of checks) {
+    if (process.env.CI) console.info(host, 'checking', name)
+    record(await bounded('pages.mjs / ' + name, run, process.env.CI ? 180_000 : 90_000), 'tests/recovery/pages.mjs')
   }
 } catch (error) {
   // A failed navigation or bundle can interrupt the suite before a row exists.
