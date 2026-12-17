@@ -6,7 +6,7 @@
  */
 import { Workspace } from './Workspace';
 import { kv } from './kv';
-import { assertWritable, decodeText, encodeText, fsAccessSource, nativeSource, writeExclusive, type TextFormat } from './localfs';
+import { assertWritable, decodeText, encodeText, exportText, fsAccessSource, nativeSource, writeExclusive, type TextFormat } from './localfs';
 import { normPath, skipPath } from './paths';
 import { TEMPLATES } from './templates';
 import type { NativeBridge } from '../../protocol/src/domain';
@@ -166,21 +166,29 @@ export async function saveChangesToFolder(ws: Workspace, anyName = false): Promi
   let removed = 0;
   const failed: string[] = [];
   const fmtOf = (p: string): TextFormat | null => (ws.source && ws.source.formatOf ? ws.source.formatOf(p) : null);
+  // Compare the original bytes as strict UTF-8, including BOM and mixed
+  // line endings. Editor text alone would hide an external format change.
+  const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
   for (const c of ws.changes()) {
     const parts = normPath(c.path).split('/');
     const file = parts.pop() as string;
     try {
       assertWritable(c.path);
+      const fmt = fmtOf(c.path);
+      if (fmt?.lossy) {
+        failed.push(c.path + ' (not UTF-8)');
+        continue;
+      }
       let dir = root;
       for (const seg of parts) dir = await dir.getDirectoryHandle(seg, { create: c.status !== 'deleted' });
       // The file must still be what was imported: never overwrite an edit made on disk since.
       let disk: string | null = null;
       try {
-        disk = decodeText(await (await (await dir.getFileHandle(file)).getFile()).arrayBuffer()).text;
+        disk = raw.decode(await (await (await dir.getFileHandle(file)).getFile()).arrayBuffer());
       } catch (error) {
         if (error.name !== 'NotFoundError') throw error;
       }
-      if (c.status === 'added' ? disk !== null : disk !== c.before) {
+      if (c.status === 'added' ? disk !== null : disk !== exportText(c.path, c.before, fmt, true)) {
         failed.push(c.path + ' (changed on disk)');
         continue;
       }
@@ -188,17 +196,11 @@ export async function saveChangesToFolder(ws: Workspace, anyName = false): Promi
         if (disk != null) await dir.removeEntry(file);
         removed++;
       } else {
-        const fmt = fmtOf(c.path);
-        if (fmt && fmt.lossy) {
-          failed.push(c.path + ' (not UTF-8)');
-          continue;
-        }
         const handle = await dir.getFileHandle(file, { create: disk === null });
         await writeExclusive(handle, encodeText(c.after, fmt || undefined), async () => {
           const current = await handle.getFile();
           if (disk === null && current.size === 0) return;
-          const latest = decodeText(await current.arrayBuffer());
-          if (latest.format.lossy || latest.text !== disk) throw new Error('File changed on disk');
+          if (raw.decode(await current.arrayBuffer()) !== disk) throw new Error('File changed on disk');
         });
         written++;
       }

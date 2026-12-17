@@ -116,4 +116,28 @@ test('saving a read-only import rechecks the destination before publishing its s
   disk.beforeClose = async () => {}
   assert.equal((await saveChangesToFolder(ws)).written, 1)
   assert.equal(await disk.file.text(), 'mine')
+
+  // All variants decode to "first\nnext\n". The mixed pair also has the
+  // same file size and modification time despite the different bytes.
+  const file = (text: string) => new File([text], name, { lastModified: 10 })
+  for (const [before, outside, edited] of [
+    ['\uFEFFfirst\nnext\n', 'first\nnext\n', '\uFEFFmy edit\n'],
+    ['first\r\nnext\r\n', 'first\nnext\n', 'my edit\r\n'],
+    ['first\r\nnext\n', 'first\nnext\r\n', 'my edit\r\n'],
+  ]) {
+    const imported = await localFromFileList([Object.assign(file(before), { webkitRelativePath: 'project/' + name })])
+    await imported.write(name, 'my edit\n')
+    disk.file = file(outside)
+    assert.deepEqual((await saveChangesToFolder(imported)).failed, [name + ' (changed on disk)'])
+    disk.file = file(before)
+    disk.beforeClose = async () => { disk.file = file(outside) }
+    assert.deepEqual((await saveChangesToFolder(imported)).failed, [name])
+    assert.deepEqual(await disk.file.arrayBuffer(), await file(outside).arrayBuffer())
+    disk.file = file(before)
+    disk.beforeClose = async () => {}
+    assert.equal((await saveChangesToFolder(imported)).written, 1)
+    assert.deepEqual(await disk.file.arrayBuffer(), await file(edited).arrayBuffer())
+  }
+  assert.equal(disk.aborts, 4)
+  assert.equal(disk.commits, 4)
 })
