@@ -57,6 +57,7 @@ export const loopMethods = {
           signal: this.signal,
           onTool: (t?, input?, at?) => this.runTool(agent, t, input, { ...at, call: state }),
           onText: (t?) => this.emit({ type: 'text', agent, text: t, interim: true }),
+          onWait: (seconds?, reason?) => this.emit({ type: 'wait', agent, seconds, reason }),
         });
         this.emit({ type: 'thinking', agent, on: false });
         if (this.client.fallbackFrom && !this._fallbackNoted) {
@@ -101,9 +102,15 @@ export const loopMethods = {
           throw err;
         }
         const msg = String((e && e.message) || e);
-        // This attempt's own count is exact. While no other call overlapped it, the global count must not move either.
+        // A 429 the client already paused for and resent (clients/rateLimit.ts) is not waited on again here, and a
+        // used-up quota or a 429 asking for more than a minute is final (failureKind says permanent). So while the API
+        // keeps answering 429, the waits before the error reaches the user add up to at most 12 + 25 + 40 + 60 = 137 s
+        // here (only after refusals that named no wait, which the client does not pause for) plus RATE_WAIT_BOUND,
+        // 3 × 60 = 180 s, in the client's last attempt: 317 s. A server error after the client's pauses is a new failure
+        // and gets this loop's retry; only when every attempt pairs three asked-for pauses with one do the waits reach
+        // 5 × 180 + 137 = 1037 s, each shown as a wait row. tests/rate-limit.test.ts holds the loop to both bounds.
         if (
-          attempt < delays.length && !state.tools && (state.shared || this.toolCount === toolsBefore) &&
+          attempt < delays.length && !state.tools && (state.shared || this.toolCount === toolsBefore) && !e?.retried &&
           (kind === 'retryable' || (kind === 'unknown' &&
             /rate|429|too many|overload|529|503|502|timeout|network|failed to fetch/i.test(msg)))
         ) {

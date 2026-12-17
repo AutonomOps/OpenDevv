@@ -239,7 +239,10 @@ export async function ask(o: AskOptions, route?: Settings, project?: NativeProje
       // after a stop, even when the transport would reject it immediately.
       o.signal?.throwIfAborted();
       // Stop remains immediate even when a transport is slow to acknowledge cancellation.
-      const r = await untilAborted(client.complete({ system: o.system, messages, max_tokens: o.maxTokens || 4096, signal: o.signal }), o.signal);
+      const r = await untilAborted(client.complete({
+        system: o.system, messages, max_tokens: o.maxTokens || 4096, signal: o.signal,
+        onWait: (seconds: number) => o.onRetry?.(`Rate limited, retrying in ${seconds}s`),
+      }), o.signal);
       const est = (s: string) => Math.ceil(String(s || '').length / 4);
       const inTok = r.usage ? r.usage.in : est(o.system) + est(JSON.stringify(messages));
       const outTok = r.usage ? r.usage.out : est(r.text);
@@ -249,6 +252,8 @@ export async function ask(o: AskOptions, route?: Settings, project?: NativeProje
       if (o.reservedProvider || connected.provider === 'builtin') throw e;
       const kind = failureKind(e);
       if (kind !== 'retryable' && kind !== 'unknown') throw e;
+      // The client already paused and resent this request as long as the API asked (clients/rateLimit.ts).
+      if (e instanceof ProviderError && e.retried) throw e;
       const status = e instanceof ProviderError ? e.status : undefined;
       if (attempt < 1 && (status ? status === 408 : /no data for|timed? ?out|network|failed to fetch/i.test(msg)) && !o.signal?.aborted) {
         o.onRetry?.('The model was slow to answer, asking again…');

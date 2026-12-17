@@ -16,8 +16,8 @@ export function makeClient(s?: any, project?: NativeProject, singleAttempt = fal
   if (!s?.provider || s.provider === 'none') throw new Error('Connect a model before starting a run.');
   if (s.provider === 'builtin') return builtinClient(s.model);
   const model = s.model === 'custom' ? s.customModel || 'claude-haiku-4-5' : s.model;
-  if (s.provider === 'anthropic') return anthropicClient(s.apiKey, model, singleAttempt ? 1 : undefined);
-  if (s.provider === 'openai' && s.openaiResponses === true) return responsesClient(s.apiKey, model, s.baseUrl);
+  if (s.provider === 'anthropic') return anthropicClient(s.apiKey, model, singleAttempt ? 1 : undefined, { singleAttempt });
+  if (s.provider === 'openai' && s.openaiResponses === true) return responsesClient(s.apiKey, model, s.baseUrl, undefined, { singleAttempt });
   if (s.provider === 'claude-code' || s.provider === 'codex')
     return runtimeClient(s.provider, project);
   const compat = OPENAI_COMPAT[s.provider];

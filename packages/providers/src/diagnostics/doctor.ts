@@ -166,7 +166,8 @@ async function chatProbe(t: Target, model: string, withTools: boolean): Promise<
     const start = performance.now();
     const ms = () => Math.round(performance.now() - start);
     try {
-      const result = await probe(30000, signal => responsesClient(t.key, model, t.base).complete({
+      // One request, like the other probes: a rate limit is reported, not waited out.
+      const result = await probe(30000, signal => responsesClient(t.key, model, t.base, undefined, { singleAttempt: true }).complete({
         system: 'Reply with a single word.', messages: [{ role: 'user', content: 'Reply with OK.' }], max_tokens: 512, signal,
       }));
       return { ok: true, ms: ms(), text: result.text, toolCalls: 0, status: 200, error: '' };

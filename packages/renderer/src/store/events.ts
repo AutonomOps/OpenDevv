@@ -45,6 +45,23 @@ export function toolBlock(blocks: any[], id: string) {
 const toolVersions = new WeakMap<object, number>();
 export const toolVersion = (s?: any) => (s ? toolVersions.get(s) || 0 : 0);
 
+/** Each agent's open wait row (a 'wait' block) per run, until settleWaits ends it. Kept beside the run rather than on
+ * it, so the session file stores each row once. */
+const openWaits = new WeakMap<object, Map<string, any>>();
+
+/** Turns a wait row into the note it leaves, in place: how long the agent waited (until `now` at most) and why. Rows
+ * saved by older builds have no start time; the wait they asked for stands in. */
+function endWait(b: any, now: number) {
+  const waited = typeof b.from === 'number' ? (Math.min(now, b.until) - b.from) / 1000 : Number(b.seconds) || 0;
+  Object.assign(b, { type: 'note', text: `Waited ${Math.max(1, Math.round(waited))}s${b.reason ? ' · ' + b.reason : ''}` });
+}
+
+/** Sessions read from storage: no run survives a reload or a workspace switch, so every wait row in them is over. Each
+ * becomes the "Waited Ns" note a settled row leaves. */
+export function endStoredWaits(sessions: any[], now = Date.now()) {
+  for (const s of sessions || []) for (const b of s?.blocks || []) if (b?.type === 'wait') endWait(b, now);
+}
+
 /** Optional tool event fields copied onto the block when present: structured facts, a parallel batch, a parent call,
  * and for a subagent's call the subagent call that started it. */
 const TOOL_EXTRAS = ['meta', 'batch', 'parent', 'via'] as const;
@@ -82,10 +99,49 @@ export const eventsMethods = {
     else this.push(s, { type: 'note', text, verify, runId: r.id });
   },
 
+  /**
+   * Ends the open wait rows of a run, or of one of its agents: each becomes a note of how long the agent waited, so no
+   * row says "retrying" once the model answers, the run ends or the user stops it. The block changes in place. True
+   * when a row ended.
+   */
+  settleWaits(this: Store, run?: any, agent?: string): boolean {
+    const open = run && openWaits.get(run);
+    if (!open) return false;
+    let ended = false;
+    for (const [who, b] of open) {
+      if (agent !== undefined && who !== agent) continue;
+      endWait(b, Date.now());
+      open.delete(who);
+      ended = true;
+    }
+    return ended;
+  },
+
+  /** Ends every open wait row in this store's sessions at once (a stop, dispose, a workspace switch) and saves them. */
+  settleAllWaits(this: Store) {
+    let ended = false;
+    for (const s of this.sessions || []) ended = this.settleWaits(s?.run) || ended;
+    if (ended) this.saveSessions();
+  },
+
+  /**
+   * A run is over (done, failed or stopped) or left behind (the store was disposed): its wait rows end, and no lane span
+   * runs past its end (`run.t1`, or now for a run that never finished).
+   */
+  endRunState(this: Store, run?: any) {
+    if (!run) return;
+    this.settleWaits(run);
+    const end = run.t1 || Date.now();
+    for (const lane of Object.values(run.lanes || {}) as any[])
+      for (const sp of lane.spans || []) if (!sp.end || sp.end > end) sp.end = end;
+  },
+
   /** Engine events → session blocks, graph state, Gantt lanes and trace. */
   onEvent(this: Store, s?: any, ev?: any) {
     const r = s.run;
     if (!r) return;
+    // Any other event from an agent ends its wait: the model answered, the retry started or the agent moved on.
+    if (ev.agent !== undefined && ev.type !== 'wait') this.settleWaits(r, ev.agent);
     const lane = (agent?: any) => (r.lanes[agent] = r.lanes[agent] || { agent, spans: [], ticks: [] });
     const nodeFor = (agent?: any) =>
       (({
@@ -279,17 +335,18 @@ export const eventsMethods = {
         this.push(s, { type: 'handoff', agent: ev.agent, n: ev.n, note: ev.note });
         this.trace(s, ev.agent, 'handoff', `context reset #${ev.n}`);
         break;
-      case 'wait':
-        this.push(s, {
-          type: 'wait',
-          agent: ev.agent,
-          reason: ev.reason,
-          until: Date.now() + ev.seconds * 1000,
-          seconds: ev.seconds,
-        });
+      case 'wait': {
+        const open = openWaits.get(r) || new Map<string, any>();
+        openWaits.set(r, open);
+        const until = Date.now() + ev.seconds * 1000;
+        // One row per stretch of waiting: another refusal before the agent got anywhere updates the same row.
+        const b = open.get(ev.agent);
+        if (b) Object.assign(b, { reason: ev.reason, until, seconds: ev.seconds });
+        else open.set(ev.agent, this.push(s, { type: 'wait', agent: ev.agent, reason: ev.reason, until, seconds: ev.seconds, from: Date.now() }));
         lane(ev.agent).spans.push({ start: ev.at, end: ev.at + ev.seconds * 1000, kind: 'wait' });
         this.trace(s, ev.agent, 'wait', `${ev.seconds}s · ${ev.reason}`);
         break;
+      }
       case 'budget':
         this.push(s, {
           type: 'error',

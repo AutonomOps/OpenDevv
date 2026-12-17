@@ -24,6 +24,7 @@ import {
   saveChangesToFolder,
 } from '../../../workspaces/src/sources';
 import { dropGraph, graphCacheKeys } from '../../../graph/src';
+import { endStoredWaits } from './events';
 
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
 export const workspacesMethods = {
@@ -36,6 +37,8 @@ export const workspacesMethods = {
     }
     this.clearPending();
     const opening = this.requestGeneration;
+    // The transcript being left is saved without a wait row on "retrying".
+    this.settleAllWaits();
     await this.flushSessions();
     const sessions = await kv.get('sessions:' + ws.id);
     // Switch the file source and transcript together. Another selection,
@@ -52,6 +55,8 @@ export const workspacesMethods = {
     this.workspaces = [rec, ...this.workspaces.filter((w) => w.id !== ws.id)].slice(0, 12);
     kv.set('workspaces', this.workspaces);
     this.sessions = sessions || [];
+    // No run outlives a reload or a switch: wait rows saved mid-wait (or by older builds) load as notes.
+    endStoredWaits(this.sessions);
     if (!this.sessions.length) this.sessions = [this.makeSession()];
     this.activeId = this.sessions[0].id;
     // Hidden pages do not render on a workspace switch. Retire their work now.

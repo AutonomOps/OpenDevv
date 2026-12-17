@@ -5,6 +5,7 @@
  * template brief is used when the call fails, so a run never blocks on the enhancer.
  */
 import { tokens } from './skills';
+import { failureKind } from '../../../protocol/src/errors';
 
 /* ───────────── prompt enhancement ───────────── */
 const ENHANCER = `You are OpenDevv's prompt enhancer. Rewrite the user's coding request as a precise brief for an autonomous coding agent.
@@ -40,9 +41,10 @@ export function templateBrief(prompt?: any, wsKind?: any) {
 
 /**
  * One model call: request → brief. `client` is a src/OpenDevv-v0/engine client (builtin, Anthropic, OpenAI-compatible).
+ * `onWait` hears each rate-limit pause the client makes (seconds, reason), so the step can show it.
  * @returns {Promise<{ brief: object, usage: { in: number, out: number, estimated: boolean }, ms: number }>}
  */
-export async function enhancePrompt(client?: any, prompt?: any, { wsKind, files = [], memories = [], signal }: any = {}) {
+export async function enhancePrompt(client?: any, prompt?: any, { wsKind, files = [], memories = [], signal, onWait }: any = {}) {
   const t0 = Date.now();
   const ctx = [
     `Workspace: ${wsKind === 'cloud' ? 'buildless browser sandbox (index.html + css + js, live preview)' : wsKind === 'github' ? 'GitHub repository' : 'local project folder'}`,
@@ -63,6 +65,7 @@ export async function enhancePrompt(client?: any, prompt?: any, { wsKind, files 
           messages: [{ role: 'user', content: `${ctx}\n\nRequest:\n${prompt}` }],
           max_tokens: 1400,
           signal,
+          onWait,
         });
         // A reply that fails validation still consumed tokens. Keep its usage
         // even when a retry succeeds or we eventually use a template brief.
@@ -74,7 +77,9 @@ export async function enhancePrompt(client?: any, prompt?: any, { wsKind, files 
         if (e && (e.name === 'AbortError' || e.aborted)) throw e;
         lastErr = e;
         const msg = String((e && e.message) || e);
-        const busy = /rate|429|limit|overload|busy|529|quota/i.test(msg);
+        // A 429 the client already paused for and resent (clients/rateLimit.ts) is not retried, nor is what the engine
+        // and ask() treat as final: a used-up quota, a 429 asking for more than a minute, any other permanent refusal.
+        const busy = failureKind(e) !== 'permanent' && !e?.retried && /rate|429|limit|overload|busy|529|quota/i.test(msg);
         const bad = e instanceof SyntaxError || /enhanced|JSON/i.test(msg);
         if (!busy && !(bad && attempt === 0)) break;
         if (busy && attempt < 2)

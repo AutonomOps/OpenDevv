@@ -404,6 +404,8 @@ export class OpenDevvStore extends Store {
             files: [...this.ws!.snapshot().keys()],
             memories: turn.memories,
             signal: this.preCtl.signal,
+            // A rate-limit pause shows on the step, as the agents' waits show in the stream.
+            onWait: (seconds: number) => step('enhance', { state: 'running', sub: `rate limited · retrying in ${seconds}s` }),
           });
           turn.brief = r.brief;
           turn.model = client.model;

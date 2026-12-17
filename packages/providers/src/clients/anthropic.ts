@@ -7,21 +7,25 @@
 import type { ModelClient, ToolImage } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
 import { ProviderError } from '../../../protocol/src/errors';
+import { pauseForRateLimit, quotaError, quotaReason } from './rateLimit';
 import { batchId, dropImages, isImageReply, replyText, runToolCalls, unknownToolText, uniqueToolCalls } from './toolCalls';
 
 const imageBlock = (i: ToolImage) => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.data } });
 
-/** Direct Messages API with the user's key; our own tool loop so every intermediate thought is visible. */
-export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): ModelClient {
+/** Direct Messages API with the user's key; our own tool loop so every intermediate thought is visible. A request
+ * reserved for one provider call (`singleAttempt`) is not paused and sent again when it is rate limited. */
+export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14, opts: { singleAttempt?: boolean } = {}): ModelClient {
   return {
     kind: 'anthropic',
     model,
     maxCalls: maxSteps,
-    async complete({ system, messages, tools, max_tokens, onTool, onText, signal }: any) {
+    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, signal }: any) {
       if (!apiKey) throw new Error('No Anthropic API key set. Open Settings → Model.');
       const msgs = messages.slice();
       let usage: { in: number; out: number } | null = { in: 0, out: 0 };
       let text = '';
+      // Rate-limit pauses for the current step (clients/rateLimit.ts); a step that gets an answer starts again from zero.
+      let waits = 0;
       for (let step = 0; step < maxSteps; step++) {
         const body: Record<string, any> = { model, max_tokens: max_tokens || 4096, system, messages: msgs };
         if (tools && tools.length)
@@ -40,14 +44,24 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): Model
         });
         if (!r.ok) {
           const t = await r.text();
+          const spent = quotaReason(r.status, t);
+          if (spent) throw quotaError('Anthropic', r.status, spent);
+          // Rate limited: send the same step again after the pause the API asks for (retry-after).
+          if (await pauseForRateLimit(r.status, r.headers, t, { label: 'Anthropic', waits, singleAttempt: opts.singleAttempt, signal, onWait })) {
+            waits++;
+            step--;
+            continue;
+          }
           // An image the API refuses (too large, too many pixels): send the step again with a note in its place.
           if ((r.status === 400 || r.status === 413) && dropImages(msgs)) {
             step--;
             continue;
           }
-          throw new ProviderError(r.status, `Anthropic API ${r.status}: ${t.slice(0, 240)}`);
+          // A 429 after this step's pauses: the engine does not wait on top. Any other failure keeps its retries.
+          throw new ProviderError(r.status, `Anthropic API ${r.status}: ${t.slice(0, 240)}`, { retried: r.status === 429 && waits > 0 });
         }
         const j = await r.json();
+        waits = 0;
         // A partial count would understate the cost of the entire tool loop.
         const input = j.usage?.input_tokens, output = j.usage?.output_tokens;
         if (usage && Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0) {

@@ -136,6 +136,7 @@ export const runsMethods = {
       model: engine.client.model,
       provider: engine.client.kind,
     };
+    const run = s.run;
     this.trace(s, 'harness', 'run', `${s.run.strategy} · ${mode} · ${engine.client.model}`);
     if (offered < total) this.trace(s, 'harness', 'mcp', `${offered} of ${total} MCP tools offered (per-run limit)`);
     this.changed();
@@ -147,14 +148,15 @@ export const runsMethods = {
     } catch (e) {
       failure = engine.signal.aborted ? { aborted: true } : e;
     }
-    if (this.disposed || this.engine !== engine || this.ws !== engine.ws) return;
+    if (this.disposed || this.engine !== engine || this.ws !== engine.ws) {
+      // Left behind: emit dropped the agents' last events, so this run's wait rows and lanes end here.
+      this.endRunState(run);
+      return;
+    }
     if (s.checkpointScope?.ids.includes(cpId)) s.checkpointScope.revision = engine.ws.revision;
     s.run.t1 = Date.now();
-    Object.values(s.run.lanes).forEach((l: any) =>
-      l.spans.forEach((sp: any) => {
-        if (!sp.end) sp.end = s.run.t1;
-      }),
-    );
+    // Done, failed or stopped: no wait row stays on "retrying", and no lane span runs past the end.
+    this.endRunState(s.run);
     s.run.graph.nodes.forEach((n: any) => {
       if (n.state === 'running' || n.state === 'waiting')
         // A run the user stopped shows its unfinished steps as Stopped, not Failed.
@@ -231,6 +233,8 @@ export const runsMethods = {
       this.preview.probe = null;
       Object.values(this.approvals).forEach((fn) => fn('no'));
     }
+    // Stop and dispose (which stops) end the wait rows now, before the run reaches its end.
+    this.settleAllWaits();
     this.changed();
   },
   async retry(this: Store, b?: any): Promise<void> {

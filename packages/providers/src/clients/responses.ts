@@ -2,6 +2,7 @@ import type { ModelClient } from '../../../protocol/src/domain';
 import { ProviderError, failureKind } from '../../../protocol/src/errors';
 import { xstream } from '../../../workspaces/src/net';
 import { normalizeBase, providerById, validEndpoint } from '../providers';
+import { pauseForRateLimit, quotaError, quotaReason } from './rateLimit';
 import { IMAGES_FOLLOW, dropImages, isImageReply, replyText, toolErrorText, uniqueToolCalls } from './toolCalls';
 
 type Item = {
@@ -141,14 +142,15 @@ async function readReply(body: ReadableStream<Uint8Array>, signal?: AbortSignal,
 
 /** Opt-in OpenAI protocol. Keep context local to a single completion and
  * replay reasoning items alongside tool results without server-side storage.
- * Images a tool returns (view_image) follow the call outputs in a user message. */
-export function responsesClient(apiKey: string, model: string, base?: string, onDelta?: (delta: string) => void): ModelClient {
+ * Images a tool returns (view_image) follow the call outputs in a user message.
+ * A request reserved for one provider call (`singleAttempt`) is not paused and sent again when it is rate limited. */
+export function responsesClient(apiKey: string, model: string, base?: string, onDelta?: (delta: string) => void, opts: { singleAttempt?: boolean } = {}): ModelClient {
   const provider = providerById('openai');
   const root = normalizeBase(base || provider?.base);
   const maxCalls = 14;
   return {
     kind: 'openai', model, maxCalls,
-    async complete({ system, messages, tools = [], max_tokens, onTool, onText, signal }) {
+    async complete({ system, messages, tools = [], max_tokens, onTool, onText, onWait, signal }) {
       signal?.throwIfAborted();
       if (!apiKey?.trim()) throw new Error('Connect an OpenAI API key to use Responses.');
       if (!provider || !validEndpoint(provider, root)) throw new Error('Check the OpenAI endpoint.');
@@ -160,6 +162,8 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
       }));
       let usage: { in: number; out: number } | null = { in: 0, out: 0 };
       let text = '';
+      // Rate-limit pauses for the current step (clients/rateLimit.ts); a step that gets an answer starts again from zero.
+      let waits = 0;
       for (let step = 0; step < maxCalls; step++) {
         signal?.throwIfAborted();
         const response = await xstream(root + '/responses', {
@@ -173,18 +177,29 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
           }),
         });
         if (!response.ok) {
-          await response.body?.cancel().catch(() => {});
+          // The error body is read only to tell a used-up quota and the wait a rate limit asks for; it stays out of the message.
+          const t = await response.text().catch(() => '');
+          signal?.throwIfAborted();
+          const spent = quotaReason(response.status, t);
+          if (spent) throw quotaError('OpenAI', response.status, spent);
+          if (await pauseForRateLimit(response.status, response.headers, t, { label: 'OpenAI', waits, singleAttempt: opts.singleAttempt, signal, onWait })) {
+            waits++;
+            step--;
+            continue;
+          }
           // An image the API refuses: send the step again with a note in its place.
           if ((response.status === 400 || response.status === 413) && dropImages(input, 'input_text')) {
             step--;
             continue;
           }
-          throw new ProviderError(response.status, 'OpenAI Responses HTTP ' + response.status);
+          // A 429 after this step's pauses: the engine does not wait on top. Any other failure keeps its retries.
+          throw new ProviderError(response.status, 'OpenAI Responses HTTP ' + response.status, { retried: response.status === 429 && waits > 0 });
         }
         const body = response.body;
         if (!body) interrupted();
         const reply = await readReply(body, signal, onDelta);
         signal?.throwIfAborted();
+        waits = 0;
         if (usage && reply.usage && Number.isSafeInteger(reply.usage.input_tokens) && reply.usage.input_tokens >= 0 &&
             Number.isSafeInteger(reply.usage.output_tokens) && reply.usage.output_tokens >= 0) {
           usage.in += reply.usage.input_tokens;

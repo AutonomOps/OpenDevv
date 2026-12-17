@@ -129,6 +129,8 @@ export interface CompleteRequest {
   onTool?: (tool: Tool, input: Record<string, unknown>, at?: { batch: string; seq: number }) => Promise<string | ImageReply | object>;
   /** Receives intermediate assistant text, so the stream shows thoughts between tool calls. */
   onText?: (text: string) => void;
+  /** Told before a client pauses and resends a step the server refused as rate limited or busy. */
+  onWait?: (seconds: number, reason: string) => void;
   signal?: AbortSignal;
 }
 

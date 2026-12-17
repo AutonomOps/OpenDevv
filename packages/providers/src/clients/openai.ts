@@ -27,6 +27,7 @@ import {
   toolArguments, toolErrorText, unknownToolText, uniqueToolCalls,
 } from './toolCalls';
 import { PROVIDERS, fetchHints, isLocalBase, normalizeBase, providerById, validEndpoint } from '../providers';
+import { pauseForRateLimit, quotaError, quotaReason } from './rateLimit';
 
 /** Every OpenAI-dialect provider: label, default base URL and whether the key may be empty. Derived from the registry. */
 export const OPENAI_COMPAT: Record<string, { label: string; base: string; keyOptional?: boolean }> = Object.fromEntries(
@@ -76,7 +77,6 @@ const imagePart = (i: ToolImage) => ({ type: 'image_url', image_url: { url: `dat
 const TOOL_REJECTED = /tool|function[_ ]?call|auto tool choice|--jinja|tool_choice|does not support tools/i;
 /** Matches a 4xx body that rejects the temperature parameter (some reasoning models accept only the default). */
 const TEMPERATURE_REJECTED = /temperature/i;
-
 /** A schema as short type text: `string`, `"a"|"b"`, `{path: string, offset?: number}[]`. Two levels deep at most. */
 function typeText(schema: any, depth: number): string {
   if (!schema || typeof schema !== 'object') return 'any';
@@ -230,7 +230,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
     kind,
     model,
     maxCalls: maxSteps,
-    async complete({ system, messages, tools, max_tokens, onTool, onText, signal }: any) {
+    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, signal }: any) {
       if (!apiKey && !keyOptional) throw new Error(`No ${label} API key set. Open Connect a model and paste your key.`);
       if (!opts.transport && (!provider || provider.api !== 'openai' || !validEndpoint(provider, root))) {
         throw new Error(`Check the server URL for ${label} in Connect a model.`);
@@ -244,6 +244,8 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
       // Output budget for this request; shrunk when a server says the prompt plus the output do not fit.
       let cap = max_tokens || 4096;
       let retries = 0;
+      // Rate-limit pauses for the current step; a step that gets an answer starts again from zero.
+      let waits = 0;
       const headers: Record<string, string> = { 'content-type': 'application/json' };
       if (apiKey) headers.authorization = 'Bearer ' + apiKey;
       if (kind === 'openrouter' && typeof location !== 'undefined') {
@@ -267,6 +269,9 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
         }
         if (!r.ok) {
           const t = await r.text();
+          // A used-up quota or billing limit fails at once; no retry or other request can help.
+          const spent = quotaReason(r.status, t);
+          if (spent) throw quotaError(label, r.status, spent);
           const canNegotiate = !opts.singleAttempt && (r.status === 400 || r.status === 422) && retries < 4;
           if (canNegotiate && tokenParam === 'max_tokens' && WANTS_COMPLETION_TOKENS.test(t)) {
             tokenParam = 'max_completion_tokens';
@@ -289,10 +294,18 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
             step--;
             continue;
           }
+          // A per-minute quota (Gemini's free tier allows 15 requests a minute) refused this step before it ran; it is
+          // not a refusal of images. Send the same step again after the pause the server asks for: the tool results
+          // already in the conversation stay, so no tool runs twice and the run keeps going.
+          if (await pauseForRateLimit(r.status, r.headers, t, { label, waits, singleAttempt: opts.singleAttempt, signal, onWait })) {
+            waits++;
+            step--;
+            continue;
+          }
           // Any failure of a request with images counts as a refusal of the images, once: llama-server answers 500
           // ("image input is not supported"), and the step follows a tool that already ran, so failing it would end
-          // the pass. Send the step again without them, and no images after this.
-          if (images && !opts.singleAttempt && dropImages(msgs)) {
+          // the pass. Send the step again without them, and no images after this. A rate limit is not about images.
+          if (images && r.status !== 429 && !opts.singleAttempt && dropImages(msgs)) {
             images = false;
             for (const m of msgs) if (Array.isArray(m.content)) m.content = flat(m.content);
             step--;
@@ -304,9 +317,11 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
             step--;
             continue;
           }
-          throw new ProviderError(r.status, `${label} API ${r.status}: ${t.slice(0, 240)}`);
+          // A 429 after this step's pauses: the engine does not wait on top. Any other failure keeps its retries.
+          throw new ProviderError(r.status, `${label} API ${r.status}: ${t.slice(0, 240)}`, { retried: r.status === 429 && waits > 0 });
         }
         const j = await r.json();
+        waits = 0;
         const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
         // A partial count would understate the cost of the entire tool loop.
         const input = j.usage?.prompt_tokens, output = j.usage?.completion_tokens;
