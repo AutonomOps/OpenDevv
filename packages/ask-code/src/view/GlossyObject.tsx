@@ -29,6 +29,11 @@ export function GlossyObject(p: { object: string; size?: number; loop?: boolean 
       }
       try {
         if (!view) view = X.view(p.object);
+        if (!view) {
+          // The engine starts on first use and builds nothing until it is ready; it never is when WebGL failed.
+          if (!X.failed) wait = window.setTimeout(frame, 200);
+          return;
+        }
         const dur = (X.defs[p.object].dur || 2.6) * 1000;
         const age = performance.now() - t0;
         const cycle = p.loop ? age % (dur + 4000) : age;

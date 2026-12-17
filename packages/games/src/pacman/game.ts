@@ -85,7 +85,12 @@ function mount(root: HTMLElement, A: any): { destroy(): void } {
     const c = el('canvas', 'width:72px;height:72px;display:block', cell) as HTMLCanvasElement;
     el('div', `font:600 11.5px/1.2 ${FONT};color:#FFFFFF;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`, cell, botName(id));
     el('div', `font:400 10.5px/1.25 ${FONT};color:rgba(200,214,255,.6)`, cell, ROLES[i]);
-    try { if (X3G && X3G.view && X3G.defs && X3G.defs[id]) views.push({ v: X3G.view(id, { state: 'running', yaw: 0, zoom: 1 }), c }); } catch { /* portrait stays empty */ }
+    // X3G.view returns null until the engine is ready: such a portrait is added once it is (and not after destroy).
+    const portrait = (): boolean => {
+      if (!alive) return true;
+      try { const v = X3G.view(id, { state: 'running', yaw: 0, zoom: 1 }); if (v) views.push({ v, c }); return !!v; } catch { return true; /* portrait stays empty */ }
+    };
+    if (X3G && X3G.view && X3G.defs && X3G.defs[id] && !portrait() && X3G.onReady) X3G.onReady(portrait);
   });
   el('div', `margin-top:14px;font:600 11px/1 ${FONT};letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55)`, cardIn, 'Tap, swipe or press an arrow key to start');
 

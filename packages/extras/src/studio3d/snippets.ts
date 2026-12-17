@@ -8,7 +8,7 @@ import type { Asset } from './catalog';
 
 const KIT_FILES: Record<string, string[]> = {
   robots: ['explainer-gl.js', 'opendevv-gl-motion.js', 'opendevv-gl-robots.js'],
-  utility: ['explainer-gl.js', 'opendevv-gl-motion.js', 'opendevv-gl-utility.js'],
+  utility: ['explainer-gl.js', 'opendevv-gl-motion.js', 'opendevv-gl-stage.js', 'opendevv-gl-utility.js'],
   glossy: ['explainer-gl.js', 'opendevv-gl-glossy.js'],
   import: [],
 };

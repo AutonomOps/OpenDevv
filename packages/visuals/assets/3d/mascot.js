@@ -34,7 +34,7 @@
     raf = 0; clearTimeout(fallback); let again = false;
     recs.forEach((r) => {
       if (!r.canvas.isConnected || !r.vis) return;
-      if (!window.X3G || !window.X3G.K) { again = true; return; } // engine still loading
+      if (!window.X3G || !window.X3G.K) { if (window.X3G && window.X3G.onReady) waitForEngine(window.X3G); else again = true; return; } // engine not started or still loading
       const loop = (r.loop) && !reduced();
       if (loop) {
         const dt = r.last ? Math.min(0.05, (now - r.last) / 1000) : 1 / 60; r.last = now; r.t += dt;
@@ -53,6 +53,14 @@
   // requestAnimationFrame pauses in hidden frames; a timer fallback still lands still poses (and slow loops) there.
   let fallback = 0;
   const kick = () => { if (raf) return; raf = requestAnimationFrame(frame); clearTimeout(fallback); fallback = setTimeout(() => { if (raf) { cancelAnimationFrame(raf); raf = 0; frame(performance.now()); } }, 160); };
+  // The engine starts on first use (explainer-gl.js): ask for it once and redraw when it is ready, rather than polling
+  // every frame, which would spin forever when nothing starts it or WebGL is unavailable.
+  let waiting = false;
+  function waitForEngine(X) {
+    if (waiting) return;
+    waiting = true;
+    X.onReady(() => { waiting = false; recs.forEach((r) => (r.dirty = true)); kick(); });
+  }
   const io = 'IntersectionObserver' in window
     ? new IntersectionObserver((es) => es.forEach((e) => { const r = e.target.__mascot; if (r) { r.vis = e.isIntersecting; if (r.vis) { r.dirty = true; kick(); } } }), { rootMargin: '200px' })
     : null;

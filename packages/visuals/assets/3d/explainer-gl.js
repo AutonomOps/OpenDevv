@@ -13,7 +13,8 @@
   const SIZE = 1024;
   let T = null, R = null, ENV = null, K = null;
   const subs = new Set();
-  X.onReady = (fn) => { if (T && K) fn(); else subs.add(fn); };
+  const LIVE = new Set(); // views that hold a scene, re-lit after a context restore
+  let starting = null;
   // Use the same ES module instance as the viewer, game engine and exporters.
   const loadThree = () => new Promise((res, rej) => {
     if (window.__X3G_THREE) return res(window.__X3G_THREE);
@@ -26,20 +27,36 @@
       rej(error);
     }).finally(() => window.dispatchEvent(new Event('x3g-three')));
   });
-  X.ready = loadThree().then((mod) => {
+  // Lazy start: three.js loads and the renderer is built on first use (onReady, ready, view or start), so a page that
+  // only includes the engine pays nothing until something draws. X.ready stays a promise; reading it starts the engine.
+  const start = () => starting || (starting = loadThree().then((mod) => {
     T = mod;
     try { setup(); } catch (e) { X.failed = String((e && e.message) || e); console.error('X3G setup', e); throw e; }
     X.THREE = T; X.K = K; subs.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); subs.clear();
     return X;
-  }).catch((e) => { X.failed = X.failed || String((e && e.message) || e); console.error('X3G', e); });
+  }).catch((e) => { X.failed = X.failed || String((e && e.message) || e); console.error('X3G', e); }));
+  X.start = start;
+  Object.defineProperty(X, 'ready', { configurable: true, enumerable: true, get: start, set(v) { Object.defineProperty(X, 'ready', { value: v, writable: true, configurable: true, enumerable: true }); } });
+  X.onReady = (fn) => { if (T && K) fn(); else { subs.add(fn); start(); } };
 
   function setup() {
     R = new T.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true });
     R.setPixelRatio(1); R.setSize(SIZE, SIZE, false); R.setClearColor(0x000000, 0);
     R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.08; R.outputColorSpace = T.SRGBColorSpace;
     K = kit();
-    const pm = new T.PMREMGenerator(R); ENV = pm.fromScene(envScene(), 0.04).texture; pm.dispose();
+    studio();
+    // Context loss (GPU reset, driver update, too many contexts on the page): canvases keep their last pixels while the
+    // context is gone; on restore the studio environment (a GPU-only render target) is rebuilt, live views are re-lit
+    // and every consumer is told to redraw ('x3g-restored'). Geometry and textures re-upload from their CPU copies.
+    R.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); X.lost = true; }, false);
+    // The replaced studio target is not disposed: its GPU memory went with the lost context and three.js rebuilt its
+    // bookkeeping on restore, so dispose() would only delete stale handles; unreferenced, it is garbage collected.
+    R.domElement.addEventListener('webglcontextrestored', () => {
+      studio(); LIVE.forEach((v) => { v.scene.environment = ENV; }); X.lost = false;
+      window.dispatchEvent(new Event('x3g-restored'));
+    }, false);
   }
+  function studio() { const pm = new T.PMREMGenerator(R); ENV = pm.fromScene(envScene(), 0.04).texture; pm.dispose(); }
   // Product-photography studio: dark warm room, overhead softbox, hard back strip (glints), warm left, cool right,
   // low front catch-light, dim floor bounce.
   function envScene() {
@@ -224,7 +241,8 @@
     return { T, C, M, E, c01, seg, bump, wob, lerp, rng, sq, mesh, grp, V2, V3, lathe, rrect, ext, box, path, circlePath, tube, curve, gearShape, canvasTex, label, decal, FONT, sprite, glow, star, light, flame, sparks, bits, puff, ring, sweep, contact, glowTex, dotTex, starTex };
   }
   const SHARED = new Set();
-  function dispose(o) { o.traverse((n) => { if (n.geometry) n.geometry.dispose(); [].concat(n.material || []).forEach((m) => { Object.keys(m).forEach((k) => { const v = m[k]; if (v && v.isTexture && !SHARED.has(v)) v.dispose(); }); m.dispose(); }); }); }
+  // An InstancedMesh (K.bits) also holds GPU instance buffers, freed only by its own dispose().
+  function dispose(o) { o.traverse((n) => { if (n.geometry) n.geometry.dispose(); [].concat(n.material || []).forEach((m) => { Object.keys(m).forEach((k) => { const v = m[k]; if (v && v.isTexture && !SHARED.has(v)) v.dispose(); }); m.dispose(); }); if (n.isInstancedMesh) n.dispose(); }); }
 
   // ───────────────────────── views ─────────────────────────
   function fitCam(cam, aspect, r, ty, tilt) { cam.aspect = aspect; const v = (cam.fov * Math.PI) / 180, h = 2 * Math.atan(Math.tan(v / 2) * aspect); const d = r / Math.sin(Math.min(v, h) / 2); cam.position.set(0, ty + d * Math.sin(tilt), d * Math.cos(tilt)); cam.lookAt(0, ty, 0); cam.updateProjectionMatrix(); }
@@ -239,13 +257,16 @@
     const v = { id, d, scene, cam, pivot, shadow, hemi, key, rim, opts, shake: null };
     const made = d.build(K, v) || {}; v.made = made; if (made.root) pivot.add(made.root);
     v.fit = d.fit || [0.62, 0.5, 0.16];
-    v.dispose = () => dispose(scene);
+    v.dispose = () => { LIVE.delete(v); dispose(scene); };
+    LIVE.add(v);
     return v;
   }
   // Studio options on v.opts (3D Studio, src/extras/studio3d): lockYaw pins the turn exactly (orbit controls, camera presets),
   // tilt and fov override the framing, after(v, t, p) runs once the object has posed itself (pose sliders, forced
   // expressions), noFeather keeps hard edges (transparent stills). `exact` draws at cw × ch pixels, ignoring the device ratio.
+  // Returns false without touching the canvas while the WebGL context is lost (its last frame stays up), true once drawn.
   function render(v, canvas, ctx, cw, ch, t, p, exact) {
+    if (X.lost) return false;
     const dpr = exact ? 1 : Math.min(2, window.devicePixelRatio || 1);
     let pw = Math.round(cw * dpr), ph = Math.round(ch * dpr); const k = Math.min(1, SIZE / Math.max(pw, ph)); pw = Math.max(1, Math.floor(pw * k)); ph = Math.max(1, Math.floor(ph * k));
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
@@ -262,6 +283,7 @@
     ctx.clearRect(0, 0, pw, ph); ctx.drawImage(R.domElement, 0, SIZE - ph, pw, ph, 0, 0, pw, ph);
     // Feather the frame's edges so shockwaves, smoke and sparks fade out instead of being cut off by the square.
     if (!o.noFeather) { ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(feather(pw, ph), 0, 0); ctx.globalCompositeOperation = 'source-over'; }
+    return true;
   }
   const FM = {};
   function feather(w, h) {
@@ -275,16 +297,20 @@
     const ks = Object.keys(FM); if (ks.length > 24) delete FM[ks[0]];
     return (FM[key] = c);
   }
-  X.view = (id, o) => view(id, o);
-  X.render = (v, canvas, t, p) => { if (!canvas.__ctx) canvas.__ctx = canvas.getContext('2d'); render(v, canvas, canvas.__ctx, canvas.clientWidth || 200, canvas.clientHeight || 200, t, p); };
+  // Until the engine is ready there is nothing to build with: X.view starts it and returns null (build again from
+  // X.onReady) instead of throwing.
+  X.view = (id, o) => { if (!T || !K) { start(); return null; } return view(id, o); };
+  X.render = (v, canvas, t, p) => { if (!canvas.__ctx) canvas.__ctx = canvas.getContext('2d'); return render(v, canvas, canvas.__ctx, canvas.clientWidth || 200, canvas.clientHeight || 200, t, p); };
   // Exports: draws at exactly w × h pixels (the long side is capped at X.SIZE); the canvas does not need to be in the page.
   X.renderSize = (v, canvas, w, h, t, p) => { if (!canvas.__ctx) canvas.__ctx = canvas.getContext('2d'); render(v, canvas, canvas.__ctx, w, h, t, p, true); return canvas; };
   X.SIZE = SIZE;
   // GPU bookkeeping of the shared renderer: live geometries / textures / shader programs, and the last draw's calls and triangles.
   X.info = () => (R ? { geometries: R.info.memory.geometries, textures: R.info.memory.textures, programs: (R.info.programs || []).length, calls: R.info.render.calls, triangles: R.info.render.triangles } : null);
+  // The shared WebGL context, for diagnostics and context-loss tests (WEBGL_lose_context).
+  X.gl = () => (R ? R.getContext() : null);
   // Kit stamps (version per file), shown by the 3D Studio's About panel.
   X.kits = X.kits || {};
-  X.kits.engine = { name: 'X3G engine', file: 'explainer-gl.js', version: '1.1.0', date: '2026-12-14', note: 'Exact-size renders, studio camera options, post-pose hook, renderer info' };
+  X.kits.engine = { name: 'X3G engine', file: 'explainer-gl.js', version: '1.2.0', date: '2026-12-17', note: 'Lazy start, WebGL context loss and restore, render reports whether it drew' };
 
   // ───────────────────────── gallery tiles: static beauty pose, play the emotion on hover ─────────────────────────
   const recs = new Set(); let raf = 0;
@@ -312,6 +338,9 @@
     if (again) raf = requestAnimationFrame(loop);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(loop); }
+  // Redraw tiles after a context restore, and the tiles of one object once its late asset (a decoded mark) arrives.
+  const redraw = (e) => { const id = e && e.detail && e.detail.id; recs.forEach((r) => { if (!id || r.id === id) r.dirty = true; }); kick(); };
+  window.addEventListener('x3g-restored', redraw); window.addEventListener('x3g-asset-ready', redraw);
   function attach(canvas, id, o = {}) {
     // The object is built the first time its tile is drawn, so a page of 300 tiles stays light.
     const r = { canvas, ctx: canvas.getContext('2d'), v: null, id, o, p: 0, t: 0, on: !!o.play, dirty: true, vis: !io, last: 0, scrub: null };

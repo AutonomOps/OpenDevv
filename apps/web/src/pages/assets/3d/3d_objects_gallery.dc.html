@@ -53,7 +53,7 @@
         <sc-for list="{{ sec.items }}" as="o" hint-placeholder-count="10">
           <div onMouseEnter="{{ o.enter }}" onMouseLeave="{{ o.leave }}" onClick="{{ o.tap }}" style="display:flex; flex-direction:column; gap:12px; padding:12px 12px 16px; border-radius:22px; background:{{ card }}; border:1px solid {{ line }}; cursor:pointer; transition:transform .25s ease, border-color .25s ease;" style-hover="transform:translateY(-3px); border-color:rgba(242,183,5,0.6);">
             <div style="position:relative; aspect-ratio:1 / 1; border-radius:16px; overflow:hidden; background:{{ stage }};">
-              <x-import component-from-global-scope="X3G.Tile" from="./explainer-gl.js ./explainer-gl-sections.js ./explainer-gl-sections-2.js ./explainer-gl-structures.js ./explainer-gl-ideas.js ./explainer-gl-ideas-2.js ./explainer-gl-sections-3.js ./explainer-gl-sections-4.js ./explainer-gl-sections-5.js ./explainer-gl-sections-6.js ./explainer-gl-sections-7.js ./explainer-gl-sections-8.js ./explainer-gl-sections-9.js ./explainer-gl-sections-10.js ./explainer-gl-sections-11.js ./explainer-gl-structures-2.js ./explainer-gl-structures-3.js ./explainer-gl-structures-4.js ./explainer-gl-structures-5.js ./explainer-gl-structures-6.js ./explainer-gl-structures-7.js ./explainer-gl-structures-8.js ./explainer-gl-structures-9.js ./explainer-gl-structures-10.js ./explainer-gl-ideas-3.js ./explainer-gl-ideas-4.js ./explainer-gl-ideas-5.js ./explainer-gl-ideas-6.js ./explainer-gl-ideas-7.js ./explainer-gl-ideas-8.js ./explainer-gl-ideas-9.js ./explainer-gl-ideas-10.js" obj="{{ o.id }}" play="{{ o.play }}" style="position:absolute; inset:0;" hint-size="100%,100%"></x-import>
+              <x-import component-from-global-scope="X3G.Tile" from="./explainer-gl.js ./explainer-gl-sections.js ./explainer-gl-sections-2.js ./explainer-gl-structures.js ./explainer-gl-ideas.js ./explainer-gl-ideas-2.js ./explainer-gl-sections-3.js ./explainer-gl-sections-4.js ./explainer-gl-sections-5.js ./explainer-gl-sections-6.js ./explainer-gl-sections-7.js ./explainer-gl-sections-8.js ./explainer-gl-sections-9.js ./explainer-gl-sections-10.js ./explainer-gl-sections-11.js ./explainer-gl-structures-2.js ./explainer-gl-structures-3.js ./explainer-gl-structures-4.js ./explainer-gl-structures-5.js ./explainer-gl-structures-6.js ./explainer-gl-structures-7.js ./explainer-gl-structures-8.js ./explainer-gl-structures-9.js ./explainer-gl-structures-10.js ./explainer-gl-ideas-3.js ./explainer-gl-ideas-4.js ./explainer-gl-ideas-5.js ./explainer-gl-ideas-6.js ./explainer-gl-ideas-7.js ./explainer-gl-ideas-8.js ./explainer-gl-ideas-9.js ./explainer-gl-ideas-10.js ./opendevv-gl-stage.js ./opendevv-gl-tools.js ./opendevv-gl-tools-b.js ../logos/logos.js ./opendevv-gl-mcp.js" obj="{{ o.id }}" play="{{ o.play }}" style="position:absolute; inset:0;" hint-size="100%,100%"></x-import>
               <span style="position:absolute; top:12px; left:12px; font:600 12px/1 'Red Hat Mono', monospace; letter-spacing:0.08em; color:{{ muted }};">{{ o.num }}</span>
             </div>
             <div style="display:flex; flex-direction:column; gap:5px; padding:0 4px;">
@@ -79,7 +79,7 @@ class Component extends DCLogic {
   renderVals() {
     // Files whose objects are built and loaded (keep in step with the x-import from-list in the template).
     const FILES = new Set(['explainer-gl-sections.js', 'explainer-gl-sections-2.js', 'explainer-gl-structures.js', 'explainer-gl-ideas.js', 'explainer-gl-ideas-2.js']
-      .concat([3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => 'explainer-gl-sections-' + n + '.js'), [2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => 'explainer-gl-structures-' + n + '.js'), [3, 4, 5, 6, 7, 8, 9, 10].map((n) => 'explainer-gl-ideas-' + n + '.js')));
+      .concat([3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => 'explainer-gl-sections-' + n + '.js'), [2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => 'explainer-gl-structures-' + n + '.js'), [3, 4, 5, 6, 7, 8, 9, 10].map((n) => 'explainer-gl-ideas-' + n + '.js'), ['opendevv-gl-tools.js', 'opendevv-gl-tools-b.js', 'opendevv-gl-mcp.js']));
     const CAT = (window.X3G_CATALOG || []).map((r, i) => ({ id: r[0], name: r[1], group: r[2], emo: r[3], use: r[4], file: r[5], n: i + 1 }));
     const live = CAT.filter((o) => FILES.has(o.file));
     const dark = this.state.mode === 'dark';
@@ -89,17 +89,17 @@ class Component extends DCLogic {
     const q = this.state.q.trim().toLowerCase();
     const shown = live.filter((o) => (this.state.g === 'all' || o.group === this.state.g) && (!q || (o.name + ' ' + o.emo + ' ' + o.use + ' ' + o.id).toLowerCase().includes(q)));
     const tourId = this.state.tour && shown.length ? shown[this.state.ti % shown.length].id : null;
-    const DOT = { section: '#D93A2B', structure: dark ? '#6f9bff' : '#1F4FA3', idea: '#F2B705' };
+    const DOT = { section: '#D93A2B', structure: dark ? '#6f9bff' : '#1F4FA3', idea: '#F2B705', tool: dark ? '#a48bff' : '#7C5CFF', mcp: dark ? '#5cc8f5' : '#0891B2' };
     const tile = (o) => Object.assign({}, o, {
       num: String(o.n).padStart(3, '0'), dot: DOT[o.group], play: this.state.hover === o.id || tourId === o.id,
       enter: () => this.setState({ hover: o.id }),
       leave: () => this.setState((s) => (s.hover === o.id ? { hover: null } : null)),
       tap: () => this.setState((s) => ({ hover: s.hover === o.id ? null : o.id })),
     });
-    const G = [['section', 'section starters', 'Open a chapter: big, centred, then the camera dives in.'], ['structure', 'structures', 'Stand in for the data structure the scene is about.'], ['idea', 'ideas', 'Accents next to what is being said: a result, a warning, a rule.']];
+    const G = [['section', 'section starters', 'Open a chapter: big, centred, then the camera dives in.'], ['structure', 'structures', 'Stand in for the data structure the scene is about.'], ['idea', 'ideas', 'Accents next to what is being said: a result, a warning, a rule.'], ['tool', 'tool icons', 'One for each tool the agent calls: read, edit, run, search, ask.'], ['mcp', 'MCP server tiles', 'One shared tile body per MCP server. Marks belong to their owners.']];
     const sections = G.map(([g, title, sub]) => { const items = shown.filter((o) => o.group === g).map(tile); return { title: items.length + ' ' + title, sub, items }; }).filter((s) => s.items.length);
     const count = (g) => live.filter((o) => g === 'all' || o.group === g).length;
-    const chips = [['all', 'All', dark ? '#F4ECDF' : '#161412'], ['section', 'Section starters', DOT.section], ['structure', 'Structures', DOT.structure], ['idea', 'Ideas', DOT.idea]].map(([key, label, dot]) => {
+    const chips = [['all', 'All', dark ? '#F4ECDF' : '#161412'], ['section', 'Section starters', DOT.section], ['structure', 'Structures', DOT.structure], ['idea', 'Ideas', DOT.idea], ['tool', 'Tools', DOT.tool], ['mcp', 'MCP servers', DOT.mcp]].map(([key, label, dot]) => {
       const on = this.state.g === key;
       return { label, dot, n: count(key), bg: on ? (dark ? '#F4ECDF' : '#161412') : (dark ? '#17120e' : '#FBF7EF'), ink: on ? (dark ? '#161412' : '#FBF7EF') : (dark ? '#F4ECDF' : '#161412'), pick: () => this.setState({ g: key, ti: 0 }) };
     });

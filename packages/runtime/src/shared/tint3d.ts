@@ -79,6 +79,12 @@ export function accentOf(id: string): string {
   const d = X && X.defs && X.defs[id];
   if (!A || !d) return '';
   if (d.col && A.collections && A.collections[d.col]) return A.collections[d.col].color;
+  // Stage objects keep the accent they are drawn with (opendevv-gl-stage.js), which can differ from their category:
+  // the stop icon is red among the teal shell tools.
+  if (typeof d.accent === 'number') return '#' + d.accent.toString(16).padStart(6, '0');
+  // Tool icons and MCP tiles publish their own category maps (opendevv-gl-tools.js, opendevv-gl-mcp.js).
+  const own = d.group === 'tool' ? A.toolCategories : d.group === 'mcp' ? A.mcpCategories : null;
+  if (d.cat && own && own[d.cat]) return own[d.cat].color;
   if (d.cat && A.utilityCategories && A.utilityCategories[d.cat]) return A.utilityCategories[d.cat].color;
   if (d.group === 'glossy') return '#47DCCB';
   return '';
