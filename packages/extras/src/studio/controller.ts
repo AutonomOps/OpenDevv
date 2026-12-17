@@ -18,7 +18,7 @@ import { scanSignals, type Signal } from '../signals';
 import { ago, clearHistory, copyText, downloadText, loadHistory, loadPrefs, pushHistory, saveHistory, savePrefs, sendToAICoding, type HistoryEntry } from '../state';
 import { STUDIOS } from './index';
 import { VoiceInput } from '../voice';
-import { Suite, splitSuite } from './suite';
+import { Suite, splitSuite, type SuiteReader } from './suite';
 import type { StudioConfig, StudioFile, StudioPersona } from './types';
 import { describeFindings, detectLanguage, scanText } from './guard';
 
@@ -42,6 +42,7 @@ interface Output {
   opts?: Record<string, string>;
   /** Project recorded in the Document Library for this version, independent of the current picker. */
   project?: string;
+  reader?: SuiteReader;
 }
 interface Saved {
   input: string;
@@ -146,7 +147,15 @@ export class StudioController {
       }
     }
     this.voice = cfg.voice ? new VoiceInput(() => this.changed()) : null;
-    this.suite = new Suite(() => this.changed());
+    this.suite = new Suite(() => {
+      // A new run owns a fresh document list. Only the displayed version receives edits.
+      const out = this.output;
+      if (out?.reader?.docs === this.suite.docs && this.suite.docs.length && !this.suite.running) {
+        out.reader.active = this.suite.active;
+        out.text = this.suite.combined();
+      }
+      this.changed();
+    });
     // Code tools open on the sample project with every file attached, so the local checks show real findings at once.
     if (cfg.useFiles && (cfg.signals || cfg.docHealth)) this.proj.load('sample', true);
   }
@@ -189,7 +198,7 @@ export class StudioController {
 
   /** Runs an action (or sends a chat message). `force` skips the secret check after the user confirmed. */
   async run(action: string, force = false) {
-    if (this.busy) return;
+    if (this.busy || this.suite.running) return;
     const cfg = this.cfg;
     // A user can prepare another analysis while this answer streams.
     const opts = { ...this.opts };
@@ -307,22 +316,34 @@ export class StudioController {
     this.versions = [...this.versions, o].slice(-12);
     this.vIndex = this.versions.length - 1;
     this.output = o;
+    if (o.action === 'suite' && !o.reader) this.loadReader(o);
+    else if (o.action !== 'suite' && this.suite.docs.length) this.suite.clear();
+  }
+
+  /** History and whole-suite revisions have only Markdown. Recover the configured IDs for document actions. */
+  private loadReader(out: Output) {
+    const choices = this.cfg.options.find((o) => o.id === this.cfg.suite?.option)?.choices;
+    const docs = splitSuite(out.text);
+    for (const d of docs) d.id = choices?.find((c) => c.label === d.label)?.id || d.id;
+    this.suite.load(docs);
+    out.reader = this.suite.reader;
   }
 
   /** Shows an earlier (or later) version of the answer. */
   showVersion(i: number) {
     const v = this.versions[i];
-    if (!v || this.busy) return;
+    if (!v || this.busy || this.suite.running) return;
     this.vIndex = i;
     this.output = v;
-    this.changed();
+    if (v.reader || this.suite.docs.length) this.suite.showReader(v.reader);
+    else this.changed();
   }
 
   /** Makes `text` (one of the Three versions) the current answer, so refinements and exports use it. */
   adopt(text: string, label: string) {
     const cur = this.output;
-    if (!cur || this.busy) return;
-    this.pushVersion({ ...cur, text, label, action: 'transform', at: Date.now() });
+    if (!cur || this.busy || this.suite.running) return;
+    this.pushVersion({ ...cur, reader: undefined, text, label, action: 'transform', at: Date.now() });
     this.changed();
   }
 
@@ -332,7 +353,7 @@ export class StudioController {
    */
   async refine(instruction: string, label: string) {
     const prev = this.output;
-    if (this.busy || !prev || !prev.text.trim() || !instruction.trim() || this.cfg.mode === 'chat') return;
+    if (this.busy || this.suite.running || !prev || !prev.text.trim() || !instruction.trim() || this.cfg.mode === 'chat') return;
     const cfg = this.cfg;
     const opts = { ...this.opts };
     const project = this.projectName();
@@ -353,7 +374,7 @@ export class StudioController {
         maxTokens: cfg.maxTokens || 4096,
         signal: ctl.signal,
         onDelta: (t) => {
-          this.output = { ...prev, opts, project: undefined, text: t, model: '', ms: 0, cost: null, at: Date.now(), label };
+          this.output = { ...prev, opts, project: undefined, reader: undefined, text: t, model: '', ms: 0, cost: null, at: Date.now(), label };
           this.status = 'Writing…';
           const now = performance.now();
           if (now - painted > 40) { painted = now; this.changed(); }
@@ -402,7 +423,7 @@ export class StudioController {
       this.suiteResume = false;
       const combined = await this.suite.run(wrapped as typeof cfg, text, files, opts, s.option, steps, { parallel: this.suiteParallel, resume, onSave: (docs) => { if (this.onSuiteSave) this.onSuiteSave(text, docs); } });
       if (combined.trim()) {
-        this.pushVersion({ text: combined, model: '', ms: Date.now() - this.suite.startedAt, cost: null, action: 'suite', at: Date.now(), label: 'Complete suite', input: text, opts, project });
+        this.pushVersion({ text: combined, model: '', ms: Date.now() - this.suite.startedAt, cost: null, action: 'suite', at: Date.now(), label: 'Complete suite', input: text, opts, project, reader: this.suite.reader });
         this.history = pushHistory<Saved>(this.featureId, `Suite: ${text || 'blueprint'}`, { input: text, opts, action: 'suite', output: combined, files: files.map((f) => f.path), project });
       }
     } catch (e) {
@@ -515,14 +536,14 @@ export class StudioController {
 
   restore(id: string) {
     const h = this.history.find((x) => x.id === id);
-    if (!h) return;
+    if (!h || this.busy || this.suite.running) return;
     this.input = h.data.input;
     this.saveDraft();
     this.opts = { ...this.opts, ...h.data.opts };
     this.output = { text: h.data.output, model: '', ms: 0, cost: null, action: h.data.action, at: h.at, label: 'From Recent', input: h.data.input, project: h.data.project };
     this.versions = [this.output];
     this.vIndex = 0;
-    if (h.data.action === 'suite') this.suite.load(splitSuite(h.data.output));
+    if (h.data.action === 'suite') this.loadReader(this.output);
     else this.suite.clear();
     this.changed();
   }

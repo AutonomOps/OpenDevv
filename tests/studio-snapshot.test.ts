@@ -2,16 +2,17 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { StudioController } from '../packages/extras/src/studio/controller'
 import { studioPlus3 } from '../packages/extras/src/studio/plus3'
+import { studioPower } from '../packages/extras/src/studio/power'
 import { toFile } from '../packages/extras/src/files'
 
-function embeddedStudio(feature: string) {
+function embeddedStudio(feature: string, answer = () => 'Report') {
   const requests: string[] = []
   const parent = {
     postMessage(message: { options: { system: string } }, origin: string, [port]: MessagePort[]) {
       assert.equal(origin, location.origin)
       requests.push(message.options.system)
       port.postMessage({ accepted: true })
-      port.postMessage({ result: { text: 'Report', model: 'fixture', ms: 20 } })
+      port.postMessage({ result: { text: answer(), model: 'fixture', ms: 20 } })
       port.close()
     },
   }
@@ -110,4 +111,104 @@ test('Blueprint links suites to their project and leaves project-free documents 
   ctl.restore(ctl.history[1].id)
   checkLibrary(ctl, '')
   assert.equal(ctl.projectName(), 'Next project')
+})
+
+test('Blueprint versions keep the reader, shared content and project together', async () => {
+  let answer = 'First draft'
+  const { ctl, select } = embeddedStudio('blueprint', () => answer)
+  ctl.input = 'Build a calendar'
+  ctl.setOpt('doc', 'suite')
+  ctl.suitePick = ['prd', 'api']
+  select('First')
+  await ctl.run('generate')
+  assert.equal(ctl.error, '')
+  ctl.suite.select('api')
+  ctl.suite.setText('api', 'GET /first')
+
+  answer = 'Second draft'
+  select('Second')
+  await ctl.run('generate')
+  assert.equal(ctl.error, '')
+  ctl.suite.select('prd')
+  studioPower(ctl).versionChips[0].onClick()
+  checkLibrary(ctl, 'First')
+  assert.equal(studioPower(ctl).suiteCurText, 'GET /first')
+  assert.equal(ctl.suite.current?.id, 'api')
+  assert.equal(ctl.suite.current?.prev, 'First draft')
+  assert.equal(studioPlus3(ctl).p3HasApi, true)
+  assert.equal(ctl.currentText(), ctl.suite.combined())
+  assert.equal(ctl.projectName(), 'Second')
+
+  let saves = 0
+  ctl.onSuiteSave = () => { saves++ }
+  ctl.suite.setText('api', 'GET /updated')
+  assert.equal(saves, 0, 'older edits must not overwrite the current resume snapshot')
+  ctl.showVersion(1)
+  checkLibrary(ctl, 'Second')
+  assert.equal(studioPower(ctl).suiteCurText, 'Second draft')
+  assert.equal(ctl.suite.current?.id, 'prd')
+  assert.equal(studioPlus3(ctl).p3HasApi, false)
+  assert.equal(ctl.currentText(), ctl.suite.combined())
+  ctl.suite.setText('prd', 'Updated draft')
+  assert.equal(saves, 1)
+  assert.equal(ctl.currentText(), ctl.suite.combined())
+  ctl.showVersion(0)
+  assert.equal(ctl.suite.current?.text, 'GET /updated')
+
+  answer = '# PRD\n\nRevised draft\n\n---\n\n# API spec\n\nGET /revised'
+  await ctl.refine('Revise the whole suite', 'Revision')
+  assert.equal(ctl.error, '')
+  ctl.suite.select('api')
+  assert.equal(ctl.suite.current?.text, 'GET /revised')
+  ctl.showVersion(0)
+  assert.equal(ctl.suite.current?.text, 'GET /updated')
+  ctl.showVersion(2)
+  assert.equal(ctl.suite.current?.text, 'GET /revised')
+})
+
+test('DocForge clears suite actions for single documents and reopens a restored suite', async () => {
+  let answer = 'GET /guide'
+  const { ctl, select } = embeddedStudio('docforge', () => answer)
+  select('Docs')
+  ctl.setOpt('doc', 'diataxis')
+  await ctl.run('generate')
+  assert.equal(ctl.error, '')
+  ctl.restore(ctl.history[0].id)
+  const original = ctl.currentText()
+
+  answer = 'Release notes'
+  ctl.setOpt('doc', 'changelog')
+  await ctl.run('generate')
+  assert.equal(ctl.error, '')
+  assert.equal(studioPlus3(ctl).p3IsSuiteDoc, false)
+  assert.equal(studioPlus3(ctl).p3HasApi, false)
+  ctl.showVersion(0)
+  assert.equal(studioPower(ctl).showSuite, true)
+  assert.equal(studioPower(ctl).suiteCurText, 'GET /guide')
+  assert.equal(ctl.suite.current?.id, 'guide')
+  assert.equal(ctl.suite.combined(), original)
+  ctl.showVersion(1)
+  assert.equal(studioPower(ctl).showSuite, false)
+  assert.equal(ctl.suite.docs.length, 0)
+  assert.equal(ctl.currentText(), 'Release notes')
+})
+
+test('resuming a suite keeps the previous version independent of later edits', async () => {
+  const { ctl } = embeddedStudio('blueprint')
+  ctl.input = 'Release checklist'
+  ctl.setOpt('doc', 'suite')
+  ctl.suitePick = ['prd', 'api']
+  await ctl.run('generate')
+  assert.equal(ctl.error, '')
+  ctl.suite.setText('prd', 'Original plan')
+  ctl.suiteResume = true
+  await ctl.run('generate')
+  assert.equal(ctl.error, '')
+  assert.equal(ctl.suite.current?.text, 'Original plan')
+  ctl.suite.setText('prd', 'New plan')
+  ctl.showVersion(0)
+  ctl.suite.select('prd')
+  assert.equal(ctl.suite.current?.text, 'Original plan')
+  ctl.showVersion(1)
+  assert.equal(ctl.suite.current?.text, 'New plan')
 })

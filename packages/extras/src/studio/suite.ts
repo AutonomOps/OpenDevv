@@ -24,6 +24,12 @@ export interface SuiteDoc {
   prev?: string;
 }
 
+/** In-memory versions retain document IDs, errors, edits and the selected tab. */
+export interface SuiteReader {
+  docs: SuiteDoc[];
+  active: string;
+}
+
 /** The streaming call the suite uses; injectable so the runner can be tested without a model (selftest). */
 export type SuiteAsk = (o: { system: string; prompt: string; maxTokens: number; signal: AbortSignal; onDelta: (text: string) => void }) => Promise<{ text: string }>;
 
@@ -100,9 +106,13 @@ export class Suite {
   async run(cfg: StudioConfig, input: string, files: StudioFile[], opts: Record<string, string>, docOption: string, steps: { id: string; label: string }[], o: SuiteRunOptions = {}): Promise<string> {
     if (this.running) return this.combined();
     if (o.ask) this.askFn = o.ask;
-    this.onSave = o.onSave || null;
-    const kept = o.resume ? this.docs : [];
+    // A resumed run must not share editable document objects with an older version.
+    const kept = o.resume ? this.docs.map((d) => ({ ...d })) : [];
     this.docs = steps.map((s) => kept.find((d) => d.id === s.id && d.status === 'done') || { id: s.id, label: s.label, status: 'queued' as SuiteStatus, text: '', ms: 0, error: '' });
+    // Edits to an older version must not overwrite the latest run's resume snapshot.
+    const runDocs = this.docs;
+    const { onSave } = o;
+    this.onSave = onSave ? (docs) => { if (docs === runDocs) onSave(docs); } : null;
     this.active = steps[0] ? steps[0].id : '';
     this.running = true;
     this.pinned = false;
@@ -272,15 +282,26 @@ export class Suite {
 
   /** Restores a saved suite (from history) without running anything. */
   load(docs: { id: string; label: string; text: string }[]): void {
-    this.docs = docs.map((d) => ({ id: d.id, label: d.label, status: 'done' as SuiteStatus, text: d.text, ms: 0, error: '' }));
-    this.active = docs[0] ? docs[0].id : '';
+    this.showReader({
+      docs: docs.map((d) => ({ id: d.id, label: d.label, status: 'done', text: d.text, ms: 0, error: '' })),
+      active: docs[0]?.id || '',
+    });
+  }
+
+  get reader(): SuiteReader {
+    return { docs: this.docs, active: this.active };
+  }
+
+  showReader(reader?: SuiteReader): void {
+    if (this.running) return;
+    this.docs = reader?.docs || [];
+    this.active = reader?.active || '';
+    // Opening a version is not a new completion (which also clears resume data).
+    this.startedAt = this.finishedAt = 0;
     this.changed();
   }
 
   clear(): void {
-    if (this.running) return;
-    this.docs = [];
-    this.active = '';
-    this.changed();
+    this.showReader();
   }
 }
