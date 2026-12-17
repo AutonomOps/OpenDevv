@@ -87,6 +87,9 @@ export class PreviewHost {
   declare _onMsg: (e: any) => void;
   declare title: any;
   private transfer?: () => void;
+  private bootstrap?: { frame: HTMLIFrameElement; ticket: string; announced: boolean };
+  private navigationTimer?: ReturnType<typeof setTimeout>;
+  private recentStarts: number[] = [];
   private activeTicket?: string;
   private loadedRevision?: string;
   private ready = false;
@@ -106,13 +109,13 @@ export class PreviewHost {
       // resolve a check, send output or acknowledge the new load.
       if (e.origin !== 'null' || !this.activeTicket || d.ticket !== this.activeTicket) return;
       if (d.kind === 'preview-host') {
-        // A repeated handshake cannot resend the page or extend its deadline.
-        const send = this.transfer;
-        this.transfer = undefined;
-        send?.();
+        if (this.bootstrap && this.bootstrap.frame === f) {
+          this.bootstrap.announced = true;
+          this.sendWhenReady();
+        }
         return;
       }
-      if (this.transfer) return;
+      if (this.bootstrap) return;
       if (d.kind === 'console') {
         const entry = { level: d.level, text: d.text, at: Date.now() };
         this.logs.push(entry);
@@ -134,7 +137,37 @@ export class PreviewHost {
     this.reset();
     window.removeEventListener('message', this._onMsg);
   }
+  private sendWhenReady() {
+    // Either the workspace read or the isolated document can finish first.
+    // Consume both halves together, exactly once, before accepting page events.
+    if (!this.bootstrap?.announced || !this.transfer) return;
+    const send = this.transfer;
+    this.bootstrap = this.transfer = undefined;
+    send();
+  }
+  private startSandbox(frame: HTMLIFrameElement) {
+    const ticket = this.activeTicket = crypto.randomUUID();
+    this.bootstrap = { frame, ticket, announced: false };
+    const navigate = () => {
+      if (this.activeTicket !== ticket || this.getFrame() !== frame) return;
+      this.recentStarts.push(performance.now());
+      frame.setAttribute('sandbox', 'allow-scripts');
+      // A fragment-only change reuses the previous document, whose one-shot
+      // receiver has already gone away. Keep the ticket out of the HTTP request.
+      frame.src = 'preview.html?load=' + crypto.randomUUID() + '#' + ticket;
+    };
+    // Chromium can silently drop navigation requests during sustained bursts.
+    // Keep ordinary edits immediate. Coalesce faster changes to the last ticket.
+    const now = performance.now();
+    this.recentStarts = this.recentStarts.filter(at => now - at < 1000);
+    const wait = this.recentStarts.length >= 12 ? this.recentStarts.at(-1)! + 65 - now : 0;
+    if (wait > 0) this.navigationTimer = setTimeout(navigate, Math.ceil(wait));
+    else navigate();
+    return ticket;
+  }
   reset(clearFrame: boolean | 'workspace' = true) {
+    clearTimeout(this.navigationTimer);
+    this.bootstrap = undefined;
     this.activeTicket = undefined;
     this.loadedRevision = undefined;
     this.transfer = undefined;
@@ -145,17 +178,23 @@ export class PreviewHost {
     for (const finish of this.pending.values()) finish({ ok: false, result: 'Preview was replaced' });
     this.pending.clear();
     const frame = this.getFrame();
-    // A workspace switch immediately loads another isolated page. Going
-    // through about:blank in between can detach and reattach the child
-    // frame while the browser is still processing the first navigation.
-    // The preview bootstrap is inert without a ticket in its fragment.
-    if (clearFrame && frame) frame.src = clearFrame === 'workspace' ? 'preview.html' : 'about:blank';
+    // Start the next empty sandbox while the workspace HTML is being read.
+    // Navigating to an intermediate page here doubles the traffic and races
+    // the real navigation. No project data crosses until load claims it.
+    if (clearFrame === 'workspace' && frame && !this.disposed) this.startSandbox(frame);
+    else if (clearFrame && frame) frame.src = 'about:blank';
   }
   async load(html?: any, timeout?: number, revision?: string) {
     const f = this.getFrame();
     if (this.disposed || !f) throw new Error('Preview is not mounted');
-    this.reset(false);
-    const ticket = this.activeTicket = crypto.randomUUID();
+    // Only an unused workspace bootstrap can be claimed. A second load
+    // supersedes the first even if its document has yet to announce itself.
+    let ticket: string;
+    if (this.bootstrap && this.bootstrap.frame === f && !this.transfer) ticket = this.bootstrap.ticket;
+    else {
+      this.reset(false);
+      ticket = this.startSandbox(f);
+    }
     this.loadedRevision = revision;
     let timeoutError: string | undefined;
     const ready = new Promise<boolean>((res) => {
@@ -182,10 +221,7 @@ export class PreviewHost {
         res(value);
       });
     });
-    f.setAttribute('sandbox', 'allow-scripts');
-    // A fragment-only change reuses the previous document, whose one-shot
-    // receiver has already gone away. Keep the ticket out of the HTTP request.
-    f.src = 'preview.html?load=' + crypto.randomUUID() + '#' + ticket;
+    this.sendWhenReady();
     const ok = await ready;
     if (timeoutError) return { ok: false, title: '', logs: [], error: timeoutError };
     if (ok) await new Promise((r) => setTimeout(r, 450)); // let first-frame scripts run and report errors
