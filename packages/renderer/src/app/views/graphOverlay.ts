@@ -14,7 +14,8 @@ import { forgetRepo, loadRegistry, registerRepo, registryLinks, registrySummary 
 import { gitHooksGuide } from '../../../../graph/src/hooks';
 import type { ViewCtx } from './ctx';
 import { GX_KINDS } from '../graphStore';
-import { KIND_COLOR, PALETTE, buildScene, graphSkin, setGraphSkin, graphReport, wikiPages, areaSkills, toNodeLink, toGraphML, toMermaid, toCypher, reflectMarkdown, tokenBenchmark, type CodeGraph, type NodeKind } from '../../../../graph/src';
+import { cancelLayout, sceneFor } from '../../../../graph/src/layout';
+import { KIND_COLOR, PALETTE, graphSkin, setGraphSkin, graphReport, wikiPages, areaSkills, toNodeLink, toGraphML, toMermaid, toCypher, reflectMarkdown, tokenBenchmark, type CodeGraph, type NodeKind } from '../../../../graph/src';
 
 const fmt = (n: number): string => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n));
 const RISK = { LOW: ['var(--e-green-soft)', 'var(--e-green-ink)'], MEDIUM: ['var(--e-amber-soft)', 'var(--e-amber-ink)'], HIGH: ['var(--e-red-soft)', 'var(--e-red-ink)'] } as Record<string, string[]>;
@@ -160,6 +161,7 @@ export function graphOverlaySection(ctx: ViewCtx): void {
   /* ── overlay ── */
   out.gxOpen = !!(gx && gx.open && on);
   if (!out.gxOpen) {
+    cancelLayout(st, 'overlay');
     out.gxScene = null;
     return;
   }
@@ -203,7 +205,15 @@ export function graphOverlaySection(ctx: ViewCtx): void {
     dim: ok ? 1 : 0.45,
     onClick: () => ok && st.gxOpen({ mode: id, sel: null, pinned: true, litN: id === 'lookup' && look ? look.lit.length : 0 }),
   }));
-  if (!g || !ready) {
+  const kinds: NodeKind[] = gx.kinds && gx.kinds.length ? gx.kinds : GX_KINDS;
+  const scene = g && ready ? sceneFor(st, 'overlay', g, lookup ? 'lookup' : 'full', lookup ? look.lit : g.lit.ids, kinds, gx.colorBy) : null;
+  if (!scene) cancelLayout(st, 'overlay');
+  if (typeof scene === 'string') {
+    out.gxReady = false;
+    out.gxIndexing = true;
+    out.gxIndexNote = scene;
+  }
+  if (!g || !scene || typeof scene === 'string') {
     out.gxScene = null;
     out.gxCount = '';
     out.gxColorLabel = '';
@@ -217,9 +227,6 @@ export function graphOverlaySection(ctx: ViewCtx): void {
     out.gxNoSelFull = false;
     return;
   }
-  const kinds: NodeKind[] = gx.kinds && gx.kinds.length ? gx.kinds : GX_KINDS;
-  const focus: string[] = lookup ? look.lit : g.lit.ids;
-  const scene = buildScene(g, lookup ? 'lookup' : 'full', focus, kinds, gx.colorBy);
   const liveLit = g.lit.at > (look ? look.at : 0) && g.lit.source !== 'lookup' ? g.lit.ids : [];
   out.gxScene = scene;
   out.gxLit = lookup ? [...look.lit.slice(0, gx.litN || 0), ...(out.gxLive ? liveLit : [])] : g.lit.ids;

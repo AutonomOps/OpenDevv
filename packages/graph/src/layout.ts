@@ -42,11 +42,24 @@ export interface Scene {
 }
 
 const cache = new Map<string, Scene>();
+const identities = new WeakMap<CodeGraph, number>();
+let serial = 0;
+
+function sceneKey(g: CodeGraph, mode: 'lookup' | 'full', focus: string[], kinds: NodeKind[], colorBy: string, max: number) {
+  // A reconnect can create a new graph with the same repository ID and version.
+  if (!identities.has(g)) identities.set(g, ++serial);
+  return JSON.stringify([identities.get(g), g.version, mode, kinds, colorBy, max, mode === 'lookup' ? focus : []]);
+}
 
 export function buildScene(g: CodeGraph, mode: 'lookup' | 'full', focus: string[], kinds: NodeKind[], colorBy: 'cluster' | 'kind' = 'cluster', max = 1400): Scene {
-  const key = `${g.repoId}@${g.version}:${mode}:${colorBy}:${kinds.join(',')}:${mode === 'lookup' ? focus.slice(0, 60).join('|') : ''}`;
+  const key = sceneKey(g, mode, focus, kinds, colorBy, max);
   const hit = cache.get(key);
   if (hit) return hit;
+  const data = geometry(g, mode, focus, kinds, max);
+  return finish(g, key, data, colorBy, forceLayout(data.ids.length, data.pairs, data.groups));
+}
+
+function geometry(g: CodeGraph, mode: 'lookup' | 'full', focus: string[], kinds: NodeKind[], max: number) {
   const allow = new Set(kinds);
   const degree = (id: string): number => (g.out.get(id)?.length || 0) + (g.inc.get(id)?.length || 0);
   const pool = [...g.nodes.values()].filter((n) => allow.has(n.kind));
@@ -84,7 +97,11 @@ export function buildScene(g: CodeGraph, mode: 'lookup' | 'full', focus: string[
     confs.push(typeof e.confidence === 'number' ? e.confidence : 1);
   }
   const groups = Int32Array.from(ids.map((id) => g.nodes.get(id)!.community ?? -1));
-  const pos = forceLayout(ids.length, pairs, groups);
+  return { ids, pairs, groups, types, confs, degree };
+}
+
+function finish(g: CodeGraph, key: string, data: ReturnType<typeof geometry>, colorBy: 'cluster' | 'kind', pos: Float32Array): Scene {
+  const { ids, pairs, types, confs, degree } = data;
   const nodes: SceneNode[] = ids.map((id, i) => {
     const n = g.nodes.get(id)!;
     const c = n.community ?? -1;
@@ -200,4 +217,60 @@ export function forceLayout(n: number, pairs: number[], groups: Int32Array): Flo
     }
   }
   return pos;
+}
+
+type Surface = 'ask' | 'overlay';
+type Pending = { key: string; worker?: Worker; timer?: ReturnType<typeof setTimeout> };
+const layouts = new WeakMap<object, Partial<Record<Surface, Pending>>>();
+
+export function cancelLayout(owner: object, surface: Surface) {
+  const jobs = layouts.get(owner);
+  const job = jobs?.[surface];
+  if (!jobs || !job) return;
+  delete jobs[surface];
+  clearTimeout(job.timer);
+  job.worker?.terminate();
+}
+
+/** Each canvas owns one request. While a large scene is being arranged,
+ * return a status message instead of drawing the previous workspace. */
+export function sceneFor(owner: { changed(): void }, surface: Surface, g: CodeGraph, mode: 'lookup' | 'full',
+  focus: string[], kinds: NodeKind[], colorBy: 'cluster' | 'kind' = 'cluster'): Scene | string {
+  const key = sceneKey(g, mode, focus, kinds, colorBy, 1400);
+  const jobs = layouts.get(owner) ?? {};
+  const hit = cache.get(key);
+  const message = 'Arranging the graph…';
+  const failed = 'Could not arrange the graph. Reopen this view to retry.';
+  if (!hit && jobs[surface]?.key === key) return jobs[surface]?.worker ? message : failed;
+  cancelLayout(owner, surface);
+  if (hit) return hit;
+  if (g.nodes.size < 120 || typeof Worker === 'undefined') return buildScene(g, mode, focus, kinds, colorBy);
+
+  const version = g.version;
+  const data = geometry(g, mode, focus, kinds, 1400);
+  const job: Pending = { key };
+  jobs[surface] = job;
+  layouts.set(owner, jobs);
+  const complete = (positions?: Float32Array) => {
+    if (jobs[surface] !== job) return;
+    cancelLayout(owner, surface);
+    if (g.version === version) {
+      if (positions && positions.length === data.ids.length * 2) finish(g, key, data, colorBy, positions);
+      else jobs[surface] = { key };
+    }
+    owner.changed();
+  };
+  try {
+    const worker = job.worker = new Worker('./dist/graph-layout.js', { name: 'OpenDevv graph layout' });
+    worker.onmessage = event => complete(event.data);
+    worker.onmessageerror = () => complete();
+    worker.onerror = event => { event.preventDefault(); complete(); };
+    job.timer = setTimeout(complete, 30_000);
+    worker.postMessage({ pairs: data.pairs, groups: data.groups });
+    return message;
+  } catch {
+    cancelLayout(owner, surface);
+    jobs[surface] = { key };
+    return failed;
+  }
 }

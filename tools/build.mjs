@@ -87,8 +87,8 @@ await compileTemplates({ root, files: pages })
 await import('../apps/desktop/build.mjs')
 await write('__opendevv/bridge.js', '// Native windows use their preload bridge.\n')
 await build({
-  entryPoints: ['packages/graph/src/inputWorker.ts'], bundle: true, target: 'es2022',
-  outfile: join(root, 'dist/graph-input.js'), format: 'iife', minify: true,
+  entryPoints: { 'graph-input': 'packages/graph/src/inputWorker.ts', 'graph-layout': 'packages/graph/src/layoutWorker.ts' },
+  bundle: true, target: 'es2022', outdir: join(root, 'dist'), format: 'iife', minify: true,
 })
 // Share the parser with the synchronous graph API without loading the UI in a worker.
 await build({

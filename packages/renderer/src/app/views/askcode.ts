@@ -7,7 +7,7 @@
  */
 import { AskCode } from '../../../../ask-code/src/controller';
 import { CATEGORIES, WIDGETS } from '../../../../ask-code/src/widgets';
-import { buildScene } from '../../../../graph/src/layout';
+import { cancelLayout, sceneFor } from '../../../../graph/src/layout';
 import { suggestedQuestions } from '../../../../graph/src/analysis';
 import { explain } from '../../../../graph/src/provenance';
 import type { NodeKind } from '../../../../graph/src/types';
@@ -52,7 +52,7 @@ export function askCode(st: any): AskCode {
 export function askCodeSection(st: any, out: Record<string, any>): void {
   const page = st.eui.page;
   out.pgAsk = page === 'ask';
-  if (!out.pgAsk) return;
+  if (!out.pgAsk) return cancelLayout(st, 'ask');
   out.pageTitle = 'Ask Code';
   const a = askCode(st);
   a.sync();
@@ -108,7 +108,14 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
   out.onAskPresentClose = () => a.closePresent();
   // graph panel
   const lookup = a.mode === 'answer' && a.lit.length > 0;
-  out.askScene = ready ? buildScene(g!, lookup ? 'lookup' : 'full', a.lit, KINDS, 'cluster', 1400) : null;
+  if (!ready) cancelLayout(st, 'ask');
+  const scene = ready ? sceneFor(st, 'ask', g!, lookup ? 'lookup' : 'full', a.lit, KINDS) : null;
+  out.askScene = typeof scene === 'string' ? null : scene;
+  if (typeof scene === 'string') {
+    out.askReady = false;
+    out.askIndexing = true;
+    out.askProgress = scene;
+  }
   out.askLit = lookup ? a.lit : [];
   out.askSel = a.sel;
   out.onAskPick = (id: string | null) => a.pick(id);
