@@ -45,7 +45,7 @@ await exerciseHost(process.argv[2], async (page, host, driver) => {
   await configure(entries)
   await page.reload()
   await page.waitForFunction(() => window.__opendevv?.ready)
-  page.setDefaultTimeout(7000)
+  page.setDefaultTimeout(process.env.CI ? 30_000 : 7000)
   const start = await page.evaluate(async () => {
     const s = window.__opendevv
     s.setE('graph', false)

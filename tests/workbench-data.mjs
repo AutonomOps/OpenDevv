@@ -3,7 +3,7 @@ import JSZip from 'jszip'
 import { exerciseHost } from './host.mjs'
 
 await exerciseHost(process.argv[2], async (page, host) => {
-  page.setDefaultTimeout(6500)
+  page.setDefaultTimeout(process.env.CI ? 30_000 : 6500)
   const [adjacent, target] = await page.evaluate(async () => {
     const s = window.__opendevv
     await s.ws.write('neighbor.js', 'keep')

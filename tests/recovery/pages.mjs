@@ -20,6 +20,9 @@ async function checkLanding(page, narrow) {
       return { left, right, width, height }
     }
     return {
+      // The emulated viewport includes classic scrollbars. Keep layout and
+      // overflow checks tied to the actual space available to page content.
+      viewportWidth: window.innerWidth,
       width: document.documentElement.clientWidth,
       scrollWidth: document.documentElement.scrollWidth,
       heading: bounds(document.querySelector('header h1')),
@@ -35,7 +38,7 @@ async function checkLanding(page, narrow) {
   assert.equal(layout.links.length, 3)
   for (const link of layout.links) assert.ok(link.reachable)
   if (narrow) {
-    assert.equal(layout.width, 320)
+    assert.equal(layout.viewportWidth, 320)
     const watch = page.locator('nav a[href="#video"]')
     await watch.click()
     await page.waitForFunction(() => location.hash === '#video' &&

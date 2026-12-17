@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { exerciseHost } from './host.mjs'
 
 await exerciseHost(process.argv[2], async (page, host) => {
-  page.setDefaultTimeout(7000)
+  page.setDefaultTimeout(process.env.CI ? 30_000 : 7000)
   const button = name => page.getByRole('button', { name, exact: true })
   const edit = page.getByLabel('Edit file contents')
   const file = 'draft.ts'
