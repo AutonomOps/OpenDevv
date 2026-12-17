@@ -1,4 +1,4 @@
-# OpenDevv - Your personal AI software engineer
+# OpenDevv — Your personal AI software engineer
 
 **AI coding, graph context and code review. One source-available coding harness.**
 
@@ -110,9 +110,9 @@ Keep the app, project, model and required dependencies on the same machine. Loca
 
 ## Work on your own repository
 
-- **AI Coding** - Choose Plan to investigate, Ask to review proposed edits or Auto for work you are comfortable delegating. Solo handles direct tasks. Harness separates planning, generation and evaluation.
-- **Graph & Ask Code** - Index the project and ask “What calls this function?” Open a citation and verify the relationship in source. The graph distinguishes extracted and inferred connections.
-- **CodeHawk AI** - Paste a diff or load a pull request. Inspect changed files, test reach and model findings. Confirm the proposed fix with a real test before merging.
+- **AI Coding** — Choose Plan to investigate, Ask to review proposed edits or Auto for work you are comfortable delegating. Solo handles direct tasks. Harness separates planning, generation and evaluation.
+- **Graph & Ask Code** — Index the project and ask “What calls this function?” Open a citation and verify the relationship in source. The graph distinguishes extracted and inferred connections.
+- **CodeHawk AI** — Paste a diff or load a pull request. Inspect changed files, test reach and model findings. Confirm the proposed fix with a real test before merging.
 
 ### Local access and approvals
 
