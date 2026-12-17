@@ -141,3 +141,23 @@ test('review handoffs identify TestPilot and preserve existing File Compare titl
   c['fromCompare']()
   assert.equal(c.pr?.title, 'From File Compare: Login')
 })
+
+test('forgetting a shared rule preserves independent dismissals, resolutions and feedback', async () => {
+  const { c, run } = workspace()
+  const issue = { file, line: 1, title: 'Missing validation' }
+  await run(issue, { ...issue, file: 'auth/login.ts' }, { ...issue, line: 3 }, { ...issue, line: 4 })
+  const [manual, learned, resolved, wrong] = c.open()
+  c.setState(manual.id, 'dismissed')
+  c.learn(learned)
+  c.learn(resolved)
+  c.setState(resolved.id, 'resolved')
+  c.learn(wrong)
+  c.feedback(wrong, 'wrong')
+  assert.equal(c.config.learnings.length, 1)
+  c.forget(0)
+  assert.deepEqual(c.open(), [learned])
+  assert.equal(c.state[manual.id], 'dismissed')
+  assert.equal(c.state[resolved.id], 'resolved')
+  assert.equal(c.state[wrong.id], 'dismissed')
+  assert.equal(c.feedbackGiven[wrong.id], 'wrong')
+})

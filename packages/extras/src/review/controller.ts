@@ -85,6 +85,8 @@ export class ReviewController {
   graphBusy = false;
   graphRun = 0;
   feedbackGiven: Record<string, 'good' | 'wrong'> = {};
+  // A learned rule can match multiple comments. Only undo decisions it made.
+  private learnedDismissals?: Map<string, string>;
   /** Gate mode: the GitHub check fails when the merge confidence is under 3 (advisory otherwise). */
   gate = localStorage.getItem('opendevv.codehawk.gate') === '1';
   readonly proj: ProjectState;
@@ -119,6 +121,7 @@ export class ReviewController {
     this.findings = localFindings(this.files);
     this.state = {};
     this.feedbackGiven = {};
+    this.learnedDismissals?.clear();
     this.out = null;
     this.touchOut = '';
     this.openFile = this.files[0] ? this.files[0].path : '';
@@ -192,7 +195,10 @@ export class ReviewController {
       /* storage unavailable */
     }
     this.feedbackGiven[f.id] = kind;
-    if (kind === 'wrong') this.state[f.id] = 'dismissed';
+    if (kind === 'wrong') {
+      this.learnedDismissals?.delete(f.id);
+      this.state[f.id] = 'dismissed';
+    }
     this.toast(kind === 'good' ? `Noted: "${f.category}" findings matter here.` : `Noted: "${f.category}" findings are weighted down next time.`);
   }
 
@@ -279,6 +285,7 @@ export class ReviewController {
       this.findings = [];
       this.state = {};
       this.feedbackGiven = {};
+      this.learnedDismissals?.clear();
       this.out = null;
       this.checks = [];
       this.touchOut = '';
@@ -396,6 +403,7 @@ Return ONLY JSON: {"summary": "2-4 sentences on what the PR does and its main ri
             prior.suggestion === next.suggestion) continue;
         delete this.state[prior.id];
         delete this.feedbackGiven[prior.id];
+        this.learnedDismissals?.delete(prior.id);
       }
       this.findings = reviewed;
       this.out = { summary: String(j.summary || ''), walkthrough: Array.isArray(j.walkthrough) ? j.walkthrough.slice(0, 60) : [], effort: Math.max(1, Math.min(5, Number(j.effort) || 2)), risk: String(j.risk || 'medium'), sequence: String(j.sequence || '').replace(/^```(mermaid)?|```$/g, '').trim(), poem: String(j.poem || ''), model: r.model, at: Date.now() };
@@ -428,7 +436,11 @@ Return ONLY JSON: {"summary": "2-4 sentences on what the PR does and its main ri
 
   /* ───────────── per comment ───────────── */
 
-  setState(id: string, s: 'open' | 'resolved' | 'dismissed'): void { this.state[id] = s; this.changed(); }
+  setState(id: string, s: 'open' | 'resolved' | 'dismissed'): void {
+    this.learnedDismissals?.delete(id);
+    this.state[id] = s;
+    this.changed();
+  }
 
   private learningRule(f: Finding): string {
     return `In files like ${f.file.split('/').pop()}, do not flag "${f.title}"`;
@@ -436,7 +448,10 @@ Return ONLY JSON: {"summary": "2-4 sentences on what the PR does and its main ri
   learn(f: Finding): void {
     const rule = this.learningRule(f);
     if (!this.config.learnings.includes(rule)) this.config.learnings = [rule, ...this.config.learnings].slice(0, 50);
-    this.state[f.id] = 'dismissed';
+    if (!this.state[f.id] || this.state[f.id] === 'open') {
+      (this.learnedDismissals ??= new Map()).set(f.id, rule);
+      this.state[f.id] = 'dismissed';
+    }
     this.saveConfig();
     this.toast('Learned: it will not be flagged again');
   }
@@ -445,9 +460,10 @@ Return ONLY JSON: {"summary": "2-4 sentences on what the PR does and its main ri
     const [rule] = this.config.learnings.splice(i, 1);
     // Undo a learned exception even before the next review filters the list.
     // Keep explicit resolutions and negative feedback independent of the rule.
-    for (const f of this.findings) {
-      if (this.state[f.id] === 'dismissed' && this.feedbackGiven[f.id] !== 'wrong' && this.learningRule(f) === rule)
-        delete this.state[f.id];
+    for (const [id, learned] of this.learnedDismissals || []) {
+      if (learned !== rule) continue;
+      this.learnedDismissals?.delete(id);
+      if (this.state[id] === 'dismissed') delete this.state[id];
     }
     this.saveConfig();
   }
