@@ -50,7 +50,12 @@ function confirmSources(c: TestPilotController): boolean {
 
 function reviewedPlans(c: TestPilotController): FilePlan[] {
   const planned = new Set(c.planned);
-  return c.plans().filter((plan) => planned.has(plan.path));
+  if (!c.run || !planned.size) return [];
+  const copies = new Map<string, string>();
+  for (const file of c.result?.files ?? []) {
+    if (planned.has(file.path) && file.code) copies.set(file.path, file.code);
+  }
+  return c.plans(targetsOf(c, c.run), copies).filter((plan) => planned.has(plan.path));
 }
 const BATCH_FILES = 2;
 const BATCH_TOKENS = 14_000;

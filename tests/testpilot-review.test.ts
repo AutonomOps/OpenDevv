@@ -183,3 +183,37 @@ test('saved paths still match after a reload without silently attaching a namesa
   assert.deepEqual(c.result, saved.result)
   assert.match(c.flashText, /No source files were sent/)
 })
+
+test('restored plans reuse unchanged session output without claiming local edits or new targets', async t => {
+  const c = setup()
+  t.after(() => c.dispose())
+  c.proj.project = { ...c.proj.project!, kind: 'folder' }
+  const saved = c.history[0].data
+  const [first, second] = c.preview().plans
+  saved.targets = first.units.map(u => u.id)
+  saved.planned = [first.path]
+  saved.result.files = [{ ...saved.result.files[0], path: first.path }]
+  c.restore(c.history[0])
+  c.addToSession()
+  c.restore(c.history[0])
+  assert.equal(c.lastRequest, null)
+  assert.notEqual(c.plans()[0].path, first.path)
+  c.selected = new Set(second.units.map(u => u.id))
+  c.refineText = 'Cover retries'
+  let consent = false
+  window.confirm = () => consent
+  const requests: string[][] = []
+  c.requestFor = plans => {
+    requests.push(plans.map(p => p.path))
+    assert.ok(plans.every(p => p.sources.every(path => first.sources.includes(path))))
+    return null
+  }
+  await c.revise('refine')
+  assert.deepEqual(requests, [])
+  consent = true
+  await c.revise('refine')
+  assert.deepEqual(requests, [[first.path]])
+  c.proj.project!.files.find(f => f.path === first.path)!.text += '\n// local edit'
+  await c.revise('refine')
+  assert.deepEqual(requests, [[first.path], []])
+})

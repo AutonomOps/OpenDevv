@@ -286,13 +286,17 @@ export class TestPilotController {
   }
 
   /** The test files a run would write, one per source file (or one per module for journeys and load). */
-  plans(): FilePlan[] {
+  plans(units = this.targets(), copies?: ReadonlyMap<string, string>): FilePlan[] {
     const s = this.stack;
-    const units = this.targets();
     if (!s || !units.length) return [];
     const type = testTypeById(this.prefs.type);
     const fw = this.framework();
-    const existing = new Set(this.proj.project ? this.proj.project.files.map((f) => f.path) : []);
+    // A restored plan can reuse its own unchanged output. New runs and
+    // locally edited copies must still go through normal collision handling.
+    const existing = new Set<string>();
+    for (const file of this.proj.project?.files ?? []) {
+      if (!copies?.has(file.path) || copies.get(file.path) !== file.text) existing.add(file.path);
+    }
     const taken = new Set<string>();
     const m = this.module();
     const base = {
