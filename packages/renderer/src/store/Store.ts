@@ -343,7 +343,14 @@ export class Store {
 
   set(key?: any, value?: any) {
     this.settings[key] = value;
-    this.saveSettings();
+    // A blocked preference write must not leave the document using full
+    // motion after the user has selected reduced motion in this window.
+    try {
+      this.saveSettings();
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+      this.notify('Setting changed for this session. Could not save your preference.');
+    }
     if (key === 'accent' || key === 'motion') this.applyAccent();
     this.changed();
   }
