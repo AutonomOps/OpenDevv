@@ -26,6 +26,32 @@ import type { TestPilotController } from './controller';
 import type { GenResult, Run, Unit } from './types';
 
 export const FEATURE = 'testpilot.v2';
+// Only an in-tab project instance can vouch for its own worker inputs.
+// History contains names and relative paths, never persistent folder grants.
+const generatedHere = new WeakMap<object, Set<string>>();
+export function hasRunSources(c: TestPilotController): boolean {
+  const project = c.proj.project;
+  return !!(project && c.run && project.name === c.run.project &&
+    (project.kind === 'sample' || generatedHere.get(project)?.has(c.run.id)));
+}
+
+// A history record with a matching label is enough to show the result, but
+// sharing the current folder with a provider requires a separate decision.
+function confirmSources(c: TestPilotController): boolean {
+  if (hasRunSources(c)) return true;
+  const project = c.proj.project;
+  if (!project || !c.run || c.run.project !== project.name) return false;
+  const accepted = typeof window.confirm === 'function' && window.confirm(
+    `This saved run only identifies “${project.name}” by name. Use the open project's matching source files with the saved tests for this model request?`,
+  );
+  if (!accepted) c.flash('The saved tests are still available. No source files were sent.');
+  return accepted;
+}
+
+function reviewedPlans(c: TestPilotController): FilePlan[] {
+  const planned = new Set(c.planned);
+  return c.plans().filter((plan) => planned.has(plan.path));
+}
 const BATCH_FILES = 2;
 const BATCH_TOKENS = 14_000;
 const EMPTY: GenResult = { plan: '', files: [], notes: '', truncated: false };
@@ -152,10 +178,12 @@ async function call(c: TestPilotController, system: string, prompt: string, maxT
 
 /** Writes the given test files batch by batch into the current result. */
 async function writeBatches(c: TestPilotController, plans: FilePlan[], kind: 'generate' | 'revise'): Promise<void> {
+  const project = c.proj.project;
   const groups = batches(c, plans);
   begin(c, kind, '');
   try {
     for (let i = 0; i < groups.length; i++) {
+      if (project !== c.proj.project || c.abort?.signal.aborted) break;
       const names = groups[i].map((p) => p.path.slice(p.path.lastIndexOf('/') + 1)).join(' and ');
       c.status = `Writing ${names}${groups.length > 1 ? ` (${i + 1} of ${groups.length})` : ''}…`;
       c.changedNow();
@@ -177,6 +205,10 @@ export async function generate(c: TestPilotController): Promise<void> {
     id: uid(), at: Date.now(), project: c.proj.project.name, module: c.moduleId, type: c.prefs.type, framework: c.framework(), agents: c.agents(),
     targets: c.targets().map((u) => u.id), focus: c.focus.trim(), result: EMPTY, model: '', ms: 0, cost: null, revisions: 0,
   };
+  const project = c.proj.project;
+  const runs = generatedHere.get(project) ?? new Set<string>();
+  runs.add(c.run.id);
+  generatedHere.set(project, runs);
   c.lastRequest = req;
   c.runPlans = plans;
   c.planned = plans.map((x) => x.path);
@@ -194,12 +226,13 @@ export async function generate(c: TestPilotController): Promise<void> {
 /** Writes the planned files that are missing or were cut off. */
 export async function finishMissing(c: TestPilotController): Promise<void> {
   if (c.busy || !c.run || !c.result) return;
+  if (c.run.project !== c.proj.project?.name) return c.flash(`Open ${c.run.project} to finish this run.`);
   const done = new Set(c.result.files.filter((f) => f.done).map((f) => f.path));
   // Restored runs reconstruct their inputs from the project. Never add a
   // dropped file or a newly selected target to the saved plan during recovery.
   const pending = new Set(c.planned.filter((path) => !done.has(path)));
-  const plans = (c.runPlans.length ? c.runPlans : c.preview().plans).filter((p) => pending.has(p.path));
-  if (!plans.length) return;
+  const plans = (hasRunSources(c) ? c.runPlans : reviewedPlans(c)).filter((p) => pending.has(p.path));
+  if (!plans.length || !confirmSources(c)) return;
   c.result = { ...c.result, files: c.result.files.filter((f) => f.done) };
   c.run.revisions++;
   c.followWriting = true;
@@ -209,13 +242,13 @@ export async function finishMissing(c: TestPilotController): Promise<void> {
 /** A follow-up turn: the user's instruction, or tests for the targets the generated files never reference. */
 export async function revise(c: TestPilotController, kind: 'refine' | 'missed'): Promise<void> {
   if (c.busy || !c.run || !c.result) return;
-  if (!c.lastRequest) c.lastRequest = c.preview().req;
-  const req = c.lastRequest;
-  if (!req) return;
+  if (c.run.project !== c.proj.project?.name) return c.flash(`Open ${c.run.project} to revise this run.`);
   const missed = (c.quality ? c.quality.missed : []).map((id) => id.slice(id.indexOf('#') + 1));
   const instruction = kind === 'refine' ? c.refineText.trim()
     : missed.length ? `These targets are not exercised by the tests yet: ${missed.join(', ')}. Add tests for them in the files that cover their source files.` : '';
-  if (!instruction) return;
+  if (!instruction || !confirmSources(c)) return;
+  const req = hasRunSources(c) && c.lastRequest ? c.lastRequest : c.requestFor(reviewedPlans(c));
+  if (!req) return c.flash('No files in this project match the saved plan.');
   const prompt = `${instruction}\n\nReturn only the files you add or change, each complete, in the same format (### FILE: <path> · <specialist id>, then one fenced block), followed by an updated ## Notes section. Do not repeat unchanged files.`;
   const history: ChatMessage[] = [{ role: 'user', content: req.prompt }, { role: 'assistant', content: renderResult(c.result) }];
   if (kind === 'refine') c.refineText = '';
@@ -239,12 +272,16 @@ function saveRun(c: TestPilotController, run: Run): void {
 export function restore(c: TestPilotController, e: HistoryEntry<Run>): void {
   if (c.busy || !isRun(e)) return;
   const run = e.data;
+  const project = c.proj.project;
+  const matches = project && run.project === project.name;
   c.prefs.type = run.type;
   c.prefs.framework = c.stack && run.framework === frameworkFor(run.type, c.stack) ? 'auto' : run.framework;
   c.prefs.agents = { ...c.prefs.agents, [run.type]: run.agents };
   savePrefs(FEATURE, c.prefs);
-  if (c.analysis && c.analysis.modules.some((m) => m.id === run.module)) c.moduleId = run.module;
-  c.selected = new Set(run.targets.filter((id) => c.units.has(id)));
+  if (matches) {
+    if (c.analysis && c.analysis.modules.some((m) => m.id === run.module)) c.moduleId = run.module;
+    c.selected = new Set(run.targets.filter((id) => c.units.has(id)));
+  }
   c.focus = run.focus;
   c.run = { ...run };
   c.result = run.result;
@@ -253,11 +290,11 @@ export function restore(c: TestPilotController, e: HistoryEntry<Run>): void {
   c.notConnected = false;
   c.saveReport = [];
   c.planned = Array.isArray(run.planned) ? [...run.planned] : run.result.files.map((f) => f.path);
-  c.runPlans = [];
-  c.quality = analyzeQuality(run.result, targetsOf(c, run));
+  c.runPlans = hasRunSources(c) ? reviewedPlans(c) : [];
+  c.quality = analyzeQuality(run.result, matches ? targetsOf(c, run) : []);
   c.activeFile = run.result.files.length ? run.result.files[0].path : '';
   c.followWriting = false;
-  c.lastRequest = c.preview().req;
-  c.flash(run.project === (c.proj.project && c.proj.project.name) ? `Restored: ${e.title}` : `Restored from ${run.project}`);
+  c.lastRequest = c.requestFor(c.runPlans);
+  c.flash(matches ? `Restored: ${e.title}` : `Restored from ${run.project}`);
   setTimeout(() => c.scrollTo('tp-output'), 60);
 }

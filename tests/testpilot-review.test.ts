@@ -94,3 +94,92 @@ test('Missing-file recovery respects a reviewed plan after restore and after the
   assert.deepEqual(c.planned, [])
   assert.deepEqual(entry.data.planned, [first.path, second.path])
 })
+
+test('Resume distinguishes a saved plan from the current flight plan', t => {
+  const c = setup()
+  t.after(() => c.dispose())
+  const saved = c.history[0].data
+  const [first, second] = c.preview().plans
+  saved.planned = [first.path]
+  saved.result.files[0].path = first.path
+  saved.result.files[1].path = second.path
+  testPilotPlus(c).onTpResume()
+  const [planned, extra] = testPilotPlus(c).tpChecks
+  assert.match(planned.line, /path follows the plan/)
+  assert.match(extra.line, /path not in the plan/)
+  assert.deepEqual(c.runPlans.map(p => p.sources), [first.sources])
+  assert.ok(c.lastRequest?.system.includes(first.path))
+  assert.equal(c.lastRequest?.system.includes(second.path), false)
+})
+
+test('a saved run from another project keeps its files without taking live sources', async t => {
+  const c = setup()
+  t.after(() => c.dispose())
+  const saved = c.history[0].data
+  const [first] = c.preview().plans
+  saved.project = 'Another repository'
+  saved.planned = [first.path]
+  saved.result.files[0].path = first.path
+  saved.result.files[0].done = false
+  const selection = [...c.selected]
+  saved.targets = first.units.map(u => u.id)
+  testPilotPlus(c).onTpResume()
+  assert.deepEqual([...c.selected], selection)
+  assert.deepEqual(c.runPlans, [])
+  assert.equal(c.lastRequest, null)
+  assert.equal(c.outFiles().length, 2)
+  assert.match(testPilotPlus(c).tpChecks[0].line, /path follows the plan/)
+  await c.revise('missing')
+  assert.match(c.flashText, /Open Another repository/)
+  assert.equal(c.run?.revisions, 0)
+  assert.equal(c.outFiles().length, 2)
+})
+
+test('a delayed worker cannot restore a report after its file is dropped', async t => {
+  const c = setup()
+  const doc = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  t.after(() => {
+    c.dispose()
+    if (doc) Object.defineProperty(globalThis, 'document', doc)
+    else Reflect.deleteProperty(globalThis, 'document')
+  })
+  Object.assign(window, { addEventListener() {}, removeEventListener() {} })
+  const frame = { setAttribute() {}, remove() {}, onerror() {} }
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+    createElement: () => frame, body: { append() {} },
+  } })
+  testPilotPlus(c).onTpResume()
+  const [alpha] = testPilotPlus(c).tpChecks
+  const pending = alpha.onRun()
+  alpha.onDrop()
+  frame.onerror()
+  await pending
+  assert.equal(testPilotPlus(c).tpHasRun, false)
+})
+
+test('saved paths still match after a reload without silently attaching a namesake folder', async t => {
+  const c = setup()
+  t.after(() => c.dispose())
+  const saved = c.history[0].data
+  const [first] = c.preview().plans
+  saved.planned = [first.path]
+  saved.result.files[0].path = first.path
+  c.proj.project = { ...c.proj.project!, kind: 'folder' }
+  saved.result.files[0].done = false
+  testPilotPlus(c).onTpResume()
+  assert.match(testPilotPlus(c).tpChecks[0].line, /path follows the plan/)
+  assert.deepEqual(c.runPlans, [])
+  assert.equal(c.lastRequest, null)
+  assert.deepEqual(c.planned, [first.path])
+  const prompts: string[] = []
+  window.confirm = message => { prompts.push(String(message)); return false }
+  c.refineText = 'Test the error path'
+  await c.revise('refine')
+  await c.revise('missing')
+  assert.equal(prompts.length, 2)
+  assert.ok(prompts.every(prompt => prompt.includes(saved.project)))
+  assert.equal(c.refineText, 'Test the error path')
+  assert.equal(c.run?.revisions, 0)
+  assert.deepEqual(c.result, saved.result)
+  assert.match(c.flashText, /No source files were sent/)
+})

@@ -22,7 +22,7 @@ import { ensureGraph } from '../../../graph/src/indexer';
 import { projectWorkspace } from '../amplify/related';
 import { detectStack } from './detect';
 import { AGENTS } from './catalog';
-import { dropGeneratedFile, revise } from './runner';
+import { dropGeneratedFile, hasRunSources, revise } from './runner';
 import type { TestPilotController } from './controller';
 import type { GenFile, Unit } from './types';
 
@@ -220,7 +220,7 @@ class Plus {
   callers = new Map<string, number>();
   graphBusy = false;
   sort: 'priority' | 'size' | 'tested' = 'priority';
-  run: { results: TestRun[]; error: string; ms: number; file: string } | null = null;
+  run: { results: TestRun[]; error: string; ms: number; file: string; source: GenFile } | null = null;
   junit: JUnitCase[] = [];
   prevCoverage: number | null = null;
   lastCoverage: number | null = null;
@@ -260,11 +260,12 @@ export function testPilotPlus(c: TestPilotController) {
   else if (x.sort === 'tested') mods.sort((m1, m2) => m1.tested / Math.max(1, m1.units) - m2.tested / Math.max(1, m2.units));
   else mods.sort((m1, m2) => m2.high - m1.high || risk(m2.id) - risk(m1.id));
   const gen = result ? result.files : [];
+  if (x.run && !gen.includes(x.run.source)) x.run = null;
+  const planned = new Set(c.planned);
   const checks = gen.map((f) => {
     const syn = /js|ts|javascript|typescript|tsx|jsx/i.test(f.fence + f.path) ? syntaxCheck(f.code, /\.tsx?$/.test(f.path) ? 'ts' : 'js') : '';
     const imports = badImports(f, paths);
-    const plan = c.runPlans.find((p) => p.path === f.path);
-    return { f, syn, imports, path: !!plan, flaky: flaky(f.code), smells: smells(f.code), names: testNames(f.code) };
+    return { f, syn, imports, path: planned.has(f.path), flaky: flaky(f.code), smells: smells(f.code), names: testNames(f.code) };
   });
   const allNames = checks.flatMap((k) => k.names);
   const dups = [...new Set(allNames.filter((n, i) => allNames.indexOf(n) !== i))];
@@ -291,7 +292,15 @@ export function testPilotPlus(c: TestPilotController) {
     tpMostCalled: units.filter((u) => !u.tested).map((u) => ({ u, n: x.callers.get(`${u.file}#${u.name}`) || 0 })).filter((y) => y.n > 0).sort((p, q) => q.n - p.n).slice(0, 8).map((y) => ({ key: y.u.id, label: `${y.u.name} · ${y.n} caller${y.n === 1 ? '' : 's'}`, risk: riskOf([y.u.name, ...y.u.reasons]).areas.join(', '), onClick: () => c.toggleUnit(y.u.id) })),
     tpGaps: units.filter((u) => !u.tested).slice(0, 6).map((u) => ({ key: u.id, text: gapSentence(u) })),
     tpChecks: checks.map((k) => ({ key: k.f.path, path: k.f.path, line: [k.syn ? `syntax: ${k.syn}` : 'syntax ok', k.imports.length ? `missing imports: ${k.imports.join(', ')}` : 'imports resolve', k.path ? 'path follows the plan' : 'path not in the plan', k.flaky.length ? `flaky: ${k.flaky.join(', ')}` : '', k.smells.length ? `smells: ${k.smells.join(', ')}` : ''].filter(Boolean).join(' · '), bad: !!(k.syn || k.imports.length || k.flaky.length || k.smells.length), canRun: /\.(m?js|cjs)$|\.test\.ts$|\.spec\.ts$/.test(k.f.path) && /js|ts/.test(fw + k.f.fence), exists: paths.has(k.f.path),
-      onRun: async () => { const srcs = plansFor(c, k.f.path).filter((p) => /\.m?js$/.test(p)).map((p) => files.find((y) => y.path === p)?.text || ''); x.run = { ...(await runJsTests(k.f.code, srcs)), file: k.f.path }; changed(); },
+      onRun: async () => {
+        if (project !== c.proj.project || !c.result?.files.includes(k.f)) return;
+        const started = c.run;
+        const srcs = plansFor(c, k.f.path).filter((p) => /\.m?js$/.test(p)).map((p) => files.find((y) => y.path === p)?.text || '');
+        const report = await runJsTests(k.f.code, srcs);
+        if (project !== c.proj.project || started !== c.run || !c.result?.files.includes(k.f)) return;
+        x.run = { ...report, file: k.f.path, source: k.f };
+        changed();
+      },
       onDrop: () => {
         if (c.busy) return c.flash('Wait for the current operation to finish before dropping files.');
         if (!c.result?.files.includes(k.f)) return;
@@ -332,6 +341,7 @@ export function testPilotPlus(c: TestPilotController) {
 }
 
 function plansFor(c: TestPilotController, testPath: string): string[] {
+  if (!hasRunSources(c)) return [];
   const p = c.runPlans.find((y) => y.path === testPath);
   return p ? p.sources : [];
 }
