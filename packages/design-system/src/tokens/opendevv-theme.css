@@ -107,3 +107,39 @@ html[data-design="opendevv"] button:not(:disabled):active > svg { scale: .92; }
   html[data-design="opendevv"] :is(button, [role="button"], [role="tab"], a[href]), html[data-design="opendevv"] button > svg { transition: none; }
   html[data-design="opendevv"] :is(button, [role="button"], [role="tab"]):not(:disabled):active, html[data-design="opendevv"] button:not(:disabled):hover > svg, html[data-design="opendevv"] button:not(:disabled):active > svg { scale: none; translate: none; }
 }
+
+/* Only draw an edge when there is more content in that direction.
+   Sticky zero-height edges track their own scrollport without timers. */
+@supports (container-type: scroll-state) {
+  html[data-design="opendevv"] :is([data-graph-scroll], [data-connect-scroll]) {
+    container-type: scroll-state;
+    --scroll-edge: rgba(18, 38, 72, .18);
+  }
+  html[data-design="opendevv"]:not([data-theme="light"]) :is([data-graph-scroll], [data-connect-scroll]) {
+    --scroll-edge: rgba(0, 0, 0, .68);
+  }
+  :is([data-graph-scroll], [data-connect-scroll])::before,
+  :is([data-graph-scroll], [data-connect-scroll])::after {
+    content: "";
+    display: block;
+    position: sticky;
+    z-index: 1;
+    height: 0;
+    pointer-events: none;
+  }
+  :is([data-graph-scroll], [data-connect-scroll])::before { top: 0; }
+  :is([data-graph-scroll], [data-connect-scroll])::after { bottom: 0; }
+  /* The connection list uses flex gap. Cancel the two additional gaps. */
+  [data-connect-scroll]::before { margin-bottom: -20px; }
+  [data-connect-scroll]::after { margin-top: -20px; }
+  @container scroll-state(scrollable: top) {
+    :is([data-graph-scroll], [data-connect-scroll])::before {
+      box-shadow: 0 -3px 10px 4px var(--scroll-edge);
+    }
+  }
+  @container scroll-state(scrollable: bottom) {
+    :is([data-graph-scroll], [data-connect-scroll])::after {
+      box-shadow: 0 3px 10px 4px var(--scroll-edge);
+    }
+  }
+}

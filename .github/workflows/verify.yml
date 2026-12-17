@@ -99,7 +99,7 @@ jobs:
           # approval should never prevent the other browser suites from running.
           case "$SUITE" in
             agents) pnpm test:agent && pnpm test:diagnostics ;;
-            workspace) node tests/web.mjs && pnpm test:tour && pnpm test:scenario ;;
+            workspace) node tests/web.mjs && node tests/scroll-shadows.mjs web && pnpm test:tour && pnpm test:scenario ;;
             routes) pnpm test:routes ;;
             recovery) node tests/recovery/runner.mjs web ;;
             gallery) pnpm test:gallery && pnpm test:games ;;

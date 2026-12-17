@@ -29,7 +29,7 @@
     "lint": "node tools/lint.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json && pnpm --filter @opendevv/trial typecheck && pnpm --filter @opendevv/desktop typecheck",
     "test": "node --import tsx --test tests/*.test.* && pnpm -r --if-present test",
-    "test:web": "node tests/web.mjs && pnpm test:tour && pnpm test:agent && pnpm test:diagnostics && pnpm test:routes && pnpm test:gallery && pnpm test:games",
+    "test:web": "node tests/web.mjs && node tests/scroll-shadows.mjs web && pnpm test:tour && pnpm test:agent && pnpm test:diagnostics && pnpm test:routes && pnpm test:gallery && pnpm test:games",
     "test:recovery": "node tests/recovery/runner.mjs web && node tests/recovery/runner.mjs desktop",
     "test:tour": "node tests/tour.mjs",
     "test:scenario": "node tools/tour/capture.mjs --draft && node tools/tour/intro.mjs --draft",
@@ -39,7 +39,7 @@
     "test:routes": "node tests/routes.mjs",
     "test:gallery": "node tests/gallery.mjs && node tools/tour/features.mjs --check",
     "test:games": "node tests/games.mjs",
-    "test:desktop": "pnpm --filter @opendevv/desktop exec install-electron && node apps/desktop/smoke.mjs && node tests/desktop-lifecycle.mjs",
+    "test:desktop": "pnpm --filter @opendevv/desktop exec install-electron && node apps/desktop/smoke.mjs && node tests/desktop-lifecycle.mjs && node tests/scroll-shadows.mjs desktop",
     "test:tools": "node --test tests/tools.mjs",
     "verify:release": "pnpm licenses list --recursive --include-workspace-root --json | node tools/verify-release.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm test && pnpm test:tools"
