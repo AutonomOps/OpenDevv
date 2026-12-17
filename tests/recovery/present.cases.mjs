@@ -37,8 +37,8 @@ async function exporter(frame) {
       return url
     }
     w.HTMLAnchorElement.prototype.click = function () {
+      // Intercept navigation only. PptxGenJS detaches its own link asynchronously.
       downloads.push({ name: this.download, blob: urls.get(this.href) })
-      this.remove()
     }
     try {
       await w.AIM_EXPORT.run('slides', format, input)
