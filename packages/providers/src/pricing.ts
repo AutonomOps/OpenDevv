@@ -15,6 +15,8 @@ export const PRICE = {
   'deepseek-v4-pro': [1.32, 3.96],
   'gemini-3.8-flash': [0.75, 3.75],
   'gemini-3.1-pro-preview': [2, 12],
+  // Paid tier, text and image input: Google's pricing page (ai.google.dev/gemini-api/docs/pricing), checked 2026-12-18
+  'gemini-3.1-flash-lite': [0.25, 1.5],
   // Open-weight labs, list prices on the vendors' own APIs (December 2026, docs/model-integrations.md)
   'kimi-k3.1-pro': [2, 10],
   'kimi-k3': [3, 15],
