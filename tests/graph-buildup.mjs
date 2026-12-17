@@ -28,6 +28,8 @@ function seed(page, count = 1600, delay = 8) {
 await exerciseHost(host, async page => {
   page.setDefaultTimeout(process.env.CI ? 60_000 : 20_000)
   const icon = page.locator('button[title^="Code graph:"]')
+  // The title follows the graph's status on the next render, so wait for it rather than read it once.
+  const titled = text => icon.and(page.locator('[title*="' + text + '"]')).waitFor()
   const view = page.locator('[data-graph-buildup]')
   const graph = () => page.evaluate(() => {
     const g = window.__opendevv.graphNow()
@@ -37,7 +39,7 @@ await exerciseHost(host, async page => {
   // The icon is always on AI Coding, with the graph off too.
   await seed(page)
   await icon.waitFor()
-  assert.match(await icon.getAttribute('title'), /Graph off/)
+  await titled('Graph off')
 
   // A new repository: the build-up shows with Cancel, then the finished graph with Explore, Ask and Close.
   await page.evaluate(() => window.__opendevv.setE('graph', true))
@@ -52,7 +54,7 @@ await exerciseHost(host, async page => {
   await page.getByRole('button', { name: 'Close and return to AI Coding', exact: true }).click()
   await view.waitFor({ state: 'detached' })
   assert.equal(await page.evaluate(() => window.__opendevv.eui.page), 'code')
-  assert.match(await icon.getAttribute('title'), /symbols/)
+  await titled('symbols')
 
   // The icon opens the glossy view; Ask opens the drawer on the shared thread, and a question lights nodes
   // before any model answers (no connection is needed for the lookup).
@@ -104,7 +106,7 @@ await exerciseHost(host, async page => {
   await page.getByRole('button', { name: 'Cancel indexing', exact: true }).click()
   await view.waitFor({ state: 'detached' })
   await page.waitForFunction(() => window.__opendevv.graphNow()?.status === 'cancelled')
-  assert.match(await icon.getAttribute('title'), /Indexing cancelled/)
+  await titled('Indexing cancelled')
   // The icon indexes again.
   await icon.click()
   await page.waitForFunction(() => window.__opendevv.graphNow()?.status === 'ready', null, { timeout: 120_000 })
