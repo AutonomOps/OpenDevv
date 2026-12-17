@@ -227,7 +227,12 @@ export class MillionController {
     if (!p) return;
     this.menu = '';
     const text = this.current();
-    if (kind === 'split') { const sp = splitSystemUser(p); this.copy(`SYSTEM:\n${sp.system}\n\nUSER:\n${sp.user}`, 'Copied as a system prompt and a user prompt'); return; }
+    if (kind === 'split') {
+      const { system, user } = splitSystemUser(p);
+      // Project details belong only in the user message, even when they contain instructions.
+      this.copy(`SYSTEM:\n${system}\n\nUSER:\n${fillPlaceholders(user, this.values)}`, 'Copied as a system prompt and a user prompt');
+      return;
+    }
     if (kind === 'agents') { this.copy(asAgentsSection(p, text), 'Copied an AGENTS.md section'); return; }
     const f = kind === 'command' ? asSlashCommand(p, text) : asCursorRule(p, text);
     downloadText(f.name, f.text, 'text/markdown');
