@@ -59,7 +59,7 @@ export interface Knowledge {
   ms: number;
 }
 
-const KB: WeakMap<CodeGraph, Knowledge> = new WeakMap();
+const KB = new WeakMap<CodeGraph, { value: Knowledge; retry: boolean }>();
 const BUSY = new WeakMap<CodeGraph, { version: number; run: Promise<Knowledge> }>();
 const TEXT_CAP = 14 * 1024 * 1024;
 const FILE_CAP = 300 * 1024;
@@ -69,14 +69,16 @@ const MANIFESTS = /(^|\/)(package\.json|requirements(-[\w]+)?\.txt|pyproject\.to
 
 export function knowledgeOf(g: CodeGraph | null): Knowledge | null {
   if (!g) return null;
-  const k = KB.get(g);
+  const k = KB.get(g)?.value;
   return k && k.version === g.version ? k : null;
 }
 
 /** Builds (or returns) the knowledge layer for the graph's current version. `read` reads one repository file. */
 export function ensureKnowledge(g: CodeGraph, read: (p: string) => Promise<string>): Promise<Knowledge> {
-  const have = knowledgeOf(g);
-  if (have) return Promise.resolve(have);
+  // Synchronous consumers can still inspect the readable subset. A new
+  // request retries failed reads, but never retries a size cap alone.
+  const have = KB.get(g);
+  if (have && !have.retry && have.value.version === g.version) return Promise.resolve(have.value);
   const busy = BUSY.get(g);
   const version = g.version;
   if (busy?.version === version) return busy.run;
@@ -94,6 +96,7 @@ async function build(g: CodeGraph, read: (p: string) => Promise<string>): Promis
   const texts = new Map<string, string>();
   let bytes = 0;
   let partial = false;
+  let retry = false;
   const wanted = g.files.filter((f) => f.size <= FILE_CAP && (g.facts.has(f.path) || /\.(md|mdx|markdown)$/i.test(f.path) || MANIFESTS.test(f.path)));
   for (let i = 0; i < wanted.length; i++) {
     if (version !== g.version) throw new Error('Graph changed while reading files');
@@ -107,7 +110,8 @@ async function build(g: CodeGraph, read: (p: string) => Promise<string>): Promis
       texts.set(f.path, t);
       bytes += t.length;
     } catch {
-      /* unreadable file: skipped */
+      partial = true;
+      retry = true;
     }
     if (i % 40 === 39) await new Promise((r) => setTimeout(r, 0));
   }
@@ -163,7 +167,7 @@ async function build(g: CodeGraph, read: (p: string) => Promise<string>): Promis
       if (p && !p.users.includes(ff.path)) p.users.push(ff.path);
     }
   const k: Knowledge = { version, builtAt: Date.now(), rationale, sections: sections.filter((s) => s.mentions.length || s.level), packages: [...pkgs.values()].sort((a, b) => b.users.length - a.users.length || a.name.localeCompare(b.name)), publishes, texts, bytes, partial, ms: Math.round(performance.now() - t0) };
-  KB.set(g, k);
+  KB.set(g, { value: k, retry });
   return k;
 }
 

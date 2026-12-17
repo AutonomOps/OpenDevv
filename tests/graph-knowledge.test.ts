@@ -62,19 +62,28 @@ test('Markdown references follow the current document across a denied read and r
     async read(key: string) { return files.get(key)! },
   }
   await graph.index(ws)
+  let deniedVersion: number | undefined
   for (const title of ['Login', null, 'Account']) {
     if (title) files.set('guide.md', '# ' + title + '\nCall `profile` once.')
-    graph.rebuild()
+    if (!title) {
+      graph.rebuild()
+      deniedVersion = graph.version
+    }
     const knowledge = await ensureKnowledge(graph, async key => {
       if (key === 'guide.md' && !title) throw new Error('Read denied')
       return ws.read(key)
     })
+    assert.equal(knowledge.partial, !title)
+    assert.equal(knowledgeOf(graph), knowledge)
+    if (deniedVersion !== undefined) assert.equal(knowledge.version, deniedVersion)
     const hits = staleDocs(graph, knowledge, [], [path])
     assert.deepEqual(knowledge.sections.map(s => s.title), title ? [title] : [])
     assert.deepEqual(hits.map(h => [h.section.file, h.hits[0].line]), title ? [['guide.md', 2]] : [])
     assert.deepEqual(staleDocs(graph, knowledge, [], [path], ['guide.md']), [])
     assert.equal(files.get(path), before)
   }
+  const cached = await ensureKnowledge(graph, async () => assert.fail('Expected a complete cache hit'))
+  assert.deepEqual(cached.sections.map(s => s.title), ['Account'])
   assert.deepEqual(writes, ['graph:docs'])
 })
 
