@@ -131,7 +131,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
       const names = list.map((t: any) => t.name);
       const fns = list.map(({ name, description, input_schema }: any) => ({ type: 'function', function: { name, description, parameters: input_schema } }));
       const msgs: any[] = [{ role: 'system', content: system }, ...messages.map((m: any) => ({ role: m.role, content: flat(m.content) }))];
-      const usage = { in: 0, out: 0 };
+      let usage: { in: number; out: number } | null = { in: 0, out: 0 };
       let text = '';
       // Output budget for this request; shrunk when a server says the prompt plus the output do not fit.
       let cap = max_tokens || 4096;
@@ -184,8 +184,12 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
         }
         const j = await r.json();
         const msg = (j.choices && j.choices[0] && j.choices[0].message) || {};
-        usage.in += (j.usage && j.usage.prompt_tokens) || 0;
-        usage.out += (j.usage && j.usage.completion_tokens) || 0;
+        // A partial count would understate the cost of the entire tool loop.
+        const input = j.usage?.prompt_tokens, output = j.usage?.completion_tokens;
+        if (usage && Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0) {
+          usage.in += input;
+          usage.out += output;
+        } else usage = null;
         const content = typeof msg.content === 'string' ? msg.content : flat(msg.content);
         if (json) {
           const call = parseToolCall(content, names);

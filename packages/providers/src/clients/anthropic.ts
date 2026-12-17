@@ -17,7 +17,7 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): Model
     async complete({ system, messages, tools, max_tokens, onTool, onText, signal }: any) {
       if (!apiKey) throw new Error('No Anthropic API key set. Open Settings → Model.');
       const msgs = messages.slice();
-      const usage = { in: 0, out: 0 };
+      let usage: { in: number; out: number } | null = { in: 0, out: 0 };
       let text = '';
       for (let step = 0; step < maxSteps; step++) {
         const body: Record<string, any> = { model, max_tokens: max_tokens || 4096, system, messages: msgs };
@@ -40,8 +40,12 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14): Model
           throw new ProviderError(r.status, `Anthropic API ${r.status}: ${t.slice(0, 240)}`);
         }
         const j = await r.json();
-        usage.in += (j.usage && j.usage.input_tokens) || 0;
-        usage.out += (j.usage && j.usage.output_tokens) || 0;
+        // A partial count would understate the cost of the entire tool loop.
+        const input = j.usage?.input_tokens, output = j.usage?.output_tokens;
+        if (usage && Number.isSafeInteger(input) && input >= 0 && Number.isSafeInteger(output) && output >= 0) {
+          usage.in += input;
+          usage.out += output;
+        } else usage = null;
         const said = j.content
           .filter((c: any) => c.type === 'text')
           .map((c: any) => c.text)

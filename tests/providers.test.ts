@@ -256,3 +256,16 @@ test('Chat does not negotiate tools on credential or rate failures', async t => 
     fetch.mock.restore()
   }
 })
+
+test('missing or invalid usage cannot turn a model answer into a zero-cost measurement', async t => {
+  for (const provider of ['openai', 'anthropic']) {
+    const client = makeClient({ provider, model: 'sample', apiKey: 'fixture' })
+    const answer = provider === 'openai' ? { choices: reply.choices } : { content: [{ type: 'text', text: 'Ready' }] }
+    for (const usage of [undefined, { prompt_tokens: 3, input_tokens: 3 },
+      { prompt_tokens: 2, input_tokens: 2, completion_tokens: -1, output_tokens: -1 }]) {
+      const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ ...answer, usage }))
+      assert.equal((await client.complete(request)).usage, null)
+      fetch.mock.restore()
+    }
+  }
+})
