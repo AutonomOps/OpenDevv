@@ -24,7 +24,9 @@ export function persistPreferences(st: Store) {
  */
 export function persistServers(st: Store) {
   localStorage.setItem(CLASSIC_KEY, JSON.stringify(classicServers(st.mcp)));
-  localStorage.setItem(RECORDS_KEY, JSON.stringify(storedRecords(st.mcp)));
+  try {
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(storedRecords(st.mcp)));
+  } catch { /* Storage may be full or blocked. The classic list still holds every HTTP server. */ }
 }
 
 /**
@@ -74,8 +76,10 @@ export class ClassicCredentials {
   }
 
   async load() {
-    // Join the full records to the classic list first, so credentials are restored onto the typed records.
-    this.st.mcp = readRecords(localStorage, this.st.mcp);
+    // Join the full records to the classic list first, so credentials are restored onto the typed records. Reading the
+    // localStorage global throws when the browser blocks site data, so it is read inside readRecords, which then finds
+    // no records.
+    this.st.mcp = readRecords({ getItem: (key) => localStorage.getItem(key) }, this.st.mcp);
     const { settings, gh, mcp } = this.st;
     const restore = async (id: string, legacy: string) => {
       const saved = await this.read(id);

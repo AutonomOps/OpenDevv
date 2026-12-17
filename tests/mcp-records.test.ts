@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Engine } from '../packages/harness/src/Engine'
 import { Workspace } from '../packages/workspaces/src/Workspace'
 import { Store } from '../packages/renderer/src/store/Store'
+import { persistServers } from '../packages/renderer/src/store/settings'
 import { isReadOnlyMcpTool, wrapUntrusted } from '../packages/harness/src/mcp'
 import {
   CLASSIC_KEY, RECORDS_KEY, MCP_TOOL_LIMIT, SMALL_MODEL_TOOL_LIMIT, assignSlugs, classicServers, isEnabledIn, mcpToolLimit,
@@ -190,4 +191,31 @@ test('the store keeps local servers, workspace settings and trust across reloads
   // In a plain browser a local server explains that it needs the desktop app or the companion.
   await next.connectMcp('m_local1')
   assert.match(next.mcpLive.m_local1.error, /desktop app or the paired local companion/)
+})
+
+test('the store loads with no servers when the browser blocks site data', async t => {
+  // Reading either storage global throws then, as in tests/web.mjs (?site-data=denied). Startup must still finish.
+  for (const name of ['localStorage', 'sessionStorage']) {
+    const prior = Object.getOwnPropertyDescriptor(globalThis, name)!
+    Object.defineProperty(globalThis, name, { configurable: true, get() { throw new DOMException('Site data disabled', 'SecurityError') } })
+    t.after(() => Object.defineProperty(globalThis, name, prior))
+  }
+  const app = new Store({ React: { createRef: () => ({ current: null }) }, onChange() {} })
+  app.changed = () => {}
+  app.notify = () => {}
+  await app.credentials.load()
+  assert.deepEqual(app.mcp, [])
+})
+
+test('a store that refuses the full records still saves the classic list', () => {
+  const write = localStorage.setItem
+  localStorage.setItem = (key: string, value: string) => {
+    if (key === RECORDS_KEY) throw new DOMException('Storage full', 'QuotaExceededError')
+    write(key, value)
+  }
+  const app = new Store({ React: { createRef: () => ({ current: null }) }, onChange() {} })
+  app.mcp = [{ ...http }]
+  persistServers(app)
+  assert.deepEqual(JSON.parse(localStorage.getItem(CLASSIC_KEY)!), [{ ...http, hasHeader: false }])
+  assert.equal(localStorage.getItem(RECORDS_KEY), null)
 })
