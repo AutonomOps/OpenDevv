@@ -36,8 +36,8 @@ export async function withRec<T>(c: Studio3DController, fn: (rec: ViewRec, a: As
   }
 }
 
-/** Busy bar + error note around an export. */
-export async function run(c: Studio3DController, label: string, fn: () => Promise<string | void>): Promise<void> {
+/** Busy bar + error note around an export. A superseded export returns null without a success message. */
+export async function run(c: Studio3DController, label: string, fn: () => Promise<string | void | null>): Promise<void> {
   if (c.busy) return;
   c.busy = label;
   c.progress = 0;
@@ -46,6 +46,7 @@ export async function run(c: Studio3DController, label: string, fn: () => Promis
   try {
     const msg = await fn();
     c.busy = '';
+    if (msg === null) return c.changed();
     c.say(msg || label + ' ready');
   } catch (e) {
     c.busy = '';
@@ -123,11 +124,23 @@ export const actions = {
     return `USDZ saved: ${r.meshes} meshes (geometry and materials)`;
   })),
   /** Builds a USDZ for AR Quick Look and keeps its URL for the "View in AR" link. */
-  ar: (c: Studio3DController) => run(c, 'AR file', () => withRec(c, async (rec) => {
-    if (c.arHref) URL.revokeObjectURL(c.arHref);
-    c.arHref = URL.createObjectURL(blob(writeUsdz(rec, fileBase(c)).bytes, 'model/vnd.usdz+zip'));
-    return 'Ready: tap "View in AR"';
-  })),
+  ar: async (c: Studio3DController) => {
+    if (c.busy) return;
+    const current = c.beginAr();
+    return run(c, 'AR file', async () => {
+      // The user may change models during the busy bar's initial paint.
+      if (!current()) return null;
+      try {
+        const bytes = await withRec(c, rec => writeUsdz(rec, fileBase(c)).bytes);
+        if (!current()) return null;
+        c.arHref = URL.createObjectURL(blob(bytes, 'model/vnd.usdz+zip'));
+        return 'Ready: tap "View in AR"';
+      } catch {
+        if (!current()) return null;
+        throw new Error('Try again or download the USDZ file.');
+      }
+    });
+  },
   lods: (c: Studio3DController) => run(c, 'LOD set', async () => {
     const files: { path: string; data: Uint8Array }[] = [];
     const rows: string[] = [];

@@ -61,6 +61,7 @@ export class Studio3DController {
   colDraft = '';
   req = { title: '', kind: 'Robot', detail: '', priority: 'Normal' };
   arHref = '';
+  private arJob?: symbol;
   perf = { engineMs: 0, firstPreviewMs: 0, buildMs: 0, fps: 0 };
   diag: Record<string, string> = {};
   diagResults: { name: string; ok: boolean; detail: string }[] = [];
@@ -146,6 +147,20 @@ export class Studio3DController {
   clips(): Clip[] { const a = this.asset(); return a ? clipsOf(a) : []; }
   clip(): Clip { const cs = this.clips(); return cs.find((c) => c.id === this.clipId) || cs[0] || { id: 'idle', label: 'Idle', state: 'idle', emotion: false, dur: 4, hint: '' }; }
 
+  /** A link belongs to one snapshot, even if the same asset is closed and reopened. */
+  clearAr(): void {
+    this.arJob = undefined;
+    if (this.arHref) URL.revokeObjectURL(this.arHref);
+    this.arHref = '';
+  }
+
+  beginAr(): () => boolean {
+    this.clearAr();
+    const job = Symbol();
+    this.arJob = job;
+    return () => this.arJob === job;
+  }
+
   openAsset(id: string, o: { keepLook?: boolean } = {}): void {
     const a = this.byId(id);
     if (!a) return;
@@ -155,13 +170,13 @@ export class Studio3DController {
     if (!this.clips().some((c) => c.id === this.clipId)) this.clipId = 'signature';
     this.stats = null;
     this.checks = [];
-    this.arHref = '';
+    this.clearAr();
     this.compose.on = false;
     this.measureSoon();
     this.writeHash();
     this.changed();
   }
-  close(): void { this.open = ''; this.compose.on = false; this.arHref = ''; this.writeHash(); this.changed(); }
+  close(): void { this.open = ''; this.compose.on = false; this.clearAr(); this.writeHash(); this.changed(); }
   step(dir: number): void {
     const l = this.list();
     if (!l.length) return;
@@ -169,14 +184,18 @@ export class Studio3DController {
     this.openAsset(l[(i + dir + l.length) % l.length].id, { keepLook: true });
   }
   setDock(d: Dock): void { this.dock = d; if (d === 'info' && !this.stats) this.measureSoon(); this.changed(); }
-  setClip(id: string): void { this.clipId = id; this.scrub = 0; if (!this.reduced) this.playing = true; this.writeHash(); this.changed(); }
+  setClip(id: string): void { this.clearAr(); this.clipId = id; this.scrub = 0; if (!this.reduced) this.playing = true; this.writeHash(); this.changed(); }
   togglePlay(): void { this.playing = !this.playing; this.changed(); }
   setScrub(v: number): void { this.scrub = Math.max(0, Math.min(1, v)); this.playing = false; this.changed(); }
 
-  setLook(p: Partial<Look>): void { this.look = { ...this.look, ...p }; this.writeHash(); this.changed(); }
-  setPose(k: keyof Look['pose'], v: number): void { this.look = { ...this.look, pose: { ...this.look.pose, [k]: v } }; this.changed(); }
-  resetPose(): void { this.look = { ...this.look, pose: { ...ZERO_POSE } }; this.changed(); }
-  resetLook(): void { this.look = { ...DEFAULT_LOOK, pose: { ...ZERO_POSE } }; this.writeHash(); this.changed(); }
+  setLook(p: Partial<Look>): void {
+    // Camera, background and lighting are viewer settings, outside the USDZ model.
+    if ('material' in p || 'tint' in p || 'pose' in p || 'face' in p || 'nameTag' in p || 'lod' in p || 'shadow' in p) this.clearAr();
+    this.look = { ...this.look, ...p }; this.writeHash(); this.changed();
+  }
+  setPose(k: keyof Look['pose'], v: number): void { this.clearAr(); this.look = { ...this.look, pose: { ...this.look.pose, [k]: v } }; this.changed(); }
+  resetPose(): void { this.clearAr(); this.look = { ...this.look, pose: { ...ZERO_POSE } }; this.changed(); }
+  resetLook(): void { this.clearAr(); this.look = { ...DEFAULT_LOOK, pose: { ...ZERO_POSE } }; this.writeHash(); this.changed(); }
   camera(id: string): void {
     if (id === 'auto' || id === 'turntable') return this.setLook({ camera: id, fov: 24 });
     const c = CAMERAS.find((x) => x.id === id);
@@ -216,13 +235,14 @@ export class Studio3DController {
   /* ───────────── composer ───────────── */
 
   toggleCompose(): void {
+    this.clearAr();
     if (!this.compose.on) {
       const pick = this.compose.partner && this.compose.partner !== this.open ? this.compose.partner : (this.similarTo()[0] || this.assets.find((a) => a.id !== this.open) || { id: '' }).id;
       this.compose = { ...this.compose, on: !!pick, partner: pick };
     } else this.compose = { ...this.compose, on: false };
     this.changed();
   }
-  setCompose(p: Partial<Studio3DController['compose']>): void { this.compose = { ...this.compose, ...p }; this.changed(); }
+  setCompose(p: Partial<Studio3DController['compose']>): void { this.clearAr(); this.compose = { ...this.compose, ...p }; this.changed(); }
 
   /* ───────────── tags, collections, settings ───────────── */
 

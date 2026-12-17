@@ -109,8 +109,70 @@ try {
   await page.getByRole('button', { name: 'Side', exact: true }).click()
   await page.getByRole('button', { name: 'Side', exact: true, pressed: true }).waitFor()
   assert.notEqual(await pixels(), beforePreset, 'The Side preset should replace the orbit')
+  await checkArLinks(page)
   assert.deepEqual(errors, [])
   console.info('Graph evidence, library tab persistence and 3D inspection passed.', info.totalTriangleCount, 'triangles exported.')
 } finally {
   await browser.close()
+}
+
+async function checkArLinks(page) {
+  await page.getByText('Export', { exact: true }).last().click()
+  const link = page.locator('a[rel="ar"]')
+  const prepare = page.getByRole('button', { name: 'Prepare AR', exact: true })
+  await page.getByText(/AR Quick Look opens USDZ files on iPhone and iPad/).last().waitFor()
+  assert.equal(await prepare.count(), 0)
+  assert.equal(await link.count(), 0)
+
+  // Chrome lacks Quick Look. Enable just the capability check in this document
+  // and observe the real USDZ exporter and URL lifetime without opening a viewer.
+  await page.evaluate(() => {
+    const supports = DOMTokenList.prototype.supports
+    DOMTokenList.prototype.supports = function (token) {
+      return token === 'ar' || supports.call(this, token)
+    }
+    const revoke = URL.revokeObjectURL
+    window.revokedLinks = []
+    URL.revokeObjectURL = url => {
+      window.revokedLinks.push(url)
+      revoke.call(URL, url)
+    }
+  })
+  await page.getByRole('button', { name: 'Close the studio (Esc)' }).click()
+  await page.getByLabel('Search assets', { exact: true }).fill('')
+  await page.locator('button[data-tile="bot-planner"]').first().click()
+  const exportLink = async () => {
+    await prepare.click()
+    await link.waitFor()
+    return link.evaluate(async a => {
+      const response = await fetch(a.href)
+      if (!response.ok || response.headers.get('content-type') !== 'model/vnd.usdz+zip') {
+        throw new Error('Expected the prepared USDZ file')
+      }
+      return a.href
+    })
+  }
+  const released = async href => {
+    assert.equal(await link.count(), 0)
+    assert.equal(await page.evaluate(url => window.revokedLinks.filter(x => x === url).length, href), 1)
+  }
+  const first = await exportLink()
+  await page.evaluate(() => {
+    const create = URL.createObjectURL
+    URL.createObjectURL = blob => {
+      if (blob.type !== 'model/vnd.usdz+zip') return create.call(URL, blob)
+      URL.createObjectURL = create
+      throw new Error('Object URL unavailable')
+    }
+  })
+  await prepare.click()
+  await page.getByText(/AR file failed/).last().waitFor()
+  await released(first)
+  const retry = await exportLink()
+  await page.getByRole('button', { name: 'Next asset', exact: true }).click()
+  await page.locator('canvas[data-stage3d="bot-thinker"]').waitFor()
+  await released(retry)
+  const next = await exportLink()
+  await page.getByRole('button', { name: 'Close the studio (Esc)' }).click()
+  await released(next)
 }

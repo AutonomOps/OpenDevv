@@ -475,7 +475,13 @@ class Component extends DCLogic {
     };
     boot();
   }
-  componentWillUnmount() { clearTimeout(this._t); clearTimeout(this._calm); if (this._resize) window.removeEventListener('resize', this._resize); if (this.untheme) this.untheme(); }
+  componentWillUnmount() {
+    clearTimeout(this._t);
+    clearTimeout(this._calm);
+    if (this._resize) window.removeEventListener('resize', this._resize);
+    if (this.ctl) this.ctl.clearAr();
+    if (this.untheme) this.untheme();
+  }
   // Arrow keys move between tiles (columns measured from the layout), Home / End jump to the ends.
   onGridKey = (e) => {
     const keys = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
