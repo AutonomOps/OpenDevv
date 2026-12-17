@@ -189,7 +189,7 @@
   const SAY = { hop: 'hops', hop2: 'hops twice', bounce3: 'bounces three times', spin: 'spins a full turn', twirl: 'twists to look behind', spiral: 'spirals up',
     flip: 'does a backflip', flipx: 'flips end over end', flipz: 'cartwheels', tumble: 'tumbles over', rise: 'lifts off the floor', float: 'floats up', slide: 'shuffles side to side',
     dash: 'steps forward', zoom: 'leans toward you', orbit: 'circles around', stomp: 'stomps', slam: 'lifts and slams down', shake: 'shakes', rock: 'rocks', wobble: 'wobbles',
-    swing: 'swings', sway: 'sways', tilt: 'tips forward', peek: 'looks up', nod: 'nods', pop: 'pops bigger', pulse: 'pulses', breathe: 'breathes', jelly: 'jiggles', twist: 'twists',
+    swing: 'swings', sway: 'sways', tilt: 'tips forward', peek: 'looks up', nod: 'nods', pop: 'pops bigger', breathe: 'breathes', jelly: 'jiggles', twist: 'twists',
     puff: 'puffs up', shiver: 'shivers', lean: 'leans in', recoil: 'leans back', wiggle: 'does a little dance', look: 'looks around', crouch: 'crouches', bow: 'takes a bow',
     cheer: 'cheers with both arms', flex: 'flexes', point: 'points ahead', salute: 'salutes', clap: 'claps', shrug: 'shrugs', conduct: 'conducts', reach: 'reaches out',
     cross: 'folds its arms', pump: 'pumps a fist', wavel: 'waves', hug: 'hugs it close', thumbs: 'gives a thumbs-up', facepalm: 'facepalms', stretch: 'stretches', glow: 'glows',

@@ -213,7 +213,7 @@
     var cached = function (k, make) { var kk = key(k); if (!matCache[kk]) { matCache[kk] = make(); matCache[kk].name = fin.id + '-' + k; matCache[kk].userData.shared = true; } return matCache[kk]; };
     var sigM = o.sig && o.sig !== 'gold' ? { green: m.green, red: m.red, amber: m.amber, blue: m.blue }[o.sig] : null;   // gold resolves to the lacquered gold in mat()
     var c = {
-      T: T, H: H, m: m, K: K, fin: fin, o: o, d: d, P: P, pal: pal, PI: PI, TAU: TAU,
+      T: T, H: H, m: m, fin: fin, o: o, d: d, P: P, pal: pal, PI: PI, TAU: TAU,
       /** Material by short key. b body · a accent · d detail · k dark · w white · s satin · g glass · au gold · gr green
        *  r red · am amber · bl blue · hi highlight (signal colour or gold) · sig signal colour or body · p paper · wood
        *  card(board) · cork · leaf · soil · cream · steel · rubber · ink. Objects pass through. */
