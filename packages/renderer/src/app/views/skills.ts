@@ -150,7 +150,8 @@ export function skillsSection(ctx: ViewCtx): void {
   out.onSkillsQ = (ev?: any) => {
     e.skillsQ = ev.target.value;
     e.skillsN = 60;
-    st.changed();
+    // Controlled fields must render the new value before the next key.
+    st.onChange();
   };
   out.skillTry = [
     'react dashboard with charts',

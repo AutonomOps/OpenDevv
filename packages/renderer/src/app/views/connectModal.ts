@@ -215,7 +215,7 @@ export function connectModal(ctx: ViewCtx) {
       keyValue: draft != null ? draft : '',
       onKey: (ev?: any) => {
         e.keyDraft[p.id] = String(ev.target.value).trim();
-        st.changed();
+        st.onChange();
       },
       saved,
       canForget: saved && keyField,

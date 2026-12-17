@@ -55,6 +55,10 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
   if (!out.pgAsk) return cancelLayout(st, 'ask');
   out.pageTitle = 'Ask Code';
   const a = askCode(st);
+  // Keep text entry synchronous. Graph and answer updates can still wait for a frame.
+  const inputChanged = () => {
+    if (!st.disposed) st.onChange();
+  };
   a.sync();
   const g = a.g;
   const ready = !!g && g.status === 'ready';
@@ -141,7 +145,7 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
   // rename from the node card
   out.askRen = a.ren.open && !!a.sel;
   out.askRenTo = a.ren.to;
-  out.onAskRenTo = (e: any) => ((a.ren.to = e.target.value), (a.ren.plan = null), a.changed());
+  out.onAskRenTo = (e: any) => ((a.ren.to = e.target.value), (a.ren.plan = null), inputChanged());
   out.onAskRenGo = () => (a.ren.plan && a.ren.plan.ok ? a.renameApply() : a.renamePreview());
   out.onAskRenKey = (e: any) => {
     if (e.key === 'Enter') (e.preventDefault(), a.ren.plan && a.ren.plan.ok ? a.renameApply() : a.renamePreview());
@@ -279,11 +283,11 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
     };
   });
   out.askCorrection = a.correction;
-  out.onAskCorrection = (e: any) => ((a.correction = e.target.value), a.changed());
+  out.onAskCorrection = (e: any) => ((a.correction = e.target.value), inputChanged());
   out.onAskSubmitCorrection = () => a.submitCorrection();
   out.onAskCancelCorrection = () => ((a.corrector = null), a.changed());
   out.askInput = a.input;
-  out.onAskInput = (e: any) => ((a.input = e.target.value), a.changed());
+  out.onAskInput = (e: any) => ((a.input = e.target.value), inputChanged());
   out.onAskKey = (e: any) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -324,7 +328,7 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
   out.askLibBlurb = cat ? cat.blurb : 'The AIMinds visual library: 100 core and 900 domain chat widgets on one archetype runtime, shown with sample data.';
   out.askLibItems = WIDGETS.filter((x) => x.cat === a.libCat).map((x) => ({ key: x.id, name: x.name, blurb: x.blurb, type: x.type, onClick: () => a.pin(x.id) }));
   out.askLibFilter = a.libFilter;
-  out.onAskLibFilter = (e: any) => ((a.libFilter = e.target.value), a.changed());
+  out.onAskLibFilter = (e: any) => ((a.libFilter = e.target.value), inputChanged());
   const q = a.libFilter.trim().toLowerCase();
   out.askAimLoading = a.libCat === 'aim' && !a.regReady;
   out.askAimItems =

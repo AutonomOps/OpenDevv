@@ -241,7 +241,7 @@ export const connectMethods = {
     delete this.es.toolModes?.[id];
     delete this.es.toolChecks?.[id];
     savePreference(this, undefined, 'Server address changed for this session.');
-    this.changed();
+    this.onChange();
   },
   setOpenAIResponses(this: OpenDevvStore, enabled: boolean) {
     // Discard an outstanding probe so its result cannot certify the other API.
@@ -260,7 +260,7 @@ export const connectMethods = {
     }
     this.es.models[id] = next;
     savePreference(this);
-    this.changed();
+    this.onChange();
   },
   /** Load models: GET {base}/models with the key (or none for local servers). */
   async discoverModels(this: OpenDevvStore, id: string) {

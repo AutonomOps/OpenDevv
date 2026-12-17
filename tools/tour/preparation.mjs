@@ -69,7 +69,10 @@ try {
   await page.waitForFunction(() => window.OPENDEVV_SKILLS?.total)
   const count = await page.evaluate(() => new Set(window.OPENDEVV_SKILLS.skills.map(skill => skill.id)).size)
   await page.getByText(count.toLocaleString('en-US') + ' shown', { exact: true }).waitFor()
-  await page.getByPlaceholder(/Describe a task to see/).fill('Test a webapp in the browser with Playwright')
+  const search = page.getByPlaceholder(/Describe a task to see/)
+  const query = 'Test a webapp in the browser with Playwright'
+  await search.pressSequentially(query)
+  assert.equal(await search.inputValue(), query)
   await shot('skills', page.getByText(count.toLocaleString('en-US') + ' skills your agents can pull in'),
     page.getByText('What OpenDevv would load for this task'), page.getByText('Details', { exact: true }).last())
   console.info('Skills in the catalog', count)

@@ -30,7 +30,7 @@ function store() {
     ...connectMethods, es: { keys: {}, models: {}, provider: '', testMode: false }, settings: {},
     eui: { keyDraft: {}, doctor: {}, discover: {}, connect: { trialChecked: true }, connectMode: 'test' },
     resolvedTheme: () => 'light',
-    changed() {}, notify() {},
+    changed() {}, onChange() {}, notify() {},
     saveE() { localStorage.setItem(KEYS.openDevv, JSON.stringify(this.es)) }
   } as any
 }

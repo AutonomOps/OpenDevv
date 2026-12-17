@@ -123,7 +123,7 @@ export function graphOverlaySection(ctx: ViewCtx): void {
   out.gsQuery = query;
   out.onGsQuery = (event: Event) => {
     st.eui.graphSearch = (event.target as HTMLInputElement).value.slice(0, 160);
-    st.changed();
+    st.onChange();
   };
   out.gsResults = query.trim() ? crossQuery(shared, query.trim(), 5).rows.map((r, i) => ({
     key: String(i), label: `${r.name} · ${r.repo} · ${r.at}`,
