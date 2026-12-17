@@ -23,6 +23,7 @@ import { loadGitHubProject } from './github';
 import { entriesFromDrop } from './drop';
 import { buildIndex, INDEX_THRESHOLD } from './indexWorker';
 import { t } from './strings';
+import { FolderSession } from './folder';
 import * as S from './store';
 import { loadProjects, markIndexed } from '../workspace/registry';
 import { splitPatterns } from '../ignore';
@@ -66,16 +67,16 @@ export class AmplifyPlus {
   attachments: { name: string; size: number; dims: string }[] = [];
   dragOver = false;
   note: { moved: { from: string; to: string }[]; missing: string[] } | null = null;
-  accessLost = false;
+  readonly folder: FolderSession;
   indexNote = '';
   resetArm = false;
   showExcluded = false;
   drawer = false;
   private symCache = new WeakMap<XFile, { path: string; text: string; syms: FileSymbol[] }>();
   private repoCache: { project: XProject | null; text: string } = { project: null, text: '' };
-  private memorySig = '';
 
   constructor(private c: AmplifyController, private changed: () => void) {
+    this.folder = new FolderSession(c);
     c.proj.onProject = (p) => this.onProject(p);
     c.proj.onManualAdd = (path) => { if (c.proj.project) S.bumpBoost(S.projectKey(c.proj.project), path); };
   }
@@ -90,7 +91,6 @@ export class AmplifyPlus {
     this.relatedKey = '';
     this.split = null;
     this.note = null;
-    this.accessLost = false;
     this.indexNote = '';
     const m = S.loadMemory(S.projectKey(p));
     if (m) {
@@ -104,7 +104,7 @@ export class AmplifyPlus {
       this.note = sel.moved.length || sel.missing.length ? { moved: sel.moved, missing: sel.missing } : null;
       if (selPaths.length) this.c.toast(t('memory.restored'));
     }
-    this.memorySig = this.signature();
+    this.folder.open(m);
     // Per-project exclude patterns set in Workspaces win over the general Exclude field.
     const rec = loadProjects().find((r) => r.name === p.name && r.kind === p.kind);
     this.c.proj.setExclude(splitPatterns(rec && rec.ignore ? rec.ignore : this.c.prefs.exclude));
@@ -119,20 +119,7 @@ export class AmplifyPlus {
     }
   }
 
-  private signature(): string {
-    const p = this.c.proj;
-    return [...p.selected].sort().join('|') + '#' + [...p.pinned].sort().join('|') + '#' + this.testCommand;
-  }
-
-  /** Saves the selection, pins and test command for this project when they changed (called on every render). */
-  remember(): void {
-    const p = this.c.proj.project;
-    if (!p) return;
-    const sig = this.signature();
-    if (sig === this.memorySig) return;
-    this.memorySig = sig;
-    S.saveMemory(S.projectKey(p), { selected: [...this.c.proj.selected], pinned: [...this.c.proj.pinned], testCommand: this.testCommand, exclude: this.c.prefs.exclude, at: Date.now() });
-  }
+  remember(): void { this.folder.remember(); }
 
   /** Smart select's boost for files the user keeps adding by hand (0 to 0.6). */
   boostOf(path: string): number {
@@ -345,48 +332,10 @@ export class AmplifyPlus {
     this.changed();
   }
 
-  /** Reads an opened folder again; losing access shows the Reconnect banner. */
-  async reloadFolder(): Promise<void> {
-    try {
-      const r = await this.c.proj.reload();
-      this.accessLost = false;
-      this.c.toast(t('reload.done', r));
-    } catch (e) {
-      const name = (e as Error).name;
-      if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'NotFoundError') this.accessLost = true;
-      else this.c.error = String((e as Error).message || e);
-      this.changed();
-    }
-  }
-
-  /** Asks for read access again (needs a click), then reads the folder. */
-  async reconnect(): Promise<void> {
-    const h = this.c.proj.project && this.c.proj.project.handle;
-    if (!h) return;
-    try {
-      const perm = await (h as unknown as { requestPermission(o: { mode: string }): Promise<string> }).requestPermission({ mode: 'read' });
-      if (perm === 'granted') await this.reloadFolder();
-    } catch {
-      this.accessLost = true;
-      this.changed();
-    }
-  }
-
-  /** On focus: notices that access to the folder was revoked while the page was in the background. */
-  async checkAccess(): Promise<void> {
-    const h = this.c.proj.project && this.c.proj.project.handle;
-    if (!h) return;
-    try {
-      const q = await (h as unknown as { queryPermission(o: { mode: string }): Promise<string> }).queryPermission({ mode: 'read' });
-      const lost = q !== 'granted';
-      if (lost !== this.accessLost) {
-        this.accessLost = lost;
-        this.changed();
-      }
-    } catch {
-      /* the API is missing in this browser: nothing to check */
-    }
-  }
+  get accessLost(): boolean { return this.folder.accessLost; }
+  reloadFolder(): Promise<void> { return this.folder.reload(); }
+  reconnect(): Promise<void> { return this.folder.reload(true); }
+  checkAccess(): Promise<void> { return this.folder.checkAccess(); }
 
   /* ───────────── memory: copies, history, workflows, settings ───────────── */
 

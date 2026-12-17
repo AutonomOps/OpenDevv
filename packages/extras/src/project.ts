@@ -171,18 +171,26 @@ export class ProjectState {
    * offer Reconnect; the selection, pins and relevance survive for paths that still exist.
    */
   async reload(): Promise<{ added: number; removed: number }> {
+    const pending = await this.prepareReload();
+    return pending.apply();
+  }
+
+  /** Separate the read from adoption so a draft can review changes before its files are replaced. */
+  async prepareReload() {
     const p = this.project;
     if (!p || !p.handle) throw new Error('Only folders opened with "Open folder" can be read again.');
     const next = await readFolder(p.handle, this.limits);
     const before = new Set(p.files.map((f) => f.path));
     const now = new Set(next.files.map((f) => f.path));
-    const keep = { selected: this.selected, pinned: this.pinned, relevance: this.relevance, matched: this.matched };
-    this.project = next;
-    this.index = null;
-    this.selected = new Set([...keep.selected].filter((x) => now.has(x)));
-    this.pinned = new Set([...keep.pinned].filter((x) => now.has(x)));
-    this.changed();
-    return { added: [...now].filter((x) => !before.has(x)).length, removed: [...before].filter((x) => !now.has(x)).length };
+    return { next, apply: () => {
+      if (this.project !== p) throw new Error('The project changed while reading the folder.');
+      this.project = next;
+      this.index = null;
+      this.selected = new Set([...this.selected].filter((x) => now.has(x)));
+      this.pinned = new Set([...this.pinned].filter((x) => now.has(x)));
+      this.changed();
+      return { added: [...now].filter((x) => !before.has(x)).length, removed: [...before].filter((x) => !now.has(x)).length };
+    } };
   }
 
   /**

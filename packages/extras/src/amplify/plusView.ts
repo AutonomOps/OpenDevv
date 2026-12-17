@@ -28,6 +28,7 @@ export function plusView(c: AmplifyController, x: AmplifyPlus, prompt: { text: s
   const changed = () => c.changedNow();
   const menu = (m: PlusMenu) => () => { x.menu = x.menu === m ? '' : m; x.resetArm = false; changed(); };
   x.remember();
+  const conflict = x.folder.conflict;
   x.refreshRelated();
 
   /* instructions: lint, score, finish line, clarifying questions, before / after */
@@ -165,8 +166,13 @@ export function plusView(c: AmplifyController, x: AmplifyPlus, prompt: { text: s
     onDismissMoveNote: () => { x.note = null; changed(); },
     accessLost: x.accessLost,
     onReconnect: () => void x.reconnect(),
-    canReload: !!(proj && proj.handle),
+    canReload: !!proj?.handle && !x.accessLost,
+    readingFolder: x.folder.busy,
     onReload: () => void x.reloadFolder(),
+    hasFileConflict: !!conflict && !x.accessLost,
+    fileChanges: conflict?.changes.join('\n') || '',
+    onKeepDraft: () => conflict && x.folder.resolve(conflict, true),
+    onUseLatest: () => conflict && x.folder.resolve(conflict, false),
     indexNote: x.indexNote,
     hasIndexNote: !!x.indexNote,
     ghOpen: x.gh.open,
