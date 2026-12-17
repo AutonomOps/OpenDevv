@@ -58,6 +58,7 @@ async function attachment(project) {
   const cache = new Map()
   const states = []
   const panel = new GraphAttach(() => states.push(panel.status))
+  let projectGraphId
   setKvBackend({
     async get(key) { return cache.get(key) },
     async set(key, value) { cache.set(key, value) },
@@ -65,12 +66,16 @@ async function attachment(project) {
   })
   try {
     await panel.attach(project)
+    // Detach clears the panel's graph reference. Save only the fixture's ID
+    // so teardown can retire it without dropping a shared host graph.
+    if (panel.origin === 'project') projectGraphId = panel.g.repoId
     const result = panel.context('How does checkout work?')
     const observation = [panel.origin, panel.error.startsWith('No project'), result?.text.includes('cart.ts:1') ?? false]
     panel.detach()
+    if (panel.g !== null) throw new Error('Detached panel retained the graph')
     return [states, ...observation, panel.context('checkout'), panel.lit]
   } finally {
-    if (panel.g) dropGraph(panel.g.repoId)
+    if (projectGraphId) dropGraph(projectGraphId)
     setKvBackend(null)
     if (cache.size) throw new Error('Unexpected graph cache entry')
   }

@@ -30,7 +30,7 @@ async function project(sources = files) {
   const graph = new CodeGraph(ws.id, ws.name, ws.kind)
   await graph.index(ws)
   await ensureKnowledge(graph, path => ws.read(path))
-  const store = { ws, graph, graphNow() { return this.graph }, session: {}, eui: { page: 'ask' }, es: { graph: true }, changed() {}, notify() {} }
+  const store = { ws, graph, graphNow() { return this.graph }, session: {}, eui: { page: 'ask' }, es: { graph: true }, onChange() {}, changed() {}, notify() {} }
   const ask = store.askCode = new AskCode(store)
   ask.libReady = true
   ask.workspaceChanged()
