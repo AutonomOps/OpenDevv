@@ -20,6 +20,9 @@
   <style>
     html, body { margin: 0; background: var(--e-page); color: var(--e-text); font-family: var(--font-sans, 'Geist', system-ui, sans-serif); -webkit-font-smoothing: antialiased; }
     a { color: var(--e-accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    .prd-repo { flex:0 1 520px; min-width:0; display:grid; gap:8px; grid-template-columns:minmax(0,1fr) auto; }
+    .prd-repo select { grid-column:1 / -1; min-width:0; height:44px; padding:0 12px; font:inherit; font-size:14px; color:var(--e-text); background:var(--e-card); border:1px solid var(--e-line); border-radius:8px; }
+    .prd-repo :focus-visible { outline:2px solid var(--e-accent); outline-offset:2px; }
     .prd-tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:14px; }
     .prd-tools :is(input,select,button) { border:1px solid var(--e-line); background:var(--e-card); color:var(--e-text); border-radius:8px; font:inherit; padding:0 12px; min-height:44px; min-width:0; }
     .prd-tools input { flex:1 1 240px; }
@@ -48,7 +51,13 @@
       <h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em">Pull request dashboard</h1>
       <p style="margin:0;font-size:14px;line-height:1.55;color:var(--e-text-2);max-width:720px;text-wrap:pretty">See which pull requests touch the same files, what the checks found and which changes to review first.</p>
     </div>
-    <form onSubmit="{{ onLoad }}" style="flex:0 1 520px;min-width:0;display:flex;gap:8px;align-items:center">
+    <form class="prd-repo" onSubmit="{{ onLoad }}">
+      <sc-if value="{{ hasWorkspaces }}">
+        <select disabled="{{ busy }}" aria-label="Linked workspace" value="{{ selectedWorkspace }}" onChange="{{ onWorkspace }}">
+          <option value="">Choose a linked workspace</option>
+          <sc-for list="{{ workspaces }}" as="workspace"><option value="{{ workspace.key }}">{{ workspace.label }}</option></sc-for>
+        </select>
+      </sc-if>
       <input disabled="{{ busy }}" value="{{ repo }}" onInput="{{ onRepo }}" placeholder="owner/name or a GitHub link" aria-label="Repository" style="flex:1;min-width:0;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);font:inherit;font-size:14px">
       <button disabled="{{ busy }}" type="submit" style="height:42px;padding:0 18px;border-radius:12px;border:0;background:var(--e-accent);color:var(--e-on-accent);font:inherit;font-size:14px;font-weight:600;cursor:pointer;opacity:{{ loadOpacity }}">{{ loadLabel }}</button>
     </form>
@@ -120,12 +129,13 @@ const KEY = "opendevv.prdash.repo";
 class Component extends DCLogic {
   // CodeHawk's pull request dashboard: window.OpenDevv.extras.loadDashboard (src/extras/review/dashboard.ts) reads one page
   // and scores it with available GitHub details; this class only holds the page state.
-  state = { repo: "", query: "", risk: "all", busy: false, error: "", data: null };
+  state = { repo: "", workspaces: [], selectedWorkspace: "", query: "", risk: "all", busy: false, error: "", data: null };
   componentDidMount() {
     let repo = "";
     try { repo = localStorage.getItem(KEY) || ""; } catch (e) { /* storage off */ }
     const q = new URLSearchParams(location.search).get("repo");
-    this.setState({ repo: q || repo || "" });
+    const workspaces = window.OpenDevv?.extras?.dashboardWorkspaces?.() || [];
+    this.setState({ repo: q || repo || "", workspaces: workspaces.map((w, i) => ({ ...w, key: String(i) })) });
   }
   async load(e, page) {
     if (e && e.preventDefault) e.preventDefault();
@@ -158,7 +168,16 @@ class Component extends DCLogic {
     const incomplete = d && d.rows.some(r => r.unavailable.includes("files"));
     return {
       repo: s.repo,
-      onRepo: (e) => this.setState({ repo: e.target.value, data: null, error: "" }),
+      hasWorkspaces: s.workspaces.length > 0,
+      workspaces: s.workspaces,
+      selectedWorkspace: s.selectedWorkspace,
+      onWorkspace: (e) => {
+        const workspace = s.workspaces.find(w => w.key === e.target.value);
+        // A workspace can contain a repository link detected from its files.
+        // Show the target first. Only the separate Load action may contact GitHub.
+        this.setState({ selectedWorkspace: workspace?.key || "", repo: workspace?.repo || "", data: null, error: "" });
+      },
+      onRepo: (e) => this.setState({ repo: e.target.value, selectedWorkspace: "", data: null, error: "" }),
       query: s.query, risk: s.risk,
       onQuery: (e) => this.setState({ query: e.target.value }),
       onRisk: (e) => this.setState({ risk: e.target.value }),
@@ -172,7 +191,7 @@ class Component extends DCLogic {
       noRows: !rows.length,
       noRowsText: d && !d.rows.length ? "This page is empty. Go back or reload the repository." : "No matches on this page. Try another filter.",
       collisionNote: incomplete ? "No overlap found in the available files." : "No shared files on this page.",
-      onLoad: (e) => this.load(e),
+      onLoad: (e) => this.load(e, d?.page),
       loadLabel: s.busy ? "Loading…" : d ? "Reload" : "Load",
       loadOpacity: s.busy ? ".6" : "1",
       busy: s.busy,

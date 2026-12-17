@@ -10,6 +10,7 @@
  * with other open pull requests. Private repositories require a GitHub token.
  */
 import { savedToken } from './github';
+import { loadProjects } from '../workspace/registry';
 
 export interface PrRow {
   number: number;
@@ -68,8 +69,21 @@ export function parseRepo(s: string): { owner: string; repo: string } | null {
   return m ? { owner: m[1], repo: m[2] } : null;
 }
 
+/** Offer linked workspaces without reading a folder or contacting GitHub. */
+export function dashboardWorkspaces() {
+  return loadProjects().flatMap(project => {
+    if (project.archived || typeof project.github !== 'string') return [];
+    const ref = parseRepo(project.github);
+    if (!ref) return [];
+    const repo = `${ref.owner}/${ref.repo}`;
+    const label = typeof project.display === 'string' && project.display.trim() || project.name;
+    return [{ repo, label: `${label} · ${project.kind} · ${repo}` }];
+  });
+}
+
 async function api(path: string, token: string, onRate: (remaining: string) => void) {
-  const res = await fetch('https://api.github.com' + path, { redirect: token ? 'error' : 'follow', headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', ...(token ? { authorization: 'Bearer ' + token } : {}) } });
+  // Files and reviews are keyed by number and can change under the same URL.
+  const res = await fetch('https://api.github.com' + path, { cache: 'no-store', redirect: token ? 'error' : 'follow', headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', ...(token ? { authorization: 'Bearer ' + token } : {}) } });
   const rateLeft = res.headers.get('x-ratelimit-remaining') || '';
   onRate(rateLeft);
   if (!res.ok) {

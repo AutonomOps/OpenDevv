@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { loadDashboard, parseRepo } from '../packages/extras/src/review/dashboard'
+import { dashboardWorkspaces, loadDashboard, parseRepo } from '../packages/extras/src/review/dashboard'
 
 const repo = 'team/project'
 const pull = { number: 8, title: 'Fix sign in', head: { sha: 'a'.repeat(40) }, base: { sha: 'b'.repeat(40) }, state: 'open' }
@@ -15,6 +15,7 @@ test('dashboard pagination keeps credentials on the original API and scores all 
     calls.push(url)
     assert.equal(new Headers(init.headers).get('authorization'), 'Bearer fixture')
     assert.equal(init.redirect, 'error')
+    assert.equal(init.cache, 'no-store')
     const second = url.searchParams.get('page') === '2'
     if (url.pathname.endsWith('/pulls/8')) return Response.json({ ...pull, changed_files: 2 })
     if (url.pathname.endsWith('/pulls')) return Response.json([pull], next)
@@ -119,4 +120,37 @@ test('a change during pagination invalidates even unique files and a successful 
   assert.deepEqual(partial.rows[0].files, [])
   snapshot = stable
   assert.deepEqual((await loadDashboard(repo, '')).order, [8])
+})
+
+test('linked workspaces expose only their label and validated repository before Load', t => {
+  const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (storage) Object.defineProperty(globalThis, 'localStorage', storage)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected network request'))
+  const records = [
+    { name: 'profiles', kind: 'folder', display: 'Profile service', github: 'https://github.com/team/api.git', notes: 'private' },
+    { name: 'profiles', kind: 'files', github: 'team/frontend' },
+    { name: 'old', github: 'team/old', archived: true },
+    { name: 'unsafe', github: 'https://othergithub.com/team/app' },
+    { name: 'unlinked' },
+  ]
+  let raw = JSON.stringify(records)
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => {
+      assert.equal(key, 'opendevv.extras.projects')
+      return raw
+    },
+    setItem: () => assert.fail('Reading a workspace must not persist changes'),
+  } })
+  const expected = [
+    { repo: 'team/api', label: 'Profile service · folder · team/api' },
+    { repo: 'team/frontend', label: 'profiles · files · team/frontend' },
+  ]
+  assert.deepEqual(dashboardWorkspaces(), expected)
+  raw = 'invalid'
+  assert.deepEqual(dashboardWorkspaces(), [])
+  raw = JSON.stringify(records)
+  assert.deepEqual(dashboardWorkspaces(), expected)
 })

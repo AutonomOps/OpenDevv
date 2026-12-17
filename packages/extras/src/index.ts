@@ -44,7 +44,7 @@ export { AmplifyController } from './amplify/controller';
 export { CompareController, AI_ACTIONS as COMPARE_AI_ACTIONS } from './compare/controller';
 export { ReviewController } from './review/controller';
 export { reviewView } from './review/view';
-export { loadDashboard, parseRepo as parseRepoRef } from './review/dashboard';
+export { dashboardWorkspaces, loadDashboard, parseRepo as parseRepoRef } from './review/dashboard';
 export { TestPilotController } from './testpilot/controller';
 export { testPilotView } from './testpilot/view';
 export { testPilotPlus } from './testpilot/plus';
