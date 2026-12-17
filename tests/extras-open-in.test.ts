@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { StudioController } from '../packages/extras/src/studio/controller'
 import { studioExtra } from '../packages/extras/src/studio/extra'
+import { issueUrl } from '../packages/extras/src/studio/guard'
 import { openIn, openInMenu, openUrl, PREFILL_LIMIT } from '../packages/extras/src/studio/openIn'
 
 // No test touches a real clipboard or navigates to a chat service.
@@ -117,4 +118,48 @@ test('an earlier warning cannot expire a later confirmation for the same destina
   t.mock.timers.tick(2100)
   await click()
   assert.deepEqual(io.copies, ['second@example.org'])
+})
+
+test('a remembered issue repository leaves Open in available for split Unicode', async () => {
+  const io = browser()
+  const ctl = new StudioController('mind', () => {}, { createRef: () => ({ current: null }) })
+  ctl.flash = () => {}
+  ctl.setOpt('format', 'spec')
+  ctl.addVersion('Initial spec', 'Spec')
+  studioExtra(ctl).onIssueRepo({ target: { value: 'team/app' } })
+
+  ctl.setOpt('format', 'post')
+  const text = 'Review \uDC00 and \uD83D'
+  ctl.addVersion(text, 'Post')
+  const post = studioExtra(ctl)
+  assert.equal(post.hasIssue, false)
+  assert.equal(post.issueRepo, 'team/app')
+  await post.openInItems.find(item => item.key === 'chatgpt')!.onClick()
+  assert.deepEqual(io.copies, [text])
+  assert.deepEqual(io.launches, [['https://chatgpt.com/', '_blank', 'noopener']])
+
+  ctl.setOpt('format', 'spec')
+  const spec = studioExtra(ctl)
+  assert.equal(spec.hasIssue, true)
+  assert.equal(spec.issueDisabled, false)
+  spec.onIssue()
+  const issue = new URL(io.launches[1][0])
+  assert.equal(issue.pathname, '/team/app/issues/new')
+  assert.equal(issue.searchParams.get('title'), 'Review \uFFFD and \uFFFD')
+  assert.equal(issue.searchParams.get('body'), 'Review \uFFFD and \uFFFD')
+  assert.equal(ctl.currentText(), text)
+})
+
+test('issue fields keep complete emoji and stop before a pair crossing either size limit', () => {
+  const title = 'a'.repeat(119)
+  const prefix = ('# ' + title + '🙂 & more\n').padEnd(5999, 'b')
+  const truncated = new URL(issueUrl('team/app', prefix + '🙂')).searchParams
+  assert.equal(truncated.get('title'), title)
+  assert.equal(truncated.get('body'), prefix + '\n\n…(shortened; the full spec is in OpenDevv)')
+
+  const fullTitle = 'a'.repeat(118) + '🙂'
+  const fullBody = ('# ' + fullTitle + '\n').padEnd(5998, 'b') + '🙂'
+  const exact = new URL(issueUrl('team/app', fullBody)).searchParams
+  assert.equal(exact.get('title'), fullTitle)
+  assert.equal(exact.get('body'), fullBody)
 })

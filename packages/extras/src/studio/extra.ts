@@ -160,6 +160,7 @@ export function studioExtra(ctl: StudioController) {
   if (notes && notes.passive) stats.push(`${notes.passive} passive`);
   if (notes && notes.fillers) stats.push(`${notes.fillers} filler word${notes.fillers > 1 ? 's' : ''} (${notes.fillerWords.slice(0, 3).join(', ')})`);
   const fmt = cfg.id === 'mind' ? ctl.opts.format : '';
+  const hasIssue = fmt === 'spec' && !!text.trim() && idle;
   if (fmt === 'post' && text && idle && out && out.action !== 'variants') {
     // Count the post itself, not the "What I changed" notes that follow it.
     const n = proseOf(text.split(/\n\s*(?:#{1,6}\s*|\*\*)What I changed/i)[0]).length;
@@ -270,10 +271,10 @@ export function studioExtra(ctl: StudioController) {
     // Hand-offs (What's on Your Mind)
     hasMail: fmt === 'email' && !!text.trim() && idle,
     onMail: () => { const a = document.createElement('a'); a.href = mailtoUrl(text); a.click(); ctl.flash('Opening your email app with the subject and body filled in.'); },
-    hasIssue: fmt === 'spec' && !!text.trim() && idle,
+    hasIssue,
     issueRepo: s.issueRepo,
     onIssueRepo: (e: any) => { s.issueRepo = String(e.target.value || ''); write('opendevv.extras.issueRepo', s.issueRepo); ctl.changedNow(); },
-    issueDisabled: !issueUrl(s.issueRepo, text),
+    issueDisabled: !hasIssue || !issueUrl(s.issueRepo, text),
     onIssue: () => { const u = issueUrl(s.issueRepo, text); if (!u) return; const w = window.open(u, '_blank', 'noopener'); ctl.flash(w ? 'Opened a new GitHub issue with the spec filled in. Review it and submit.' : 'Pop-up blocked. Allow pop-ups for this page and try again.'); },
     hasPromptHandoff: fmt === 'prompt' && !!text.trim() && idle,
     onToAmplify: () => { write(HANDOFF.workflow, { name: "What's on Your Mind", instructions: text, files: [], decorators: [], format: '', at: Date.now() }); goTool('amplify'); },

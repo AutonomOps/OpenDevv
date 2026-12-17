@@ -174,14 +174,20 @@ export function mailtoUrl(md: string): string {
   return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
+/** Stop before a pair crossing the limit. Repair lone surrogates only in the URL, leaving the answer intact. */
+function issueField(text: string, limit: number): string {
+  const end = (text.codePointAt(limit - 1) ?? 0) > 0xffff ? limit - 1 : limit;
+  return text.slice(0, end).replace(/[\uD800-\uDFFF]/gu, '\uFFFD');
+}
+
 /** New-issue link on GitHub with the title (first heading or line) and the body; '' when the repo is not owner/name. */
 export function issueUrl(repo: string, md: string): string {
   const r = String(repo || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '');
   if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return '';
   const text = String(md || '').trim();
   const head = text.match(/^#{1,3}\s+(.+)$/m);
-  const title = (head ? head[1] : text.split('\n').find((l) => l.trim()) || 'Task').replace(/\*\*/g, '').trim().slice(0, 120);
-  const body = text.length > 6000 ? text.slice(0, 6000) + '\n\n…(shortened; the full spec is in OpenDevv)' : text;
+  const title = issueField((head ? head[1] : text.split('\n').find((l) => l.trim()) || 'Task').replace(/\*\*/g, '').trim(), 120);
+  const body = issueField(text, 6000) + (text.length > 6000 ? '\n\n…(shortened; the full spec is in OpenDevv)' : '');
   return `https://github.com/${r}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
 }
 
