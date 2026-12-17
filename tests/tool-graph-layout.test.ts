@@ -5,6 +5,8 @@ import { Store } from '../packages/renderer/src/store/Store'
 import { FOLD_KEEP, TOOL_H, TOOL_W, elbow, foldCalls, noun } from '../packages/renderer/src/app/graphLayout'
 import { toolFacts, toolIcon, toolRows } from '../packages/renderer/src/app/toolFacts'
 import { inspector } from '../packages/renderer/src/app/inspector'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 
 const st = (extra: any = {}) => ({ running: false, eui: { offsets: {}, expandedGroups: {}, ...extra } })
 const call = (id: string, name: string, extra: any = {}) => ({
@@ -90,15 +92,15 @@ test('connectors are orthogonal with rounded corners', () => {
 })
 
 test('tool icons and facts come from the call', () => {
-  assert.equal(toolIcon('read_file'), 'u-document')
-  assert.equal(toolIcon('list_files'), 'u-folder')
-  assert.equal(toolIcon('search'), 'u-magnifier')
-  assert.equal(toolIcon('edit_file'), 'u-diff')
-  assert.equal(toolIcon('run_command'), 'u-terminal')
+  assert.equal(toolIcon('read_file'), 't-read')
+  assert.equal(toolIcon('list_files'), 't-tree')
+  assert.equal(toolIcon('search'), 't-grep')
+  assert.equal(toolIcon('edit_file'), 't-edit')
+  assert.equal(toolIcon('run_command'), 't-shell')
   assert.equal(toolIcon('check_preview'), 'u-browser')
   assert.equal(toolIcon('mcp__github__create_issue'), 'u-mcp-plug')
   assert.equal(toolIcon('update_todos'), 'u-todo-list')
-  assert.equal(toolIcon('graph_rename'), 'u-radar')
+  assert.equal(toolIcon('graph_rename'), 't-graph')
   const read = toolFacts(call('r', 'read_file', { output: 'body\n\n[lines 1-80 of 200]' }))
   assert.equal(read.verb + ' ' + read.target, 'Read r.ts')
   assert.equal(read.range, '1–80')
@@ -184,7 +186,7 @@ test('a subagent\'s calls run down under the call that started it, and parallel 
   assert.ok(at('n').y > at('i3').y, 'the caller goes on below its subagents')
   assert.equal(inspector(st(), s, gm, 't1:agent').toolCount, '6 tool calls')
   const f = toolFacts(blocks[0])
-  assert.deepEqual([f.icon, f.verb, f.target, f.detail], ['u-handoff', 'Delegate', 'Trace the login flow', 'Subagent 1 · 2 tool calls'])
+  assert.deepEqual([f.icon, f.verb, f.target, f.detail], ['t-subagent', 'Delegate', 'Trace the login flow', 'Subagent 1 · 2 tool calls'])
   // in a plan turn the subagent's calls stay under the planner's node, not under a missing agent node
   const plan: any = graphModel(st(), session([
     call('p', 'subagent', { agent: 'planner', input: { task: 'Survey' } }),
@@ -199,7 +201,7 @@ test('the inspector explains a tool call, a fold and a worker lane', () => {
   const gm: any = graphModel(st(), s, { tools: true })
   const cmd: any = inspector(st(), s, gm, 't1:tool:c')
   assert.equal(cmd.title, 'Run npm test')
-  assert.equal(cmd.obj, 'u-terminal')
+  assert.equal(cmd.obj, 't-shell')
   assert.ok(cmd.rows.some((r: any) => r.k === 'Command' && r.v === 'npm test'))
   assert.ok(cmd.rows.some((r: any) => r.k === 'Exit code' && r.v === 'exit 1'))
   assert.equal(cmd.peek, 'exit 1 failing')
@@ -292,7 +294,7 @@ test('newer tools get a kind, an icon, a verb and a target', () => {
   // questions and subagents get their own kinds, so chips, folds and inspector rows name them
   assert.deepEqual([toolKind('ask_user'), toolKind('subagent')], ['ask', 'subagent'])
   assert.deepEqual([noun('ask', 1), noun('ask', 2), noun('subagent', 1), noun('subagent', 3)], ['question', 'questions', 'subagent', 'subagents'])
-  const icons = { tree: 'u-folder', glob: 'u-folder', grep: 'u-magnifier', git_status: 'u-branch', git_diff: 'u-diff', git_log: 'u-commit', ask_user: 'u-chat', subagent: 'u-handoff', view_image: 'u-browser', multi_edit: 'u-diff', apply_patch: 'u-diff', notebook_edit: 'u-snippet', job_read: 'u-logs', job_kill: 'u-terminal', web_fetch: 'u-browser' }
+  const icons = { tree: 't-tree', glob: 't-glob', grep: 't-grep', git_status: 't-git', git_diff: 't-git', git_log: 't-git', ask_user: 't-ask-user', subagent: 't-subagent', view_image: 't-view-image', multi_edit: 't-patch', apply_patch: 't-patch', notebook_edit: 't-notebook', job_read: 't-job', job_kill: 't-kill', web_fetch: 't-web-fetch', write_file: 't-write', delete_file: 't-delete' }
   for (const [n, icon] of Object.entries(icons)) assert.equal(toolIcon(n), icon, n)
   const f = (name: string, input: any, output = '', extra: any = {}) => toolFacts(call('x', name, { input, output, ...extra }))
   const title = (x: any) => x.verb + ' ' + x.target
@@ -320,5 +322,36 @@ test('newer tools get a kind, an icon, a verb and a target', () => {
   assert.deepEqual([title(kill), kill.detail], ['Stop job job-1', 'stopping'])
   assert.equal(title(f('web_fetch', { url: 'https://example.com/docs' })), 'Fetch example.com/docs')
   const bg = f('run_command', { command: 'npm run dev', background: true }, 'Started job-2 in the background: npm run dev\nRead its output with job_read')
-  assert.deepEqual([title(bg), bg.detail, bg.exit], ['Start npm run dev', 'background · job-2', undefined])
+  assert.deepEqual([title(bg), bg.detail, bg.exit, bg.icon], ['Start npm run dev', 'background · job-2', undefined, 't-job'])
+})
+
+test('tool icons name objects the tool packs register, and fall back to utility objects without them', () => {
+  // the packs are classic scripts: run them against a bare window and read what they register
+  const pack: any = { window: {}, console }
+  for (const file of ['opendevv-gl-stage.js', 'opendevv-gl-tools.js', 'opendevv-gl-tools-b.js'])
+    runInNewContext(readFileSync('packages/visuals/assets/3d/' + file, 'utf8'), pack, { filename: file })
+  const defs = pack.window.X3G.defs
+  const names = ['read_file', 'list_files', 'tree', 'glob', 'grep', 'search', 'git_status', 'git_diff', 'git_log', 'view_image', 'write_file', 'edit_file', 'multi_edit', 'apply_patch', 'notebook_edit', 'delete_file', 'move_file', 'run_command', 'job_read', 'job_kill', 'web_fetch', 'graph_rename', 'ask_user', 'subagent']
+  for (const n of names) {
+    const id = toolIcon(n)
+    assert.ok(id.startsWith('t-') && defs[id], n + ' shows a registered tool object, not ' + id)
+    assert.equal(id, pack.window.OPENDEVV_3D.toolIcon(n), n + ' matches the packs\' own name map')
+  }
+  const g = globalThis as any
+  const had = 'window' in g
+  const prev = g.window
+  try {
+    // a page whose engine lacks the tool objects keeps the utility objects
+    g.window = { X3G: { defs: {} } }
+    assert.deepEqual(['read_file', 'grep', 'run_command', 'subagent', 'job_read', 'graph_rename'].map((n) => toolIcon(n)), ['u-document', 'u-magnifier', 'u-terminal', 'u-handoff', 'u-logs', 'u-radar'])
+    assert.equal(toolIcon('run_command', true), 'u-terminal')
+    // MCP calls show their server's tile only when the page registered it
+    g.window = { X3G: { defs: { 'm-github': {} } }, OPENDEVV_3D: { mcpTile: (k: string) => (k === 'github' || k === 'acme' ? 'm-' + k : null) } }
+    assert.equal(toolIcon('mcp__github__create_issue'), 'm-github')
+    assert.equal(toolIcon('mcp__acme__ping'), 'u-mcp-plug')
+    assert.equal(toolIcon('mcp__other__ping'), 'u-mcp-plug')
+  } finally {
+    if (had) g.window = prev
+    else delete g.window
+  }
 })
