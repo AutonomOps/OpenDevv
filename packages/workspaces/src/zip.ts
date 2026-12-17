@@ -21,6 +21,9 @@ const crc32 = (u8?: any) => {
 };
 
 export function zip(files?: any) {
+  // This writer emits classic ZIP records. Reject values that would be
+  // truncated in their 16- or 32-bit fields instead of wrapping on write.
+  if (files.length > 0xffff) throw new Error('Too many files for a ZIP archive.');
   const enc = new TextEncoder();
   const parts = [];
   const central = [];
@@ -28,6 +31,8 @@ export function zip(files?: any) {
   for (const f of files) {
     const name = enc.encode(f.path);
     const data = enc.encode(f.content);
+    if (name.length > 0xffff || offset + 30 + name.length + data.length > 0xffffffff)
+      throw new Error('Workspace exceeds ZIP format limits.');
     const crc = crc32(data);
     const h = new Uint8Array(30 + name.length);
     const v = new DataView(h.buffer);
@@ -58,6 +63,7 @@ export function zip(files?: any) {
     offset += h.length + data.length;
   }
   const size = central.reduce((s, c) => s + c.length, 0);
+  if (size > 0xffffffff) throw new Error('Workspace exceeds ZIP format limits.');
   const end = new Uint8Array(22);
   const e = new DataView(end.buffer);
   e.setUint32(0, 0x06054b50, true);
@@ -70,10 +76,19 @@ export function zip(files?: any) {
 
 export async function exportZip(ws?: any) {
   const files = [];
+  const revision = ws.revision;
+  const folder = ws.name.replace(/[^\w.-]+/g, '-').replace(/^\.*$/, 'workspace');
   for (const f of ws.list()) {
+    if (f.path.split(/[/\\]/).some((part: string) => !part || part === '.' || part === '..'))
+      throw new Error('Invalid archive path: ' + f.path);
     try {
-      files.push({ path: ws.name.replace(/[^\w.-]+/g, '-') + '/' + f.path, content: await ws.read(f.path) });
-    } catch {}
+      const content = await ws.read(f.path);
+      if (typeof content !== 'string') throw new Error('Missing text');
+      files.push({ path: folder + '/' + f.path, content });
+    } catch {
+      throw new Error('Could not read ' + f.path + '. No ZIP was downloaded.');
+    }
+    if (ws.revision !== revision) throw new Error('Workspace changed during ZIP export. Try again.');
   }
   return zip(files);
 }

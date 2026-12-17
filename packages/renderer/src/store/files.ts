@@ -39,8 +39,18 @@ export const filesMethods = {
     this.changed();
   },
   async exportZip(this: Store) {
-    download(await exportZip(this.ws), `${this.ws!.name.replace(/[^\w.-]+/g, '-')}.zip`);
-    this.notify('Zip downloaded');
+    const ws = this.ws;
+    if (!ws) return;
+    const revision = ws.revision;
+    try {
+      const archive = await exportZip(ws);
+      if (this.disposed || this.ws !== ws) return;
+      if (revision !== ws.revision) return this.notify('Workspace changed during ZIP export. Try again.');
+      download(archive, ws.name.replace(/[^\w.-]+/g, '-') + '.zip');
+      this.notify('Zip downloaded');
+    } catch (error) {
+      if (!this.disposed && this.ws === ws) this.notify(error instanceof Error ? error.message : 'Could not export ZIP.');
+    }
   },
   exportPatch(this: Store) {
     const c = this.ws!.changes();
