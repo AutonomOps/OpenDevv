@@ -5,9 +5,8 @@
  * evidence pack Ask Code uses (src/askcode/retrieve.ts: ranked symbols, files, proof path, snippets with path:line)
  * is appended to the expert's system prompt, and the nodes it rests on light up in the graph panel.
  *
- * Which graph: the one the OpenDevv app around this page built most recently (Experts Chat runs in OpenDevv's Extras
- * frame, same origin, so window.parent.OpenDevvModules.graph is reachable), i.e. the project last opened in OpenDevv.
- * Standalone, or when OpenDevv has no graph yet, it indexes the project picked in the composer (sample, folder or
+ * The host only exposes graphs the user explicitly included. Check that grant again at use time.
+ * Standalone, or when OpenDevv has no shared graph, index the project picked in the composer (sample, folder or
  * OpenDevv sandbox) right here.
  */
 import { ensureGraph, allGraphs, type CodeGraph, type WorkspaceLike } from '../../graph/src/indexer';
@@ -32,27 +31,49 @@ export class GraphAttach {
 
   constructor(private changed: () => void) {}
 
-  /** The most recently built graph of the OpenDevv app around this page (or of this page). */
-  hostGraph(): CodeGraph | null {
+  private generation = 0;
+
+  private sharedGraphs(): CodeGraph[] {
     try {
       const P = window.parent && window.parent !== window ? (window.parent as any).OpenDevvModules : null;
       const theirs: any[] = P && P.graph && typeof P.graph.allGraphs === 'function' ? P.graph.allGraphs() : [];
       const all = [...theirs, ...allGraphs()].filter((g: any) => g && g.status === 'ready' && g.nodes && g.nodes.size);
       all.sort((a: any, b: any) => (b.builtAt || 0) - (a.builtAt || 0));
-      return (all[0] as CodeGraph) || null;
+      return all;
     } catch {
-      return null; // a cross-origin parent: fall back to the project
+      return [];
     }
   }
 
+  hostGraph(): CodeGraph | null {
+    return this.sharedGraphs()[0] ?? null;
+  }
+
+  private clear() {
+    this.g = this.k = null;
+    this.name = this.origin = this.error = this.litQ = '';
+    this.lit = [];
+    this.sel = null;
+  }
+
+  // Scene and label can run during rendering. Never schedule a second
+  // render here or silently switch to a different included repository.
+  private connected(): boolean {
+    if (this.origin !== 'host' || (this.g && this.sharedGraphs().includes(this.g))) return true;
+    this.clear();
+    this.status = 'off';
+    return false;
+  }
+
   get on(): boolean {
-    return this.status !== 'off';
+    return this.connected() && this.status !== 'off';
   }
 
   /** Turns the graph on: the host's graph when there is one, else an index of `project`. */
   async attach(project: { name: string; files: { path: string; text: string }[] } | null): Promise<void> {
+    const generation = ++this.generation;
+    this.clear();
     this.status = 'indexing';
-    this.error = '';
     this.changed();
     try {
       const host = this.hostGraph();
@@ -72,13 +93,18 @@ export class GraphAttach {
           has: (p: string) => map.has(p),
           read: async (p: string) => map.get(p) ?? '',
         } as WorkspaceLike;
-        this.g = await ensureGraph(ws, { force: true });
-        this.k = await ensureKnowledge(this.g, (p) => ws.read(p)).catch(() => null);
+        const graph = await ensureGraph(ws, { force: true });
+        if (generation !== this.generation) return;
+        const knowledge = await ensureKnowledge(graph, (p) => ws.read(p)).catch(() => null);
+        if (generation !== this.generation) return;
+        this.g = graph;
+        this.k = knowledge;
         this.name = project.name;
         this.origin = 'project';
       }
       this.status = 'ready';
     } catch (e) {
+      if (generation !== this.generation) return;
       this.status = 'error';
       this.error = msg(e);
     }
@@ -86,15 +112,15 @@ export class GraphAttach {
   }
 
   detach(): void {
+    this.generation++;
+    this.clear();
     this.status = 'off';
-    this.lit = [];
-    this.litQ = '';
-    this.sel = null;
     this.changed();
   }
 
   /** Evidence for a question (appended to the expert's system prompt); lights the nodes it rests on. */
   context(q: string): { text: string; lit: string[] } | null {
+    if (!this.connected()) this.changed();
     if (this.status !== 'ready' || !this.g) return null;
     try {
       const pack = retrieve(this.g, this.k, q, this.g.repoId);
@@ -111,11 +137,12 @@ export class GraphAttach {
   }
 
   scene(): Scene | null {
-    return this.g && this.status === 'ready' ? buildScene(this.g, this.lit.length ? 'lookup' : 'full', this.lit, KINDS, 'cluster', 900) : null;
+    return this.connected() && this.g && this.status === 'ready' ? buildScene(this.g, this.lit.length ? 'lookup' : 'full', this.lit, KINDS, 'cluster', 900) : null;
   }
 
   /** "zustand · 212 files · 1,480 symbols" */
   label(): string {
+    if (!this.connected()) return '';
     if (this.status === 'indexing') return 'Indexing the project…';
     if (this.status === 'error') return this.error;
     if (!this.g) return '';

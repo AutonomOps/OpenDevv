@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { allGraphs, dropGraph, ensureGraph, isShared, setGraphConfig, shareGraph } from '../packages/graph/src/indexer'
+import { GraphAttach } from '../packages/presentations/src/graphAttach'
 import { crossQuery } from '../packages/graph/src/multi'
 import { setKvBackend } from '../packages/workspaces/src/kv'
 
@@ -54,4 +55,48 @@ test('cross-project search checks live consent for each index on every query', a
   setGraphConfig({ enabled: true })
   assert.deepEqual(allGraphs(), [])
   assert.deepEqual(matches(), [])
+})
+
+test('Experts Chat stops using a revoked graph even when a second index remains available', async t => {
+  setKvBackend({ async get() {}, async set() {} })
+  t.after(() => setKvBackend(null))
+  const first = await ensureGraph(project('first'))
+  const second = await ensureGraph(project('second'))
+  // Model the separate registry of a same-origin parent frame.
+  const included = [first]
+  Object.assign(globalThis, { window: { parent: { OpenDevvModules: { graph: { allGraphs: () => included } } } } })
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, 'window')
+    dropGraph('first')
+    dropGraph('second')
+  })
+  const panel = new GraphAttach(() => {})
+  await panel.attach(null)
+  assert.match(panel.context('getProfile')!.text, /first\.ts/)
+  assert.ok(panel.scene())
+  included.splice(0, 1, second)
+  assert.equal(panel.context('getProfile'), null)
+  assert.equal(panel.scene(), null)
+  assert.equal(panel.label(), '')
+  assert.equal(panel.g, null)
+  assert.deepEqual(panel.lit, [])
+  await panel.attach(null)
+  assert.match(panel.context('getProfile')!.text, /second\.ts/)
+  included.pop()
+  assert.equal(panel.scene(), null)
+  assert.equal(panel.on, false)
+  assert.equal(panel.context('getProfile'), null)
+})
+
+test('detaching while indexing a composer project keeps the panel off', async t => {
+  setKvBackend({ async get() {}, async set() {} })
+  t.after(() => setKvBackend(null))
+  const panel = new GraphAttach(() => {})
+  const pending = panel.attach({ name: 'local', files: [{ path: 'index.js', text: 'function start() {}' }] })
+  panel.detach()
+  await pending
+  assert.equal(panel.on, false)
+  assert.equal(panel.g, null)
+  assert.equal(panel.context('start'), null)
+  dropGraph('experts:local')
 })
