@@ -100,7 +100,7 @@ export class FlowIQController {
     // Restore the newest result of every type, so the page reopens where the user left it.
     for (const h of [...this.history].reverse()) {
       if (h.data.schema) { this.schema = h.data.schema; this.schemaSource = h.data.source || 'Saved'; this.schemaAt = h.at; this.schemaProject = projectRef(h.data.sourceProject); }
-      else if (h.data.doc) { const doc = { ...h.data.doc, mermaid: unquoteSequence(h.data.doc.mermaid) }; this.docs[h.data.tab] = doc; this.diagramProjects[h.data.tab] = projectRef(h.data.sourceProject); this.drafts[h.data.tab] = doc.mermaid; }
+      else if (h.data.doc) this.setDiagram(h.data.tab, { ...h.data.doc, mermaid: unquoteSequence(h.data.doc.mermaid) }, h.data.sourceProject);
     }
     if (!this.schema) this.loadTemplate('ecommerce', false);
     this.erCode = this.schema ? schemaToMermaid(this.schema) : '';
@@ -235,6 +235,13 @@ export class FlowIQController {
     }
   }
 
+  /** Replace the document, editable draft and origin together, including unlinked Studio handoffs. */
+  setDiagram(tab: string, doc: DiagramDoc, sourceProject?: Version['sourceProject']): void {
+    this.docs[tab] = doc;
+    this.drafts[tab] = doc.mermaid;
+    this.diagramProjects[tab] = projectRef(sourceProject);
+  }
+
   async generateDiagram(kind: 'new' | 'refine' | 'fix'): Promise<void> {
     if (this.busy) return;
     const t = this.type;
@@ -266,9 +273,7 @@ export class FlowIQController {
       const p = parseDiagram(r.text);
       if (!p.mermaid) throw new Error('The answer contained no diagram. Try again, or rephrase the request.');
       const doc: DiagramDoc = { title: p.title || t.label, mermaid: p.mermaid, notes: p.notes, artefact: p.artefact, at: Date.now(), model: r.model, prompt: desc || (cur ? cur.prompt : '') };
-      this.docs[t.id] = doc;
-      this.diagramProjects[t.id] = sourceProject;
-      this.drafts[t.id] = doc.mermaid;
+      this.setDiagram(t.id, doc, sourceProject);
       this.history = pushHistory(FEATURE, `${t.short}: ${doc.title}`, { tab: t.id, doc, sourceProject }, 40);
       if (kind !== 'fix') this.prompts[t.id] = '';
       this.refine = true;
@@ -452,9 +457,7 @@ Reply in Markdown: one fenced code block (language ${d.lang}) with the query, th
     } else if (v.doc) {
       this.tab = v.tab;
       const doc = { ...v.doc, mermaid: unquoteSequence(v.doc.mermaid) };
-      this.docs[v.tab] = doc;
-      this.diagramProjects[v.tab] = projectRef(v.sourceProject);
-      this.drafts[v.tab] = doc.mermaid;
+      this.setDiagram(v.tab, doc, v.sourceProject);
     }
     this.error = '';
     this.flashMsg('Version restored');

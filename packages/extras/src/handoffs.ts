@@ -8,6 +8,8 @@
  * And the Studio pages' URL parameters: ?restore=<history id> (Document Library), ?template=<id> (Template gallery).
  * Each hand-off is used once and only within ten minutes of being written.
  */
+import type { FlowIQController } from './flowiq/controller';
+
 const take = (key: string): any => {
   try {
     const v = JSON.parse(localStorage.getItem(key) || 'null');
@@ -19,7 +21,7 @@ const take = (key: string): any => {
 };
 
 /** Flow IQ: returns a note for the page, or '' when there was nothing to take. */
-export function takeFlowIqHandoff(ctl: any): string {
+export function takeFlowIqHandoff(ctl: FlowIQController): string {
   const h = take('opendevv.flowiq.handoff');
   if (!h || typeof h.text !== 'string') return '';
   const title = String(h.title || 'Blueprint');
@@ -36,8 +38,7 @@ export function takeFlowIqHandoff(ctl: any): string {
   const first = h.text.trim().split('\n')[0] || '';
   const tab = /^sequenceDiagram/.test(first) ? 'sequence' : /^classDiagram/.test(first) ? 'uml' : /^stateDiagram/.test(first) ? 'state-machine' : /^erDiagram/.test(first) ? 'data-map' : 'flow';
   ctl.setTab(tab);
-  ctl.docs = { ...(ctl.docs || {}), [tab]: { title, mermaid: h.text, notes: [`From ${title}. Edit the Mermaid code or describe a change and press Refine.`], artefact: null, at: Date.now(), model: '', prompt: '' } };
-  ctl.drafts = { ...(ctl.drafts || {}), [tab]: h.text };
+  ctl.setDiagram(tab, { title, mermaid: h.text, notes: [`From ${title}. Edit the Mermaid code or describe a change and press Refine.`], artefact: '', at: Date.now(), model: '', prompt: '' });
   ctl.refine = true;
   return `Diagram from ${title} opened`;
 }

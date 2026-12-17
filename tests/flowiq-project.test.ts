@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { toFile } from '../packages/extras/src/files'
 import { FlowIQController } from '../packages/extras/src/flowiq/controller'
+import { takeFlowIqHandoff } from '../packages/extras/src/handoffs'
 import { flowView } from '../packages/extras/src/flowiq/view'
 
 const schema = 'CREATE TABLE profiles(id INTEGER PRIMARY KEY);'
@@ -115,4 +116,17 @@ test('schema and diagram versions reference the files supplied at request time',
   assert.equal(restored.error, '')
   assert.match(prompts[2], /Current diagram/)
   assert.deepEqual(restored.history[0].data.sourceProject, { kind: 'files', name: 'reports' })
+
+  // A Studio handoff can replace a project-backed diagram on the same tab.
+  localStorage.setItem('opendevv.flowiq.handoff', JSON.stringify({
+    kind: 'mermaid', title: 'Sign in', text: 'flowchart TD\n  Profile --> Dashboard', at: Date.now(),
+  }))
+  const handedOff = open()
+  takeFlowIqHandoff(handedOff)
+  handedOff.prompts.flow = 'Add a retry'
+  await handedOff.run()
+  assert.equal(handedOff.error, '')
+  assert.match(prompts[3], /Profile --> Dashboard/)
+  assert.equal(handedOff.history[0].data.sourceProject, undefined)
+  assert.deepEqual(handedOff.history[1].data.sourceProject, { kind: 'files', name: 'reports' })
 })
