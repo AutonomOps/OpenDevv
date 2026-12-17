@@ -10,6 +10,7 @@
 import { makeClient } from '../../providers/src/clients/makeClient';
 import { wsHeader } from './rules';
 import { CONTEXT_LIMIT } from './context/context';
+import { stopJobs } from './tools/jobs';
 import type { Workspace } from '../../workspaces/src/Workspace';
 import { nativeProject } from '../../workspaces/src/sources';
 import type { PreviewHost } from '../../workspaces/src/preview';
@@ -145,6 +146,7 @@ export class Engine {
       if (strategy === 'swarm') return await this.runSwarm(prompt, history);
       return await this.runSolo(prompt, history);
     } finally {
+      stopJobs(this);
       this.emit({ type: 'usage', ...this.usage });
     }
   }

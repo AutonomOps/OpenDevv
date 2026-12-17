@@ -17,6 +17,8 @@ import { graphAgentTools, graphConfig, graphFor, graphSearchHint } from '../../g
 import { applyRename, planRename, renameText } from '../../graph/src/refactor';
 import { knowledgeOf } from '../../graph/src/knowledge';
 import { numberLines, workspaceTools } from './tools';
+import { hostRejection, jobTools, startJob } from './tools/jobs';
+import { webTools } from './tools/web';
 
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
 export const toolbeltMethods = {
@@ -386,26 +388,40 @@ export const toolbeltMethods = {
         T.push({
           name: 'run_command',
           description:
-            "Run a shell command in the project folder (desktop app only). Always needs the user's approval. Returns exit code, stdout and stderr.",
-          input_schema: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] },
-          run: async ({ command }: any, agent?: any) => {
-            await self.gate(agent, { tool: 'run_command', command });
-            self.checkAbort();
+            "Run a shell command in the project folder (desktop app only). Always needs the user's approval. Returns exit code, stdout and stderr. A command that runs out of time returns its output so far with exit timeout. For servers, watchers and other long-running commands set background: true, then poll with job_read and stop with job_kill; background jobs stop when the run ends.",
+          input_schema: {
+            type: 'object',
+            properties: {
+              command: { type: 'string' },
+              background: { type: 'boolean', description: 'Start the command as a background job and return its id at once.' },
+            },
+            required: ['command'],
+          },
+          run: async ({ command, background }: any, agent?: any) => {
             const requestId = crypto.randomUUID();
+            // The card here and the host's own prompt both ask: the host cannot trust an approval given in this page,
+            // and the card keeps the request visible in the run. Both show the same request reference.
+            await self.gate(agent, { tool: 'run_command', command, label: 'Request ' + requestId.slice(0, 8) });
+            self.checkAbort();
             const cancel = () => { void project.bridge.cancel?.(requestId).catch(() => {}); };
             self.signal.addEventListener('abort', cancel, { once: true });
-            let r;
+            let r: { code: number; stdout: string; stderr: string; timedOut?: boolean };
             try {
+              if (background === true || background === 'true') return await startJob(self, project, command, requestId);
               r = await project.bridge.exec(project.root, command, requestId);
               self.checkAbort();
+            } catch (e) {
+              throw hostRejection(e);
             } finally {
               self.signal.removeEventListener('abort', cancel);
               await ws.scan().catch(() => {});
             }
-            return `exit ${r.code}\n${(r.stdout || '').slice(-12000)}${r.stderr ? '\n[stderr]\n' + r.stderr.slice(-6000) : ''}`;
+            const late = r.timedOut ? '\n[The command ran out of time and was stopped. Start long-running commands with background: true.]' : '';
+            return `exit ${r.timedOut ? 'timeout' : r.code}\n${(r.stdout || '').slice(-12000)}${r.stderr ? '\n[stderr]\n' + r.stderr.slice(-6000) : ''}${late}`;
           },
         });
       }
+      T.push(...jobTools(self, project), ...webTools(self));
     }
     for (const srv of this.mcp) {
       for (const t of srv.tools || []) {
