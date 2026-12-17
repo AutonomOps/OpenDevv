@@ -65,6 +65,13 @@ async function* events(body: ReadableStream<Uint8Array>, signal?: AbortSignal) {
  * request fails. Only a consistent response.completed can authorize dispatch. */
 async function readReply(body: ReadableStream<Uint8Array>, signal?: AbortSignal, onDelta?: (value: string) => void): Promise<Reply> {
   const calls = new Map<number, Item>();
+  const sealed = new Set<number>();
+  const done = new Set<number>();
+  function checkCall(call: Item, item: Item) {
+    if (item?.type !== 'function_call' || !call.id || item.id !== call.id ||
+        item.name !== call.name || item.call_id !== call.call_id ||
+        item.arguments !== call.arguments || item.status !== 'completed') interrupted();
+  }
   for await (const event of events(body, signal)) {
     signal?.throwIfAborted();
     const index = event.output_index;
@@ -89,21 +96,29 @@ async function readReply(body: ReadableStream<Uint8Array>, signal?: AbortSignal,
       case 'response.function_call_arguments.delta':
       case 'response.function_call_arguments.done': {
         const call = calls.get(index);
-        if (!call || !call.id || call.id !== event.item_id) interrupted();
+        if (!call || sealed.has(index) || !call.id || call.id !== event.item_id) interrupted();
         if (event.type === 'response.function_call_arguments.delta') {
           if (typeof event.delta !== 'string') interrupted();
           call.arguments += event.delta;
-        } else if (call.arguments !== event.arguments) interrupted();
+        } else {
+          if (call.arguments !== event.arguments || (event.name != null && event.name !== call.name)) interrupted();
+          sealed.add(index);
+        }
+        break;
+      }
+      case 'response.output_item.done': {
+        const call = calls.get(index);
+        if (!call && event.item?.type !== 'function_call') break;
+        if (!call || done.has(index)) interrupted();
+        checkCall(call, event.item);
+        sealed.add(index);
+        done.add(index);
         break;
       }
       case 'response.completed': {
         const reply: Reply = event.response;
         if (reply?.status !== 'completed' || !Array.isArray(reply.output)) interrupted();
-        for (const [i, call] of calls) {
-          const item = reply.output[i];
-          if (item?.type !== 'function_call' || item.id !== call.id || item.name !== call.name ||
-              item.call_id !== call.call_id || item.arguments !== call.arguments) interrupted();
-        }
+        for (const [i, call] of calls) checkCall(call, reply.output[i]);
         return reply;
       }
     }

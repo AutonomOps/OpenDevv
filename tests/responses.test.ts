@@ -21,6 +21,9 @@ const completed = (...output: object[]) => ({
 const start = (index: number, item: ReturnType<typeof call>) => ({
   type: 'response.output_item.added', output_index: index, item: { ...item, status: 'in_progress', arguments: '' },
 })
+const finish = (index: number, item: ReturnType<typeof call>) => ({
+  type: 'response.output_item.done', output_index: index, item,
+})
 const chunk = (index: number, item: ReturnType<typeof call>, delta: string) => ({
   type: 'response.function_call_arguments.delta', output_index: index, item_id: item.id, delta,
 })
@@ -48,7 +51,7 @@ test('Responses assembles interleaved tool arguments and replays reasoning with 
     sent.push(JSON.parse(String(init.body)))
     if (sent.length === 1) return fragmented(
       start(1, a), start(2, b), chunk(1, a, a.arguments.slice(0, 6)), chunk(2, b, b.arguments), end(2, b),
-      chunk(1, a, a.arguments.slice(6)), end(1, a), completed(reasoning, a, b, b),
+      chunk(1, a, a.arguments.slice(6)), end(1, a), finish(2, b), finish(1, a), completed(reasoning, a, b, b),
     )
     return fragmented(completed(answer('Read both')))
   })
@@ -81,6 +84,10 @@ test('Responses rejects partial, failed and contradictory batches before dispatc
     [...first, { type: 'error' }],
     [...first, { type: 'response.failed' }],
     [...first, { type: 'response.incomplete' }],
+    [...first, finish(0, call(1, 'changed')), completed(a)],
+    [...first, finish(0, { ...a, status: 'in_progress' }), completed(a)],
+    [...first, finish(1, a), completed(a)],
+    [...first, chunk(0, a, ' '), completed({ ...a, arguments: a.arguments + ' ' })],
     [...first, completed(call(1, 'changed'))],
     [...first, completed(a, call(1, 'changed'))],
     [...first, completed(a, { ...call(2, 'broken'), arguments: '{"path":' })],
