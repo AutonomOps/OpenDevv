@@ -325,7 +325,11 @@ export class StudioController {
     const choices = this.cfg.options.find((o) => o.id === this.cfg.suite?.option)?.choices;
     const docs = splitSuite(out.text);
     for (const d of docs) d.id = choices?.find((c) => c.label === d.label)?.id || d.id;
-    this.suite.load(docs);
+    // Selecting a tab regenerates the shared Markdown. Only enable tabs when
+    // the parse preserves every byte and each document is uniquely selectable.
+    const markdown = docs.map((d) => `# ${d.label}\n\n${d.text}`).join('\n\n---\n\n');
+    const unique = new Set(docs.map((d) => d.id)).size === docs.length;
+    this.suite.load(unique && markdown === out.text ? docs : []);
     out.reader = this.suite.reader;
   }
 

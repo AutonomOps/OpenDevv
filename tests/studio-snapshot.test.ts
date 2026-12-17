@@ -212,3 +212,36 @@ test('resuming a suite keeps the previous version independent of later edits', a
   ctl.showVersion(1)
   assert.equal(ctl.suite.current?.text, 'New plan')
 })
+
+for (const [reason, markdown] of [
+  ['a partial parse', '## PRD\n\nCritical release notice\n\n---\n\n# API spec\n\nGET /me'],
+  ['duplicate document IDs', '# API spec\n\nGET /me\n\n---\n\n# API\n\nPATCH /me'],
+]) {
+  test(`Blueprint preserves the full Markdown after ${reason}`, async () => {
+    let answer = 'Original'
+    const { ctl } = embeddedStudio('blueprint', () => answer)
+    ctl.input = 'Profile endpoint'
+    ctl.setOpt('doc', 'suite')
+    ctl.suitePick = ['prd', 'api']
+    await ctl.run('generate')
+    assert.equal(ctl.error, '')
+    answer = markdown
+    await ctl.refine('Revise the suite', 'Revision')
+    assert.equal(ctl.error, '')
+    const revision = ctl.history[0]
+    const checkAnswer = () => {
+      // Copy, download and send to coding all read currentText().
+      assert.equal(ctl.currentText(), markdown)
+      assert.equal(studioPower(ctl).showSuite, false)
+      assert.equal(ctl.suite.docs.length, 0)
+      assert.equal(revision.data.output, markdown)
+    }
+    ctl.showVersion(0)
+    assert.equal(studioPower(ctl).showSuite, true)
+    ctl.showVersion(1)
+    checkAnswer()
+    ctl.restore(revision.id)
+    ctl.showVersion(0)
+    checkAnswer()
+  })
+}
