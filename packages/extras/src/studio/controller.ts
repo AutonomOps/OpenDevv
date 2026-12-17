@@ -66,6 +66,9 @@ export class StudioController {
   copied = false;
   /** The action the Run button performs (tools whose key choice is the action itself, like CodeWhisper). */
   action = '';
+  // Filtering follows the active dashboard, including presets and restored runs.
+  // Keep this view choice out of saved preferences and model instructions.
+  filterByStack = false;
   history: HistoryEntry<Saved>[];
   signals: Signal[] = [];
   private signalKey = '';

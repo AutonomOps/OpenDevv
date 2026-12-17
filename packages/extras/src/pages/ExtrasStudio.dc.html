@@ -33,6 +33,15 @@
     textarea:focus,select:focus{outline:none}
     button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(120,160,255,.5)}
     .x-ribbon::-webkit-scrollbar,.x-strip::-webkit-scrollbar{display:none}
+    .x-stack{display:flex;align-self:flex-start;flex-wrap:wrap;gap:4px;background:var(--e-chip);padding:4px;border-radius:14px}
+    .x-stack button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;flex:auto;border:1px solid transparent;background:transparent;color:var(--e-text-2);padding:0 12px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;transition:background-color .2s,color .2s}
+    .x-stack button [aria-hidden="true"]{font:12px var(--font-mono)}
+    .x-stack button:hover:enabled[aria-pressed="false"]{background:var(--e-card-2)}
+    .x-stack button[aria-pressed="true"]{background:var(--e-card);border-color:var(--e-line);box-shadow:var(--shadow-card);color:var(--e-blue-ink)}
+    .x-stack button:focus-visible{outline:2px solid var(--e-accent);outline-offset:1px}
+    .x-stack button:disabled{cursor:wait}
+    @media(max-width:519px){.x-stack{align-self:stretch}.x-stack button{padding:0 5px;font-size:12px;gap:4px}}
+    @media(max-width:359px){.x-stack button [aria-hidden="true"]{display:none}}
     @keyframes x-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
     @keyframes x-blink{0%,100%{opacity:1}50%{opacity:.15}}
     @keyframes x-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
@@ -53,6 +62,16 @@
     </div>
     <span style="display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;background:var(--e-card);border:1px solid var(--e-line);font-size:12px;color:var(--e-text-2)"><span style="width:7px;height:7px;border-radius:50%;background:{{ connDot }}"></span>{{ connLabel }}</span>
   </header>
+
+  <sc-if value="{{ hasStackFilters }}">
+    <div class="x-stack" role="group" aria-label="Filter dashboards by stack">
+      <sc-for list="{{ stackFilters }}" as="stack">
+        <button type="button" onClick="{{ stack.onClick }}" aria-pressed="{{ stack.on }}" disabled="{{ busy }}">
+          {{ stack.label }}<span aria-hidden="true">{{ stack.count }}</span>
+        </button>
+      </sc-for>
+    </div>
+  </sc-if>
 
   <sc-if value="{{ wide }}">
   <div style="display:flex;align-items:stretch">
@@ -376,7 +395,8 @@ class Component extends DCLogic {
   revealActive() {
     const r = this.ribbonRef.current;
     const key = this._key;
-    if (!r || !key || this._shown === key) return;
+    if (!r || !key || (this._shown === key && this._ribbonSize === r.childElementCount)) return;
+    this._ribbonSize = r.childElementCount;
     const card = r.querySelector('[data-key="' + key + '"]');
     if (!card) return;
     const left = Math.max(0, card.offsetLeft - 52);

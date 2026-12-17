@@ -6,7 +6,7 @@
 import { HOUSE_RULES, filesBlock, type StudioConfig } from './types';
 
 /** OpenDevv's pain-point dashboards, P1–P31: frontend (P1–P10) and the Spring Boot suite (P11–P31). */
-export const PAIN_POINTS: { id: string; label: string; focus: string }[] = [
+const FRONTEND = [
   { id: 'P1', label: 'Bundle analysis', focus: 'bundle size, heavy dependencies, code splitting and tree-shaking opportunities' },
   { id: 'P2', label: 'State management', focus: 'state shape, prop drilling, duplicated state, unnecessary re-renders' },
   { id: 'P3', label: 'Component duplication', focus: 'near-duplicate components and shared abstractions to extract' },
@@ -17,6 +17,8 @@ export const PAIN_POINTS: { id: string; label: string; focus: string }[] = [
   { id: 'P8', label: 'Testing coverage', focus: 'critical paths without tests and the highest-value tests to add' },
   { id: 'P9', label: 'API type safety', focus: 'untyped API calls, missing runtime validation and contract drift' },
   { id: 'P10', label: 'Build configuration', focus: 'build speed, caching, environment config and CI setup' },
+];
+const SPRING_BOOT = [
   { id: 'P11', label: 'Dependency hell (Maven/Gradle)', focus: 'version conflicts, BOM usage and exclusions' },
   { id: 'P12', label: 'Config tracking', focus: 'property sprawl, environment-specific config and validation' },
   { id: 'P13', label: 'API endpoint map', focus: 'controllers, routes, verbs and missing documentation' },
@@ -39,6 +41,12 @@ export const PAIN_POINTS: { id: string; label: string; focus: string }[] = [
   { id: 'P30', label: 'Startup performance', focus: 'slow startup causes and lazy initialisation' },
   { id: 'P31', label: 'JPA / Hibernate', focus: 'N+1 queries, fetch strategies, batching and indexes' },
 ];
+
+export const DASHBOARD_STACKS = [
+  { label: 'Frontend', dashboards: FRONTEND },
+  { label: 'Spring Boot', dashboards: SPRING_BOOT },
+];
+export const PAIN_POINTS = DASHBOARD_STACKS.flatMap(stack => stack.dashboards);
 
 /** Display names for CodeWhisper's languages. */
 const LANG_LABEL: Record<string, string> = { typescript: 'TypeScript', javascript: 'JavaScript', python: 'Python', go: 'Go', rust: 'Rust', java: 'Java', kotlin: 'Kotlin', swift: 'Swift', csharp: 'C#', c: 'C', cpp: 'C++', ruby: 'Ruby', php: 'PHP', dart: 'Dart', scala: 'Scala', elixir: 'Elixir' };

@@ -7,6 +7,7 @@
  * compact segmented controls or selects.
  */
 import type { StudioController } from './controller';
+import { DASHBOARD_STACKS } from './code';
 
 /** The key choice per tool: an option id, or 'actions' when the tool's actions are the choice. */
 export const RIBBON_FOR: Record<string, string> = {
@@ -41,7 +42,25 @@ export function ribbonView(ctl: StudioController) {
     ? cfg.actions.map((a) => ({ id: a.id, label: a.label, hint: a.hint || '' }))
     : (opt ? opt.choices : []).map((c) => ({ id: c.id, label: c.label, hint: c.hint || '' }));
 
-  const items = raw.map((c, i) => {
+  // CodeInsights groups dashboards by the two suites in PAIN_POINTS. A
+  // project can contain both stacks, so never infer this filter from files.
+  const stacks = cfg.id === 'insights' ? DASHBOARD_STACKS.map(({ label, dashboards }) => ({
+    label, choices: raw.filter(c => dashboards.some(d => d.id === c.id)),
+  })).filter(stack => stack.choices.length) : [];
+  const activeStack = ctl.filterByStack && stacks.find(stack => stack.choices.some(c => c.id === current));
+  const visible = activeStack ? activeStack.choices : raw;
+  const stackFilters = stacks.length ? [{ label: 'All stacks', choices: raw }, ...stacks].map(({ label, choices }) => ({
+    key: label, label, count: choices.length, on: choices === visible,
+    onClick: () => {
+      if (ctl.busy) return;
+      ctl.filterByStack = choices !== raw;
+      // Select a visible dashboard before the next analysis can run.
+      if (!choices.some(c => c.id === current)) ctl.setOpt(key, choices[0].id);
+      else ctl.changedNow();
+    },
+  })) : [];
+
+  const items = visible.map((c, i) => {
     // CodeInsights ids are the dashboard codes (P1…P31); other tools get a two-digit index.
     const pcode = /^P\d+$/.test(c.id) ? c.id : '';
     const on = c.id === current;
@@ -72,6 +91,8 @@ export function ribbonView(ctl: StudioController) {
     ribbonHint: sel ? sel.hint : '',
     ribbonCount: `${items.length} ${NOUN[cfg.id] || 'options'}`,
     ribbonItems: items,
+    hasStackFilters: stackFilters.length > 0,
+    stackFilters,
     activeKey: sel ? sel.key : '',
     restOptions: cfg.options
       .filter((o) => o.id !== key && (!o.when || o.when.includes(current)))
