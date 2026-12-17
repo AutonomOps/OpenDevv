@@ -42,7 +42,7 @@ export const historyMethods = {
     const ws = this.ws;
     const session = this.session;
     if (!ws || this.disposed) return;
-    if (this.running || this.restoring || this.ship?.busy) {
+    if (this.running || this.restoring || this.savingFile || this.ship?.busy) {
       this.notify('Wait for the current operation to finish before restoring files');
       return;
     }

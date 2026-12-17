@@ -19,13 +19,15 @@ export const filesMethods = {
     this.ui.tab = 'code';
     this.changed();
     let text: string;
+    let failed = false;
     try {
       text = await workspace.read(path);
     } catch (e) {
+      failed = true;
       text = '// ' + e.message;
     }
     if (this.disposed || this.ws !== workspace || request !== this.fileRequest || path !== this.ui.openFile) return;
-    this.fileCache = { path, text };
+    this.fileCache = failed ? { path, text, failed } : { path, text };
     this.changed();
   },
   toggleDir(this: Store, d?: any) {
@@ -105,7 +107,7 @@ export const filesMethods = {
   },
   async doShip(this: Store) {
     const sh = this.ship;
-    if (sh.busy) return;
+    if (sh.busy || this.savingFile) return;
     if (sh.result) {
       this.ui.modal = null;
       this.changed();

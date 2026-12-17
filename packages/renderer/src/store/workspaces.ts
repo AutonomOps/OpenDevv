@@ -4,6 +4,7 @@
  * Opening, switching and reconnecting workspaces (cloud sandbox, local folder, GitHub) and refreshing the preview.
  */
 import { chooseFiles, selectedFiles } from '../../../workspaces/src/selectedFiles';
+import { forgetDrafts } from './editor';
 import { forgetRepo } from '../../../graph/src/contracts';
 import type { Store } from './Store';
 import { GitHub, openGitHub, parseRepo } from '../../../workspaces/src/github';
@@ -29,7 +30,7 @@ export const workspacesMethods = {
   /* ------------------------------------------------------------ workspaces */
   async useWorkspace(this: Store, ws?: any, { silent }: any = {}) {
     if (this.disposed) return;
-    if (this.running || this.restoring || this.ship?.busy) {
+    if (this.running || this.restoring || this.savingFile || this.ship?.busy) {
       this.notify('Wait for the current operation to finish before switching workspace');
       return;
     }
@@ -39,7 +40,7 @@ export const workspacesMethods = {
     const sessions = await kv.get('sessions:' + ws.id);
     // Switch the file source and transcript together. Another selection,
     // restore or run while storage was busy takes precedence.
-    if (this.disposed || opening !== this.requestGeneration || this.running || this.restoring || this.ship?.busy) return;
+    if (this.disposed || opening !== this.requestGeneration || this.running || this.restoring || this.savingFile || this.ship?.busy) return;
     this.flushSessions();
     this.clearPending();
     clearTimeout(this._probeT);
@@ -192,7 +193,7 @@ export const workspacesMethods = {
   },
   /** Writes a read-only import's changes into the folder it came from. */
   async saveToFolder(this: Store) {
-    if (!this.ws || this.restoring || this.running) return;
+    if (!this.ws || this.restoring || this.savingFile || this.running) return;
     const ws = this.ws;
     const revision = ws.revision;
     if (folderAccessBlock() === 'frame') {
@@ -212,7 +213,7 @@ export const workspacesMethods = {
   },
   /** Re-reads a live folder from disk (files added or edited outside OpenDevv). */
   async rescanLocal(this: Store) {
-    if (!this.ws || !this.ws.live || this.restoring || this.running) return;
+    if (!this.ws || !this.ws.live || this.restoring || this.savingFile || this.running) return;
     const ws = this.ws;
     try {
       const n = await ws.scan();
@@ -230,7 +231,7 @@ export const workspacesMethods = {
    */
   async removeWorkspace(this: Store, id?: any) {
     const ui = this.ui as any;
-    if (this.running || this.restoring || this.ship?.busy) {
+    if (this.running || this.restoring || this.savingFile || this.ship?.busy) {
       this.notify('Stop the current run before removing a repository');
       return;
     }
@@ -267,6 +268,7 @@ export const workspacesMethods = {
     } catch {
       /* storage unavailable */
     }
+    forgetDrafts(this, id);
     dropGraph(id);
     forgetRepo(rec.name || id); // its routes and tools no longer count as provided or consumed
     if (this.ws && this.ws.id === id) {

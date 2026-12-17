@@ -4,6 +4,7 @@
  * Part of buildView(): Preview, console, file tree and viewer, changes and ship actions, strategy lanes and scores, trace, and modal flags.
  * Split out of buildView.ts so each file stays readable; receives the values buildView computed first.
  */
+import { editorValues } from '../../store/editor';
 import { MODELS } from '../../../../harness/src/models';
 import { COMMANDS, EXAMPLES } from '../../store/constants';
 import { STATUS, STRATEGY_INFO, agentMeta } from '../agents';
@@ -83,6 +84,7 @@ export function workspaceValues(c: BuildCtx): Record<string, any> {
     hasErr: st.preview.logs.some((l: any) => l.level === 'error'),
 
     treeRows,
+    ...editorValues(st),
     hasOpenFile: !!st.ui.openFile,
     openFileName: st.ui.openFile || '',
     codeLines,

@@ -72,7 +72,8 @@ export class Store {
   declare toast: { text: any; id: string };
   declare native: NativeBridge | null;
   declare ready: boolean;
-  declare fileCache: { path: any; text: string };
+  declare fileCache: { path: any; text: string; failed?: boolean };
+  declare savingFile?: boolean;
   declare _raf: number;
   declare _rafT: number;
   declare _toastT: number;

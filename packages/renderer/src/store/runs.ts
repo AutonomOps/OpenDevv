@@ -47,6 +47,7 @@ export const runsMethods = {
   async submit(this: Store, text?: any, opts: Record<string, any> = {}): Promise<void> {
     const workspace = this.ws;
     if (!workspace || this.disposed) return;
+    if (this.savingFile) return this.notify('Wait for the file to finish saving');
     if (this.restoring) return this.notify('Wait for the restore to finish');
     if (this.running) return this.enqueue(text, opts);
     const generation = this.requestGeneration;
@@ -54,7 +55,7 @@ export const runsMethods = {
     const mode = opts.mode || this.mode;
     const strategy = opts.strategy || this.strategy;
     const { prompt, mentions } = await this.expandMentions(text);
-    if (generation !== this.requestGeneration || this.ws !== workspace || this.session !== s || this.disposed) return;
+    if (this.savingFile || generation !== this.requestGeneration || this.ws !== workspace || this.session !== s || this.disposed) return;
     if (this.running) return this.enqueue(text, { ...opts, mode, strategy });
     const cpId = uid('cp_');
     this.captureCheckpoint(s, cpId);
@@ -209,7 +210,7 @@ export const runsMethods = {
   },
   async retry(this: Store, b?: any): Promise<void> {
     const s = this.session;
-    if (this.running || this.restoring || this.disposed || !s.blocks.includes(b) || b.type !== 'error' || b.soft) return;
+    if (this.savingFile || this.running || this.restoring || this.disposed || !s.blocks.includes(b) || b.type !== 'error' || b.soft) return;
     const original = s.blocks.slice(0, s.blocks.indexOf(b)).reverse().find((x: any) =>
       x.type === 'user' && (!b.cpId || x.cpId === b.cpId));
     if (!original || original.reverted) return this.notify('This request is no longer active');
