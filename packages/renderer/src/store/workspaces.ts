@@ -237,10 +237,13 @@ export const workspacesMethods = {
     }
     const rec = this.workspaces.find((w) => w.id === id) || (this.ws && this.ws.id === id ? { id, kind: this.ws.kind, name: this.ws.name } : null);
     if (!rec) return;
+    // Retire the previous deadline on confirmation or a different selection.
+    // A failed transaction can immediately rearm the very same workspace.
+    clearTimeout(ui.confirmRemoveTimer);
     if (ui.confirmRemove !== id) {
       ui.confirmRemove = id;
       this.changed();
-      setTimeout(() => {
+      ui.confirmRemoveTimer = setTimeout(() => {
         if (ui.confirmRemove === id) {
           ui.confirmRemove = null;
           this.changed();

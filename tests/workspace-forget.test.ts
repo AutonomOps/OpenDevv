@@ -33,8 +33,27 @@ function setup(t: TestContext) {
   const store: any = {
     ui: {}, workspaces: [rec, { ...rec, id: 'local:bb' }], changed() {}, notify() {},
   }
-  return { handle, saved, remove: () => workspacesMethods.removeWorkspace.call(store, id) }
+  return { handle, saved, store, remove: () => workspacesMethods.removeWorkspace.call(store, id) }
 }
+
+test('a failed removal cannot expire a later confirmation for the same project', async t => {
+  const { store, saved, remove } = setup(t)
+  setKvBackend({
+    async get(key) { return saved.get(key) },
+    async set() { throw new Error('Unexpected write') },
+    async del() { throw new Error('Storage unavailable') },
+  })
+  await remove()
+  t.mock.timers.tick(1000)
+  await remove()
+  assert.equal(store.ui.confirmRemove, null)
+  await remove()
+  t.mock.timers.tick(3999)
+  assert.equal(store.ui.confirmRemove, 'local:aa')
+  t.mock.timers.tick(1)
+  assert.equal(store.ui.confirmRemove, null)
+  assert.ok(saved.has('handle:local:aa'))
+})
 
 test('forgetting a folder clears its last-folder shortcut only after confirmation', async t => {
   const { saved, remove } = setup(t)

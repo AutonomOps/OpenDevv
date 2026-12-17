@@ -63,8 +63,20 @@ await exerciseHost(process.argv[2], async (page, host) => {
   })
   const original = await record(target)
   const button = name => page.getByRole('button', { name, exact: true })
-  await button('Remove from OpenDevv').click()
-  await button('Click again to remove').waitFor()
+  // Keep slow host-side assertions and IndexedDB reads outside the user's
+  // four-second confirmation budget. Allow the queued UI render to run.
+  await page.clock.install()
+  const beginRemoval = async () => {
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000))
+    await button('Remove from OpenDevv').click()
+    await page.clock.runFor(100)
+    await button('Click again to remove').waitFor()
+  }
+  const confirmRemoval = async () => {
+    await button('Click again to remove').click()
+    await page.clock.resume()
+  }
+  await beginRemoval()
   assert.deepEqual(await record(target), original)
   // Abort the final deletion after the other writes have been requested.
   // IndexedDB must roll them all back and the UI must still offer a retry.
@@ -79,13 +91,13 @@ await exerciseHost(process.argv[2], async (page, host) => {
       return request
     }
   }, target)
-  await button('Click again to remove').click()
+  await confirmRemoval()
   await page.getByText(/Could not remove this project/).waitFor()
   assert.equal(await page.evaluate(() => window.__opendevv.ws.id), target)
   assert.deepEqual(await record(target), original)
   assert.deepEqual(await record(adjacent), before)
-  await button('Remove from OpenDevv').click()
-  await button('Click again to remove').click()
+  await beginRemoval()
+  await confirmRemoval()
   await page.waitForFunction(id => window.__opendevv.ws.id === id, adjacent)
   assert.deepEqual(await record(target), [undefined, undefined, null, false])
   assert.deepEqual(await record(adjacent), before)
