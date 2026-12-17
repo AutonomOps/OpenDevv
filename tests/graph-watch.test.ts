@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
-import { dropGraph, ensureGraph, graphFor, watchWorkspace } from '../packages/graph/src/indexer'
+import { allGraphs, dropGraph, ensureGraph, graphFor, shareGraph, watchWorkspace } from '../packages/graph/src/indexer'
 import { Workspace } from '../packages/workspaces/src/Workspace'
 import { setKvBackend } from '../packages/workspaces/src/kv'
 
@@ -136,4 +136,21 @@ test('a second edit of a dirty path invalidates the first pending read', async t
   await ready.promise
   assert.ok(g.node('a.ts#finalEdit'))
   assert.equal(g.dirty.size, 0)
+})
+
+test('leaving during debounce hides stale shared symbols until the replacement index publishes', async t => {
+  const { ws, stop } = await fixture(t)
+  const graph = await ensureGraph(ws)
+  assert.ok(shareGraph(graph, true))
+  await ws.remove('a.ts')
+  assert.deepEqual(allGraphs(), [])
+  stop()
+  t.mock.timers.tick(1000)
+  assert.deepEqual(allGraphs(), [])
+  assert.equal(shareGraph(graph, true), false)
+  await ensureGraph(ws, { force: true })
+  assert.deepEqual(allGraphs(), [graph])
+  assert.ok(![...graph.nodes.values()].some(node => node.name === 'before'))
+  graph.invalidate()
+  assert.deepEqual(allGraphs(), [])
 })

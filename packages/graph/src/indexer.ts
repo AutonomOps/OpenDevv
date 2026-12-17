@@ -62,6 +62,12 @@ export class CodeGraph {
   /** Files changed in the workspace since the graph last saw them. */
   dirty = new Set<string>();
   private inputRevision = 0;
+  private publishedRevision = 0;
+  /** A disposed watcher cannot finish its pending refresh. Never expose
+   * evidence from that stale snapshot to a different workspace. */
+  get current(): boolean {
+    return this.status === 'ready' && this.inputRevision === this.publishedRevision;
+  }
   /** The nodes most recently lit by a lookup or an agent's graph tool. */
   lit: { ids: string[]; at: number; source: string } = { ids: [], at: 0, source: '' };
   private listeners = new Set<(e: GraphEvent) => void>();
@@ -181,6 +187,7 @@ export class CodeGraph {
       this.facts = facts;
       this.rebuild();
       this.stats = { ...this.stats, parsed, cached: reused, skipped, truncated, ms: Math.round(performance.now() - t0) };
+      this.publishedRevision = revision;
       this.status = 'ready';
       this.builtAt = Date.now();
       if (revision === this.inputRevision) this.dirty.clear();
@@ -227,6 +234,7 @@ export class CodeGraph {
     this.files = files;
     this.facts = facts;
     this.rebuild();
+    this.publishedRevision = revision;
     if (revision === this.inputRevision) this.dirty.clear();
     this.stats.ms = Math.round(performance.now() - t0);
     this.builtAt = Date.now();
@@ -314,13 +322,13 @@ const RETIRED = new WeakSet<CodeGraph>();
 const shared = new WeakSet<CodeGraph>();
 export function shareGraph(graph: CodeGraph, allow: boolean): boolean {
   if (!allow) return shared.delete(graph);
-  if (REG.get(graph.repoId) !== graph || graph.status !== 'ready') return false;
+  if (REG.get(graph.repoId) !== graph || !graph.current) return false;
   shared.add(graph);
   return true;
 }
 
 export function isShared(graph: CodeGraph): boolean {
-  return graph.status === 'ready' && REG.get(graph.repoId) === graph && shared.has(graph);
+  return graph.current && REG.get(graph.repoId) === graph && shared.has(graph);
 }
 
 /** Only these graphs may be queried from another workspace in this page. */
