@@ -26,6 +26,7 @@
     "package:desktop": "pnpm build && pnpm --filter @opendevv/desktop dist:dir",
     "graph": "node tools/opendevv-graph-mcp.mjs",
     "review": "node tools/codehawk-ci.mjs",
+    "lint": "node tools/lint.mjs",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json && pnpm --filter @opendevv/trial typecheck && pnpm --filter @opendevv/desktop typecheck",
     "test": "node --import tsx --test tests/*.test.* && pnpm -r --if-present test",
     "test:web": "node tests/web.mjs && pnpm test:tour && pnpm test:agent && pnpm test:diagnostics && pnpm test:routes && pnpm test:gallery && pnpm test:games",
@@ -41,7 +42,7 @@
     "test:desktop": "pnpm --filter @opendevv/desktop exec install-electron && node apps/desktop/smoke.mjs && node tests/desktop-lifecycle.mjs",
     "test:tools": "node --test tests/tools.mjs",
     "verify:release": "pnpm licenses list --recursive --include-workspace-root --json | node tools/verify-release.mjs",
-    "check": "pnpm typecheck && pnpm build && pnpm test && pnpm test:tools"
+    "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm test && pnpm test:tools"
   },
   "dependencies": {
     "@fontsource-variable/doto": "^5.1.0",
