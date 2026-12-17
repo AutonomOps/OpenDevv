@@ -237,7 +237,8 @@ export function connectModal(ctx: ViewCtx) {
       hasOpenAIProtocol: p.id === 'openai',
       protocol: es.openaiResponses === true ? 'responses' : 'chat',
       onProtocol: (ev: Event) => st.setOpenAIResponses((ev.target as HTMLSelectElement).value === 'responses'),
-      freeModel: expanded && !!p.freeModel,
+      // Load models can list more ids than the chips show; the field (and its list) is how the rest are picked.
+      freeModel: expanded && (!!p.freeModel || discovered.length > 14),
       modelValue: es.models[p.id] || '',
       modelHint: p.modelHint || 'model id',
       onModel: (ev?: any) => st.setModel(p.id, ev.target.value),
