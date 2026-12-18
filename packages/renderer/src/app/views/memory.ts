@@ -2,8 +2,9 @@
  * opendevv/app/views/memory.ts
  *
  * The Memory page: what OpenDevv remembers about the project, with add, edit in place, keep or dismiss for rows
- * suggested by runs, delete and forget-all. Split out of view.ts; reads the shared view context and writes template
- * values onto ctx.out. It also refreshes the context meter (contextMeter.ts), which this render pass shares.
+ * suggested by runs, delete and forget-all, a filter by kind, and a mark on the rows requests recalled in the current
+ * session (the store-free parts are in memoryModel.ts). Split out of view.ts; reads the shared view context and writes
+ * template values onto ctx.out. It also refreshes the context meter (contextMeter.ts), which this render pass shares.
  */
 import { buildView } from '../../classic/buildView';
 import { DOCK, PAGES, PROP, ROBOT, STATE, truncate, usd } from '../constants';
@@ -18,6 +19,26 @@ import { extrasView } from '../extras';
 import * as H from '../../../../harness/src/context';
 import type { ViewCtx } from './ctx';
 import { contextMeterSection } from './contextMeter';
+import {
+  ALL,
+  RECALLED,
+  activeMemoryFilter,
+  filterMemories,
+  matchesMemoryFilter,
+  memoryFilterChips,
+  recallBadge,
+} from './memoryModel';
+
+/** Template values of a row's recall mark (memoryModel.ts recallBadge); `recalled` is false for an unmarked row. */
+const recallMark = (hit?: { count: number; at: number }) => {
+  const badge = recallBadge(hit);
+  return {
+    recalled: !!badge,
+    recallLabel: badge ? badge.label : '',
+    recallTitle: badge ? badge.title : '',
+    recallCount: hit ? String(hit.count) : '',
+  };
+};
 
 export function memorySection(ctx: ViewCtx): void {
   const { st, s, e, v, out, page, dark, R } = ctx;
@@ -37,8 +58,38 @@ export function memorySection(ctx: ViewCtx): void {
   };
   out.memWhere = mem ? mem.where : '';
   out.memCount = mem ? mem.items.length : 0;
+  /* kind filter and recall marks */
+  const rows: any[] = mem ? mem.items : [];
+  const hits = st.recallHits.of(s && s.id);
+  const chips = memoryFilterChips(rows, hits);
+  // A chosen chip can go (its last row deleted, or a new session recalled nothing yet): the list returns to All and
+  // stays there when the chip comes back.
+  const filter = (e.memFilter = activeMemoryFilter(e.memFilter, chips));
+  out.memHasChips = rows.length > 0;
+  out.memChips = chips.map((chip) => {
+    const on = chip.id === filter;
+    const what = chip.id === RECALLED ? 'Recalled in this session' : chip.label;
+    return {
+      key: chip.id,
+      label: chip.label,
+      count: String(chip.count),
+      // Read aloud as "Goal, 1 memory" rather than the label and count run together.
+      name: `${what}, ${chip.count} ${chip.count === 1 ? 'memory' : 'memories'}`,
+      on,
+      recalled: chip.id === RECALLED,
+      title: chip.id === RECALLED ? 'Memories recalled for requests in this session' : '',
+      // Chosen, a chip takes the theme's inverse pair, which reads in light and dark (as on the MCP page).
+      bg: on ? 'var(--surface-inverse)' : 'var(--e-card)',
+      fg: on ? 'var(--on-inverse)' : 'var(--e-text-2)',
+      border: on ? 'transparent' : 'var(--e-line)',
+      onClick: () => {
+        e.memFilter = chip.id;
+        st.changed();
+      },
+    };
+  });
   out.memItems = mem
-    ? mem.items.map((m: any) => ({
+    ? filterMemories(rows, filter, hits).map((m: any) => ({
         key: m.id,
         kind: (H.MEMORY_KINDS as any)[m.kind] || m.kind,
         text: m.text,
@@ -46,6 +97,7 @@ export function memorySection(ctx: ViewCtx): void {
         when: new Date(m.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
         source: m.suggested ? 'suggested by a run' : m.source === 'run' ? 'learned from a run' : 'added by you',
         suggested: !!m.suggested,
+        ...recallMark(hits.get(m.id)),
         editing: e.memEditId === m.id,
         editText: e.memEditId === m.id ? e.memEditText : '',
         onDelete: () => {
@@ -94,7 +146,9 @@ export function memorySection(ctx: ViewCtx): void {
   };
   out.onMemAdd = () => {
     if (mem && e.memDraft.trim()) {
-      mem.add('note', e.memDraft);
+      const item = mem.add('note', e.memDraft);
+      // A filter that would hide the new row returns to All, so the note shows up where it was typed.
+      if (item && !matchesMemoryFilter(item, filter, hits)) e.memFilter = ALL;
       e.memDraft = '';
       st.changed();
     }

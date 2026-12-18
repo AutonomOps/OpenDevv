@@ -25,6 +25,7 @@ import { connectMethods, type ConnectMethods } from './connect';
 import { shellMethods, type ShellMethods } from './shell';
 import { graphStoreMethods, gxDefault, type GraphStoreMethods } from './graphStore';
 import { BP, loadLayout } from './views/layout';
+import { RecallHits } from './views/memoryModel';
 import type { CodeGraph } from '../../../graph/src/indexer';
 import type { Terminal } from './terminal';
 
@@ -78,6 +79,8 @@ export class OpenDevvStore extends Store {
   /** Whether the window was compact (views/layout.ts BP.compact) at the last resize. */
   declare wasCompact: boolean;
   declare _mem: Memory;
+  /** Memory rows recalled per session (recallHits), kept in memory only. */
+  declare _recallHits?: RecallHits;
   declare runContext: string;
   declare preCtl: AbortController;
   declare lastFollowKey: any;
@@ -140,6 +143,8 @@ export class OpenDevvStore extends Store {
       skillsQ: '',
       skillsCat: 'all',
       memDraft: '',
+      // Memory page filter: 'all', a memory kind or 'recalled' (views/memoryModel.ts).
+      memFilter: 'all',
       gx: gxDefault(),
     };
     // Callback ref + ResizeObserver: the follow camera and the floating card are laid out from the canvas rect, so any
@@ -312,6 +317,25 @@ export class OpenDevvStore extends Store {
   runMemory() {
     return this.es.memory ? this.mem : null;
   }
+  /**
+   * The memory rows each session's requests recalled, which the Memory page marks. Never saved: a reload forgets them
+   * and a new session starts without any.
+   */
+  get recallHits(): RecallHits {
+    return (this._recallHits ||= new RecallHits());
+  }
+  /**
+   * Recalls the project memory that matches a request in session s (BM25 and kind weights, see
+   * harness/src/context/recall.ts) and marks the recalled rows for that session on the Memory page.
+   */
+  recallMemory(s: { id: string }, text: string): Turn['memories'] {
+    const mem = this.mem;
+    if (!mem) return [];
+    const memories = mem.recall(text, 5).map((m: any) => ({ id: m.id, kind: m.kind, text: m.text }));
+    this.recallHits.record(s.id, memories.map((m) => m.id));
+    this.changed();
+    return memories;
+  }
 
   clearPending() {
     super.clearPending();
@@ -429,7 +453,7 @@ export class OpenDevvStore extends Store {
         if (this.es.memory && mem) {
           const t0 = Date.now();
           step('memory', { state: 'running', sub: 'recalling project memory' });
-          turn.memories = mem.recall(text, 5).map((m: any) => ({ id: m.id, kind: m.kind, text: m.text }));
+          turn.memories = this.recallMemory(s, text);
           step('memory', {
             state: 'done',
             ms: Date.now() - t0,
