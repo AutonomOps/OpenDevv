@@ -7,7 +7,7 @@
 import { diffStats } from './diff';
 import { kv } from './kv';
 import { exportText, type TextFormat } from './localfs';
-import { MAX_FILE, normPath, skipPath } from './paths';
+import { BINARY, MAX_FILE, MAX_SCAN, normPath, skippedDir, skipPath } from './paths';
 
 type Sandbox = { id: string; kind: string; revision?: string; files: Record<string, string> };
 
@@ -26,6 +26,8 @@ export class Workspace {
   declare source: any;
   declare meta: Record<string, any>;
   declare paths: Map<any, any>;
+  /** The binary files (images, fonts…) the last scan listed, which `paths` leaves out as no tool reads them. */
+  declare binaries: Set<string>;
   declare base: Map<any, any>;
   declare cur: Map<any, any>;
   declare listeners: Set<any>;
@@ -53,6 +55,7 @@ export class Workspace {
     this.source = source;
     this.meta = meta;
     this.paths = new Map();
+    this.binaries = new Set();
     this.base = new Map();
     this.cur = new Map();
     this.listeners = new Set();
@@ -88,7 +91,11 @@ export class Workspace {
     const entries = await this.source.scan();
     if (this.restoring || this.revision !== revision) throw new Error('Files changed while scanning. Scan again.');
     this.paths = new Map();
-    for (const e of entries) if (!skipPath(e.path)) this.paths.set(e.path, e.size || 0);
+    this.binaries = new Set();
+    for (const e of entries) {
+      if (!skipPath(e.path)) this.paths.set(e.path, e.size || 0);
+      else if (BINARY.test(e.path) && !skippedDir(e.path)) this.binaries.add(e.path);
+    }
     this.emit({ type: 'scan' });
     return this.paths.size;
   }
@@ -103,6 +110,26 @@ export class Workspace {
   has(p?: any) {
     p = normPath(p);
     return this.cur.has(p) ? this.cur.get(p) !== null : this.paths.has(p);
+  }
+  /**
+   * Whether the workspace has a file, binary files included, which the file list leaves out (an image a page links).
+   * true or false where that is known; null where it is not: a file in a folder scans skip (dist, vendor…), a scan
+   * that stopped at its cap, or a binary file on a source that neither lists binary files nor can look one up.
+   */
+  async exists(path?: any): Promise<boolean | null> {
+    const p = normPath(path);
+    if (this.cur.has(p)) return this.cur.get(p) !== null;
+    if (this.paths.has(p) || this.binaries.has(p)) return true;
+    if (!p || skippedDir(p) || this.paths.size + this.binaries.size >= MAX_SCAN) return null;
+    if (typeof this.source?.exists === 'function') {
+      try {
+        return (await this.source.exists(p)) === true;
+      } catch {
+        return null;
+      }
+    }
+    // Every text file is listed; binary ones only by sources that say so. A sandbox holds text files alone.
+    return !BINARY.test(p) || this.kind === 'cloud' || this.source?.listsBinaries === true ? false : null;
   }
   private rememberBase(path: string, text: string) {
     this.base.set(path, text);

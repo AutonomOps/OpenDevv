@@ -108,6 +108,8 @@ test('stopping preparation or switching workspaces prevents dispatch of a pendin
   for (const stop of [true, false]) {
     const store = Object.assign(Object.create(OpenDevvStore.prototype), {
       es: { workflow: true }, ws: { id: 'auth' }, eui: {}, graphOn: () => false,
+      // A stop reloads the live preview the preparation held (OpenDevvStore.startRun).
+      preview: { checks: 0, engineLoadAt: 0, logs: [] }, refreshPreview: async () => {},
       push() {}, changed() {}, saveSessions() {},
     })
     const session = { blocks: [], turns: [] as Turn[] }

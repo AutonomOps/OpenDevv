@@ -48,6 +48,8 @@ export const harnessMethods = {
     const on = (id: X.EnhId) => X.enhOn(this.s, id);
     const enh = (kind: string, data: any, text = '') => this.emit({ type: 'enh', kind, data, text });
     const t0 = Date.now();
+    // The workspace as this run found it: the gates judge placeholder text against it (enhance.ts runGates).
+    const started: Map<string, string | null> | undefined = typeof this.ws.snapshot === 'function' ? this.ws.snapshot() : undefined;
     const rounds = Math.max(1, Math.min(4, this.s.maxRounds || 2));
     const maxRounds = rounds + (on('reask') ? 1 : 0);
     const threshold = this.s.threshold ?? 7;
@@ -151,13 +153,16 @@ export const harnessMethods = {
     let verdict: string | null = null;
     let summary = '';
     let lastScores: Record<string, number> = {};
-    let gates: { issues: X.GateIssue[]; checked: number } | null = null;
+    let gates: { issues: X.GateIssue[]; checked: number; notices?: X.GateIssue[] } | null = null;
     let verified: VerifyResult | null = null;
     let checks: X.CheckResult[] = [];
     let risk: ReturnType<typeof X.riskOf> | null = null;
     let fidelity: { present: number; total: number; missing: string[] } | null = null;
     let violated: string[] = [];
     let gateFails = 0;
+    // Placeholder text gets one loopback in a run. After it, or when no round can follow, it is noted for the evaluator
+    // and the receipt, never the reason the run fails (enhance.ts runGates).
+    let placeholderLoop = false;
     const routed: string[] = [];
     let escalate = false;
     let round = 0;
@@ -218,11 +223,13 @@ export const harnessMethods = {
       const qaTools = this.tools('read', { qa: true });
       if (on('gates')) {
         this.node('qa', 'running', 'gates');
-        gates = await X.runGates(this.ws, qaTools, { request: String(prompt ?? '') });
-        enh('gates', { issues: gates.issues, checked: gates.checked, round }, gates.issues.length ? `Gates: ${countLabel(gates.issues.length, 'problem')} in ${countLabel(gates.checked, 'file')}` : `Gates passed on ${countLabel(gates.checked, 'changed file')}`);
+        const loopable = round < maxRounds && room();
+        gates = await X.runGates(this.ws, qaTools, { request: String(prompt ?? ''), since: started, placeholders: placeholderLoop || !loopable ? 'note' : 'fail' });
+        enh('gates', { issues: gates.issues, checked: gates.checked, notices: gates.notices, round }, (gates.issues.length ? `Gates: ${countLabel(gates.issues.length, 'problem')} in ${countLabel(gates.checked, 'file')}` : `Gates passed on ${countLabel(gates.checked, 'changed file')}`) + X.noticeNote(gates));
         if (gates.issues.length) {
           gateFails++;
-          if (round < maxRounds && room()) {
+          if (loopable) {
+            placeholderLoop ||= gates.issues.some((issue) => issue.kind === 'placeholder');
             findings = gates.issues.map((i) => ({ criterion: `GATE ${i.kind}`, status: 'FAIL', detail: `${i.file}: ${i.message}` }));
             verdict = 'FAIL';
             escalate = !!fast;
@@ -278,6 +285,7 @@ export const harnessMethods = {
       const extras = [
         graphNote,
         gates && gates.issues.length ? `Deterministic gates still report:\n${gates.issues.map((i) => `- ${i.file}: ${i.message}`).join('\n')}` : '',
+        gates?.notices?.length ? `The gates also noted placeholder text, which the generator had one round to replace (a note, judge it against the request):\n${gates.notices.map((i) => `- ${i.file}: ${i.message}`).join('\n')}` : '',
         verified && !verified.passed ? `The project's verify command \`${verified.command}\` still fails (${exitText(verified.exit)}):\n${verified.digest}` : '',
         checks.length ? `Contract check results (ran in the preview):\n${checks.map((c) => `- ${c.id}: ${c.ok === null ? 'not run' : c.ok ? 'PASS' : 'FAIL'} (${c.detail})`).join('\n')}` : '',
         risk && risk.tier === 'high' ? `This change is HIGH RISK (${risk.reasons.join('; ')}). Also review it as a security engineer: input validation, auth and authorisation checks, secrets, injection, unsafe HTML.` : '',

@@ -283,15 +283,21 @@ export const toolbeltMethods = {
     T.push(...workspaceTools(this, access, { owns, qa, guard }), ...hostTools(this), subagentTool(this));
     const web = ws.list().some((f) => /\.html?$/i.test(f.path)) || ws.kind === 'cloud';
     if (web && this.preview) {
+      // A page that draws the frame at the size a check asks for (onViewport) gives the agent a desktop or phone
+      // viewport. Elsewhere, as on the classic pages, the page has the size of the person's preview, and width does nothing.
+      const sized = typeof this.preview.onViewport === 'function';
+      const reports =
+        'Returns console errors/warnings (linked stylesheets, scripts and images missing from the workspace among the errors), the dialogs (alert, confirm, prompt) the page opened while loading, which get the browser\'s answer (confirm false, prompt null), and a DOM snapshot (title, headings, buttons, inputs, visible text, viewport). What the page it replaced reported after your last preview call, such as a dialog a timer opened, comes under "earlier".';
       T.push({
         name: 'check_preview',
-        description:
-          'Load an HTML page from the workspace in the live preview, in a 1280×800 desktop viewport unless width asks for another. Returns console errors/warnings (linked stylesheets, scripts and images missing from the workspace among the errors), the dialogs (alert, confirm, prompt) the page opened while loading, which get the browser\'s answer (confirm false, prompt null), and a DOM snapshot (title, headings, buttons, inputs, visible text, viewport). What the page it replaced reported after your last preview call, such as a dialog a timer opened, comes under "earlier". run_in_preview runs in the page at the same viewport.',
+        description: sized
+          ? `Load an HTML page from the workspace in the live preview, in a 1280×800 desktop viewport unless width asks for another. ${reports} run_in_preview runs in the page at the same viewport.`
+          : `Load an HTML page from the workspace in the live preview, at the size the preview has on screen. ${reports} run_in_preview runs in the page it loaded.`,
         input_schema: {
           type: 'object',
           properties: {
             entry: { type: 'string', description: 'HTML file, default index.html' },
-            width: { type: 'number', description: 'Viewport width in CSS pixels, 320 to 1920. Default 1280 (desktop, 1280×800); use 390 to check the phone layout (390×844).' },
+            ...(sized ? { width: { type: 'number', description: 'Viewport width in CSS pixels, 320 to 1920. Default 1280 (desktop, 1280×800); use 390 to check the phone layout (390×844).' } } : {}),
           },
         },
         run: async ({ entry, width }: any, agent?: any) => {

@@ -248,6 +248,10 @@ export function fsAccessSource(handle: any) {
       await walk(handle, '');
       return out;
     },
+    /** Binary files (images) the scan leaves out: Workspace.exists looks them up. */
+    async exists(p: string) {
+      return !!(await fileHandle(p));
+    },
     // Exporting must not accept an external edit as the next write's baseline.
     async loadForExport(p: string) {
       const fh = await fileHandle(p);
@@ -397,6 +401,8 @@ export function nativeSource(n: NativeFs, root: string) {
     kind: 'native' as const,
     folder,
     scan: () => n.scan(root),
+    // The host lists every file, binary ones included (Workspace.exists).
+    listsBinaries: true,
     async loadForExport(p: string) {
       const current = await n.readFile(root, p);
       if (raw.has(p) && raw.get(p) !== current) throw new Error('File changed: ' + p);

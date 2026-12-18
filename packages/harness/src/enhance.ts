@@ -23,6 +23,7 @@ import { parse } from 'acorn';
 import { flatRate } from '../../providers/src/providers';
 import { exitText, redactSecrets, seconds } from './verify/digest';
 import { placeholderIssue } from './verify/placeholders';
+import { isMissingLine } from './tools/previewReport';
 import type { VerifyResult } from './verify/run';
 
 export type EnhId = 'receipt' | 'gates' | 'contractTests' | 'risk' | 'rules' | 'router' | 'reask' | 'drift' | 'stacked' | 'trust';
@@ -59,13 +60,26 @@ function parseScript(code: string, sourceType: 'module' | 'script' = 'module'): 
 
 /**
  * Static gates on the changed files, plus preview console errors when the workspace has a page. `request` is the
- * person's request: placeholder text it names ("a coming soon page") is wanted, not unfinished work.
+ * person's request: placeholder text it names ("a coming soon page") is wanted, not unfinished work. `since` is the
+ * workspace as the run found it (Workspace.snapshot() when the run started): placeholder text is judged against it.
+ * `placeholders: 'note'` lists placeholder text under `notices` instead of `issues`: a strategy gives it one fix round
+ * in a run, and after that, or when no round can follow, it is reported and never the reason the run fails.
  */
-export async function runGates(ws: any, tools: any[], { request = '' }: { request?: string } = {}): Promise<{ issues: GateIssue[]; checked: number; consoleErrors: string[] }> {
+export async function runGates(
+  ws: any,
+  tools: any[],
+  { request = '', since, placeholders = 'fail' }: { request?: string; since?: Map<string, string | null>; placeholders?: 'fail' | 'note' } = {},
+): Promise<{ issues: GateIssue[]; checked: number; consoleErrors: string[]; notices: GateIssue[] }> {
   const records: any[] = (typeof ws.changes === 'function' ? ws.changes() : []).filter((c: any) => c.status !== 'deleted');
   const changed: string[] = records.map((c: any) => c.path);
-  const before = new Map<string, string | null>(records.map((c: any) => [c.path, typeof c.before === 'string' ? c.before : null]));
+  // A change's `before` is the file as the workspace opened. Placeholder text an earlier run added since, the person
+  // asked for in that run, so the text at the start of this run counts as before. A file the snapshot leaves out was
+  // not written before this run started, so it was still as `before` has it.
+  const before = new Map<string, string | null>(
+    records.map((c: any) => [c.path, since?.has(c.path) ? (since.get(c.path) ?? null) : typeof c.before === 'string' ? c.before : null]),
+  );
   const issues: GateIssue[] = [];
+  const notices: GateIssue[] = [];
   let checked = 0;
   if (changed.length > 60) issues.push({ file: '(workspace)', kind: 'coverage', message: 'More than 60 files changed. Review the remaining files separately.' });
   for (const path of changed.slice(0, 60)) {
@@ -101,10 +115,12 @@ export async function runGates(ws: any, tools: any[], { request = '' }: { reques
     }
     // Placeholder text a person would see ("Working on it...", "Coming soon") that the change added: unfinished work.
     const placeholder = placeholderIssue(path, text, before.get(path) ?? null, request);
-    if (placeholder) issues.push({ file: path, kind: 'placeholder', message: placeholder });
+    if (placeholder) (placeholders === 'note' ? notices : issues).push({ file: path, kind: 'placeholder', message: placeholder });
   }
-  // Console errors from the running preview (the same check the evaluator would start with).
+  // Console errors from the running preview (the same check the evaluator would start with), and apart from them the
+  // linked files missing from the workspace, which have their own slots: they never crowd out the page's errors.
   const consoleErrors: string[] = [];
+  const missingFiles: string[] = [];
   const probe = tools.find((t) => t && t.name === 'check_preview');
   if (probe && changed.some((p) => /\.(html?|m?js|css|jsx?|tsx?)$/i.test(p))) {
     try {
@@ -113,28 +129,44 @@ export async function runGates(ws: any, tools: any[], { request = '' }: { reques
       if (result?.loaded !== true) consoleErrors.push('Preview did not finish loading.');
       if (!result?.snapshot || result.snapshot.error) consoleErrors.push(result?.snapshot?.error || 'Preview snapshot unavailable.');
       if (!Array.isArray(result?.errors)) consoleErrors.push('Preview did not provide console diagnostics.');
-      else for (const error of result.errors) consoleErrors.push(String(error).slice(0, 240));
+      else for (const error of result.errors) (isMissingLine(error) ? missingFiles : consoleErrors).push(String(error).slice(0, 240));
     } catch (error) {
       if (error.aborted) throw error;
       consoleErrors.push(error.message || 'Preview failed.');
     }
   }
   consoleErrors.slice(0, 8).forEach((m) => issues.push({ file: '(preview console)', kind: 'console', message: m }));
-  return { issues, checked, consoleErrors };
+  missingFiles.slice(0, 4).forEach((m) => issues.push({ file: '(preview)', kind: 'missing file', message: m }));
+  return { issues, checked, consoleErrors, notices };
 }
+
+/** The note a gate result adds to its summary line when it reported placeholder text without failing on it. */
+export const noticeNote = (gates: { notices?: GateIssue[] } | null | undefined): string =>
+  gates?.notices?.length ? ` · placeholder text noted in ${gates.notices.length === 1 ? '1 file' : `${gates.notices.length} files`}` : '';
 
 /* ───────────── 3 · contract checks ───────────── */
 
 export interface CheckResult { id: string; ok: boolean | null; detail: string }
 
-/** Runs every criterion's `check` (an async JS body returning true when the behaviour works) in the preview, in one batch. */
+/**
+ * Runs every criterion's `check` (an async JS body returning true when the behaviour works) in the preview, in one batch,
+ * in a page loaded for them (check_preview). Never in the person's live page, which run_in_preview refuses, or in one an
+ * earlier script changed. With the gates off, or after a round that changed no page file, nothing else loaded one.
+ */
 export async function runChecks(criteria: any[], tools: any[]): Promise<CheckResult[]> {
   const withCheck = criteria.filter((c) => c && typeof c.check === 'string' && c.check.trim());
   const run = tools.find((t) => t && t.name === 'run_in_preview');
+  const load = tools.find((t) => t && t.name === 'check_preview');
   if (!withCheck.length || !run) return criteria.map((c) => ({ id: c.id, ok: null, detail: 'no runnable check' }));
   const body = `const out = [];\n${withCheck.map((c) => `try { const r = await (async () => { ${c.check} })(); out.push({ id: ${JSON.stringify(c.id)}, ok: r === true }); } catch (e) { out.push({ id: ${JSON.stringify(c.id)}, ok: false, error: String(e && e.message || e).slice(0, 160) }); }`).join('\n')}\nreturn JSON.stringify(out);`;
   let parsed: any[] = [];
+  let failure = '';
   try {
+    if (load) {
+      // check_preview answers JSON for the page it loaded, and a sentence when the workspace has no page.
+      const page = await load.run({}, 'evaluator');
+      if (typeof page === 'string' && !page.trimStart().startsWith('{')) throw new Error(page);
+    }
     // run_in_preview answers {"result": <the script's return value, JSON-decoded when possible>, "console": [...]}.
     const raw = await run.run({ script: body }, 'evaluator');
     const wrap = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -146,12 +178,14 @@ export async function runChecks(criteria: any[], tools: any[]): Promise<CheckRes
     }
   } catch (error) {
     if (error.aborted) throw error;
+    failure = String(error?.message || error).slice(0, 160);
   }
+  const notRun = failure ? `did not run: ${failure}` : 'did not run';
   return criteria.map((c) => {
     const matches = parsed.filter((x) => x && x.id === c.id);
     const r = matches.length === 1 ? matches[0] : null;
     const passed = r?.ok === true && !r.error;
-    return r ? { id: c.id, ok: passed, detail: r.error || (passed ? 'passed' : 'returned false') } : { id: c.id, ok: null, detail: withCheck.includes(c) ? 'did not run' : 'no runnable check' };
+    return r ? { id: c.id, ok: passed, detail: r.error || (passed ? 'passed' : 'returned false') } : { id: c.id, ok: null, detail: withCheck.includes(c) ? notRun : 'no runnable check' };
   });
 }
 
@@ -233,7 +267,7 @@ export interface ReceiptInput {
   title: string; prompt: string; verdict: string; model: string; routed: string[]; rounds: number;
   usage: { in: number; out: number; calls: number; tools: number; cost: number; estimated?: boolean; unpriced?: boolean }; ms: number;
   criteria: any[]; findings: any[]; scores: Record<string, number>; threshold: number;
-  gates: { issues: GateIssue[]; checked: number } | null; checks: CheckResult[]; risk: ReturnType<typeof riskOf> | null;
+  gates: { issues: GateIssue[]; checked: number; notices?: GateIssue[] } | null; checks: CheckResult[]; risk: ReturnType<typeof riskOf> | null;
   rules: string[]; violated: string[]; fidelity: { present: number; total: number; missing: string[] } | null; changes: string[];
   /** Every run of the project's verify command (verify/run.ts), or why none ran; null when verify is off. */
   verify?: { results: VerifyResult[]; note: string } | null;
@@ -288,6 +322,8 @@ export function buildReceipt(r: ReceiptInput): string {
     '## Gates',
     '',
     r.gates ? (r.gates.issues.length ? r.gates.issues.map((i) => `- ❌ ${i.kind} · ${i.file}: ${i.message}`).join('\n') : `- ✅ ${r.gates.checked} file${r.gates.checked === 1 ? '' : 's'} passed applicable checks`) : '- off',
+    // Placeholder text left after its fix round: reported, not failed on (runGates).
+    ...(r.gates?.notices || []).map((i) => `- ⚠️ ${i.kind} (noted) · ${i.file}: ${i.message}`),
     '',
     ...(r.verify ? ['## Verify', '', ...verifyLines(r.verify), ''] : []),
     ...(r.risk ? ['## Risk', '', `- ${r.risk.tier} (${r.risk.score}/100)${r.risk.reasons.length ? ': ' + r.risk.reasons.join('; ') : ''}`, ''] : []),

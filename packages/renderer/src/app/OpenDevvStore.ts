@@ -206,12 +206,12 @@ export class OpenDevvStore extends Store {
   /**
    * The live preview holds still while a run writes files, and reloads when the run ends (store/runs.ts): a reload
    * between one write and the next showed a page before the files it links existed, and in live runs filled this
-   * page's console with errors. The agent's own checks load the page as before, and Reload still reloads it at once.
+   * page's console with errors. The agent's own checks load the page as before, and Reload still reloads it at once:
+   * a write while it loads drops only the reload it would have scheduled, not the one in progress.
    * Classic pages keep following the files during a run.
    */
   override schedulePreview(delay: number) {
     if (!this.running) return super.schedulePreview(delay);
-    this.previewRequest = undefined;
     clearTimeout(this._pvT);
   }
   override setTab(tab?: string) {
@@ -560,6 +560,9 @@ export class OpenDevvStore extends Store {
           this.preCtl = null as any;
           this.saveSessions();
           this.changed();
+          // The preparation held the live preview like a run: show the files as they are now (a Terminal command's
+          // rescan may have changed them meanwhile).
+          this.schedulePreview(300);
           return;
         }
         for (const x of Object.values(turn.steps)) {
@@ -573,6 +576,16 @@ export class OpenDevvStore extends Store {
     }
     try {
       await super.startRun(s, final, o);
+    } catch (e) {
+      // A run ends by turning running off and reloading the preview (store/runs.ts). One that threw before its engine
+      // ran (a model client or MCP setup it could not make) never got there: the preparation's hold would stay on, and
+      // every later request would wait behind a run that is not there.
+      this.running = false;
+      this.engine = null;
+      s.status = 'failed';
+      this.push(s, { type: 'error', message: String((e as any)?.message || e), soft: true });
+      this.schedulePreview(300);
+      throw e;
     } finally {
       this.runContext = '';
       const r = s.run;

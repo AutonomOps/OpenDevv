@@ -230,13 +230,17 @@ export async function localFromFileList(fileList?: any) {
   if (!files.length) throw new Error('No files selected');
   const root = (files[0].webkitRelativePath || files[0].name).split('/')[0];
   const map = new Map();
+  const all = new Set<string>();
   for (const f of files) {
     const p = normPath((f.webkitRelativePath || f.name).split('/').slice(1).join('/') || f.name);
+    all.add(p);
     if (!skipPath(p)) map.set(p, f);
   }
   const formats = new Map<string, TextFormat>();
   const source = {
     scan: async () => [...map.entries()].map(([path, f]: any) => ({ path, size: f.size })),
+    /** Binary files (images) the scan leaves out: Workspace.exists looks them up. */
+    exists: async (p: string) => all.has(p),
     loadForExport: async (p: string) => new Uint8Array(await map.get(p).arrayBuffer()),
     load: async (p?: any) => {
       const f = map.get(p);

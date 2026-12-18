@@ -105,6 +105,46 @@ test('a frame that never takes the size still loads the page after two seconds',
   assert.equal((await loading).ok, true)
 })
 
+// While a check waited for its viewport, a second load took the same sandbox: both resolved ok with the second page, and
+// the first check reported a page it never loaded, at no viewport. A load that comes now replaces the waiting one.
+test("a person's Reload while a check waits for its viewport replaces the check, which says so", async t => {
+  const { frame, host, sent, message, settle } = sandbox(t)
+  host.onViewport = () => {}
+  const check = host.load('<h1>Agent</h1>', undefined, 'r1', { width: 1280, height: 800 })
+  const first = frame.src
+  await settle(16)
+  const live = host.load('<h1>Live</h1>', undefined, 'r1')
+  assert.notEqual(frame.src, first, 'The reload starts a sandbox of its own')
+  assert.equal(host.viewport, null)
+  message('preview-host')
+  await settle(16)
+  message('ready')
+  await settle(450)
+  assert.deepEqual(await check, { ok: false, title: '', logs: [] })
+  assert.equal((await live).ok, true)
+  assert.deepEqual(sent.map(m => m.html), ['<h1>Live</h1>'])
+})
+
+test("two workers' checks at once: the second replaces the first, which says so", async t => {
+  const { frame, host, sent, message, settle } = sandbox(t)
+  host.onViewport = () => {}
+  const a = host.load('<h1>About</h1>', undefined, 'r1', { width: 1280, height: 800 })
+  const first = frame.src
+  await settle()
+  frame.clientWidth = 1280
+  frame.clientHeight = 800
+  const b = host.load('<h1>Home</h1>', undefined, 'r1', { width: 1280, height: 800 })
+  assert.notEqual(frame.src, first)
+  message('preview-host')
+  await settle(16)
+  message('ready')
+  await settle(450)
+  assert.equal((await a).ok, false)
+  assert.equal((await b).ok, true)
+  assert.deepEqual(sent.map(m => m.html), ['<h1>Home</h1>'])
+  assert.deepEqual(host.viewport, { width: 1280, height: 800 })
+})
+
 /** buildPreview's document, for a page without linked files: node has no DOMParser. */
 function stubDomParser(t: TestContext) {
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'DOMParser')
@@ -130,8 +170,9 @@ test("check_preview loads the page at the desktop viewport, or the phone width i
   const ws = new Workspace({ kind: 'local', name: 'sample', source: {} })
   await ws.write('index.html', '<h1>Students</h1>')
   const loads: any[] = []
+  // The modern page, which draws the frame at the size a check asks for.
   const preview = {
-    logs: [], dialogs: [], seq: 0, reported: 0, viewport: null as any,
+    logs: [], dialogs: [], seq: 0, reported: 0, viewport: null as any, onViewport() {},
     load: async (...args: any[]) => {
       loads.push(args)
       preview.viewport = args[3] ?? null
@@ -149,6 +190,18 @@ test("check_preview loads the page at the desktop viewport, or the phone width i
   const phone = JSON.parse(await engine.runTool('evaluator', check, { width: 390 }) as string)
   assert.deepEqual(loads[1][3], { width: 390, height: 844 })
   assert.equal(phone.snapshot.viewport, '390x844')
+})
+
+test('on a page that keeps the preview at its own size, check_preview promises no viewport and takes no width', async () => {
+  // The classic pages show the agent's page at the size of the person's preview: a width would be ignored.
+  const ws = new Workspace({ kind: 'local', name: 'sample', source: {} })
+  await ws.write('index.html', '<h1>Students</h1>')
+  const preview = { logs: [], dialogs: [], seq: 0, reported: 0, viewport: null, load: async () => ({ ok: true }), evaluate: async () => '{}' }
+  const engine = new Engine({ settings: { provider: 'builtin', model: 'test' }, ws, preview, emit() {}, approve: async () => 'yes' })
+  const check = engine.tools('read', { qa: true }).find((tool: any) => tool.name === 'check_preview')!
+  assert.doesNotMatch(check.description, /1280|viewport unless|same viewport/)
+  assert.match(check.description, /at the size the preview has on screen/)
+  assert.deepEqual(Object.keys(check.input_schema.properties), ['entry'])
 })
 
 test("run_in_preview refuses the person's reloaded page and runs in the page check_preview loaded", async t => {

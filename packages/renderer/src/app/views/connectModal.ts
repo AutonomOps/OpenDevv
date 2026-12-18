@@ -396,6 +396,7 @@ export function connectModal(ctx: ViewCtx) {
     hasPending: !!e.connect.pending,
     hasTabKeys: tabOnly.length > 0,
     tabKeys: tabOnly.map((p) => ({ key: p.id, name: p.name, onClick: () => st.focusProvider(p.id) })),
+    onDismissTabKeys: () => st.dismissTabKeys(),
     isGraph,
     isClassic: !isGraph,
     onGraph: () => st.setConnectView('graph'),

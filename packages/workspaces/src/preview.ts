@@ -35,7 +35,13 @@ import { dirOf, normPath } from './paths';
  *
  * The agent's type() focuses its field only when the frame can take focus: the browser refuses focus to a frame a person
  * has not clicked into, and printed each refusal ("Permissions policy violation: focus-without-user-activation") in
- * OpenDevv's console, 51 times in one replayed run. The field gets its value and input events either way.
+ * OpenDevv's console, 51 times in one replayed run. The field gets its value and input events either way. A key() that
+ * names no element goes to the focused one while the frame has focus, else to the field the last type() filled: without
+ * focus, an agent's Enter after typing went to the page's body, past the field's own handlers.
+ *
+ * A stylesheet link whose file the workspace lacks has no address (buildPreview), so it never fails on its own: once the
+ * page is parsed the bridge fires its error event, as the browser would for a missing file, and the page's onerror
+ * fallback runs.
  *
  * An error line names the workspace file the error came from when buildPreview inlined that file (inlineScript), with
  * the file's own line number. The frame writes the page into itself with document.write, so the browser puts "Failed
@@ -68,11 +74,12 @@ window.confirm=function(){var s=current(),h=how(s),a;if(h!=='auto')a=own('confir
 window.prompt=function(m,d){var s=current(),h=how(s),a;if(h!=='auto')a=own('prompt',arguments);else if(s.queue.prompt.length){a=s.queue.prompt.shift();h='queued'}else a=String(d===undefined?'':d);said('prompt',arguments,a,h);return a};
 var el=function(s){var n=typeof s==='string'?document.querySelector(s):s;if(!n)throw new Error('No element matches '+s);return n};
 var focusable=function(){try{return document.hasFocus()||!!(navigator.userActivation&&navigator.userActivation.isActive)}catch(e){return true}};
+var typed=null;
 window.__opendevv={
  flash:function(n){try{var r=n.getBoundingClientRect(),d=document.createElement('div');d.style.cssText='position:fixed;left:'+(r.left-4)+'px;top:'+(r.top-4)+'px;width:'+(r.width+8)+'px;height:'+(r.height+8)+'px;border:2px solid #0FA6A8;border-radius:10px;box-shadow:0 0 0 6px rgba(15,166,168,.18);pointer-events:none;z-index:2147483647;transition:opacity .5s';document.documentElement.appendChild(d);setTimeout(function(){d.style.opacity='0';setTimeout(function(){d.remove()},500)},650)}catch(e){}},
  click:function(s){var n=el(s);this.flash(n);n.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));n.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));n.click();return true},
- type:function(s,t){var n=el(s);this.flash(n);if(focusable())n.focus();var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value');if(d&&d.set)d.set.call(n,t);else n.value=t;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));return true},
- key:function(k,s){var n=s?el(s):document.activeElement||document.body;['keydown','keypress','keyup'].forEach(function(t){n.dispatchEvent(new KeyboardEvent(t,{key:k,code:k,bubbles:true}))});return true},
+ type:function(s,t){var n=el(s);typed=n;this.flash(n);if(focusable())n.focus();var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value');if(d&&d.set)d.set.call(n,t);else n.value=t;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));return true},
+ key:function(k,s){var a=document.activeElement,n=s?el(s):focusable()&&a&&a!==document.body?a:typed&&typed.isConnected?typed:a||document.body;['keydown','keypress','keyup'].forEach(function(t){n.dispatchEvent(new KeyboardEvent(t,{key:k,code:k,bubbles:true}))});return true},
  text:function(s){var n=s?el(s):document.body;return (n.innerText||n.value||'').trim().slice(0,3000)},
  all:function(s){return [].map.call(document.querySelectorAll(s),function(n){return (n.innerText||n.value||n.getAttribute('aria-label')||'').trim().slice(0,80)})},
  exists:function(s){return !!document.querySelector(s)},
@@ -82,6 +89,7 @@ window.__opendevv={
   return {title:document.title,headings:q('h1,h2,h3').slice(0,12).map(lab),buttons:q('button,[role=button],input[type=button],input[type=submit]').slice(0,30).map(lab),inputs:q('input:not([type=button]):not([type=submit]),textarea,select').slice(0,20).map(function(n){return (n.type||n.tagName.toLowerCase())+':'+lab(n)}),links:q('a[href]').length,canvas:q('canvas').length,images:q('img,svg').length,elements:q('*').length,text:(document.body&&document.body.innerText||'').trim().slice(0,1500),viewport:innerWidth+'x'+innerHeight,scrollHeight:document.documentElement.scrollHeight}}
 };
 addEventListener('message',function(e){var d=e.data;if(e.source!==parent||!d||d.ticket!==ticket)return;if(d.__opendevvAbort){end(d.id);return}if(!d.__opendevvEval)return;var AF=Object.getPrototypeOf(async function(){}).constructor;scripts[d.id]={inputs:inputs,until:Date.now()+(Number(d.timeout)||15000)+1000,queue:{confirm:[],prompt:[]}};var done=function(ok,r){end(d.id);P({kind:'eval',id:d.id,ok:ok,result:r})};Promise.resolve().then(function(){return new AF(d.script)()}).then(function(r){done(true,fmt(r===undefined?null:r))},function(err){done(false,String(err&&err.message||err))})});
+addEventListener('DOMContentLoaded',function(){try{[].forEach.call(document.querySelectorAll('link[data-missing]'),function(l){l.dispatchEvent(new Event('error'))})}catch(e){}});
 addEventListener('load',function(){P({kind:'ready',title:document.title})});
 })();`;
 
@@ -169,14 +177,33 @@ export interface PreviewMissing {
   kind: 'stylesheet' | 'script' | 'image';
 }
 
+/** A missing script's text: it fails on itself as the missing file would, so the page's onerror fallback runs. */
+const MISSING_SCRIPT = 'document.currentScript&&document.currentScript.dispatchEvent(new Event("error"))';
+
+/** Template syntax a server or a build fills in (Jinja, Django, Liquid, EJS, PHP, Thymeleaf…): not a path yet. */
+const TEMPLATE_SYNTAX = /\{\{|\{%|\{#|<%|<\?|\$\{|#\{|@\{|\[\[|\{!!/;
+/** A page a server renders: in a templates or views folder, or using a server's template tags. */
+const SERVER_FOLDER = /(^|\/)(templates?|views?|layouts?|partials?|_?includes|_layouts)\//i;
+const SERVER_SYNTAX = /\{%|<%|<\?php|\{\{\s*(?:url_for|static|asset|route|url)\b/i;
+
 /**
  * Build a self-contained srcdoc from the workspace: relative CSS/JS/SVG are inlined, the bridge is injected first.
- * `missing` lists the relative stylesheets, scripts and images the page links that the workspace does not have: the
- * page loaded without them and nothing said so, since the browser's refusal reaches only its own console. The page
- * does not request them: each request went to the preview's own address, which its policy refuses, and every refusal
- * printed an error in OpenDevv's console (27 to 210 a run, as the live preview reloaded between an agent's writes).
- * Their elements stay, marked data-missing: a stylesheet link without its href, an empty script, an image whose
- * empty data URL fails to load as the missing file would, with its error event.
+ * A link starting with "/" names a file from the workspace root, or from a folder above the page that a server can
+ * serve as its root (public/), the first that has it.
+ *
+ * `missing` lists the stylesheets, scripts and images the page links that the workspace does not have: the page loaded
+ * without them and nothing said so, since the browser's refusal reaches only its own console. Only a file the workspace
+ * can answer for counts (Workspace.exists), since a wrong report sends the agent to delete a person's images or rewrite
+ * a working link: an image a folder source cannot look up, a file in a folder scans skip (dist, vendor), a link with
+ * template syntax, a "/" link (a server can route it: /socket.io/socket.io.js) and every link of a page a server
+ * renders (templates/index.html) are left as they are.
+ *
+ * The page does not request a missing file: each request went to the preview's own address, which its policy refuses,
+ * and every refusal printed an error in OpenDevv's console (27 to 210 a run, as the live preview reloaded between an
+ * agent's writes). Their elements stay, marked data-missing, and each still fails with an error event as the missing
+ * file would, so a page's onerror fallback runs: an image's empty data URL fails to load, a script without its address
+ * fires the event on itself (as a classic script: a module has no currentScript), and the bridge fires it on each
+ * stylesheet link once the page is parsed.
  */
 export async function buildPreview(ws?: any, entry?: any) {
   // A rescan can drop a selected file while its baseline is still cached for diffs.
@@ -188,16 +215,38 @@ export async function buildPreview(ws?: any, entry?: any) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const base = dirOf(entry);
   const rel = (u?: any) => u && !/^([a-z]+:|\/\/|#|data:)/i.test(u);
-  const resolve = (u?: any) => normPath((base ? base + '/' : '') + u.split(/[?#]/)[0]);
-  /** The workspace path a relative reference names, as written or percent-decoded ("my%20styles.css"); '' if neither. */
-  const local = (u: string) => {
-    if (ws.has(resolve(u))) return resolve(u);
+  const clean = (u: string) => u.split(/[?#]/)[0];
+  /** The workspace paths a reference can name: a "/" one from the root, then from each folder above the page. */
+  const candidates = (u: string) => {
+    if (!u.startsWith('/')) return [normPath((base ? base + '/' : '') + clean(u))];
+    const roots = [''];
+    for (let d = base; d; d = dirOf(d)) roots.splice(1, 0, d);
+    return roots.map((root) => normPath(root + '/' + clean(u)));
+  };
+  const resolve = (u: string) => candidates(u)[0];
+  /** A reference as written and percent-decoded ("my%20styles.css"). */
+  const spellings = (u: string) => {
     try {
-      if (ws.has(resolve(decodeURI(u)))) return resolve(decodeURI(u));
+      const decoded = decodeURI(u);
+      return decoded === u ? [u] : [u, decoded];
     } catch {
-      // not a valid percent-encoding: only the reference as written can name a file
+      return [u]; // not a valid percent-encoding: only the reference as written can name a file
     }
+  };
+  /** The workspace text file a relative reference names, or ''. */
+  const local = (u: string) => {
+    for (const ref of spellings(u)) for (const path of candidates(ref)) if (ws.has(path)) return path;
     return '';
+  };
+  const server = SERVER_FOLDER.test(entry) || SERVER_SYNTAX.test(html);
+  /** Whether a reference that names no text file names one the workspace is sure it does not have. */
+  const absent = async (u: string) => {
+    if (server || TEMPLATE_SYNTAX.test(u) || u.startsWith('/')) return false;
+    for (const ref of spellings(u)) {
+      const found = typeof ws.exists === 'function' ? await ws.exists(resolve(ref)) : ws.has(resolve(ref));
+      if (found !== false) return false;
+    }
+    return true;
   };
   const missing: PreviewMissing[] = [];
   const lacks = (ref: string, kind: PreviewMissing['kind']) => {
@@ -208,6 +257,7 @@ export async function buildPreview(ws?: any, entry?: any) {
     if (!rel(href)) continue;
     const path = local(href);
     if (!path) {
+      if (!(await absent(href))) continue;
       lacks(href, 'stylesheet');
       link.removeAttribute('href');
       link.setAttribute('data-missing', resolve(href));
@@ -223,9 +273,12 @@ export async function buildPreview(ws?: any, entry?: any) {
     if (!rel(src)) continue;
     const path = local(src);
     if (!path) {
+      // The browser requests only a script it runs: JavaScript without nomodule.
+      if (s.getAttribute('nomodule') !== null || !JS_TYPE.test((s.getAttribute('type') || '').trim()) || !(await absent(src))) continue;
       lacks(src, 'script');
       s.removeAttribute('src');
-      s.textContent = ''; // a script with a src runs none of its own text; without one it would
+      s.removeAttribute('type');
+      s.textContent = MISSING_SCRIPT; // a script with a src runs none of its own text; without one it would
       s.setAttribute('data-missing', resolve(src));
       continue;
     }
@@ -237,15 +290,15 @@ export async function buildPreview(ws?: any, entry?: any) {
   }
   for (const img of [...doc.querySelectorAll('img[src]')]) {
     const src = img.getAttribute('src') || '';
-    if (!rel(src) || local(src)) continue;
+    if (!rel(src) || local(src) || !(await absent(src))) continue;
     lacks(src, 'image');
     img.setAttribute('src', 'data:,');
     img.setAttribute('data-missing', resolve(src));
   }
   for (const img of [...doc.querySelectorAll('img[src$=".svg"]')]) {
-    const src = img.getAttribute('src');
-    if (rel(src) && ws.has(resolve(src)))
-      img.setAttribute('src', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(await ws.read(resolve(src))));
+    const src = img.getAttribute('src') || '';
+    const path = rel(src) ? local(src) : '';
+    if (path) img.setAttribute('src', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(await ws.read(path)));
   }
   const bridge = doc.createElement('script');
   bridge.textContent = BRIDGE;
@@ -285,7 +338,8 @@ export class PreviewHost {
    */
   declare onViewport?: () => void;
   private transfer?: () => void;
-  private bootstrap?: { frame: HTMLIFrameElement; ticket: string; announced: boolean };
+  /** The sandbox document the next page goes to; `claimed` once a load took it, before the page's HTML is sent. */
+  private bootstrap?: { frame: HTMLIFrameElement; ticket: string; announced: boolean; claimed?: boolean };
   private navigationTimer?: ReturnType<typeof setTimeout>;
   private recentStarts: number[] = [];
   private activeTicket?: string;
@@ -418,12 +472,17 @@ export class PreviewHost {
     }
     // Only an unused workspace bootstrap can be claimed. A second load
     // supersedes the first even if its document has yet to announce itself.
+    // The claim holds from here: while a check waits for its viewport below,
+    // a load that comes (a person's Reload, another worker's check) starts a
+    // sandbox of its own, which ends the waiting one, instead of taking this
+    // sandbox and handing its page to both.
     let ticket: string;
-    if (this.bootstrap && this.bootstrap.frame === f && !this.transfer) ticket = this.bootstrap.ticket;
+    if (this.bootstrap && this.bootstrap.frame === f && !this.transfer && !this.bootstrap.claimed) ticket = this.bootstrap.ticket;
     else {
       this.reset(false);
       ticket = this.startSandbox(f);
     }
+    this.bootstrap!.claimed = true;
     this.loadedRevision = revision;
     if (size) {
       await this.fitted(f, size, ticket);

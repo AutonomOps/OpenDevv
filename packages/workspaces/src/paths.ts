@@ -32,6 +32,9 @@ export const MAX_FILE = 400 * 1024;
 
 // text files larger than this are listed but never loaded into context
 
+/** The files a scan lists at most (localfs.ts, the native host's files.mjs): past it, a file can exist unlisted. */
+export const MAX_SCAN = 4000;
+
 export const normPath = (p?: any) => {
   const out = [];
   for (const seg of String(p || '')
@@ -46,10 +49,13 @@ export const normPath = (p?: any) => {
 
 export const dirOf = (p?: any) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 
+/** In a build or tool folder that scans skip (node_modules, dist, vendor…). */
+export const skippedDir = (p?: any) => String(p).split('/').some((s: any) => SKIP_DIRS.has(s));
+
 /** Skipped while scanning: build and tool folders, binaries, and in-flight temporary files (Chrome's .crswap swap
  * files, the desktop app's .opendevv-*.tmp files). */
 export const skipPath = (p?: any) =>
-  p.split('/').some((s: any) => SKIP_DIRS.has(s)) || BINARY.test(p) || /\.crswap$|\.opendevv-[\w-]+\.tmp$/i.test(p);
+  skippedDir(p) || BINARY.test(p) || /\.crswap$|\.opendevv-[\w-]+\.tmp$/i.test(p);
 
 export const langOf = (p?: any) =>
   (({

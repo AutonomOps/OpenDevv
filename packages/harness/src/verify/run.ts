@@ -16,7 +16,7 @@ import type { VerifyEvent } from '../../../protocol/src/domain';
 import type { JobInfo } from '../../../runtime/host/bridge';
 import { nativeProject } from '../../../workspaces/src/sources';
 import { countLabel } from '../../../runtime/src/shared/count';
-import { runGates, type GateIssue } from '../enhance';
+import { noticeNote, runGates, type GateIssue } from '../enhance';
 import { hostRejection, launchJob, type JobBridge } from '../tools/jobs';
 import { resolveVerify, scriptBodies, verifyEnabled, verifyTimeout, type VerifyPlan } from './detect';
 import { errorSignature, exitText, failureDigest, fixSummary, lessonText, missingTool, type VerifyExit } from './digest';
@@ -54,7 +54,7 @@ export interface VerifyState {
 
 /** What one check of an agent's changes found. */
 export interface ChangeCheck {
-  gates: { issues: GateIssue[]; checked: number; consoleErrors: string[] } | null;
+  gates: { issues: GateIssue[]; checked: number; consoleErrors: string[]; notices: GateIssue[] } | null;
   verify: VerifyResult | null;
   /** Whether anything was checked at all. */
   ran: boolean;
@@ -291,20 +291,24 @@ export const verifyMethods = {
   /**
    * Checks an agent's changes: the built-in gates first (when on), then the verify command when they pass. `changes`
    * limits the gates to this run's files; by default they cover every change in the workspace. `request` is the
-   * person's request, for the placeholder gate (verify/placeholders.ts).
+   * person's request and `since` the workspace when the run started, for the placeholder gate (verify/placeholders.ts);
+   * `placeholders: 'note'` reports placeholder text without failing on it (runGates).
    */
   async checkChanges(
     this: Engine,
-    { agent, round, rounds, gates: gatesOn, changes, note = '', request = '' }: { agent: string; round: number; rounds: number; gates: boolean; changes?: () => any[]; note?: string; request?: string },
+    { agent, round, rounds, gates: gatesOn, changes, note = '', request = '', since, placeholders }: {
+      agent: string; round: number; rounds: number; gates: boolean; changes?: () => any[]; note?: string; request?: string;
+      since?: Map<string, string | null>; placeholders?: 'fail' | 'note';
+    },
   ): Promise<ChangeCheck> {
     let gates: ChangeCheck['gates'] = null;
     if (gatesOn) {
       const target = changes ? { changes, read: (path: string) => this.ws.read(path) } : this.ws;
-      gates = await runGates(target, this.tools('read', { qa: true }), { request });
+      gates = await runGates(target, this.tools('read', { qa: true }), { request, since, placeholders });
       this.checkAbort();
-      const text = gates.issues.length
+      const text = (gates.issues.length
         ? `Gates: ${countLabel(gates.issues.length, 'problem')} in ${countLabel(gates.checked, 'file')}`
-        : `Gates passed on ${countLabel(gates.checked, 'changed file')}`;
+        : `Gates passed on ${countLabel(gates.checked, 'changed file')}`) + noticeNote(gates);
       this.emit({ type: 'enh', kind: 'gates', data: { ...gates, round }, text });
     }
     const failedGates = !!gates?.issues.length;
@@ -334,7 +338,8 @@ export const verifyMethods = {
     const v = check.verify;
     const files = check.gates?.checked ? `${countLabel(check.gates.checked, 'file')} checked` : '';
     const command = v ? `${shortCommand(v.command)} ${v.passed ? 'passed' : exitText(v.exit)}` : '';
-    return [files, command].filter(Boolean).join(' · ') || 'no applicable checks';
+    const noted = check.gates?.notices.length ? 'placeholder text noted' : '';
+    return [files, command, noted].filter(Boolean).join(' · ') || 'no applicable checks';
   },
 
   /** The receipt's view of verify: every run of the command, or why none ran. */

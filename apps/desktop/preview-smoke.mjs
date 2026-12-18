@@ -87,8 +87,9 @@ export async function verifyPreview(page) {
   assert.deepEqual(result, { value: '1', isolated: true, node: 'undefined', native: 'undefined' })
   // A page that links files the workspace does not have loads without them, and only the browser's own console said
   // so. buildPreview names each one for the agent's check (harness tools/previewReport.ts missingLines), and the page
-  // no longer asks for them: each request was refused by the preview's policy, with an error in this console. The
-  // agent's type() no longer asks for focus the browser refuses to a frame nobody clicked into, with an error too.
+  // no longer asks for them: each request was refused by the preview's policy, with an error in this console. Each
+  // still fails with its error event, so the page's onerror fallback runs. The agent's type() no longer asks for focus
+  // the browser refuses to a frame nobody clicked into, with an error too, and its key() then goes to that field.
   const refused = []
   const watch = message => { if (/Content Security Policy|focus-without-user-activation/.test(message.text())) refused.push(message.text()) }
   page.on('console', watch)
@@ -97,9 +98,12 @@ export async function verifyPreview(page) {
     document.body.append(frame)
     const { PreviewHost, buildPreview } = window.OpenDevvPreviewTest
     const host = new PreviewHost(() => frame)
+    const fell = name => `onerror="window.fell=(window.fell||[]).concat('${name}')"`
     const files = {
-      'index.html': '<link rel="stylesheet" href="styles.css">' +
-        '<h1>School</h1><img src="logo.png" alt="Logo"><input id="name" aria-label="Name"><script src="app.js"></script><script src="present.js"></script>',
+      'index.html': `<link rel="stylesheet" href="styles.css" ${fell('styles.css')}>` +
+        `<h1>School</h1><img src="logo.png" alt="Logo" ${fell('logo.png')}><input id="name" aria-label="Name">` +
+        `<script src="app.js" ${fell('app.js')}></script><script>window.order = (window.fell || []).slice()</script>` +
+        `<script type="module" src="charts.js" ${fell('charts.js')}></script><script src="present.js"></script>`,
       'present.js': 'window.present = true',
     }
     try {
@@ -111,9 +115,12 @@ export async function verifyPreview(page) {
       if (!(await host.load(built.html)).ok) throw new Error('The page with missing files failed to load.')
       const page = await host.evaluate(`
         window.__opendevv.type('#name', 'Ann')
+        let key = ''
+        addEventListener('keydown', e => { key = e.key + ' on ' + (e.target.id || e.target.tagName) }, { once: true })
+        window.__opendevv.key('Enter')
         await window.__opendevv.wait(200)
         const img = document.querySelector('img')
-        return { marked: document.querySelectorAll('[data-missing]').length, broken: img.complete && img.naturalWidth === 0, present: window.present, typed: document.querySelector('#name').value }
+        return { marked: document.querySelectorAll('[data-missing]').length, broken: img.complete && img.naturalWidth === 0, present: window.present, typed: document.querySelector('#name').value, key, fell: window.fell.slice().sort(), before: window.order.includes('app.js') }
       `)
       return { listed: built.missing.map(m => m.kind + ' ' + m.path), page: JSON.parse(page), console: host.logs.map(l => l.text) }
     } finally {
@@ -123,8 +130,8 @@ export async function verifyPreview(page) {
   })
   page.off('console', watch)
   assert.deepEqual(missing, {
-    listed: ['stylesheet styles.css', 'script app.js', 'image logo.png'],
-    page: { marked: 3, broken: true, present: true, typed: 'Ann' },
+    listed: ['stylesheet styles.css', 'script app.js', 'script charts.js', 'image logo.png'],
+    page: { marked: 4, broken: true, present: true, typed: 'Ann', key: 'Enter on name', fell: ['app.js', 'charts.js', 'logo.png', 'styles.css'], before: true },
     console: [],
   })
   assert.deepEqual(refused, [], 'The preview asked for a file the workspace does not have, or for focus it cannot take')

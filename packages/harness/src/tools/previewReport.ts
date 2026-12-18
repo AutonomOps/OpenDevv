@@ -73,6 +73,13 @@ const earlierPart = (unread?: Unread) => {
   return Object.keys(part).length ? { earlier: part } : {};
 };
 
+/** How a missing-file line starts (missingLines), so the built-in checks keep them apart from the page's own errors. */
+const MISSING = 'Missing file: ';
+export const isMissingLine = (line: unknown) => String(line).startsWith(MISSING);
+
+/** A path or link as the page wrote it, at most `max` characters: a link can be a long template expression. */
+const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1) + '…' : text);
+
 /**
  * An error line for each file the page links that the workspace does not have (workspaces/src/preview.ts
  * buildPreview): the page loads without it and the browser tells only its own console, so a page whose styles.css was
@@ -80,21 +87,21 @@ const earlierPart = (unread?: Unread) => {
  */
 export function missingLines(entry: string, missing: PreviewMissing[] = []) {
   return missing.map((m) => {
-    const as = m.ref.replace(/^\.\//, '') === m.path ? '' : ` as "${m.ref}"`;
-    return `Missing file: ${m.path}, the ${m.kind} ${entry} links${as}, is not in the workspace. Create it or fix the link.`;
+    const as = m.ref.replace(/^\.\//, '') === m.path ? '' : ` as "${clip(m.ref, 80)}"`;
+    return `${MISSING}${clip(m.path, 120)}, the ${m.kind} ${clip(entry, 120)} links${as}, is not in the workspace. Create it or fix the link.`;
   });
 }
 
 /**
- * check_preview's reply: the page's errors (the linked files missing from the workspace first) and first warnings, the
- * dialogs it opened while loading, its snapshot, and under "earlier" what the page it replaced reported after the last
- * report.
+ * check_preview's reply: the page's errors (its own first, then the linked files missing from the workspace) and first
+ * warnings, the dialogs it opened while loading, its snapshot, and under "earlier" what the page it replaced reported
+ * after the last report.
  */
 export function loadReport(entry: string, res: { ok: boolean; logs: Entry[]; dialogs?: PreviewDialog[] }, snapshot: unknown, earlier?: Unread, missing?: PreviewMissing[]) {
   return {
     entry,
     loaded: res.ok,
-    errors: [...missingLines(entry, missing), ...res.logs.filter((l) => l.level === 'error').map((l) => l.text)],
+    errors: [...res.logs.filter((l) => l.level === 'error').map((l) => l.text), ...missingLines(entry, missing)],
     warnings: res.logs
       .filter((l) => l.level === 'warn')
       .map((l) => l.text)

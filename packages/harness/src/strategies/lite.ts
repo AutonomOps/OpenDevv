@@ -45,9 +45,13 @@ export const liteMethods = {
       return { text, verdict: unfinished ? 'FAIL' : null };
     }
     const gates = enhOn(this.s, 'gates');
+    // Placeholder text gets one fix round in a run. After it, or when no fix round can follow, it is noted, never the
+    // reason the run fails (enhance.ts runGates).
+    let placeholderRound = false;
     for (let round = 1; ; round++) {
       this.node('verify', 'running', round > 1 ? `after fix round ${round - 1}` : undefined);
-      const check = await this.checkChanges({ agent: 'builder', round, rounds, gates, changes, note: text, request: String(prompt ?? '') });
+      const placeholders = placeholderRound || round >= rounds || this.budgetHit ? 'note' : 'fail';
+      const check = await this.checkChanges({ agent: 'builder', round, rounds, gates, changes, note: text, request: String(prompt ?? ''), since: before, placeholders });
       if (check.unverified) {
         // The verify command failed before and could not run after the fix: no evidence for a verdict.
         this.node('verify', 'skipped', 'verify did not run after it failed');
@@ -64,6 +68,7 @@ export const liteMethods = {
         this.node('done', 'failed', 'checks failed');
         return { text, verdict: 'FAIL' };
       }
+      placeholderRound ||= !!check.gates?.issues.some((issue) => issue.kind === 'placeholder');
       this.emit({ type: 'loopback', round: round + 1 });
       this.node('agent', 'running', `fix round ${round}`);
       this.emit({ type: 'phase', agent: 'builder', title: `Builder · fix round ${round}`, detail: 'Fixing what the checks found' });

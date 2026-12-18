@@ -146,6 +146,8 @@ export async function openGitHub({ token, owner, repo, branch }: any) {
   const source = {
     // Symlinks and submodules stay in the Git tree but never masquerade as editable text files.
     scan: async () => Array.from(revision.entries.values()).filter(regular).map(({ path, size }) => ({ path, size })),
+    // The tree lists every file, binary ones included (Workspace.exists).
+    listsBinaries: true,
     load: async (path: string) => {
       const entry = revision.entries.get(path);
       if (!entry || !regular(entry)) throw new Error('Unknown GitHub file: ' + path);

@@ -393,6 +393,11 @@ export const connectMethods = {
     this.changed();
     return removed;
   },
+  /** The Connect window's note about keys left in the browser: dismissed for this tab, its toast with it (loadSecrets). */
+  dismissTabKeys(this: OpenDevvStore) {
+    this.providerSecrets.dismissTabOnly();
+    this.changed();
+  },
   /** Copies a setup command; the button says Copied for a moment. */
   copyConnect(this: OpenDevvStore, text: string, key: string) {
     const ok = () => {

@@ -8,6 +8,9 @@ type State = { keys: Record<string, string>; bases?: Record<string, string> };
 
 export const providerSecretId = (id: string) => 'key:' + id;
 
+/** Set in a tab whose person dismissed the note about keys it holds from before pairing (ProviderSecrets.tabOnly). */
+const TAB_KEYS_DISMISSED = 'opendevv.tabKeysDismissed';
+
 /** Credential scope includes the path, since two tenants can share a hostname. */
 export function providerEndpoint(id: string, base?: string): string {
   const p = providerById(id);
@@ -39,6 +42,11 @@ function decode(id: string, endpoint: string, value: string | null): string {
       return entry.key.trim();
   } catch { /* A corrupt record requires a new key. */ }
   return '';
+}
+
+function tabKeysDismissed(): boolean {
+  try { return sessionStorage.getItem(TAB_KEYS_DISMISSED) === '1'; }
+  catch { return false; }
 }
 
 export function readTabProviderKey(id: string, base?: string): string {
@@ -94,11 +102,20 @@ export class ProviderSecrets {
    * With the companion's vault, the providers whose key this tab's own storage still holds from before pairing and the
    * vault does not. Pairing reloads the page and moves no key, as only an explicit Connect saves one, so these need
    * connecting again (OpenDevvStore.loadSecrets says so, and the Connect window offers their cards). None until the
-   * vault has been read, and none the person has connected, edited or forgotten since.
+   * vault has been read, none the person has connected, edited or forgotten since, no local server whose keyless route
+   * is in use (Ollama connected without a key), and none once the person dismissed the note in this tab.
    */
   tabOnly(): string[] {
-    if (!this.vault || !this.loaded || this.disposed) return [];
-    return PROVIDERS.filter(({ id }) => !this.edited.has(id) && !this.state.keys[id] && readTabProviderKey(id, this.state.bases?.[id])).map(({ id }) => id);
+    if (!this.vault || !this.loaded || this.disposed || tabKeysDismissed()) return [];
+    return PROVIDERS.filter(({ id, keyOptional }) =>
+      !this.edited.has(id) && !this.state.keys[id] && !(keyOptional && this.matches(id)) && readTabProviderKey(id, this.state.bases?.[id]),
+    ).map(({ id }) => id);
+  }
+
+  /** The person keeps the keys this tab holds from before pairing where they are: tabOnly names none again in this tab. */
+  dismissTabOnly() {
+    try { sessionStorage.setItem(TAB_KEYS_DISMISSED, '1'); }
+    catch { /* without tab storage the note comes back after a reload */ }
   }
 
   /** Also prevent a key-protected hosted server from silently becoming a keyless route. */
@@ -176,6 +193,10 @@ export class ProviderSecrets {
       if (!this.disposed) this.warn('Could not update saved provider keys. Check the vault or tab storage.');
     };
     if (this.vault) {
+      // This tab's own copy from before pairing is out of date once the vault's entry changes (Connect, Forget, a
+      // keyless connection, a migrated legacy key): drop it, or a reload would offer it again (tabOnly).
+      try { sessionStorage.removeItem(name); }
+      catch { /* tab storage unavailable: nothing kept there */ }
       // The host may handle IPC concurrently. Preserve the order of explicit saves and deletions.
       this.pending = this.pending.then(async () => { await this.vault!.set(name, value); }).catch(failed);
     } else {

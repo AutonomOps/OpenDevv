@@ -340,9 +340,9 @@ test('no note for a key the companion holds, a vault that cannot be read, or a k
   const app = store(warnings)
   await app.loadSecrets()
   assert.deepEqual([app.connected(), warnings, tabNote(app).names], [true, [], ['Google Gemini']])
-  // Forgotten in the companion: the tab's old copy is not offered again.
+  // Forgotten in the companion: the tab's old copy goes too, and is not offered again.
   await app.forgetKey('gemini')
-  assert.equal(tabNote(app).shown, false)
+  assert.deepEqual([tabNote(app).shown, sessionStorage.getItem(providerSecretId('gemini'))], [false, null])
   // A vault that cannot be read says that, not that keys were left in the browser.
   const get = secret.get
   secret.get = async () => { throw Error('locked') }
@@ -353,7 +353,63 @@ test('no note for a key the companion holds, a vault that cannot be read, or a k
   // Two keys left in the browser, none in the vault, are both named.
   secret.get = get
   contents.clear()
+  tabKey('gemini')
   const both: string[] = []
   await store(both).loadSecrets()
   assert.deepEqual(both, ['Keys connected in the browser stay in the browser. Connect OpenAI API and Google Gemini again so runs on this computer can use them.'])
+})
+
+/** A key this tab holds from before pairing with the companion. */
+const keptInTab = (id: string) => sessionStorage.setItem(providerSecretId(id), encodeProviderKey(id, undefined, 'tab-' + id))
+
+test('a key forgotten in the companion stays forgotten after a reload: no note, no toast', async () => {
+  keptInTab('gemini')
+  vault()
+  localStorage.setItem(ESET_KEY, JSON.stringify({ provider: 'gemini', models: { gemini: 'gemini-3.1-flash-lite' } }))
+  const app = store()
+  await app.loadSecrets()
+  assert.deepEqual(tabNote(app).names, ['Google Gemini'])
+  await app.forgetKey('gemini')
+  assert.equal(sessionStorage.getItem(providerSecretId('gemini')), null, "The tab's old copy goes with it")
+  const warnings: string[] = []
+  const reload = store(warnings)
+  await reload.loadSecrets()
+  assert.deepEqual([warnings, tabNote(reload).shown], [[], false])
+})
+
+test('a local server connected without a key in the companion is not named, here or from another tab', async () => {
+  keptInTab('ollama')
+  vault()
+  localStorage.setItem(ESET_KEY, JSON.stringify({ provider: 'ollama', keys: { ollama: '' }, models: { ollama: 'qwen3' } }))
+  const app = store()
+  await app.loadSecrets()
+  assert.deepEqual(tabNote(app).names, ['Ollama'], 'Its key was in use in the browser')
+  app.openConnect()
+  await app.pickProvider('ollama')
+  assert.deepEqual([app.connected(), tabNote(app).shown], [true, false])
+  const warnings: string[] = []
+  const reload = store(warnings)
+  await reload.loadSecrets()
+  assert.deepEqual([reload.connected(), warnings, tabNote(reload).shown], [true, [], false])
+  // Connected without a key in another tab: this tab still holds its copy, and runs use the keyless route.
+  keptInTab('ollama')
+  const other = store()
+  await other.loadSecrets()
+  assert.deepEqual([other.connected(), tabNote(other).shown], [true, false])
+})
+
+test('the note about keys left in the browser can be dismissed for the tab, also across a reload', async () => {
+  keptInTab('gemini')
+  vault()
+  const app = store()
+  await app.loadSecrets()
+  const note = tabNote(app)
+  assert.equal(note.shown, true)
+  note.view.onDismissTabKeys()
+  assert.equal(tabNote(app).shown, false)
+  assert.ok(sessionStorage.getItem(providerSecretId('gemini')), 'Dismissing keeps the key in the tab')
+  const warnings: string[] = []
+  const reload = store(warnings)
+  await reload.loadSecrets()
+  assert.deepEqual([warnings, tabNote(reload).shown], [[], false])
 })
