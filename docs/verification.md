@@ -35,6 +35,27 @@ Use Google Chrome for the tour's [H.264 playback checks](https://playwright.dev/
 
 Run `pnpm test:scenario` against the same server to rehearse the release search and sign-in changes with simulated services. The gallery suite also exercises ten standalone tools without replacing the published images. Run `pnpm verify:tour` with FFmpeg and FFprobe to audit the delivered media independently of Chrome.
 
+## Visual baseline
+
+`tests/visual-baseline.mjs` captures the main screens: AI Coding, Ask Code, MCP, Settings and Memory. It captures each one at 1440, 1024 and 390 px wide, in light and dark, for 30 images. Record a baseline before a visual change, then compare after it:
+
+```sh
+node tests/visual-baseline.mjs capture ../baselines/main
+# make the change, rebuild and restart the server
+node tests/visual-baseline.mjs compare ../baselines/main
+```
+
+`capture` writes `<screen>-<width>-<theme>.png` and `baseline.json` into the directory. It records the browser, display scale and OS there, and it refuses to replace an existing baseline unless you pass `--force`. `compare` captures the same screens from a fresh profile into `<dir>/compare` (or `--out <dir>`) and compares each one with its baseline:
+
+- A pixel differs when one of its channels moves by more than `--threshold` levels of 255 (default 16).
+- A screen passes when at most `--tolerance` percent of its pixels differ (default 0.1).
+- Each screen with differing pixels gets `diff-<name>.png`, which shows them in red over a faded copy of the baseline.
+- `report.json` lists every screen with its share of differing pixels and the largest channel change.
+
+The run fails when any screen is over the tolerance.
+
+The captures are made repeatable before they are taken. Each run uses a fresh profile, sets the app's reduced-motion setting so 3D tiles draw still poses, and visits every screen once before the first capture. Before a capture it waits until notices have closed, the graph has finished indexing, the 3D tiles on screen are drawn and the fonts have loaded. Then it takes screenshots until two in a row match. Content that changes with every fresh profile is painted over: the desktop app names the file that holds the project's memory, under a random project id. Run the web capture against the server on port 3001, or point `OPENDEVV_BASE` at another one. Pass `--host desktop` to capture the Electron app instead. Chrome and Electron rasterize differently, so compare on the same host, machine and browser version that recorded the baseline. The report says when the environment differs.
+
 ## Graph build-up frame times
 
 `pnpm bench:buildup` opens a repository of 10,000 generated modules with the graph off, turns the graph on and records every animation frame while the first index is drawn. Over 4,000 files the indexer picks files breadth-first, so it indexes 4,000 and skips the rest. Each read waits 8 ms, as on a real disk, because an index that ends within half a second never shows the build-up. The run fails when the 95th percentile of the frame intervals is over the budget. The budget is two frames at 60 Hz (33.3 ms): a frame may slip once, but 95% of frames must arrive within that time.
