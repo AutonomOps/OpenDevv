@@ -123,6 +123,100 @@
     @keyframes opendevv-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
     @keyframes opendevv-sheen{0%{transform:translateX(-120%) skewX(-18deg)}100%{transform:translateX(220%) skewX(-18deg)}}
     @media (prefers-reduced-motion: reduce){*{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}}
+    /* Library pages (Skills, Memory, MCP): one centred column with equal side margins. */
+    .odp-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:6px var(--odp-r,92px) 72px}
+    .odp-col{--odp-muted:var(--e-text-3);container-type:inline-size;width:100%;max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:20px;color:var(--e-text)}
+    html[data-theme="light"] .odp-col{--odp-muted:#566174}
+    @media (max-width:720px){.odp-scroll{padding:4px 14px 56px}.odp-col{gap:16px}}
+    .odp-col :is(button,a,input,[tabindex]):focus-visible{outline:2px solid var(--e-accent);outline-offset:2px}
+    .odp-hero{display:flex;align-items:center;gap:32px;padding:28px 32px;border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card)}
+    .odp-hero-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
+    .odp-hero-main > *{max-width:100%}
+    .odp-title{margin:0;font-size:28px;line-height:1.15;font-weight:650;letter-spacing:-.025em;text-wrap:balance}
+    .odp-lede{margin:-4px 0 0;max-width:64ch;font-size:14.5px;line-height:1.55;color:var(--e-text-2);text-wrap:pretty}
+    .odp-hero-art{flex:none;width:148px;height:148px;margin-right:4px}
+    @container (max-width:600px){.odp-hero{display:block;position:relative;padding:20px 18px}.odp-hero-art{position:absolute;top:14px;right:12px;width:60px;height:60px;margin:0}.odp-title{font-size:23px;padding-right:58px}.odp-lede{font-size:14px}.odp-search-n{display:none}.odp-col .odp-search input{padding-left:42px}}
+    .odp-search{position:relative;display:flex;align-items:center;width:100%;max-width:640px;height:48px;border-radius:14px;background:var(--e-input);border:1px solid var(--e-line-2);transition:border-color .15s,box-shadow .15s}
+    .odp-search:focus-within{border-color:var(--e-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--e-accent) 22%,transparent)}
+    .odp-search > svg{position:absolute;left:15px;color:var(--odp-muted);pointer-events:none}
+    .odp-col .odp-search input{flex:1;min-width:0;height:100%;border:0;background:transparent;outline:none;box-shadow:none;padding:0 12px 0 44px;font-size:14.5px;color:var(--e-text)}
+    .odp-search input::placeholder{color:var(--odp-muted)}
+    .odp-search-n{flex:none;padding-right:14px;font-family:var(--font-mono);font-size:11.5px;color:var(--odp-muted);white-space:nowrap}
+    .odp-try{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+    .odp-try > span{font-size:12.5px;color:var(--odp-muted);margin-right:2px}
+    .odp-chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text-2);font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap}
+    .odp-chip:hover{border-color:var(--e-line-2);color:var(--e-text)}
+    .odp-chip[aria-pressed="true"]{background:var(--e-blue-soft);border-color:transparent;color:var(--e-blue-ink);font-weight:600}
+    .odp-link{all:unset;cursor:pointer;padding:4px 6px;border-radius:6px;font-size:12.5px;font-weight:600;color:var(--e-blue-ink)}
+    .odp-link:hover{text-decoration:underline}
+    .odp-n{font-family:var(--font-mono);font-size:11px;font-weight:400;color:var(--odp-muted)}
+    .odp-panel{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card)}
+    .odp-pop{animation:opendevv-pop .3s var(--ease-glide) backwards}
+    .odp-panel-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+    .odp-h3{margin:0;font-size:15px;font-weight:650;letter-spacing:-.01em}
+    .odp-h4{margin:0;font-size:13px;font-weight:600;color:var(--e-text-2)}
+    .odp-sub{font-size:12.5px;line-height:1.5;color:var(--odp-muted)}
+    .odp-row{display:flex;align-items:center;gap:8px;min-width:0}
+    .odp-wrap{flex-wrap:wrap;gap:5px}
+    .odp-tag{flex:none;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;height:22px;line-height:22px;padding:0 8px;border-radius:6px;background:var(--e-chip);color:var(--e-text-2);font-size:11.5px;font-weight:500}
+    .odp-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px;color:var(--odp-muted)}
+    .odp-strip > b{font-weight:600;color:var(--e-text-2);margin-right:4px}
+    .odp-token{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 4px 0 10px;border-radius:8px;background:var(--e-card);border:1px solid var(--e-line);color:var(--e-text);font-size:12.5px;font-weight:500}
+    .odp-token-btn{padding:0 10px;cursor:pointer}
+    .odp-token-x{width:22px;height:22px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--odp-muted);cursor:pointer}
+    .odp-token-x:hover{background:var(--e-chip);color:var(--e-text)}
+    .odp-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 18px;border-radius:10px;border:1px solid var(--e-line-2);background:var(--e-card);color:var(--e-text);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+    .odp-btn:hover{border-color:var(--odp-muted)}
+    .odp-btn-primary{background:var(--e-accent);border-color:transparent;color:var(--e-on-accent)}
+    .odp-more{display:flex;justify-content:center;padding-top:4px}
+    .odp-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:36px 20px;border-radius:16px;border:1px dashed var(--e-line-2);text-align:center;font-size:13.5px;line-height:1.5;color:var(--e-text-2)}
+    .odp-empty b{font-size:14.5px;font-weight:600;color:var(--e-text)}
+    .odp-skel{height:150px;border-radius:16px;border:1px solid var(--e-line);background:linear-gradient(90deg,var(--e-card) 30%,var(--e-card-2) 50%,var(--e-card) 70%) 0 0/300% 100%;animation:odp-shimmer 1.4s linear infinite}
+    @keyframes odp-shimmer{to{background-position:-150% 0}}
+    .odp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:12px;min-width:0}
+    .odp-card{position:relative;display:flex;min-width:0;animation:opendevv-rise .32s var(--ease-glide) backwards}
+    .odp-card-main{all:unset;box-sizing:border-box;flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;padding:16px 16px 14px;border-radius:16px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);cursor:pointer;transition:border-color .15s,box-shadow .2s,transform .2s var(--ease-glide)}
+    .odp-card-main:hover{border-color:var(--e-line-2);box-shadow:var(--e-node-hover);transform:translateY(-1px)}
+    .odp-card-main > .odp-tag{max-width:calc(100% - 34px)}
+    .odp-card-name{font-size:15px;font-weight:650;letter-spacing:-.01em;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .odp-card-desc{font-size:13px;line-height:1.5;color:var(--e-text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:39px}
+    .odp-card-foot{margin-top:auto;padding-top:4px;display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--odp-muted)}
+    .odp-card-foot > svg{flex:none}
+    .odp-owner{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .odp-card-more{margin-left:auto;flex:none;font-weight:600;color:var(--e-blue-ink)}
+    .odp-pin{position:absolute;top:10px;right:10px;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--odp-muted);cursor:pointer}
+    .odp-pin:hover{background:var(--e-chip);color:var(--e-text)}
+    .odp-pin[aria-pressed="true"]{color:var(--e-accent)}
+    .odp-pin[aria-pressed="true"] svg{fill:currentColor}
+    .odp-foot{display:flex;flex-direction:column;gap:10px;padding-top:18px;border-top:1px solid var(--e-line)}
+    .odp-src{display:flex;flex-wrap:wrap;gap:8px}
+    .odp-src a{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text-2);font-size:12.5px;text-decoration:none}
+    .odp-src a:hover{color:var(--e-text);border-color:var(--e-line-2);text-decoration:none}
+    /* Skills: categories run down a rail beside the grid; narrow columns scroll them in one row. */
+    .odp-browse{display:flex;flex-direction:column;gap:14px;min-width:0}
+    .odp-browse-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+    .odp-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px;margin:-2px}
+    .odp-cats::-webkit-scrollbar{display:none}
+    .odp-cat{flex:none;display:flex;align-items:center;gap:10px;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text-2);font-size:13px;font-weight:500;text-align:left;white-space:nowrap;cursor:pointer}
+    .odp-cat:hover{color:var(--e-text);border-color:var(--e-line-2)}
+    .odp-cat[aria-pressed="true"]{background:var(--e-blue-soft);border-color:transparent;color:var(--e-blue-ink);font-weight:600}
+    .odp-cat[aria-pressed="true"] .odp-n{color:inherit}
+    .odp-cat-l{min-width:0;overflow:hidden;text-overflow:ellipsis}
+    @container (min-width:860px){
+      .odp-browse{display:grid;grid-template-columns:236px minmax(0,1fr);gap:24px;align-items:start}
+      .odp-cats{position:sticky;top:8px;flex-direction:column;gap:2px;max-height:calc(100dvh - 96px);overflow:auto;scrollbar-width:thin}
+      .odp-cat{height:32px;border-color:transparent;background:transparent}
+      .odp-cat:hover{background:var(--e-chip);border-color:transparent}
+      .odp-cat .odp-n{margin-left:auto}
+    }
+    .odp-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+    .odp-pick{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:9px;padding:12px 14px;border-radius:12px;background:var(--e-card-2);border:1px solid var(--e-line);cursor:pointer;transition:border-color .15s}
+    .odp-pick:hover{border-color:var(--e-line-2)}
+    .odp-rank{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:var(--e-blue-soft);color:var(--e-blue-ink);font-size:12px;font-weight:700}
+    .odp-pick-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:650}
+    .odp-score{margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--odp-muted)}
+    .odp-why{font-family:var(--font-mono);font-size:10.5px;line-height:1.4;padding:2px 6px;border-radius:5px;background:var(--e-card);border:1px solid var(--e-line);color:var(--e-text-2)}
+    .odp-col .odp-search input:focus-visible{outline:none}
   </style>
   <script src="assets/logos/logos.js"></script>
   <script src="assets/3d/opendevv-gl-mcp.js"></script>
@@ -1219,64 +1313,62 @@
         </sc-if>
 
         <sc-if value="{{ pgSkills }}">
-          <div style="position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:0 {{ codePadR }} 48px 22px">
-            <div style="max-width:1180px;display:flex;flex-direction:column;gap:16px">
-              <section style="position:relative;overflow:hidden;border-radius:22px;padding:24px 26px;background:radial-gradient(520px 260px at 92% 20%, var(--e-blue-soft), transparent 70%), var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;animation:opendevv-pop .4s var(--ease-glide) backwards">
-                <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
-                  <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--e-text-3)">Skill library · six open catalogs</div>
-                  <h2 style="margin:0;font-size:30px;font-weight:650;letter-spacing:-.03em;line-height:1.1;text-wrap:balance">{{ skillsTotal }} skills your agents can pull in</h2>
-                  <p style="margin:0;max-width:620px;font-size:14px;line-height:1.55;color:var(--e-text-2);text-wrap:pretty">OpenDevv ranks every skill against your request and loads up to four into the agents' context. Type a task to see exactly what it would load. Pin a skill to load it on every run.</p>
-                  <label style="position:relative;display:block;max-width:640px;margin-top:4px">
-                    <span style="position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--e-text-3);display:grid"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg></span>
-                    <input value="{{ skillsQ }}" onChange="{{ onSkillsQ }}" placeholder="Describe a task to see what OpenDevv would load" style="width:100%;box-sizing:border-box;height:50px;padding:0 110px 0 46px;border-radius:14px;border:1px solid var(--e-line-2);background:var(--e-input);font:inherit;font-size:14.5px;color:var(--e-text);outline:none;transition:border-color .2s,box-shadow .2s" style-focus="border-color:var(--e-accent);box-shadow:0 0 0 4px var(--e-blue-soft)">
-                    <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-family:var(--font-mono);font-size:11px;color:var(--e-text-3);white-space:nowrap">{{ skillsShown }} shown</span>
+          <div class="odp-scroll" style="--odp-r:{{ codePadR }}">
+            <div class="odp-col" data-library-page="skills">
+              <section class="odp-hero" aria-labelledby="odp-skills-title">
+                <div class="odp-hero-main">
+                  <h2 id="odp-skills-title" class="odp-title">{{ skillsTotal }} skills your agents can pull in</h2>
+                  <p class="odp-lede">Every request loads the four skills that match it best. Describe a task to preview the pick, or pin a skill to load it on every run.</p>
+                  <label class="odp-search">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg>
+                    <input value="{{ skillsQ }}" onChange="{{ onSkillsQ }}" placeholder="Describe a task to see what OpenDevv would load" aria-label="Describe a task">
+                    <span class="odp-search-n">{{ skillsShown }} shown</span>
                   </label>
-                  <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="font-size:12px;color:var(--e-text-3);margin-right:2px">Try</span><sc-for list="{{ skillTry }}" as="tr"><button onClick="{{ tr.onClick }}" style="height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:12px;color:var(--e-text-2);transition:transform .15s var(--ease-glide),border-color .15s,color .15s" style-hover="transform:translateY(-1px);border-color:var(--e-accent);color:var(--e-accent)" style-active="transform:scale(.96)">{{ tr.text }}</button></sc-for><sc-if value="{{ skillsQueryOn }}"><button onClick="{{ onSkillsClear }}" style="height:28px;padding:0 11px;border-radius:999px;border:0;background:var(--e-chip);cursor:pointer;font-size:12px;color:var(--e-text-2)">Clear</button></sc-if></div>
+                  <div class="odp-try"><span>Try</span><sc-for list="{{ skillTry }}" as="tr"><button onClick="{{ tr.onClick }}" aria-pressed="{{ tr.on }}" class="odp-chip">{{ tr.text }}</button></sc-for><sc-if value="{{ skillsQueryOn }}"><button onClick="{{ onSkillsClear }}" class="odp-link">Clear</button></sc-if></div>
                 </div>
-                <div style="width:170px;height:170px;animation:opendevv-float 4s ease-in-out infinite"><x-import component-from-global-scope="OpenDevvMascot" obj="u-skill-card" play="{{ true }}" hint-size="170px,170px" style="width:170px;height:170px;display:block"></x-import></div>
+                <div class="odp-hero-art" aria-hidden="true"><x-import component-from-global-scope="OpenDevvMascot" obj="u-skill-card" play="{{ true }}" hint-size="148px,148px" style="width:100%;height:100%;display:block"></x-import></div>
               </section>
-
               <sc-if value="{{ hasSkillPicks }}">
-                <section style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:16px 18px;display:flex;flex-direction:column;gap:12px;animation:opendevv-pop .3s var(--ease-glide) backwards">
-                  <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font-size:15px;font-weight:650">What OpenDevv would load for this task</span><span style="font-size:12px;color:var(--e-text-3)">Same ranker and pins the harness uses before every run</span></div>
-                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
-                    <sc-for list="{{ skillPicks }}" as="pk"><button onClick="{{ pk.onOpen }}" style="all:unset;box-sizing:border-box;cursor:pointer;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;background:var(--e-card-2);border:1px solid var(--e-line);transition:transform .2s var(--ease-glide),box-shadow .2s,border-color .2s" style-hover="transform:translateY(-2px);box-shadow:var(--e-node-hover);border-color:{{ pk.color }}">
-                      <div style="display:flex;align-items:center;gap:8px"><span style="width:24px;height:24px;border-radius:7px;background:{{ pk.color }};color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700">{{ pk.rank }}</span><span style="font-size:13.5px;font-weight:650;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ pk.name }}</span><span style="margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--e-text-3)">{{ pk.score }}</span></div>
-                      <span style="height:6px;border-radius:3px;background:var(--e-chip);overflow:hidden"><span style="display:block;height:100%;width:{{ pk.pct }};background:{{ pk.color }};border-radius:3px;transition:width .5s var(--ease-glide)"></span></span>
-                      <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span style="font-size:11px;color:{{ pk.color }};font-weight:600;margin-right:2px">{{ pk.cat }}</span><sc-for list="{{ pk.why }}" as="wy"><span style="font-family:var(--font-mono);font-size:10.5px;padding:2px 6px;border-radius:5px;background:var(--e-card);border:1px solid var(--e-line);color:var(--e-text-2)">{{ wy.w }}</span></sc-for></div>
+                <section class="odp-panel odp-pop" aria-labelledby="odp-picks-title">
+                  <div class="odp-panel-head"><h3 id="odp-picks-title" class="odp-h3">What OpenDevv would load for this task</h3><span class="odp-sub">Same ranker and pins the harness uses before every run</span></div>
+                  <div class="odp-picks">
+                    <sc-for list="{{ skillPicks }}" as="pk"><button onClick="{{ pk.onOpen }}" class="odp-pick">
+                      <span class="odp-row"><span class="odp-rank">{{ pk.rank }}</span><span class="odp-pick-name">{{ pk.name }}</span><span class="odp-score" title="Match score">{{ pk.score }}</span></span>
+                      <span class="odp-row odp-wrap"><span class="odp-tag">{{ pk.cat }}</span><sc-for list="{{ pk.why }}" as="wy"><span class="odp-why">{{ wy.w }}</span></sc-for></span>
                     </button></sc-for>
                   </div>
                 </section>
               </sc-if>
-
-              <div style="display:flex;flex-wrap:wrap;gap:6px">
-                <sc-for list="{{ skillCats }}" as="c" hint-placeholder-count="10"><button onClick="{{ c.onClick }}" style="height:32px;padding:0 12px 0 10px;border-radius:999px;border:1px solid {{ c.border }};background:{{ c.bg }};color:{{ c.fg }};cursor:pointer;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;transition:transform .15s var(--ease-glide),box-shadow .15s" style-hover="transform:translateY(-1px);box-shadow:var(--e-node-shadow)" style-active="transform:scale(.96)"><span style="width:8px;height:8px;border-radius:50%;background:{{ c.dot }};box-shadow:0 0 0 2px var(--e-card)"></span>{{ c.label }}<span style="font-family:var(--font-mono);font-size:11px;color:{{ c.cfg }}">{{ c.count }}</span></button></sc-for>
-              </div>
-
-              <sc-if value="{{ hasSkillPinned }}"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--e-blue-soft);border:1px solid var(--e-line)"><span style="font-size:12.5px;font-weight:600;color:var(--e-blue-ink);margin-right:4px">Pinned · loads on every run</span><sc-for list="{{ skillPinned }}" as="sp"><span style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 6px 0 10px;border-radius:999px;background:var(--e-card);font-size:12px;font-weight:500">{{ sp.name }}<button onClick="{{ sp.onUnpin }}" aria-label="Unpin" style="width:18px;height:18px;border-radius:50%;border:0;background:var(--e-chip);cursor:pointer;display:grid;place-items:center;color:var(--e-text-3)"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span></sc-for></div></sc-if>
-              <sc-if value="{{ hasSkillsUsed }}"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="font-size:12px;color:var(--e-text-3);margin-right:2px">Loaded in this session</span><sc-for list="{{ skillsUsed }}" as="u"><button onClick="{{ u.onOpen }}" style="height:26px;padding:0 10px;border-radius:999px;border:0;background:var(--e-violet-soft);color:var(--e-violet-ink);cursor:pointer;font-size:12px;font-weight:500">{{ u.name }}</button></sc-for></div></sc-if>
-
-              <sc-if value="{{ skillsLoaded }}" hint-placeholder-val="{{ true }}">
-                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px">
-                  <sc-for list="{{ skillRows }}" as="r" hint-placeholder-count="9">
-                    <div onClick="{{ r.onOpen }}" role="button" style="position:relative;display:flex;flex-direction:column;gap:9px;min-height:168px;padding:14px 14px 12px;border-radius:16px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);cursor:pointer;transition:transform .22s var(--ease-glide),box-shadow .22s,border-color .22s;animation:opendevv-pop .35s var(--ease-glide) backwards;animation-delay:{{ r.delay }}" style-hover="transform:translateY(-3px);box-shadow:var(--e-node-hover);border-color:{{ r.color }}" style-active="transform:translateY(-1px) scale(.99)">
-                      <div style="display:flex;align-items:center;gap:9px">
-                        <span style="width:32px;height:32px;flex:none;border-radius:10px;background:{{ r.soft }};color:{{ r.color }};display:grid;place-items:center;font-family:var(--font-mono);font-size:11.5px;font-weight:700">{{ r.initial }}</span>
-                        <span style="font-size:11px;font-weight:600;color:{{ r.color }};min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.cat }}</span>
-                        <button onClick="{{ r.onPin }}" title="Pin: load on every run" aria-label="Pin" style="margin-left:auto;width:28px;height:28px;flex:none;border-radius:8px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center;transition:background .15s,transform .15s" style-hover="background:var(--e-chip)" style-active="transform:scale(.88)"><svg width="15" height="15" viewBox="0 0 24 24" fill="{{ r.pinFill }}" stroke="{{ r.pinStroke }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"></path></svg></button>
-                      </div>
-                      <div style="font-size:14.5px;font-weight:650;letter-spacing:-.01em;line-height:1.25;word-break:break-word">{{ r.name }}</div>
-                      <div style="font-size:12.5px;line-height:1.5;color:var(--e-text-2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical">{{ r.desc }}</div>
-                      <div style="margin-top:auto;display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--e-text-3)"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.6 2 12.2c0 4.5 2.9 8.3 6.8 9.7.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.4-3.4-1.4-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7 1 .7 1.9v2.8c0 .3.2.6.7.5A10.2 10.2 0 0 0 22 12.2C22 6.6 17.5 2 12 2z"></path></svg><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.owner }}</span><span style="margin-left:auto;color:var(--e-accent);font-weight:600;opacity:.9">Details</span></div>
-                    </div>
-                  </sc-for>
+              <sc-if value="{{ hasSkillPinned }}"><div class="odp-strip"><b>Pinned, loads on every run</b><sc-for list="{{ skillPinned }}" as="sp"><span class="odp-token">{{ sp.name }}<button onClick="{{ sp.onUnpin }}" aria-label="Unpin" class="odp-token-x"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span></sc-for></div></sc-if>
+              <sc-if value="{{ hasSkillsUsed }}"><div class="odp-strip"><b>Loaded in this session</b><sc-for list="{{ skillsUsed }}" as="u"><button onClick="{{ u.onOpen }}" class="odp-token odp-token-btn">{{ u.name }}</button></sc-for></div></sc-if>
+              <div class="odp-browse">
+                <div class="odp-cats" role="group" aria-label="Skill categories">
+                  <sc-for list="{{ skillCats }}" as="c" hint-placeholder-count="10"><button onClick="{{ c.onClick }}" aria-pressed="{{ c.on }}" class="odp-cat"><span class="odp-cat-l">{{ c.label }}</span><span class="odp-n">{{ c.count }}</span></button></sc-for>
                 </div>
-                <sc-if value="{{ skillsMore }}"><div style="display:flex;justify-content:center"><button onClick="{{ onSkillsMore }}" style="height:40px;padding:0 20px;border-radius:12px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;font-size:13px;font-weight:600;color:var(--e-text);transition:transform .15s var(--ease-glide),border-color .15s" style-hover="border-color:var(--e-accent);transform:translateY(-1px)">Show 60 more</button></div></sc-if>
-              </sc-if>
-
-              <section style="display:flex;flex-direction:column;gap:10px;padding-top:6px">
-                <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--e-text-3)">Where the skills come from</div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px"><sc-for list="{{ skillSources }}" as="so"><a href="{{ so.url }}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--e-card);border:1px solid var(--e-line);text-decoration:none;color:var(--e-text);transition:transform .15s var(--ease-glide),border-color .15s" style-hover="transform:translateY(-1px);border-color:var(--e-line-2)"><span style="font-family:var(--font-mono);font-size:12px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ so.repo }}</span><span style="font-family:var(--font-mono);font-size:11px;color:var(--e-text-3)">{{ so.count }}</span></a></sc-for></div>
+                <div class="odp-browse-main">
+                  <sc-if value="{{ skillsLoaded }}" hint-placeholder-val="{{ true }}">
+                    <div class="odp-grid" role="list" aria-label="Skills">
+                      <sc-for list="{{ skillRows }}" as="r" hint-placeholder-count="9">
+                        <div role="listitem" class="odp-card" style="animation-delay:{{ r.delay }}">
+                          <button onClick="{{ r.onOpen }}" class="odp-card-main">
+                            <span class="odp-tag">{{ r.cat }}</span>
+                            <span class="odp-card-name">{{ r.name }}</span>
+                            <span class="odp-card-desc">{{ r.desc }}</span>
+                            <span class="odp-card-foot"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.5 2 2 6.6 2 12.2c0 4.5 2.9 8.3 6.8 9.7.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.4-3.4-1.4-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7 1 .7 1.9v2.8c0 .3.2.6.7.5A10.2 10.2 0 0 0 22 12.2C22 6.6 17.5 2 12 2z"></path></svg><span class="odp-owner">{{ r.owner }}</span><span class="odp-card-more">Details</span></span>
+                          </button>
+                          <button onClick="{{ r.onPin }}" aria-pressed="{{ r.pinned }}" title="Pin: load on every run" aria-label="Pin" class="odp-pin"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"></path></svg></button>
+                        </div>
+                      </sc-for>
+                    </div>
+                    <sc-if value="{{ skillsNone }}"><div class="odp-empty"><b>No skills match this task in this category</b><span>Try fewer words, or pick All skills.</span></div></sc-if>
+                    <sc-if value="{{ skillsMore }}"><div class="odp-more"><button onClick="{{ onSkillsMore }}" class="odp-btn">Show 60 more</button></div></sc-if>
+                  </sc-if>
+                  <sc-if value="{{ !skillsLoaded }}"><div class="odp-grid" aria-busy="true" aria-label="Loading skills"><div class="odp-skel"></div><div class="odp-skel"></div><div class="odp-skel"></div><div class="odp-skel"></div><div class="odp-skel"></div><div class="odp-skel"></div></div></sc-if>
+                </div>
+              </div>
+              <section class="odp-foot" aria-labelledby="odp-src-title">
+                <h3 id="odp-src-title" class="odp-h4">Where the skills come from</h3>
+                <div class="odp-src"><sc-for list="{{ skillSources }}" as="so"><a href="{{ so.url }}" target="_blank" rel="noopener"><span>{{ so.repo }}</span><span class="odp-n">{{ so.count }}</span></a></sc-for></div>
               </section>
             </div>
           </div>
@@ -1541,7 +1633,7 @@
                   </label>
                   <div style="font-size:12px;line-height:1.5;color:var(--e-text-3);max-width:640px">{{ mcpHostNote }}</div>
                 </div>
-                <sc-if value="{{ mcpHeroArt }}"><div aria-hidden="true" style="width:132px;height:132px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="u-mcp-plug" play="{{ false }}" hint-size="132px,132px" style="width:132px;height:132px;display:block"></x-import></div></sc-if>
+                <sc-if value="{{ mcpHeroArt }}"><div aria-hidden="true" style="width:132px;height:132px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="u-mcp-plug" play="{{ false }}" hint-size="148px,148px" style="width:132px;height:132px;display:block"></x-import></div></sc-if>
               </section>
 
               <section aria-labelledby="mcp-connected-title" style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:14px 16px;display:flex;flex-direction:column;gap:10px">

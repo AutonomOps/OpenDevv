@@ -62,40 +62,27 @@ export function skillsSection(ctx: ViewCtx): void {
     ? SK.sources.map((x) => ({ key: x.id, repo: x.repo, url: x.url, count: (srcCount[x.id] || 0).toLocaleString() }))
     : [];
   out.skillCats = SK
-    ? [{ id: 'all', label: 'All skills', count: SK.total }, ...SK.categories].map((c) => {
-        const on = e.skillsCat === c.id;
-        const col = c.id === 'all' ? 'var(--e-text)' : colorOf(c.id);
-        // "All skills" has no category colour. Chosen, it takes the theme's inverse pair, which reads in light and dark.
-        const ink = c.id === 'all' ? 'var(--on-inverse)' : '#fff';
-        return {
-          key: c.id,
-          label: c.label,
-          count: c.count.toLocaleString(),
-          dot: col,
-          bg: on ? (c.id === 'all' ? 'var(--surface-inverse)' : col) : 'var(--e-card)',
-          fg: on ? ink : 'var(--e-text-2)',
-          cfg: on ? (c.id === 'all' ? ink : 'rgba(255,255,255,.8)') : 'var(--e-text-4)',
-          border: on ? 'transparent' : 'var(--e-line)',
-          onClick: () => {
-            e.skillsCat = c.id;
-            e.skillsN = 60;
-            st.changed();
-          },
-        };
-      })
+    ? [{ id: 'all', label: 'All skills', count: SK.total }, ...SK.categories].map((c) => ({
+        key: c.id,
+        label: c.label,
+        count: c.count.toLocaleString(),
+        on: e.skillsCat === c.id,
+        onClick: () => {
+          e.skillsCat = c.id;
+          e.skillsN = 60;
+          st.changed();
+        },
+      }))
     : [];
   const skQ = (e.skillsQ || '').trim();
   // what the harness itself would load for this text: the same ranker, the same pins
   const ranked = SK && skQ ? H.matchSkills(skQ, 4, { prefer: pinned }) : [];
-  const top = ranked.length ? ranked[0].score || 1 : 1;
   out.skillPicks = ranked.map((r, i) => ({
     key: r.skill.id,
     rank: String(i + 1),
     name: r.skill.name,
     owner: r.skill.owner || r.skill.source,
     cat: labelOf[r.skill.category] || r.skill.category,
-    color: colorOf(r.skill.category),
-    pct: Math.max(8, Math.round(((r.score || 0) / top) * 100)) + '%',
     score: (r.score || 0).toFixed(1),
     why: [...new Set(r.why || [])].slice(0, 5).map((w) => ({ key: w, w })),
     pinned: pinned.includes(r.skill.name),
@@ -112,6 +99,7 @@ export function skillsSection(ctx: ViewCtx): void {
     sk = sk.filter((x) => e.skillsCat === 'all' || x.category === e.skillsCat);
   }
   out.skillsShown = sk.length.toLocaleString();
+  out.skillsNone = !!SK && !sk.length;
   const N = e.skillsN || 60;
   out.skillsMore = sk.length > N;
   out.onSkillsMore = () => {
@@ -119,7 +107,6 @@ export function skillsSection(ctx: ViewCtx): void {
     st.changed();
   };
   out.skillRows = sk.slice(0, N).map((x, i) => {
-    const col = colorOf(x.category);
     const pin = pinned.includes(x.name);
     return {
       key: x.id,
@@ -128,15 +115,7 @@ export function skillsSection(ctx: ViewCtx): void {
       desc: x.desc || 'No description in the catalog.',
       cat: labelOf[x.category] || x.category,
       url: x.url || '#',
-      color: col,
-      soft: col + '1A',
-      initial: String(x.name || '?')
-        .replace(/[^a-z0-9]/gi, '')
-        .slice(0, 2)
-        .toUpperCase(),
       pinned: pin,
-      pinFill: pin ? col : 'none',
-      pinStroke: pin ? col : 'var(--e-text-4)',
       delay: Math.min(i, 18) * 18 + 'ms',
       onOpen: () => {
         e.skillOpen = x.id;
@@ -164,6 +143,7 @@ export function skillsSection(ctx: ViewCtx): void {
   ].map((t) => ({
     key: t,
     text: t,
+    on: (e.skillsQ || '').trim() === t,
     onClick: () => {
       e.skillsQ = t;
       e.skillsN = 60;
@@ -198,7 +178,6 @@ export function skillsSection(ctx: ViewCtx): void {
       owner: so.owner || so.source,
       cat: labelOf[so.category] || so.category,
       color: col,
-      soft: col + '1A',
       desc: so.desc || 'No description in the catalog.',
       url: so.url || '#',
       hasUrl: !!so.url,
