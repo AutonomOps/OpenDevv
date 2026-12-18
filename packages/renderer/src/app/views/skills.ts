@@ -65,14 +65,16 @@ export function skillsSection(ctx: ViewCtx): void {
     ? [{ id: 'all', label: 'All skills', count: SK.total }, ...SK.categories].map((c) => {
         const on = e.skillsCat === c.id;
         const col = c.id === 'all' ? 'var(--e-text)' : colorOf(c.id);
+        // "All skills" has no category colour. Chosen, it takes the theme's inverse pair, which reads in light and dark.
+        const ink = c.id === 'all' ? 'var(--on-inverse)' : '#fff';
         return {
           key: c.id,
           label: c.label,
           count: c.count.toLocaleString(),
           dot: col,
-          bg: on ? (c.id === 'all' ? 'var(--e-text)' : col) : 'var(--e-card)',
-          fg: on ? '#fff' : 'var(--e-text-2)',
-          cfg: on ? 'rgba(255,255,255,.8)' : 'var(--e-text-4)',
+          bg: on ? (c.id === 'all' ? 'var(--surface-inverse)' : col) : 'var(--e-card)',
+          fg: on ? ink : 'var(--e-text-2)',
+          cfg: on ? (c.id === 'all' ? ink : 'rgba(255,255,255,.8)') : 'var(--e-text-4)',
           border: on ? 'transparent' : 'var(--e-line)',
           onClick: () => {
             e.skillsCat = c.id;
