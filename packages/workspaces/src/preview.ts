@@ -290,6 +290,7 @@ export class PreviewHost {
   }
   reset(clearFrame: boolean | 'workspace' = true) {
     clearTimeout(this.navigationTimer);
+    const unclaimed = this.transfer ? undefined : this.bootstrap;
     this.bootstrap = undefined;
     this.activeTicket = undefined;
     this.loadedRevision = undefined;
@@ -302,11 +303,15 @@ export class PreviewHost {
     for (const finish of this.pending.values()) finish({ ok: false, result: 'Preview was replaced' });
     this.pending.clear();
     const frame = this.getFrame();
+    const empty = !!unclaimed && unclaimed.frame === frame && String(frame?.src).endsWith('#' + unclaimed.ticket);
     // Start the next empty sandbox while the workspace HTML is being read.
     // Navigating to an intermediate page here doubles the traffic and races
     // the real navigation. No project data crosses until load claims it.
     if (clearFrame === 'workspace' && frame && !this.disposed) this.startSandbox(frame);
-    else if (clearFrame && frame) frame.src = 'about:blank';
+    // An empty sandbox that no load has claimed holds no project data, so it is
+    // blank already. Replacing it with about:blank would navigate twice and
+    // move the frame back into this process: keep it.
+    else if (clearFrame && frame && !empty) frame.src = 'about:blank';
   }
   async load(html?: any, timeout?: number, revision?: string) {
     const f = this.getFrame();

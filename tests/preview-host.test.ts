@@ -78,6 +78,15 @@ test('a missing sandbox, stalled page and successful retry keep separate tickets
   assert.notEqual(frame.src, 'about:blank')
 })
 
+test('a workspace without a page keeps its empty sandbox: one navigation, not a second to about:blank', t => {
+  const { host, frame } = sandbox(t)
+  host.reset('workspace')
+  const empty = frame.src
+  assert.match(empty, /^preview\.html\?load=.+#.+/)
+  host.reset()
+  assert.equal(frame.src, empty, 'no load claimed it, so it holds no project data')
+})
+
 test('an explicit load deadline covers navigation and page startup together', async t => {
   const { host, message, frame } = sandbox(t)
   const loading = host.load('bounded', 100)
