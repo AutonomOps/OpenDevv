@@ -219,8 +219,8 @@ try {
   await role.waitFor({ state: 'detached' })
   gates.search_callers.resolve()
 
-  // The first test run fails before any file changes.
-  await settled('run_in_preview', 'error')
+  // The first test run fails before any file changes. A call that throws ends as 'failed' (protocol domain.ts).
+  await settled('run_in_preview', 'failed')
   const runs = await tool('run_in_preview', 'runTests')
   await checkFiles(page, false)
   await expectText(preview.locator('output'), failing)
