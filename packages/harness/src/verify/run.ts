@@ -290,16 +290,17 @@ export const verifyMethods = {
 
   /**
    * Checks an agent's changes: the built-in gates first (when on), then the verify command when they pass. `changes`
-   * limits the gates to this run's files; by default they cover every change in the workspace.
+   * limits the gates to this run's files; by default they cover every change in the workspace. `request` is the
+   * person's request, for the placeholder gate (verify/placeholders.ts).
    */
   async checkChanges(
     this: Engine,
-    { agent, round, rounds, gates: gatesOn, changes, note = '' }: { agent: string; round: number; rounds: number; gates: boolean; changes?: () => any[]; note?: string },
+    { agent, round, rounds, gates: gatesOn, changes, note = '', request = '' }: { agent: string; round: number; rounds: number; gates: boolean; changes?: () => any[]; note?: string; request?: string },
   ): Promise<ChangeCheck> {
     let gates: ChangeCheck['gates'] = null;
     if (gatesOn) {
       const target = changes ? { changes, read: (path: string) => this.ws.read(path) } : this.ws;
-      gates = await runGates(target, this.tools('read', { qa: true }));
+      gates = await runGates(target, this.tools('read', { qa: true }), { request });
       this.checkAbort();
       const text = gates.issues.length
         ? `Gates: ${countLabel(gates.issues.length, 'problem')} in ${countLabel(gates.checked, 'file')}`

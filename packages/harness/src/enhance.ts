@@ -7,7 +7,8 @@
  *
  *   1 receipt        RECEIPT.md: criteria with pass/fail, gates, verify runs, checks, scores, risk, rules, model, tokens,
  *                    cost, time
- *   2 gates          syntax / JSON / HTML / CSS checks on changed files + preview console errors, before the evaluator
+ *   2 gates          syntax / JSON / HTML / CSS checks and placeholder text on changed files + preview console errors,
+ *                    before the evaluator
  *   3 contractTests  each criterion carries a runnable preview check, executed after every build round
  *   4 risk           blast-radius score of the change; high risk adds a security lens to the evaluator
  *   5 rules          AGENTS.md / CLAUDE.md / .cursorrules rules checked by the evaluator, violations remembered
@@ -21,13 +22,14 @@
 import { parse } from 'acorn';
 import { flatRate } from '../../providers/src/providers';
 import { exitText, redactSecrets, seconds } from './verify/digest';
+import { placeholderIssue } from './verify/placeholders';
 import type { VerifyResult } from './verify/run';
 
 export type EnhId = 'receipt' | 'gates' | 'contractTests' | 'risk' | 'rules' | 'router' | 'reask' | 'drift' | 'stacked' | 'trust';
 
 export const ENHANCEMENTS: { id: EnhId; n: number; label: string; blurb: string }[] = [
   { id: 'receipt', n: 1, label: 'Evidence receipt', blurb: 'Writes RECEIPT.md (criteria, checks, scores, risk, model, cost, time) and uses it as the PR description' },
-  { id: 'gates', n: 2, label: 'Deterministic gates', blurb: 'Syntax, JSON, HTML, CSS and console checks run before the evaluator; failures go straight back to the generator' },
+  { id: 'gates', n: 2, label: 'Deterministic gates', blurb: 'Syntax, JSON, HTML, CSS, placeholder text and console checks run before the evaluator; failures go straight back to the generator' },
   { id: 'contractTests', n: 3, label: 'Contracts that compile to checks', blurb: 'Every criterion gets a runnable preview check, executed after each build round' },
   { id: 'risk', n: 4, label: 'Risk-tiered review', blurb: 'Scores the blast radius of each change; high risk adds a security pass' },
   { id: 'rules', n: 5, label: 'Rule adherence', blurb: 'Rules from AGENTS.md, CLAUDE.md and .cursorrules are checked on every change; broken ones are remembered' },
@@ -55,11 +57,14 @@ function parseScript(code: string, sourceType: 'module' | 'script' = 'module'): 
   }
 }
 
-/** Static gates on the changed files, plus preview console errors when the workspace has a page. */
-export async function runGates(ws: any, tools: any[]): Promise<{ issues: GateIssue[]; checked: number; consoleErrors: string[] }> {
-  const changed: string[] = (typeof ws.changes === 'function' ? ws.changes() : [])
-    .filter((c: any) => c.status !== 'deleted')
-    .map((c: any) => c.path);
+/**
+ * Static gates on the changed files, plus preview console errors when the workspace has a page. `request` is the
+ * person's request: placeholder text it names ("a coming soon page") is wanted, not unfinished work.
+ */
+export async function runGates(ws: any, tools: any[], { request = '' }: { request?: string } = {}): Promise<{ issues: GateIssue[]; checked: number; consoleErrors: string[] }> {
+  const records: any[] = (typeof ws.changes === 'function' ? ws.changes() : []).filter((c: any) => c.status !== 'deleted');
+  const changed: string[] = records.map((c: any) => c.path);
+  const before = new Map<string, string | null>(records.map((c: any) => [c.path, typeof c.before === 'string' ? c.before : null]));
   const issues: GateIssue[] = [];
   let checked = 0;
   if (changed.length > 60) issues.push({ file: '(workspace)', kind: 'coverage', message: 'More than 60 files changed. Review the remaining files separately.' });
@@ -94,6 +99,9 @@ export async function runGates(ws: any, tools: any[]): Promise<{ issues: GateIss
       const bal = (text.match(/\{/g) || []).length - (text.match(/\}/g) || []).length;
       if (bal !== 0) issues.push({ file: path, kind: 'css', message: `unbalanced braces (${bal > 0 ? bal + ' unclosed' : -bal + ' extra'})` });
     }
+    // Placeholder text a person would see ("Working on it...", "Coming soon") that the change added: unfinished work.
+    const placeholder = placeholderIssue(path, text, before.get(path) ?? null, request);
+    if (placeholder) issues.push({ file: path, kind: 'placeholder', message: placeholder });
   }
   // Console errors from the running preview (the same check the evaluator would start with).
   const consoleErrors: string[] = [];

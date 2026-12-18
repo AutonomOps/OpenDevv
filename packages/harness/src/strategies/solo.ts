@@ -43,7 +43,7 @@ export const soloMethods = {
     const rounds = verifying ? verifyRounds(this.s) : 0;
     for (let round = 1; ; round++) {
       this.node('verify', 'running', round > 1 ? `after fix round ${round - 1}` : undefined);
-      const check = await this.checkChanges({ agent: 'builder', round, rounds: rounds + 1, gates, changes, note: text });
+      const check = await this.checkChanges({ agent: 'builder', round, rounds: rounds + 1, gates, changes, note: text, request: String(prompt ?? '') });
       if (check.unverified) {
         // The verify command failed before and could not run after the fix: nothing to report as passed.
         this.node('verify', 'skipped', 'verify did not run after it failed');

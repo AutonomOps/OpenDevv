@@ -218,7 +218,7 @@ export const harnessMethods = {
       const qaTools = this.tools('read', { qa: true });
       if (on('gates')) {
         this.node('qa', 'running', 'gates');
-        gates = await X.runGates(this.ws, qaTools);
+        gates = await X.runGates(this.ws, qaTools, { request: String(prompt ?? '') });
         enh('gates', { issues: gates.issues, checked: gates.checked, round }, gates.issues.length ? `Gates: ${countLabel(gates.issues.length, 'problem')} in ${countLabel(gates.checked, 'file')}` : `Gates passed on ${countLabel(gates.checked, 'changed file')}`);
         if (gates.issues.length) {
           gateFails++;
