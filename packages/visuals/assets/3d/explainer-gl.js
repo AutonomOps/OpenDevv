@@ -45,6 +45,9 @@
     R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.08; R.outputColorSpace = T.SRGBColorSpace;
     K = kit();
     studio();
+    // Software WebGL (SwiftShader, llvmpipe) compiles every shader on the CPU: the mascot scheduler defers its
+    // decorative stills that are not on screen yet.
+    try { const gl = R.getContext(), e = gl.getExtension && gl.getExtension('WEBGL_debug_renderer_info'); X.software = /swiftshader|llvmpipe|software/i.test(String((e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) || '')); } catch (e) { X.software = false; }
     // Context loss (GPU reset, driver update, too many contexts on the page): canvases keep their last pixels while the
     // context is gone; on restore the studio environment (a GPU-only render target) is rebuilt, live views are re-lit
     // and every consumer is told to redraw ('x3g-restored'). Geometry and textures re-upload from their CPU copies.
@@ -52,7 +55,8 @@
     // The replaced studio target is not disposed: its GPU memory went with the lost context and three.js rebuilt its
     // bookkeeping on restore, so dispose() would only delete stale handles; unreferenced, it is garbage collected.
     R.domElement.addEventListener('webglcontextrestored', () => {
-      studio(); LIVE.forEach((v) => { v.scene.environment = ENV; }); X.lost = false;
+      // The restore gave three.js new program bookkeeping: the kept materials name programs that are gone.
+      WARM.clear(); studio(); LIVE.forEach((v) => { v.scene.environment = ENV; }); X.lost = false;
       window.dispatchEvent(new Event('x3g-restored'));
     }, false);
   }
@@ -241,8 +245,21 @@
     return { T, C, M, E, c01, seg, bump, wob, lerp, rng, sq, mesh, grp, V2, V3, lathe, rrect, ext, box, path, circlePath, tube, curve, gearShape, canvasTex, label, decal, FONT, sprite, glow, star, light, flame, sparks, bits, puff, ring, sweep, contact, glowTex, dotTex, starTex };
   }
   const SHARED = new Set();
+  // Compiled shader programs outlive the scenes that compiled them. three.js deletes a program once no material uses
+  // it, so a still that was baked and freed made the next still of the same kind compile every shader again: hundreds
+  // of milliseconds per still on software WebGL, against tens with the program kept. One material per program stays
+  // undisposed (its textures freed and dropped), oldest out past WARM_LIMIT, so later scenes reuse the program.
+  const WARM = new Map(), WARM_LIMIT = 96;
+  function keepWarm(m) {
+    const p = R && R.properties && R.properties.get(m), prog = p && p.currentProgram;
+    if (!prog) return false;
+    if (WARM.has(prog.cacheKey)) return WARM.get(prog.cacheKey) === m; // a material shared by several meshes stays kept
+    WARM.set(prog.cacheKey, m);
+    if (WARM.size > WARM_LIMIT) { const k = WARM.keys().next().value, old = WARM.get(k); WARM.delete(k); old.dispose(); }
+    return true;
+  }
   // An InstancedMesh (K.bits) also holds GPU instance buffers, freed only by its own dispose().
-  function dispose(o) { o.traverse((n) => { if (n.geometry) n.geometry.dispose(); [].concat(n.material || []).forEach((m) => { Object.keys(m).forEach((k) => { const v = m[k]; if (v && v.isTexture && !SHARED.has(v)) v.dispose(); }); m.dispose(); }); if (n.isInstancedMesh) n.dispose(); }); }
+  function dispose(o) { o.traverse((n) => { if (n.geometry) n.geometry.dispose(); [].concat(n.material || []).forEach((m) => { Object.keys(m).forEach((k) => { const v = m[k]; if (v && v.isTexture && !SHARED.has(v)) v.dispose(); }); if (!keepWarm(m)) m.dispose(); else Object.keys(m).forEach((k) => { if (m[k] && m[k].isTexture) m[k] = null; }); }); if (n.isInstancedMesh) n.dispose(); }); }
 
   // ───────────────────────── views ─────────────────────────
   function fitCam(cam, aspect, r, ty, tilt) { cam.aspect = aspect; const v = (cam.fov * Math.PI) / 180, h = 2 * Math.atan(Math.tan(v / 2) * aspect); const d = r / Math.sin(Math.min(v, h) / 2); cam.position.set(0, ty + d * Math.sin(tilt), d * Math.cos(tilt)); cam.lookAt(0, ty, 0); cam.updateProjectionMatrix(); }
@@ -279,11 +296,23 @@
     const fov = o.fov || 24; if (v.cam.fov !== fov) v.cam.fov = fov;
     fitCam(v.cam, pw / ph, v.fit[0] * (o.zoom || 1), v.fit[1], o.tilt != null ? o.tilt : v.fit[2]);
     if (v.shake) { v.cam.position.x += v.shake[0]; v.cam.position.y += v.shake[1]; }
+    const side = fitBuffer(pw, ph);
     R.setViewport(0, 0, pw, ph); R.setScissor(0, 0, pw, ph); R.setScissorTest(true); R.clear(); R.render(v.scene, v.cam);
-    ctx.clearRect(0, 0, pw, ph); ctx.drawImage(R.domElement, 0, SIZE - ph, pw, ph, 0, 0, pw, ph);
+    ctx.clearRect(0, 0, pw, ph); ctx.drawImage(R.domElement, 0, side - ph, pw, ph, 0, 0, pw, ph);
     // Feather the frame's edges so shockwaves, smoke and sparks fade out instead of being cut off by the square.
     if (!o.noFeather) { ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(feather(pw, ph), 0, 0); ctx.globalCompositeOperation = 'source-over'; }
     return true;
+  }
+  // Copying the picture out of WebGL reads back the whole drawing buffer, not just the view: on software WebGL a
+  // 1024² buffer took about 95 ms a copy at twelve times CPU slowdown. There the buffer is sized to the view instead, a
+  // power of two from 128 to SIZE, so an icon copies 128² or 256². With a GPU the buffer stays at SIZE, as before: live
+  // views of different sizes would otherwise resize, and so reallocate, it several times a frame.
+  let bufferSide = SIZE;
+  function fitBuffer(pw, ph) {
+    if (!X.software) return bufferSide;
+    let s = 128; while (s < pw || s < ph) s *= 2; s = Math.min(SIZE, s);
+    if (s !== bufferSide) { bufferSide = s; R.setSize(s, s, false); }
+    return s;
   }
   const FM = {};
   function feather(w, h) {

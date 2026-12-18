@@ -18,11 +18,16 @@
  * Still poses are drawn at t = 0, so they never depend on earlier play, and are baked once into a bitmap per
  * (object, state, framing, tint, pose, pixel size). A still record then holds no WebGL scene at all: an icon
  * that is not animating costs one 2D blit. At most LIVE_LIMIT records animate at once; older ones hold their rest
- * bitmap until a slot frees. New scenes are built within a frame budget, and a slow build (software WebGL) is
- * followed by an equal pause, so the page keeps answering input while icons bake. Bitmaps are only baked once
- * document fonts are ready (text decals), never while the WebGL context is lost, and are dropped when an object's
- * late asset arrives ('x3g-asset-ready'). If the engine cannot start (X3G.failed), records report onError once and
- * the loop stops instead of spinning.
+ * bitmap until a slot frees. Decorative scenes never compete with input: they are built only in idle time
+ * (requestIdleCallback), never within QUIET_MS of a key, input, pointer or wheel event, and on software WebGL only in
+ * idle periods of at least LONG_IDLE_MS, which leave a waiting frame alone, and only once
+ * their canvas is on screen. Decorative loops hold their frame within QUIET_MS of input too once a frame of them
+ * costs LOOP_SLOW_MS, and hold their still on software WebGL. A page whose 3D objects are its content
+ * (<html data-3d="content">: the games, a gallery) builds up to BUILD_BUDGET scenes a frame within CONTENT_MS (the
+ * first always), so its objects are ready as soon as they mount, and its loops run at SOFT_FPS on software WebGL.
+ * Bitmaps are only baked once document fonts are ready (text decals), never while the WebGL context is lost, and are
+ * dropped when an object's late asset arrives ('x3g-asset-ready'). If the engine cannot start (X3G.failed), records
+ * report onError once and the loop stops instead of spinning.
  */
 import { accentOf, tintObject } from '../../../runtime/src/shared/tint3d';
 
@@ -35,6 +40,8 @@ interface X3GRenderer {
   lost?: boolean;
   /** Resolves once the engine started (or failed); reading it starts a lazily loaded engine. */
   ready?: PromiseLike<unknown>;
+  /** True when WebGL runs in software (SwiftShader, llvmpipe), where every new shader compiles on the CPU. */
+  software?: boolean;
   SIZE?: number;
   defs: Record<string, { dur?: number }>;
   view(id: string, opts: ViewOptions): { d: unknown; dispose(): void };
@@ -83,6 +90,8 @@ export interface MascotRecord {
   held?: boolean;
   /** Whether the last render actually reached the canvas (false while the context is lost). */
   painted?: boolean;
+  /** Whether the canvas is inside the viewport itself (no margin); software WebGL builds decorative scenes only then. */
+  onScreen?: boolean;
 }
 
 export interface MascotProps {
@@ -115,16 +124,32 @@ let fallback: ReturnType<typeof setTimeout> | 0 = 0;
 export const LIVE_LIMIT = 6;
 /** Rest-pose bitmaps kept, least recently used dropped first. */
 const BITMAP_LIMIT = 160;
-/** Scenes built per frame to bake stills, so mounting a page of icons does not stall one frame. */
-const BUILD_BUDGET = 4;
-/** A frame starts another scene only this many milliseconds into its builds; its first build always runs. */
-const BUILD_MS = 12;
 /**
- * A build slower than this (software WebGL compiles every shader on the CPU, often for hundreds of milliseconds) is
- * followed by as long again with no build, so typing, clicks and the page's own frames run in between.
+ * Scenes a frame builds on a page whose 3D objects are its content. The first always runs; later ones only while the
+ * frame has spent less than CONTENT_MS, so one task never runs four software-WebGL builds back to back.
  */
-const SLOW_BUILD_MS = 50;
-let buildAfter = 0;
+const BUILD_BUDGET = 4;
+const CONTENT_MS = 50;
+/** Loop frames per second on software WebGL (content pages; decorative loops hold their still there). */
+export const SOFT_FPS = 8;
+/** An animation frame whose loop draws took this long competes with input: loops then hold within QUIET_MS of it. */
+export const LOOP_SLOW_MS = 8;
+/**
+ * Decorative scenes wait this long after the last key, input, pointer or wheel event: a build cannot be interrupted,
+ * and on software WebGL one compiles shaders on the CPU for hundreds of milliseconds.
+ */
+export const QUIET_MS = 400;
+/**
+ * An idle period at least this long has no frame waiting: the browser ends idle time at the next frame while one is
+ * due, and grants up to 50 ms when none is. A build cannot be split, so on software WebGL, where one takes tens to
+ * hundreds of milliseconds, the gap before a due frame is left to the frame. A GPU build is short enough for any idle
+ * period: requiring long ones there would leave a page with a looping mascot, which never has one, baking a single
+ * icon each time a request times out.
+ */
+const LONG_IDLE_MS = 20;
+let lastInput = -Infinity;
+let loopMs = 0; // main-thread time the last animation frame that drew a loop spent drawing loops
+let idleQueued = false;
 const bitmaps = new Map<string, HTMLCanvasElement>();
 let waiting = false;
 const fonts = typeof document !== 'undefined' ? (document as any).fonts : null;
@@ -176,28 +201,58 @@ function draw(r: MascotRecord, t: number, progress: number): boolean {
   }
 }
 
-/** This frame's scene builds: how many are left and when its time for them ends. */
+/**
+ * One pass's scene builds: `n` left for a content page, and for decorative scenes the idle period they may use
+ * (null in an animation frame). `deferred` reports that a build was refused until later, which is not a retry.
+ */
 interface BuildBudget {
   n: number;
   until: number;
+  idle: IdleDeadline | null;
+  first: boolean;
+  deferred: boolean;
+  wantIdle: boolean;
 }
 
-/** Takes a build from the frame's budget. False once the frame has none left, or while a slow build's pause runs. */
-function mayBuild(build: BuildBudget): boolean {
-  const now = performance.now();
-  if (build.n <= 0 || now < buildAfter || (build.n < BUILD_BUDGET && now > build.until)) return false;
-  build.n--;
+/** A page whose 3D objects are its content (<html data-3d="content">): its scenes skip the decorative rules. */
+const contentPage = (): boolean =>
+  typeof document !== 'undefined' && !!document.documentElement && document.documentElement.getAttribute('data-3d') === 'content';
+
+/** Whether an idle period may start a build: with a GPU any may; on software WebGL a long one, or a timed-out request. */
+const startsBuild = (d: IdleDeadline, soft: boolean): boolean => !soft || d.didTimeout || d.timeRemaining() >= LONG_IDLE_MS;
+
+/**
+ * Whether a new scene may be built now. A content page takes one from the frame's budget. A decorative scene is built
+ * only in idle time with no input for QUIET_MS: the first build of an idle period runs when startsBuild allows it (a
+ * build cannot be split), later ones while its deadline lasts. On software WebGL a decorative scene also waits until it
+ * is on screen.
+ */
+function mayBuild(r: MascotRecord, build: BuildBudget): boolean {
+  if (contentPage()) {
+    if (build.n <= 0 || (build.n < BUILD_BUDGET && performance.now() > build.until)) return false;
+    build.n--;
+    return true;
+  }
+  const X = renderer();
+  if (X && X.software && r.onScreen === false) {
+    build.deferred = true; // the strict observer redraws it once it scrolls into view
+    return false;
+  }
+  if (
+    !build.idle ||
+    performance.now() - lastInput < QUIET_MS ||
+    (build.first ? !startsBuild(build.idle, !!(X && X.software)) : build.idle.timeRemaining() <= 0)
+  ) {
+    build.deferred = build.wantIdle = true;
+    return false;
+  }
+  build.first = false;
   return true;
 }
 
-/** Draws with a new scene from the budget; a slow build pauses later builds for as long as it took. */
+/** Draws with a new scene, when mayBuild allows one. */
 function drawNew(r: MascotRecord, build: BuildBudget, t: number, progress: number): boolean {
-  if (!mayBuild(build)) return false;
-  const start = performance.now();
-  const ok = draw(r, t, progress);
-  const end = performance.now();
-  if (end - start > SLOW_BUILD_MS) buildAfter = end + (end - start);
-  return ok;
+  return mayBuild(r, build) && draw(r, t, progress);
 }
 
 /** Frees the record's WebGL scene (a still record keeps only its bitmap). */
@@ -281,29 +336,73 @@ function waitForEngine(X: X3GRenderer): void {
   Promise.resolve(X.ready).then(done, done);
 }
 
+/** Asks for an idle period for decorative builds, once input has been quiet for QUIET_MS. */
+function requestIdle(): void {
+  if (idleQueued) return;
+  idleQueued = true;
+  const wait = lastInput + QUIET_MS - performance.now();
+  if (wait > 0) {
+    setTimeout(() => {
+      idleQueued = false;
+      requestIdle();
+    }, wait);
+    return;
+  }
+  const run = (deadline: IdleDeadline): void => {
+    idleQueued = false;
+    pass(performance.now(), deadline);
+  };
+  // A busy page still gets its icons within a second or two. Safari has no requestIdleCallback: a timer stands in,
+  // and like a request that timed out it starts one build.
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 });
+  else {
+    setTimeout(() => {
+      const end = performance.now() + 8;
+      run({ didTimeout: true, timeRemaining: () => Math.max(0, end - performance.now()) });
+    }, 16);
+  }
+}
+
 function frame(now: number): void {
   raf = 0;
   if (fallback) clearTimeout(fallback);
   fallback = 0;
+  pass(now, null);
+}
+
+/** Draws every record that needs it: from an animation frame (`idle` null) or an idle period (decorative builds). */
+function pass(now: number, idle: IdleDeadline | null): void {
   let again = false;
   let stillPending = false; // a still pose that could not be drawn yet (renderer loading)
   let settled = false; // a live loop finished its take this frame and freed its slot
   const X = renderer();
   const motion = !reducedMotion();
-  const build: BuildBudget = { n: BUILD_BUDGET, until: performance.now() + BUILD_MS };
-  // The newest LIVE_LIMIT loops animate; older ones hold their rest bitmap until a slot frees.
+  const until = performance.now() + CONTENT_MS;
+  const build: BuildBudget = { n: BUILD_BUDGET, until, idle, first: true, deferred: false, wantIdle: false };
+  const content = contentPage();
+  const soft = !!(X && X.software);
+  // Decorative loops whose frames cost real time hold their last frame while input is recent, like builds do. Cheap
+  // ones (a GPU draws a loop frame in a millisecond or two) keep playing.
+  const hold = !content && loopMs >= LOOP_SLOW_MS && performance.now() - lastInput < QUIET_MS;
+  let loopSpent = -1;
+  // The newest LIVE_LIMIT loops animate; older ones hold their rest bitmap until a slot frees. On software WebGL every
+  // loop frame is a CPU render and read-back, so decorative loops hold their still there and content loops slow down.
   const live = new Set(
     [...records]
       .filter((r) => (r.loop || r.settling) && r.visible && r.canvas.isConnected)
       .sort((a, b) => (b.liveSince || 0) - (a.liveSince || 0))
-      .slice(0, motion ? LIVE_LIMIT : 0),
+      .slice(0, motion && (content || !soft) ? LIVE_LIMIT : 0),
   );
   records.forEach((r) => {
     if (!r.canvas.isConnected || !r.visible) return;
     if (!X || !X.K) {
       if (X && X.failed) fail(r, X.failed); // the engine cannot start: no spinning, the owner shows its fallback
-      else if (X && X.ready) waitForEngine(X); // loading: redraw when it settles
-      else again = true; // the engine script itself is not on the page yet
+      else if (X && 'ready' in X) {
+        // Reading X.ready starts the engine (three.js and its studio light, the longest build of all): a decorative
+        // page starts it in idle time like any other build. Loading: redraw when it settles.
+        if (contentPage() || (idle && performance.now() - lastInput >= QUIET_MS)) waitForEngine(X);
+        else build.wantIdle = true;
+      } else again = true; // the engine script itself is not on the page yet
       return;
     }
     if (X.lost) return; // context lost: canvases keep their last frame; 'x3g-restored' redraws everything
@@ -318,8 +417,9 @@ function frame(now: number): void {
     }
     if (animate && r.held) r.held = false;
     if (animate) {
-      const dt = r.last ? Math.min(0.05, (now - r.last) / 1000) : 1 / 60;
-      r.last = now;
+      // Animation frames advance and draw loops; an idle period only builds a loop's missing scene.
+      const dt = idle ? 0 : r.last ? Math.min(0.05, (now - r.last) / 1000) : 1 / 60;
+      if (!idle) r.last = now;
       const duration = (X.defs[r.id] && X.defs[r.id].dur) || 2.6;
       const cycle = duration + r.gap;
       const before = r.t % cycle;
@@ -332,17 +432,27 @@ function frame(now: number): void {
         settled = true;
       } else {
         const k = within / duration; // emotion, then a short breath at rest before the next take
-        // A loop that still needs its scene waits for the frame's build budget like a still does.
+        // A loop that still needs its scene waits for a build like a still does.
         const pose = Math.min(1, k);
-        if (now - r.drawn >= 1000 / r.fps && (r.view ? draw(r, r.t, pose) : drawNew(r, build, r.t, pose))) r.drawn = now;
+        if (idle) {
+          if (!r.view) drawNew(r, build, r.t, pose);
+        } else if (!hold && now - r.drawn >= 1000 / (soft ? Math.min(r.fps, SOFT_FPS) : r.fps)) {
+          const t0 = performance.now();
+          if (r.view ? draw(r, r.t, pose) : drawNew(r, build, r.t, pose)) {
+            r.drawn = now;
+            loopSpent = Math.max(0, loopSpent) + performance.now() - t0;
+          }
+        }
         again = true;
         return;
       }
     }
     if (r.dirty) {
       r.last = 0;
+      build.deferred = false;
       if (still(r, X, build)) r.dirty = false;
-      else {
+      else if (!build.deferred) {
+        // Not a build refused until idle time or until it is on screen: the renderer is loading, try next frame.
         again = true;
         stillPending = true;
       }
@@ -351,10 +461,12 @@ function frame(now: number): void {
   // When every live loop settles in the same frame, nothing above asks for another frame, yet a held loop can now
   // take a freed slot: it is only picked up by the next frame's live set.
   if (settled && motion && !again && [...records].some((r) => r.held && r.loop && r.visible && r.canvas.isConnected)) again = true;
+  if (loopSpent >= 0) loopMs = loopSpent;
   if (again) {
-    raf = requestAnimationFrame(frame);
+    if (!raf) raf = requestAnimationFrame(frame);
     if (stillPending) armFallback();
   }
+  if (build.wantIdle) requestIdle();
 }
 
 /**
@@ -399,6 +511,19 @@ const io: IntersectionObserver | null =
       )
     : null;
 
+/** Whether a canvas is inside the viewport itself: software WebGL builds a decorative scene only once it is. */
+const strict: IntersectionObserver | null =
+  typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver((entries) =>
+        entries.forEach((e) => {
+          const r = (e.target as any).__mascot as MascotRecord | undefined;
+          if (!r) return;
+          r.onScreen = e.isIntersecting;
+          if (r.onScreen && r.dirty) kick();
+        }),
+      )
+    : null;
+
 /** Registers a canvas with the scheduler. */
 export function attach(canvas: HTMLCanvasElement, props: MascotProps): MascotRecord {
   const r: MascotRecord = {
@@ -420,11 +545,8 @@ export function attach(canvas: HTMLCanvasElement, props: MascotProps): MascotRec
   (canvas as any).__mascot = r;
   records.add(r);
   if (io) io.observe(canvas);
-  const X = renderer();
-  if (X && X.onReady) X.onReady(() => {
-    r.dirty = true;
-    kick();
-  });
+  if (strict) strict.observe(canvas);
+  // The engine is started by the frame loop (waitForEngine), which redraws every record once it is ready.
   return r;
 }
 
@@ -465,6 +587,7 @@ export function update(r: MascotRecord, props: MascotProps): void {
 export function detach(r: MascotRecord): void {
   records.delete(r);
   if (io) io.unobserve(r.canvas);
+  if (strict) strict.unobserve(r.canvas);
   if (r.view) r.view.dispose();
   r.view = null;
 }
@@ -476,6 +599,13 @@ export function refreshAll(): void {
 }
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  // Typing and pointing come first: decorative scenes wait until input has been quiet for QUIET_MS.
+  const touched = (): void => {
+    lastInput = performance.now();
+  };
+  ['keydown', 'input', 'pointerdown', 'pointermove', 'wheel'].forEach((type) =>
+    window.addEventListener(type, touched, { capture: true, passive: true }),
+  );
   // The context came back: baked bitmaps are still valid, live scenes were re-lit by the engine.
   window.addEventListener('x3g-restored', refreshAll);
   // One object's late asset (a decoded vendor mark) arrived: re-bake its stills.
@@ -508,6 +638,8 @@ export function debugState() {
     bitmaps: bitmaps.size,
     fontsReady,
     raf,
+    content: contentPage(),
+    idle: idleQueued,
     sample: [...records].slice(0, 3).map((r) => ({ id: r.id, visible: r.visible, loop: r.loop, settling: r.settling, state: r.opts.state })),
   };
 }

@@ -118,3 +118,66 @@ test('the legacy mascot waits for the engine to start instead of polling every f
   assert.equal(fake.renders, 1, 'the mascot draws once the engine is ready')
   win.X3G = real
 })
+
+test('a freed scene keeps one material per shader program, so the next scene of its kind compiles nothing', async () => {
+  await X.ready
+  // The stand-in renderer names each material's program by its type, as three.js does by its cache key.
+  const proto = Renderer.prototype as any
+  proto.properties = { get: (m: any) => ({ currentProgram: { cacheKey: 'warm-test:' + m.type } }) }
+  const materials = (v: any) => {
+    const all = new Set<any>()
+    v.scene.traverse((n: any) => [].concat(n.material || []).forEach((m) => all.add(m)))
+    return [...all]
+  }
+  const free = (v: any) => {
+    const all = materials(v), disposed: any[] = []
+    all.forEach((m) => m.addEventListener('dispose', () => disposed.push(m)))
+    v.dispose()
+    return { all, kept: all.filter((m) => !disposed.includes(m)) }
+  }
+  try {
+    const first = free(X.view('t-kill'))
+    const programs = new Set(first.all.map((m) => m.type))
+    assert.ok(first.all.length > programs.size, 'the object shares programs between its materials')
+    assert.equal(first.kept.length, programs.size, 'one material per program stays undisposed')
+    assert.ok(first.kept.every((m) => Object.values(m).every((v: any) => !(v && v.isTexture))), 'kept materials hold no textures')
+    assert.equal(free(X.view('t-kill')).kept.length, 0, 'a second scene of the same kind frees everything')
+  } finally {
+    delete proto.properties
+  }
+})
+
+test('on software WebGL the drawing buffer is sized to the view, so reading a picture back copies little more than the view', async () => {
+  await X.ready
+  const proto = Renderer.prototype as any
+  const setSize = proto.setSize, sizes: number[] = [], software = X.software
+  X.software = true
+  Object.assign(proto, { setViewport() {}, setScissor() {}, setScissorTest() {}, clear() {}, render() {}, setSize: (w: number) => sizes.push(w) })
+  const v = X.view('t-kill')
+  v.opts = { noFeather: true } // the stand-in 2D context draws no gradients
+  // The copy out of WebGL: [sx, sy, sw, sh] of drawImage(gl canvas, ...), taken from the buffer's bottom-left corner.
+  const copy = (side: number) => {
+    const c = canvas()
+    c.clientWidth = c.clientHeight = side
+    assert.equal(X.render(v, c, 0, 0), true)
+    return c.calls.find((k: unknown[]) => k[0] === 'drawImage')!.slice(2, 6)
+  }
+  try {
+    assert.deepEqual(copy(34), [0, 128 - 34, 34, 34])
+    assert.deepEqual(copy(600), [0, 1024 - 600, 600, 600])
+    assert.deepEqual(copy(200), [0, 256 - 200, 200, 200])
+    assert.deepEqual(sizes, [128, 1024, 256], 'a power of two from 128 to X.SIZE')
+    copy(250)
+    assert.equal(sizes.length, 3, 'a view of the same size class reuses the buffer')
+    copy(700) // back to the full buffer
+    // With a GPU the buffer keeps its size whatever the view's.
+    X.software = false
+    assert.deepEqual(copy(34), [0, 1024 - 34, 34, 34])
+    assert.deepEqual(sizes, [128, 1024, 256, 1024], 'no resize with a GPU')
+  } finally {
+    X.software = software
+    v.dispose()
+    ;['setViewport', 'setScissor', 'setScissorTest', 'clear', 'render'].forEach((k) => delete proto[k])
+    proto.setSize = setSize
+  }
+})

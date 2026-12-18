@@ -19,7 +19,8 @@
   <link rel="stylesheet" href="tokens/elevation.css">
   <link rel="stylesheet" href="tokens/motion.css">
   <link rel="stylesheet" href="tokens/opendevv-theme.css">
-  <script>(function(){try{var d=document.documentElement;d.setAttribute('data-design','opendevv');var s=JSON.parse(localStorage.getItem('opendevv-v0.settings')||'{}');var p=s.themePref||'light';d.setAttribute('data-theme',p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+  <!-- data-3d="content": the assets are this page's content, so the mascot scheduler builds them without waiting for idle time. -->
+  <script>(function(){try{var d=document.documentElement;d.setAttribute('data-design','opendevv');d.setAttribute('data-3d','content');var s=JSON.parse(localStorage.getItem('opendevv-v0.settings')||'{}');var p=s.themePref||'light';d.setAttribute('data-theme',p==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):p);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
   <script src="assets/3d/explainer-gl.js"></script>
   <script src="assets/3d/opendevv-gl-glossy.js"></script>
   <script src="assets/3d/opendevv-gl-motion.js"></script>
