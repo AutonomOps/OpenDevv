@@ -30,6 +30,7 @@ import { verifySettingsSection } from './views/verifySettings';
 import { askCodeSection } from './views/askcode';
 import { layoutSection, previewRect, shellGeometry } from './views/layout';
 import { approvalCards } from './views/approvals';
+import { transcriptSection } from './views/transcript';
 import type { ViewCtx } from './views/ctx';
 
 export function buildOpenDevvView(st?: any) {
@@ -200,6 +201,11 @@ export function buildOpenDevvView(st?: any) {
     });
   }
   out.onGScroll = () => st.onGScroll();
+  // dragging the canvas's scrollbar pauses follow-live like the wheel does: a press on the scroller itself, not on the
+  // stage it holds (the stage fills the whole scroll area, so only the scrollbar is left to press)
+  out.onGBar = (ev?: any) => {
+    if (ev && ev.target === ev.currentTarget) st.onGScroll();
+  };
   out.onFollow = () => st.followLive();
   out.followBg = e.follow ? 'var(--e-accent)' : 'var(--e-card)';
   out.followFg = e.follow ? 'var(--e-on-accent)' : 'var(--e-text-2)';
@@ -394,6 +400,7 @@ export function buildOpenDevvView(st?: any) {
   };
   out.kpis = out.kpis.map((k: any) => ({ ...k, onClick: (kpiGo as any)[k.key] }));
   const ctx: ViewCtx = { st, s, e, v, out, page, dark, R, turns };
+  transcriptSection(ctx);
   testsSection(ctx);
   /* fisheye dock */
   const counts = {

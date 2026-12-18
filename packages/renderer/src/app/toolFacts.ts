@@ -424,8 +424,8 @@ export function locateNode(st?: any, key?: string, y?: number) {
 
 /**
  * Richer activity rows for tool calls, added on top of the classic row values (classic/blocks.ts also serves the
- * legacy pages, so it stays as it is): fact chips, a failed call under either state name, line counts from `meta`,
- * the row's `data-block` id and a link to the call's graph node (its fold while the call is folded).
+ * legacy pages, so it stays as it is): the glossy tool object, fact chips, a failed call under either state name, line
+ * counts from `meta`, the row's `data-block` id and a link to the call's graph node (its fold while the call is folded).
  */
 export function toolRows(st?: any, s?: any, vblocks?: any[], gm?: any) {
   const nodeOf = new Map<string, any>();
@@ -442,6 +442,9 @@ export function toolRows(st?: any, s?: any, vblocks?: any[], gm?: any) {
     const node = nodeOf.get(b.id);
     Object.assign(vb, {
       dataBlock: b.id,
+      // the call's glossy tool object, held at its rest pose: the mascot scheduler bakes each still once into a bitmap
+      obj: f.icon,
+      mstate: ((STATE as any)[f.state === 'rejected' ? 'skipped' : f.state] || STATE.idle).m,
       facts,
       hasFacts: facts.length > 0,
       hasLocate: !!node,

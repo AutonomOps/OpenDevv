@@ -1,12 +1,14 @@
 /**
  * opendevv/app/inspector.ts
  *
- * The node inspector and the hover card: robot, status, timings, model, tool activity, files and brief.
+ * The node inspector and the hover card: robot, status, timings, model, tool activity, files and brief; for a tool
+ * call, the command it ran and a diffstat of what it changed.
  */
 import { ROBOT, ROLE_SUB, STATE, truncate, usd } from './constants';
 import { KIND_ROW, agentNode, fmtMs, toolKind } from './graph';
 import { noun } from './graphLayout';
 import { factChips, toolFacts, toolFailed } from './toolFacts';
+import { commandLine, diffSummary } from './toolDetail';
 import { MEMORY_KINDS } from '../../../harness/src/context/memory';
 import type { Turn } from '../../../protocol/src/domain';
 import * as H from '../../../harness/src/context';
@@ -82,6 +84,10 @@ function toolInspector(st?: any, n?: any, close?: any, empty?: any) {
   if (b.batch) rows.push({ k: 'Batch', v: String(b.batch) });
   const out = String(b.output || '');
   const path = input.path || (b.diff && b.diff.path);
+  // the hover card's command line and diffstat; the diffstat leaves out a file the file chip below already names
+  const cmd = commandLine(b);
+  const ds = diffSummary(b, f);
+  const short = path ? String(path).split('/').slice(-2).join('/') : '';
   return {
     ...empty,
     has: true,
@@ -106,8 +112,15 @@ function toolInspector(st?: any, n?: any, close?: any, empty?: any) {
     now: truncate((f.verb + ' ' + f.target).trim(), 120),
     hasPeek: !!out,
     peek: truncate(out, 240),
+    hasCmd: !!cmd,
+    cmd: truncate(cmd, 240),
+    hasDiffSum: !!ds,
+    diffAdd: ds ? ds.add : '',
+    diffDel: ds ? ds.del : '',
+    diffWhere: ds && ds.where !== short ? ds.where : '',
+    diffBars: ds ? ds.bars : [],
     files: path
-      ? [{ key: path, path: String(path).split('/').slice(-2).join('/'), full: path, edited: f.kind === 'edit', bg: f.kind === 'edit' ? 'var(--e-green-soft)' : 'var(--e-chip)', fg: f.kind === 'edit' ? 'var(--e-green-ink)' : 'var(--e-text-2)', onClick: () => { st.openFile(path); st.openDock('files'); } }]
+      ? [{ key: path, path: short, full: path, edited: f.kind === 'edit', bg: f.kind === 'edit' ? 'var(--e-green-soft)' : 'var(--e-chip)', fg: f.kind === 'edit' ? 'var(--e-green-ink)' : 'var(--e-text-2)', onClick: () => { st.openFile(path); st.openDock('files'); } }]
       : [],
     hasFiles: !!path,
     onClose: close,
@@ -140,6 +153,9 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
     hasFiles: false,
     hasNow: false,
     hasPeek: false,
+    hasCmd: false,
+    hasDiffSum: false,
+    diffBars: [],
   };
   if (n.kind === 'tool' || n.kind === 'fold' || n.kind === 'lane') return toolInspector(st, n, close, empty);
   if (n.kind === 'pill') {
