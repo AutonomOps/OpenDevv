@@ -3,7 +3,10 @@ import { ProviderError, failureKind } from '../../../protocol/src/errors';
 import { xstream } from '../../../workspaces/src/net';
 import { normalizeBase, providerById, validEndpoint } from '../providers';
 import { pauseForRateLimit, quotaError, quotaReason } from './rateLimit';
-import { IMAGES_FOLLOW, dropImages, isImageReply, replyText, toolErrorText, uniqueToolCalls, withGuide } from './toolCalls';
+import {
+  IMAGES_FOLLOW, batchId, dropImages, isImageReply, replyText, runToolCalls, toolArguments, toolErrorText, unknownToolText,
+  uniqueToolCalls, withGuide,
+} from './toolCalls';
 import { readOnlyTools, stubOldResults } from './stubs';
 
 type Item = {
@@ -212,38 +215,42 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
         } else usage = null;
         onUsage?.(usage && { ...usage });
         const output = uniqueToolCalls(reply.output, item => item.type === 'function_call' ? item.call_id : undefined);
-        // Validate the entire batch before any file can change.
-        const pending = output.filter(item => item.type === 'function_call').map(item => {
-          const tool = tools.find(t => t.name === item.name);
-          if (!tool || !onTool || !item.call_id?.trim() || typeof item.arguments !== 'string' ||
-              (item.status && item.status !== 'completed')) interrupted();
-          let args;
-          try { args = JSON.parse(item.arguments); } catch { interrupted(); }
-          if (!args || typeof args !== 'object' || Array.isArray(args)) interrupted();
-          return { tool, args, id: item.call_id };
-        });
+        // A call the stream could not have finished (no call id, a status other than completed) fails the whole batch
+        // before any file can change. A call to a tool that is not offered, or arguments that are not one JSON object,
+        // go back to the model as an error it can correct, as in the Chat Completions and Messages clients.
+        const calls = output.filter(item => item.type === 'function_call');
+        for (const item of calls)
+          if (!onTool || !item.call_id?.trim() || (item.status && item.status !== 'completed')) interrupted();
         text = output.filter(item => item.type === 'message').flatMap(item => item.content || [])
           .map(block => block.type === 'output_text' ? block.text : block.type === 'refusal' ? block.refusal : '').join('');
         if (text) onText?.(text);
-        if (!pending.length) {
+        if (!calls.length) {
           if (!text) interrupted();
           return { text, usage };
         }
         input.push(...output);
-        const shown: unknown[] = [];
-        for (const { tool, args, id } of pending) {
-          signal?.throwIfAborted();
-          let result;
-          try { result = await onTool!(tool, args); }
-          catch (error) {
+        const find = (item: Item) => tools.find(t => t.name === item.name);
+        const batch = batchId();
+        // Read-only calls run side by side, every other call alone and in order; replies keep the call order.
+        const outs = await runToolCalls(calls, item => find(item)?.readOnly === true, async (item, seq) => {
+          const tool = find(item);
+          if (!tool) return unknownToolText(item.name, tools.map(t => t.name));
+          const args = toolArguments(item.arguments, tool);
+          if ('error' in args) return args.error;
+          try {
+            return await onTool!(tool, args.input, { batch, seq });
+          } catch (error) {
             if (failureKind(error) === 'cancelled') throw error;
-            result = toolErrorText(error);
+            return toolErrorText(error);
           }
-          signal?.throwIfAborted();
-          input.push(withGuide({ type: 'function_call_output', call_id: id, output: replyText(result) }, result));
-          if (isImageReply(result))
-            shown.push(...result.images.map(i => ({ type: 'input_image', image_url: `data:${i.mime};base64,${i.data}`, detail: 'auto' })));
-        }
+        }, signal);
+        signal?.throwIfAborted();
+        const shown: unknown[] = [];
+        calls.forEach((item, i) => {
+          input.push(withGuide({ type: 'function_call_output', call_id: item.call_id, output: replyText(outs[i]) }, outs[i]));
+          if (isImageReply(outs[i]))
+            shown.push(...outs[i].images.map(img => ({ type: 'input_image', image_url: `data:${img.mime};base64,${img.data}`, detail: 'auto' })));
+        });
         if (shown.length) input.push({ role: 'user', content: [{ type: 'input_text', text: IMAGES_FOLLOW }, ...shown] });
       }
       return { text, usage, exhausted: true };

@@ -94,7 +94,6 @@ test('Responses rejects partial, failed and contradictory batches before dispatc
     [...first, chunk(0, a, ' '), completed({ ...a, arguments: a.arguments + ' ' })],
     [...first, completed(call(1, 'changed'))],
     [...first, completed(a, call(1, 'changed'))],
-    [...first, completed(a, { ...call(2, 'broken'), arguments: '{"path":' })],
     [start(0, a), chunk(0, a, '{'), end(0, a), completed(a)],
   ]
   const client = makeClient(route)
@@ -112,6 +111,61 @@ test('Responses rejects partial, failed and contradictory batches before dispatc
   assert.equal((await client.complete(opts)).text, 'OK')
   assert.equal(dispatches, 1)
   assert.equal(requests, cases.length + 2)
+})
+
+test('Responses answers an unknown tool and unreadable arguments with errors the model can correct, and keeps going', async t => {
+  const good = call(1, 'notes')
+  const unknown = { ...call(2, 'x'), name: 'delete_everything' }
+  const broken = { ...call(3, 'y'), arguments: '{{{' }
+  const sent: any[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)))
+    return sent.length === 1 ? fragmented(completed(good, unknown, broken)) : fragmented(completed(answer('Recovered')))
+  })
+  const ran: unknown[] = []
+  const result = await makeClient(route).complete({ ...request, onTool: async (_tool, args) => { ran.push(args); return 'notes text' } })
+  assert.equal(result.text, 'Recovered')
+  assert.deepEqual(ran, [{ path: 'notes' }])
+  const outputs = sent[1].input.filter((item: any) => item.type === 'function_call_output')
+  assert.deepEqual(outputs.map((o: any) => o.call_id), ['call1', 'call2', 'call3'])
+  assert.equal(outputs[0].output, 'notes text')
+  assert.match(outputs[1].output, /^Error \[E_UNKNOWN_TOOL\]: There is no tool named "delete_everything"\. Valid tools: read_file/)
+  assert.match(outputs[2].output, /^Error \[E_ARGS\]/)
+})
+
+test('Responses runs consecutive read-only calls side by side and reports each call\'s place in its batch', async t => {
+  const tools = [
+    { name: 'read_file', description: 'Read', input_schema: { type: 'object' }, readOnly: true },
+    { name: 'write_file', description: 'Write', input_schema: { type: 'object' } },
+  ]
+  const write = { ...call(4, 'out'), name: 'write_file' }
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async () =>
+    ++requests === 1 ? fragmented(completed(call(1, 'a'), call(2, 'b'), call(3, 'c'), write)) : fragmented(completed(answer('Done'))))
+  let active = 0, most = 0
+  const places: any[] = []
+  const log: string[] = []
+  const result = await makeClient(route).complete({
+    ...request, tools, onTool: async (tool, args: any, at: any) => {
+      places.push(at)
+      if (tool.name === 'write_file') {
+        assert.equal(active, 0, 'a write never overlaps a read')
+        log.push('write')
+        return 'wrote'
+      }
+      active++
+      most = Math.max(most, active)
+      await new Promise(resolve => setTimeout(resolve, 5))
+      active--
+      log.push('read ' + args.path)
+      return 'read ' + args.path
+    },
+  })
+  assert.equal(result.text, 'Done')
+  assert.equal(most, 3)
+  assert.equal(log.at(-1), 'write')
+  assert.deepEqual(places.map(p => p.seq).sort(), [0, 1, 2, 3])
+  assert.equal(new Set(places.map(p => p.batch)).size, 1)
 })
 
 test('Responses cancellation releases an open reader and prevents pending tool dispatch', async t => {
