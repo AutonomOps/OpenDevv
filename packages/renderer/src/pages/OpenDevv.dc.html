@@ -1870,6 +1870,25 @@
                   </div>
                 </div>
               </sc-if>
+              <sc-if value="{{ hasAgLanes }}">
+                <div data-agent-lanes="" style="padding:16px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1)">
+                  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px"><span style="font-size:13.5px;font-weight:500">Agent lanes</span><span style="font-family:var(--font-mono);font-size:11px;color:var(--text-2);white-space:nowrap">{{ agLanesNote }}</span></div>
+                  <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+                    <sc-for list="{{ agLanes }}" as="al" key="{{ al.key }}">
+                      <div data-agent-lane="{{ al.key }}" style="display:grid;grid-template-columns:132px minmax(0,1fr);gap:10px;align-items:start;padding-left:{{ al.indent }}">
+                        <span style="display:flex;flex-direction:column;min-width:0;padding-top:2px"><span style="display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;font-weight:500;color:var(--text-1)"><span style="width:8px;height:8px;border-radius:50%;flex:none;background:{{ al.color }}"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ al.label }}</span></span><span style="font-family:var(--font-mono);font-size:9.5px;line-height:1.4;color:var(--text-2);overflow-wrap:anywhere;margin-top:3px">{{ al.sub }}</span></span>
+                        <span style="display:flex;flex-wrap:wrap;gap:4px;min-width:0">
+                          <sc-if value="{{ al.hasMore }}"><span title="{{ al.moreTitle }}" style="height:24px;padding:0 7px;border-radius:7px;display:inline-grid;place-items:center;font-family:var(--font-mono);font-size:10px;color:var(--text-2);background:var(--surface-sunken)">{{ al.more }}</span></sc-if>
+                          <sc-for list="{{ al.calls }}" as="ac" key="{{ ac.key }}">
+                            <button data-agent-call="{{ ac.key }}" onClick="{{ ac.onClick }}" title="{{ ac.title }}" aria-label="{{ ac.title }}" style="width:24px;height:24px;padding:0;border:0;border-radius:7px;overflow:hidden;cursor:pointer;flex:none;background:var(--surface-sunken);box-shadow:{{ ac.ring }}"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ ac.obj }}" state="{{ ac.mstate }}" play="{{ false }}" hint-size="24px,24px" style="width:24px;height:24px;display:block"></x-import></button>
+                          </sc-for>
+                        </span>
+                      </div>
+                    </sc-for>
+                  </div>
+                  <div style="font-size:11px;color:var(--text-2);margin-top:10px">Each lane is one agent's tool calls in the latest request, oldest first. A subagent's lane sits under the agent that started it.</div>
+                </div>
+              </sc-if>
               <sc-if value="{{ ctx.has }}">
                 <div style="padding:16px;border-radius:22px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);display:flex;gap:18px;align-items:center;flex-wrap:wrap">
                   <span style="width:84px;height:84px;border-radius:50%;background:{{ ctx.ring }};display:grid;place-items:center;flex:none">

@@ -249,6 +249,81 @@ try {
   ]), ['84px', '84px', 84])
   await pages.close(page)
 
+  // The Agents tab draws one lane per agent of the latest request, a subagent's lane under the agent that started it.
+  page = await open(1920, 1080)
+  await nav(page, 'AI Coding').click()
+  await page.waitForFunction(() => window.__opendevv?.session)
+  await page.evaluate(() => {
+    const st = window.__opendevv, s = st.session
+    let n = 0
+    const call = (agent, name, extra = {}) => ({ type: 'tool', id: 'b_lane' + ++n, toolId: 'l' + n, agent, parent: agent, name,
+      input: { path: 'src/' + n + '.ts' }, state: 'done', output: '', ms: 30, at: Date.now(), ...extra })
+    s.turns = [{ id: 't1', cpId: 'c1', text: 'Go', steps: {}, skills: [], memories: [], graph: [], status: 'done', strategy: 'solo', ms: 900, usage: { in: 0, out: 0, cost: 0 } }]
+    s.blocks = [{ type: 'user', id: 'b_user', cpId: 'c1', text: 'Go', at: Date.now() },
+      call('builder', 'read_file'), call('builder', 'subagent', { input: { name: 'Look up callers' } }),
+      call('Subagent 1', 'grep', { parent: 'builder', via: 'b_lane2', input: { pattern: 'parseUser' } }),
+      call('Subagent 1', 'read_file', { parent: 'builder', via: 'b_lane2', state: 'error' }),
+      call('builder', 'run_command', { input: { command: 'npm test' } })]
+    s.status = 'done'
+    st.changed()
+    st.openDock('harness')
+  })
+  const lanes = page.locator('[data-agent-lanes]')
+  await lanes.waitFor()
+  record('The Agents tab shows a lane per agent, the subagent under its parent', await lanes.locator('[data-agent-lane]').evaluateAll(rows =>
+    rows.map(r => [r.getAttribute('data-agent-lane'), r.style.paddingLeft, r.querySelectorAll('canvas[data-obj]').length])),
+  [['builder', '0px', 3], ['Subagent 1', '14px', 2]])
+  record('Lanes draw calls as glossy tool objects', await lanes.locator('[data-agent-lane="builder"] canvas[data-obj]').evaluateAll(cs =>
+    cs.map(c => c.getAttribute('data-obj'))), ['t-read', 't-subagent', 't-shell'])
+  await lanes.locator('[data-agent-call="b_lane4"]').click()
+  record('Clicking a call opens its row in the transcript', await page.evaluate(() => window.__opendevv.ui.expanded.b_lane4), true)
+  // keyed calls: once a lane folds older calls away, focus stays on the call it was on
+  await page.evaluate(() => {
+    const st = window.__opendevv
+    for (let i = 1; i <= 22; i++) st.session.blocks.push({ type: 'tool', id: 'b_more' + i, toolId: 'm' + i, agent: 'builder', parent: 'builder',
+      name: 'read_file', input: { path: 'src/m' + i + '.ts' }, state: 'done', output: '', ms: 30, at: Date.now() })
+    st.changed()
+  })
+  const kept = lanes.locator('[data-agent-call="b_more10"]')
+  await kept.focus()
+  await page.evaluate(() => {
+    const st = window.__opendevv
+    st.session.blocks.push({ type: 'tool', id: 'b_more23', toolId: 'm23', agent: 'builder', parent: 'builder', name: 'grep',
+      input: { pattern: 'x' }, state: 'done', output: '', ms: 30, at: Date.now() })
+    st.changed()
+  })
+  await lanes.locator('[data-agent-call="b_more23"]').waitFor()
+  record('Focus stays on its call as older calls fold away', await page.evaluate(() => document.activeElement.getAttribute('data-agent-call')), 'b_more10')
+  // every line of text in the card keeps 4.5:1 contrast with what is behind it, in both themes
+  const contrast = theme => page.evaluate(theme => {
+    document.documentElement.setAttribute('data-theme', theme)
+    const rgb = s => s.match(/[\d.]+/g).map(Number)
+    const lum = c => [0, 1, 2].reduce((n, i) => {
+      const x = c[i] / 255
+      return n + [0.2126, 0.7152, 0.0722][i] * (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+    }, 0)
+    const behind = el => {
+      for (let e = el; e; e = e.parentElement) {
+        const c = rgb(getComputedStyle(e).backgroundColor)
+        if (c.length < 4 || c[3] > 0) return c
+      }
+      return [255, 255, 255]
+    }
+    const ratios = [...document.querySelectorAll('[data-agent-lanes] *')]
+      .filter(el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+      .map(el => {
+        const c = rgb(getComputedStyle(el).color)
+        const b = behind(el)
+        const a = c.length > 3 ? c[3] : 1
+        const [l1, l2] = [lum([0, 1, 2].map(i => c[i] * a + b[i] * (1 - a))), lum(b)]
+        return Math.round(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)) * 100) / 100
+      })
+    return Math.min(...ratios)
+  }, theme)
+  const lowest = { light: await contrast('light'), dark: await contrast('dark') }
+  record('Agent lane text keeps 4.5:1 contrast in both themes', [lowest.light >= 4.5, lowest.dark >= 4.5, lowest], [true, true, lowest])
+  await pages.close(page)
+
   // Narrow windows: the rail is forced at 1080px and the strip below 800px keeps every destination.
   page = await open(1024, 768)
   record('Compact windows use the rail', [await rail(page), await page.locator('[data-rail-toggle]').count()], ['rail', 0])

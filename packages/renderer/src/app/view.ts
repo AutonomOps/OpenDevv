@@ -31,6 +31,7 @@ import { askCodeSection } from './views/askcode';
 import { layoutSection, previewRect, shellGeometry } from './views/layout';
 import { approvalCards } from './views/approvals';
 import { transcriptSection } from './views/transcript';
+import { agentLanesSection } from './views/agentLanes';
 import type { ViewCtx } from './views/ctx';
 
 export function buildOpenDevvView(st?: any) {
@@ -401,6 +402,7 @@ export function buildOpenDevvView(st?: any) {
   out.kpis = out.kpis.map((k: any) => ({ ...k, onClick: (kpiGo as any)[k.key] }));
   const ctx: ViewCtx = { st, s, e, v, out, page, dark, R, turns };
   transcriptSection(ctx);
+  agentLanesSection(ctx);
   testsSection(ctx);
   /* fisheye dock */
   const counts = {
