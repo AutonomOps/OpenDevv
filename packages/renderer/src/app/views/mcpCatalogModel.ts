@@ -146,14 +146,17 @@ export interface ConnectInput {
   workspaceId?: string;
 }
 
-export type ConnectPlan = { ok: true; input: ConnectInput; offHere: boolean } | { ok: false; error: string };
+export type ConnectPlan =
+  | { ok: true; input: ConnectInput; offHere: boolean; client: { clientId?: string; clientSecret?: string } }
+  | { ok: false; error: string };
 
 /**
  * Checks the draft and builds the server input. HTTP servers carry their token and any read-only header as header
  * lines ("Name: value", one per line); stdio servers name their secrets, whose values go to the host vault.
- * An OAuth server connects here only with an access token that replaces signing in.
+ * An OAuth server connects with an access token that replaces signing in, or, with `signIn`, through a browser
+ * sign-in (desktop app or companion) with the client the user registered, when the server needs one.
  */
-export function connectPlan(entry: McpCatalogEntry, draft: McpDraft, host: { native: boolean; workspaceId?: string | null }): ConnectPlan {
+export function connectPlan(entry: McpCatalogEntry, draft: McpDraft, host: { native: boolean; workspaceId?: string | null; signIn?: boolean }): ConnectPlan {
   const value = (s: McpSecret) => String(draft.secrets[s.name] || '').trim();
   let resolved;
   try {
@@ -170,20 +173,27 @@ export function connectPlan(entry: McpCatalogEntry, draft: McpDraft, host: { nat
     workspaceId: host.workspaceId && draft.here ? host.workspaceId : undefined,
   };
   const offHere = !!host.workspaceId && !draft.here && draft.everywhere;
+  const client = {
+    clientId: entry.secrets.filter((s) => s.oauth === 'client-id').map(value).find(Boolean),
+    clientSecret: entry.secrets.filter((s) => s.oauth === 'client-secret').map(value).find(Boolean),
+  };
   if (resolved.transport === 'http') {
-    const tokens = entry.secrets.filter((s) => s.header && !s.oauth && value(s));
-    if (entry.auth === 'oauth' && !tokens.length) {
+    const signIn = !!host.signIn && host.native && entry.auth === 'oauth';
+    const unregistered = signIn && entry.secrets.find((s) => s.oauth && !s.optional && !value(s));
+    if (unregistered) return { ok: false, error: `Enter ${unregistered.label} (${unregistered.name}).` };
+    const tokens = signIn ? [] : entry.secrets.filter((s) => s.header && !s.oauth && value(s));
+    if (entry.auth === 'oauth' && !tokens.length && !signIn) {
       return { ok: false, error: host.native ? 'Sign in, or enter an access token.' : `Signing in ${HOST_NEEDED.toLowerCase()}. Enter an access token instead.` };
     }
     const lines = tokens.map((s) => `${s.header}: ${s.prefix || ''}${value(s)}`);
     for (const [name, v] of Object.entries(resolved.headers)) lines.push(`${name}: ${v}`);
-    return { ok: true, offHere, input: { name: entry.name, url: resolved.url, header: lines.join('\n'), ...scope } };
+    return { ok: true, offHere, client, input: { name: entry.name, url: resolved.url, header: lines.join('\n'), ...scope } };
   }
   if (!host.native) return { ok: false, error: `${entry.name} runs on this computer. It ${HOST_NEEDED.toLowerCase()}.` };
   const secretValues: Record<string, string> = {};
   for (const s of entry.secrets) if (!s.oauth && value(s)) secretValues[s.name] = value(s);
   const stdio = { command: resolved.command, args: resolved.args, env: resolved.env, secrets: Object.keys(secretValues) };
-  return { ok: true, offHere, input: { name: entry.name, stdio, secretValues, ...scope } };
+  return { ok: true, offHere, client, input: { name: entry.name, stdio, secretValues, ...scope } };
 }
 
 /* ───────────── added servers ───────────── */

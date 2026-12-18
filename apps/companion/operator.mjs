@@ -1,7 +1,8 @@
 import { createInterface } from 'node:readline/promises'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import path from 'node:path'
+import { browserCommand } from '../cli/lib/open-browser.mjs'
 
 const run = promisify(execFile)
 let queued = Promise.resolve()
@@ -54,5 +55,24 @@ export function pickFolder(signal) {
     if (!dir) return null
     if (!path.isAbsolute(dir)) throw new Error('Enter an absolute project path.')
     return dir
+  })
+}
+
+/** Opens an OAuth sign-in page in the default browser. The host passes only URLs bound to an approved callback.
+ * The opener runs without a shell (see apps/cli/lib/open-browser.mjs), so the URL is never parsed as a command. */
+export function openExternal(url) {
+  const { command, args } = browserCommand(new URL(url).href)
+  return new Promise(resolve => {
+    let child
+    try {
+      child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true })
+    } catch {
+      return resolve(false)
+    }
+    child.once('error', () => resolve(false))
+    child.once('spawn', () => {
+      child.unref()
+      resolve(true)
+    })
   })
 }

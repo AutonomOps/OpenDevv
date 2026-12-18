@@ -56,6 +56,8 @@ function services(win, createHost) {
   return createHost({
     vault,
     streaming: true,
+    // OAuth sign-in pages for MCP servers; the host only passes URLs bound to an approved callback.
+    openExternal: url => shell.openExternal(url).then(() => true),
     async pickFolder() {
       const selected = await dialog.showOpenDialog(win, {
         title: 'Grant OpenDevv read and write access to a project',

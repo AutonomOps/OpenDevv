@@ -12,6 +12,7 @@
  */
 import { catalogById, type McpCatalogEntry } from '../../../../harness/src/mcp/catalog';
 import { isEnabledIn } from '../../../../harness/src/mcp/records';
+import { usesOAuth } from '../../store/mcpAuth';
 import {
   AUTH_LABEL,
   CATEGORY_COLOR,
@@ -123,6 +124,8 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
     const item = entry!;
     const draft: McpDraft = e.mcpDraft && e.mcpDraft.id === item.id ? e.mcpDraft : (e.mcpDraft = newDraft(item));
     const vault = item.transport === 'stdio' ? !!native : !!st.native?.opendevv?.secret;
+    // OAuth servers sign in through the host's browser flow; the browser-only host keeps the requirement badge.
+    const signIn = item.transport === 'http' && item.auth === 'oauth' && native && typeof st.signInMcp === 'function';
     md.params = draftParams(item).map((p) => ({
       key: p.name,
       label: p.label,
@@ -134,7 +137,7 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
       },
     }));
     md.hasParams = md.params.length > 0;
-    md.secrets = draftSecrets(item, false).map((s) => ({
+    md.secrets = draftSecrets(item, signIn).map((s) => ({
       key: s.name,
       name: s.name,
       label: s.label + (s.optional ? ' (optional)' : ''),
@@ -147,19 +150,57 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
       },
     }));
     md.hasSecrets = md.secrets.length > 0;
-    md.secretStore = vault
-      ? 'Saved in the host vault under this server. The page never reads it back.'
-      : 'Kept in this browser tab until you close it. It is never written to local storage.';
+    md.secretStore = !vault
+      ? 'Kept in this browser tab until you close it. It is never written to local storage.'
+      : signIn && item.secrets.some((s) => s.oauth)
+        ? 'Saved in the host vault under this server and used only to sign in.'
+        : 'Saved in the host vault under this server. The page never reads it back.';
     md.readOnly = { has: !!item.readOnly, ...sw(draft.readOnly, 'Read-only', () => { draft.readOnly = !draft.readOnly; st.changed(); }) };
     md.here = sw(draft.here, `On in ${wsName}`, () => { draft.here = !draft.here; st.changed(); });
     md.everywhere = sw(draft.everywhere, 'On in other workspaces', () => { draft.everywhere = !draft.everywhere; st.changed(); });
-    md.oauthNote = item.auth === 'oauth' && native ? 'Browser sign-in for this server is not available yet. Connect with an access token where it accepts one.' : '';
-    md.hasOauthNote = !!md.oauthNote;
     const token = item.secrets.some((s) => s.header && !s.oauth);
+    md.oauthNote = signIn
+      ? `Sign in opens ${item.publisher} in your browser after you approve it.${token ? ' An access token works instead.' : ''}`
+      : '';
+    md.hasOauthNote = !!md.oauthNote;
     const blocked = (item.transport === 'stdio' && !native) || (item.auth === 'oauth' && !token);
     md.canConnect = !blocked && !draft.busy;
     md.cannotConnect = !md.canConnect;
-    md.connectLabel = draft.busy ? 'Connecting\u2026' : 'Connect';
+    md.connectLabel = draft.busy ? 'Connecting\u2026' : signIn ? 'Connect with token' : 'Connect';
+    md.showConnect = !signIn || token;
+    // Beside Sign in, the token path is the secondary action.
+    md.connectBg = signIn ? 'var(--e-card)' : 'var(--e-accent)';
+    md.connectFg = signIn ? 'var(--e-text)' : 'var(--e-on-accent)';
+    md.connectBorder = signIn ? '1px solid var(--e-line)' : '0';
+    md.canSignIn = signIn;
+    md.signInLabel = draft.busy ? 'Waiting for the browser\u2026' : `Sign in with ${item.publisher}`;
+    md.signInDisabled = !!draft.busy;
+    md.onSignIn = async () => {
+      if (!signIn || draft.busy) return;
+      const plan = connectPlan(item, draft, { native, workspaceId: wsId, signIn: true });
+      if (!plan.ok) {
+        draft.error = plan.error;
+        st.changed();
+        return;
+      }
+      draft.error = '';
+      draft.busy = true;
+      st.changed();
+      const id = await st.signInMcp(plan.input, plan.client);
+      draft.busy = false;
+      if (!id) {
+        draft.error = 'The sign-in did not finish. Check the message at the bottom of the window.';
+        st.changed();
+        return;
+      }
+      if (plan.offHere && wsId) st.setMcpEnabledIn(id, wsId, false);
+      // The browser can take a while; show the server only if this drawer is still open.
+      if (e.mcpOpen?.kind === 'entry' && e.mcpOpen.id === item.id) {
+        e.mcpDraft = null;
+        e.mcpOpen = { kind: 'server', id };
+      }
+      st.changed();
+    };
     md.error = draft.error || '';
     md.hasError = !!draft.error;
     md.onConnect = async () => {
@@ -228,6 +269,27 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
     if (wsId && isEnabledIn(record, wsId) && st.mcpLive?.[record.id]?.status !== 'connected') st.connectMcp(record.id);
   });
   md.onReconnect = () => st.connectMcp(record.id);
+  // OAuth servers: sign in again after a refused or missing token, or for the wider scope a tool asked for.
+  const signing = e.mcpSigningIn === record.id;
+  md.canSignInAgain = native && usesOAuth(record) && typeof st.signInMcp === 'function'
+    && (!!live?.oauth || state.state === 'failed' || state.state === 'idle');
+  md.signInAgainLabel = signing ? 'Waiting for the browser\u2026' : live?.oauth?.status === 403 ? 'Sign in for more access' : 'Sign in again';
+  md.signInAgainDisabled = signing;
+  md.authNote = live?.oauth?.status === 403 && state.state === 'connected'
+    ? 'A tool asked for more access than this sign-in grants. Sign in again to allow it.'
+    : '';
+  md.hasAuthNote = !!md.authNote;
+  md.onSignInAgain = async () => {
+    if (e.mcpSigningIn) return;
+    e.mcpSigningIn = record.id;
+    st.changed();
+    try {
+      await st.signInMcp(record.id);
+    } finally {
+      e.mcpSigningIn = null;
+      st.changed();
+    }
+  };
   md.onRemove = () => {
     st.removeMcp(record.id);
     close();

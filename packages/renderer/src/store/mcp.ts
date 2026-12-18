@@ -18,6 +18,8 @@ import {
   type ToolTrust,
 } from '../../../harness/src/mcp/records';
 import { mcpSecretKey } from '../../../harness/src/mcp/stdio';
+import type { McpOAuth } from '../../../harness/src/mcp/oauth';
+import { clientNames, guardToolCalls, mcpOAuth, oauthHost, signInOAuth, usesOAuth, withOAuth, type OAuthClient, type OAuthReply } from './mcpAuth';
 import { uid } from './constants';
 
 /** How often connected servers are checked. */
@@ -28,8 +30,13 @@ const healthTimers = new WeakMap<Store, ReturnType<typeof setTimeout>>();
 const nativeOf = (st: Store): any => st.native ?? (typeof window !== 'undefined' ? window.opendevvNative : null) ?? null;
 
 /** A readable reason. A browser cannot tell CORS from an offline server, so it names both and the way around them. */
-function describe(st: Store, error: any): string {
+function describe(st: Store, error: any, m?: McpServerRecord): string {
   const message = String(error?.message || error);
+  if (m && usesOAuth(m) && (error?.status === 401 || error?.status === 403)) {
+    return oauthHost(nativeOf(st))
+      ? 'The server refused this sign-in. Sign in again.'
+      : 'This server signs in with OAuth, which needs the desktop app or the paired companion.';
+  }
   if (/failed to fetch|networkerror|load failed/i.test(message)) {
     return nativeOf(st)
       ? 'Could not reach this server. Check its URL and that it is running.'
@@ -40,7 +47,13 @@ function describe(st: Store, error: any): string {
   return message;
 }
 
-function clientFor(st: Store, m: McpServerRecord): McpClient {
+/** The OAuth token source of an added OAuth server, where the host can sign in; null otherwise. */
+function authFor(st: Store, m: McpServerRecord): McpOAuth | null {
+  const native = oauthHost(nativeOf(st));
+  return native && m.url && usesOAuth(m) ? mcpOAuth(native, m.id, m.url) : null;
+}
+
+function clientFor(st: Store, m: McpServerRecord, auth?: McpOAuth | null): McpClient {
   if (m.transport === 'stdio') {
     if (!m.stdio) throw new Error('This local server has no command. Remove it and add it again.');
     const { command, args, env, secrets } = m.stdio;
@@ -54,6 +67,13 @@ function clientFor(st: Store, m: McpServerRecord): McpClient {
     const i = line.indexOf(':');
     if (i > 0 && !/^\s*bearer/i.test(line)) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
     else headers.Authorization = line.trim();
+  }
+  if (auth) {
+    // Each request asks for the current token, refreshed shortly before it expires.
+    return new McpClient({ url: m.url, headers: async () => {
+      const bearer = await auth.header();
+      return bearer ? { ...headers, Authorization: bearer } : headers;
+    } });
   }
   return new McpClient({ url: m.url, headers });
 }
@@ -84,8 +104,26 @@ export const mcpMethods = {
     void previous?.close?.().catch(() => {});
     let client: McpClient | undefined;
     try {
-      client = clientFor(this, m);
-      const tools = await client.connect();
+      const auth = authFor(this, m);
+      // After a refresh or a step-up the connection is retried once, on a new client (see mcpAuth.ts).
+      const open = async () => {
+        void client?.close().catch(() => {});
+        const next = clientFor(this, m, auth);
+        client = next;
+        return { next, tools: await next.connect() };
+      };
+      const opened = auth ? await withOAuth(auth, open) : await open();
+      const tools = opened.tools;
+      client = opened.next;
+      if (auth) {
+        // A tool call that needs a browser sign-in keeps its reply for the drawer's Sign in button.
+        const guarded = client;
+        guardToolCalls(guarded, auth, (reply: OAuthReply) => {
+          if (this.mcpLive[id]?.client !== guarded) return;
+          this.mcpLive[id].oauth = reply;
+          this.changed();
+        });
+      }
       if (this.mcpLive[id]?.attempt !== attempt) {
         void client.close().catch(() => {});
         return;
@@ -103,8 +141,8 @@ export const mcpMethods = {
     } catch (e) {
       void client?.close().catch(() => {});
       if (this.mcpLive[id]?.attempt !== attempt) return;
-      const error = describe(this, e);
-      this.mcpLive[id] = { status: 'failed', error, attempt };
+      const error = describe(this, e, m);
+      this.mcpLive[id] = { status: 'failed', error, attempt, oauth: (e as any)?.oauth };
       m.lastError = error;
     }
     this.saveMcpHealth(id);
@@ -131,6 +169,8 @@ export const mcpMethods = {
   async addMcpServer(this: Store, input: {
     name: string; url?: string; header?: string; stdio?: Partial<McpStdioCommand>; secretValues?: Record<string, string>;
     catalogId?: string; trustHints?: boolean; enabled?: boolean; workspaceId?: string;
+    /** An id chosen earlier, such as the one an OAuth sign-in stored its tokens under. */
+    id?: string;
   }): Promise<string | null> {
     const name = String(input?.name || '').trim();
     const url = String(input?.url || '').trim();
@@ -139,12 +179,13 @@ export const mcpMethods = {
       this.notify('Add a name and either an http(s) URL or a command');
       return null;
     }
+    const id = typeof input.id === 'string' && /^m_[\w-]{1,64}$/.test(input.id) && !this.mcp.some((x: any) => x.id === input.id) ? input.id : uid('m_');
     const m: McpServerRecord = command
       ? {
-          id: uid('m_'), name, enabled: input.enabled !== false, transport: 'stdio', slug: '',
+          id, name, enabled: input.enabled !== false, transport: 'stdio', slug: '',
           stdio: { command, args: [...(input.stdio?.args || [])], env: { ...(input.stdio?.env || {}) }, secrets: [...new Set(input.stdio?.secrets || [])] },
         }
-      : { id: uid('m_'), name, url, header: String(input.header || '').trim(), enabled: input.enabled !== false, transport: 'http', slug: '' };
+      : { id, name, url, header: String(input.header || '').trim(), enabled: input.enabled !== false, transport: 'http', slug: '' };
     if (input.catalogId) m.catalogId = input.catalogId;
     if (typeof input.trustHints === 'boolean') m.trustHints = input.trustHints;
     if (input.workspaceId) setEnabledIn(m, input.workspaceId, true);
@@ -158,7 +199,48 @@ export const mcpMethods = {
     this.changed();
     return m.id;
   },
-  /** Stores one secret of a local server in the host vault. The renderer never reads it back. */
+  /**
+   * Signs in to an OAuth server in the system browser, through the desktop app or the paired companion. `target` is
+   * a new catalog server (its add input, which is added once the tokens are stored) or the id of an added server
+   * (which reconnects). `client` is a client the user registered with the publisher, when the server needs one.
+   * Returns the server id, or null when the sign-in did not finish.
+   */
+  async signInMcp(this: Store, target: string | ({ name: string; url: string } & Record<string, any>), client: OAuthClient = {}): Promise<string | null> {
+    const native = oauthHost(nativeOf(this));
+    if (!native) {
+      this.notify('Signing in needs the desktop app or the paired companion.');
+      return null;
+    }
+    const record = typeof target === 'string' ? this.mcp.find((x: any) => x.id === target) : null;
+    if (typeof target === 'string' && !record?.url) return null;
+    const server = record ? { id: record.id, url: record.url, name: record.name } : { id: uid('m_'), url: String((target as any).url || ''), name: String((target as any).name || '') };
+    // A client registered with the publisher is kept in the vault by name, for the next sign-in.
+    const names = clientNames(record ? record.catalogId : (target as any).catalogId);
+    const vault = native.opendevv.secret;
+    const kept = async (name?: string) => (record && name ? String((await vault.get(mcpSecretKey(record.id, name)).catch(() => '')) || '') : '');
+    const registered = { clientId: client.clientId || (await kept(names.id)), clientSecret: client.clientSecret || (await kept(names.secret)) };
+    try {
+      await signInOAuth(native, server, registered, record ? this.mcpLive[record.id]?.oauth : null);
+    } catch (e: any) {
+      this.notify('The sign-in did not finish: ' + String(e?.message || e));
+      return null;
+    }
+    if (record) {
+      await this.connectMcp(record.id);
+      return record.id;
+    }
+    const secretValues: Record<string, string> = {};
+    if (names.id && registered.clientId) secretValues[names.id] = registered.clientId;
+    if (names.secret && registered.clientSecret) secretValues[names.secret] = registered.clientSecret;
+    const id = await this.addMcpServer({ ...(target as any), id: server.id, secretValues } as any);
+    // Tokens for a server that was not added would never be used or removed.
+    if (!id) void mcpOAuth(native, server.id, server.url).signOut().catch(() => {});
+    return id;
+  },
+  /**
+   * Stores one secret of a server in the host vault: a local server's variable, which only the host reads, or the
+   * OAuth client a user registered with the publisher, which only the sign-in reads.
+   */
   async setMcpSecret(this: Store, id: string, name: string, value: string): Promise<boolean> {
     const vault = nativeOf(this)?.opendevv?.secret;
     if (!vault) {
@@ -211,7 +293,12 @@ export const mcpMethods = {
     delete this.mcpLive[id];
     this.saveMcp();
     const vault = nativeOf(this)?.opendevv?.secret;
-    for (const name of m?.stdio?.secrets || []) void vault?.set(mcpSecretKey(id, name), '').catch(() => {});
+    const client = clientNames(m?.catalogId);
+    for (const name of [...(m?.stdio?.secrets || []), client.id, client.secret]) {
+      if (name) void vault?.set(mcpSecretKey(id, name), '').catch(() => {});
+    }
+    // OAuth tokens and the registration go with the server.
+    if (m) void authFor(this, m)?.signOut().catch(() => {});
     this.changed();
   },
   /** Health check: ping (or server/discover on modern servers). A failure reconnects once before showing an error. */

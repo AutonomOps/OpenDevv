@@ -5,6 +5,7 @@ import { workspaceFiles } from './files.mjs'
 import { gateway } from './gateway.mjs'
 import { gitLog } from './git.mjs'
 import { mcpProcesses } from './mcp.mjs'
+import { oauthCallbacks } from './oauth.mjs'
 import { detect, execute, runRuntime, shellJobs } from './processes.mjs'
 import { scratchFiles } from './scratch.mjs'
 import { createStore } from './store.mjs'
@@ -14,8 +15,10 @@ import { createStore } from './store.mjs'
  * `limits` (also trusted) can shorten the command timeout, the background
  * job caps and the output size saved to a scratch file: { timeout, jobs,
  * kept, head, tail, chunk, spill }. A companion passes its own
- * `companionPort` so the network relay never targets it. */
-export function createHost({ pickFolder, confirm, vault, transport, streaming = false, home = path.join(os.homedir(), '.opendevv'), limits = {}, companionPort }) {
+ * `companionPort` so the network relay never targets it. `openExternal`
+ * (trusted) opens an OAuth sign-in page in the system browser; `limits.oauth`
+ * shortens the sign-in callback's five-minute timeout. */
+export function createHost({ pickFolder, confirm, vault, transport, streaming = false, home = path.join(os.homedir(), '.opendevv'), limits = {}, companionPort, openExternal }) {
   const lifetime = new AbortController()
   const { signal } = lifetime
   const files = workspaceFiles(pickFolder, signal)
@@ -98,6 +101,8 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
   const store = createStore(home, vault, signal)
   // Local MCP servers read their secrets from the same vault, by name, inside the host.
   const mcp = mcpProcesses({ approve, secret: store.getSecret, files, signal })
+  // OAuth sign-in for remote MCP servers: an approved one-shot callback on 127.0.0.1 and the system browser.
+  const oauth = oauthCallbacks({ approve, openExternal, signal, timeout: limits.oauth })
   const methods = {
     ...store,
     pickFolder: files.pickFolder,
@@ -126,6 +131,7 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
       return !!entry
     },
     ...mcp,
+    ...oauth,
   }
   return {
     async invoke(method, args) {

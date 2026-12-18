@@ -1638,7 +1638,10 @@
                       <sc-if value="{{ md.noWs }}"><div style="font-size:12px;color:var(--e-text-3)">On in every workspace. Open a workspace to limit it to that workspace.</div></sc-if>
                     </div>
                     <sc-if value="{{ md.hasError }}"><div role="alert" style="font-size:12.5px;line-height:1.5;color:var(--e-red-ink)">{{ md.error }}</div></sc-if>
-                    <button onClick="{{ md.onConnect }}" disabled="{{ md.cannotConnect }}" style="align-self:flex-start;height:40px;padding:0 20px;border-radius:999px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:13px;font-weight:600" style-disabled="opacity:.45;cursor:not-allowed">{{ md.connectLabel }}</button>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <sc-if value="{{ md.canSignIn }}"><button onClick="{{ md.onSignIn }}" disabled="{{ md.signInDisabled }}" style="height:40px;padding:0 20px;border-radius:999px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:13px;font-weight:600" style-disabled="opacity:.45;cursor:not-allowed">{{ md.signInLabel }}</button></sc-if>
+                      <sc-if value="{{ md.showConnect }}"><button onClick="{{ md.onConnect }}" disabled="{{ md.cannotConnect }}" style="height:40px;padding:0 20px;border-radius:999px;border:{{ md.connectBorder }};background:{{ md.connectBg }};color:{{ md.connectFg }};cursor:pointer;font-size:13px;font-weight:600" style-disabled="opacity:.45;cursor:not-allowed">{{ md.connectLabel }}</button></sc-if>
+                    </div>
                   </div>
                 </sc-if>
 
@@ -1646,6 +1649,7 @@
                   <div style="display:flex;flex-direction:column;gap:14px">
                     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="width:9px;height:9px;border-radius:50%;background:{{ md.statusColor }}"></span><span data-mcp-status="" style="font-size:13px;font-weight:600">{{ md.status }}</span><span style="flex:1;min-width:0;font-family:var(--font-mono);font-size:11.5px;color:var(--e-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ md.endpoint }}</span></div>
                     <sc-if value="{{ md.hasError }}"><div role="alert" style="font-size:12.5px;line-height:1.5;color:var(--e-red-ink)">{{ md.error }}</div></sc-if>
+                    <sc-if value="{{ md.hasAuthNote }}"><div role="status" style="font-size:12.5px;line-height:1.5;color:var(--e-text-2)">{{ md.authNote }}</div></sc-if>
                     <div style="display:flex;flex-direction:column;gap:12px;padding:12px 14px;border-radius:14px;background:var(--e-card-2);border:1px solid var(--e-line)">
                       <sc-if value="{{ md.hasWs }}"><div style="display:flex;align-items:center;gap:12px"><div style="flex:1;font-size:13px;font-weight:600">{{ md.here.label }}</div><button onClick="{{ md.here.onClick }}" role="switch" aria-checked="{{ md.here.on }}" aria-label="{{ md.here.label }}" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ md.here.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ md.here.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div></sc-if>
                       <div style="display:flex;align-items:center;gap:12px"><div style="flex:1;font-size:13px;font-weight:600">{{ md.everywhere.label }}</div><button onClick="{{ md.everywhere.onClick }}" role="switch" aria-checked="{{ md.everywhere.on }}" aria-label="{{ md.everywhere.label }}" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ md.everywhere.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ md.everywhere.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
@@ -1663,6 +1667,7 @@
                       </sc-if>
                     </div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <sc-if value="{{ md.canSignInAgain }}"><button onClick="{{ md.onSignInAgain }}" disabled="{{ md.signInAgainDisabled }}" style="height:36px;padding:0 14px;border-radius:999px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:12.5px;font-weight:600" style-disabled="opacity:.45;cursor:not-allowed">{{ md.signInAgainLabel }}</button></sc-if>
                       <button onClick="{{ md.onReconnect }}" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12.5px;font-weight:600">Reconnect</button>
                       <button onClick="{{ md.onRemove }}" style="height:36px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--e-red-ink);cursor:pointer;font-size:12.5px;font-weight:600" style-hover="background:var(--e-red-soft)">Remove server</button>
                     </div>

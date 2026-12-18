@@ -1,6 +1,7 @@
 // MCP page: catalog search and category chips, glossy tiles and badges, the connect drawer against a local fixture
 // HTTP server (named secret, read-only switch, workspace switches), the Connected row, the tool list with read-only
-// badges and per-tool trust, the per-workspace switch, the custom server form and the status chip.
+// badges and per-tool trust, the per-workspace switch, the custom server form and the status chip. A fake desktop
+// bridge (callback listener, browser, vault and network path, all in the page) stands in for OAuth sign-in.
 // Runs against the web server on 127.0.0.1:3001 (OPENDEVV_BASE points it at another build of the same app). Every
 // request outside the app and the fixture is refused, so no real MCP server or OAuth provider is contacted.
 import assert from 'node:assert/strict'
@@ -20,8 +21,92 @@ const check = (name, actual, expected) => {
   assert.deepEqual(actual, expected, name)
 }
 
-const open = async (width, height, theme = 'light') => {
+/**
+ * The desktop app or the companion, as the page sees it: an OAuth callback listener whose "browser" approves at once,
+ * a vault in memory, and a network path that answers a local authorization server for Linear and relays Linear's
+ * MCP requests to the fixture. It runs in the page, so nothing here reaches a real provider.
+ */
+function fakeDesktop({ mcpUrl, token }) {
+  if (window !== window.top) return
+  const ISSUER = 'https://auth.fixture.test'
+  const vault = new Map()
+  const listeners = new Map()
+  const codes = new Map()
+  const log = { listened: [], opened: [], grants: [] }
+  const json = (status, value) => ({ status, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) })
+  const base64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  async function fetch(url, init = {}) {
+    const target = new URL(url)
+    if (target.origin === 'https://mcp.linear.app') {
+      if (target.pathname.startsWith('/.well-known/oauth-protected-resource')) {
+        return json(200, { resource: 'https://mcp.linear.app/mcp', authorization_servers: [ISSUER], scopes_supported: ['read'] })
+      }
+      const reply = await window.fetch(mcpUrl, { method: init.method, headers: init.headers, body: init.body })
+      return { status: reply.status, headers: Object.fromEntries(reply.headers), body: await reply.text() }
+    }
+    if (url === ISSUER + '/.well-known/oauth-authorization-server') {
+      return json(200, {
+        issuer: ISSUER, authorization_endpoint: ISSUER + '/authorize', token_endpoint: ISSUER + '/token',
+        registration_endpoint: ISSUER + '/register', code_challenge_methods_supported: ['S256'],
+        authorization_response_iss_parameter_supported: true,
+      })
+    }
+    if (url === ISSUER + '/register') {
+      return json(201, { client_id: 'desktop-client', redirect_uris: JSON.parse(init.body).redirect_uris, token_endpoint_auth_method: 'none' })
+    }
+    if (url === ISSUER + '/token') {
+      const form = new URLSearchParams(init.body)
+      log.grants.push(form.get('grant_type'))
+      const grant = codes.get(form.get('code'))
+      codes.delete(form.get('code'))
+      const verifier = new TextEncoder().encode(form.get('code_verifier') || '')
+      if (!grant || base64url(await crypto.subtle.digest('SHA-256', verifier)) !== grant.challenge || form.get('resource') !== grant.resource) {
+        return json(400, { error: 'invalid_grant' })
+      }
+      return json(200, { access_token: token, token_type: 'bearer', expires_in: 3600, refresh_token: 'refresh-' + token, scope: 'read' })
+    }
+    return { status: 404, headers: {}, body: 'Not found' }
+  }
+  const oauth = {
+    async listen(label) {
+      log.listened.push(label)
+      const id = 'listener-' + (listeners.size + 1)
+      const entry = { redirectUri: 'http://127.0.0.1:53682/callback' }
+      entry.result = new Promise(done => { entry.done = done })
+      listeners.set(id, entry)
+      return { id, redirectUri: entry.redirectUri }
+    },
+    async open(id, href) {
+      const entry = listeners.get(id)
+      const query = new URL(href).searchParams
+      if (!entry || query.get('redirect_uri') !== entry.redirectUri || query.get('code_challenge_method') !== 'S256') throw new Error('Unexpected sign-in address.')
+      log.opened.push(href)
+      const code = 'code-' + log.opened.length
+      codes.set(code, { challenge: query.get('code_challenge'), resource: query.get('resource') })
+      const back = new URL(entry.redirectUri)
+      back.searchParams.set('code', code)
+      back.searchParams.set('state', query.get('state'))
+      back.searchParams.set('iss', ISSUER)
+      setTimeout(() => entry.done(back.href), 50)
+      return true
+    },
+    wait: id => listeners.get(id).result,
+    async close(id) { return listeners.delete(id) },
+  }
+  const secret = {
+    async get(key) { return vault.get(key) ?? '' },
+    async set(key, value) { if (value) vault.set(key, value); else vault.delete(key); return true },
+  }
+  window.__desktop = { vault, log }
+  window.opendevvNative = Object.freeze({
+    isElectron: false, platform: 'darwin', fetch, cancel: async () => true,
+    opendevv: Object.freeze({ secret, load: async () => null, save: async () => true }), oauth: Object.freeze(oauth),
+  })
+}
+
+const open = async (width, height, theme = 'light', { desktop = false } = {}) => {
   const context = await browser.newContext({ viewport: { width, height } })
+  if (desktop) await context.addInitScript(fakeDesktop, { mcpUrl: fixture.url, token: TOKEN })
   // Init scripts also run in the app's sandboxed preview frames, which have no storage.
   if (theme === 'dark') await context.addInitScript(() => { try { localStorage.setItem('opendevv-v0.settings', JSON.stringify({ themePref: 'dark' })) } catch {} })
   const page = await context.newPage()
@@ -171,6 +256,33 @@ try {
   await pill.waitFor({ state: 'detached' })
   check('Removing leaves one server', await page.locator('[data-mcp-server]').count(), 1)
   await page.context().close()
+
+  // Desktop app or companion (the fake bridge): no host badges, and an OAuth server signs in from its drawer.
+  const desk = await open(1440, 900, 'light', { desktop: true })
+  const deskBadge = id => desk.locator(`[data-mcp-card="${id}"] [data-host-needed]`).count()
+  check('A host shows no host badges', [await deskBadge('sentry'), await deskBadge('filesystem')], [0, 0])
+  await desk.locator('[data-mcp-card="linear"] button').click()
+  const linear = desk.getByRole('dialog', { name: 'Connect Linear' })
+  await linear.waitFor()
+  check('An OAuth server offers sign-in', await linear.getByRole('button', { name: 'Sign in with Linear' }).count(), 1)
+  check('An access token still works instead', await linear.getByRole('button', { name: 'Connect with token' }).count(), 1)
+  await shot(desk, 'signin-drawer-1440')
+  await linear.getByRole('button', { name: 'Sign in with Linear' }).click()
+  const signedIn = desk.getByRole('dialog', { name: 'Linear server' })
+  await signedIn.locator('[data-mcp-status]').filter({ hasText: 'Connected' }).waitFor()
+  check('The signed-in server lists its tools', await signedIn.locator('[data-mcp-tool]').count(), 3)
+  const { log, keys } = await desk.evaluate(() => ({ log: window.__desktop.log, keys: [...window.__desktop.vault.keys()] }))
+  check('One sign-in through the host', [log.listened, log.opened.length, log.grants], [['Linear'], 1, ['authorization_code']])
+  const request = new URL(log.opened[0]).searchParams
+  check('The sign-in uses PKCE and names the resource', [request.get('code_challenge_method'), request.get('resource')], ['S256', 'https://mcp.linear.app/mcp'])
+  check('Tokens are kept in the host vault', keys.some(key => /^mcp:oauth:m_/.test(key)), true)
+  const deskStorage = await desk.evaluate(() => [localStorage, sessionStorage].flatMap(s => Object.keys(s).map(k => s.getItem(k))).join('\n'))
+  check('Signed-in tokens never reach web storage', deskStorage.includes(TOKEN), false)
+  await shot(desk, 'signed-in-drawer-1440')
+  await signedIn.getByRole('button', { name: 'Remove server' }).click()
+  await desk.waitForFunction(() => ![...window.__desktop.vault.keys()].some(key => key.startsWith('mcp:oauth:')))
+  results.push('Removing a signed-in server deletes its tokens')
+  await desk.context().close()
 
   // Narrow and dark: no sideways scroll, the custom URL field fits, the drawer fits.
   for (const [width, theme] of [[390, 'light'], [1024, 'dark']]) {

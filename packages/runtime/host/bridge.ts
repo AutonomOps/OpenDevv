@@ -46,6 +46,8 @@ export type McpLaunch = {
 }
 export type McpExit = { code: number | null; signal: string | null; error?: string; stderr: string }
 export type McpRead = { lines: string[]; exit: McpExit | null }
+/** An approved one-shot OAuth callback listener on 127.0.0.1 (runtime/host/oauth.mjs). */
+export type OAuthListener = { id: string; redirectUri: string }
 
 export interface Operations {
   pickFolder(): string | null
@@ -76,6 +78,13 @@ export interface Operations {
   mcpSend(id: string, message: string): true
   mcpRead(id: string, waitMs?: number): McpRead
   mcpStop(id: string): boolean
+  /** Asks the operator, then listens for one sign-in callback on 127.0.0.1 for at most five minutes. */
+  oauthListen(label: string): OAuthListener
+  /** Opens the authorization URL in the system browser; its redirect_uri must be the listener's. */
+  oauthOpen(id: string, url: string): true
+  /** The callback URL, once the browser returns with the expected state. */
+  oauthWait(id: string): string
+  oauthClose(id: string): boolean
 }
 
 export type Invoke = <K extends keyof Operations>(
@@ -113,6 +122,7 @@ export function createBridge(invoke: Invoke, platform: string, isElectron: boole
     }),
     runtime: Object.freeze({ detect: bind('detect'), run: bind('run') }),
     mcp: Object.freeze({ start: bind('mcpStart'), send: bind('mcpSend'), read: bind('mcpRead'), stop: bind('mcpStop') }),
+    oauth: Object.freeze({ listen: bind('oauthListen'), open: bind('oauthOpen'), wait: bind('oauthWait'), close: bind('oauthClose') }),
   })
 }
 
