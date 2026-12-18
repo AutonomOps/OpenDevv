@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security concern
+    url: https://github.com/AutonomOps/OpenDevv/blob/main/SECURITY.md#reporting-a-concern
+    about: Do not open a public issue. Follow the private reporting steps in SECURITY.md.
+  - name: Install and setup help
+    url: https://github.com/AutonomOps/OpenDevv/blob/main/docs/install/README.md
+    about: Ports, local access, Linux and other install questions.

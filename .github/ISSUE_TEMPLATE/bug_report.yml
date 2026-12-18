@@ -1,0 +1,124 @@
+name: Bug report
+description: Something in OpenDevv does not work as described.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. For a security concern, do not open
+        a public issue. Follow [SECURITY.md](https://github.com/AutonomOps/OpenDevv/blob/main/SECURITY.md) instead.
+
+        Use a generated or sample project. Never paste a real pairing code, API key,
+        access token, cookie, prompt history or private source.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, including any error message.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem.
+      placeholder: |
+        1. Run `pnpm web` and open 127.0.0.1:3001 in Chrome
+        2. Open a sample project and choose ...
+        3. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: client
+    attributes:
+      label: How you run OpenDevv
+      options:
+        - Browser app (pnpm web or npx --web)
+        - Desktop app (pnpm electron or npx)
+        - Packaged desktop app
+        - CLI (pnpm graph or pnpm review)
+        - MCP server (opendevv-graph-mcp)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - AI Coding (Plan, Ask, Auto, Harness, Solo)
+        - Ask Code and the code graph
+        - CodeHawk AI review
+        - Preview
+        - Connect a model
+        - Local companion and pairing
+        - Skills and workflows
+        - MCP servers
+        - Extra tools (CodeViz, Flow IQ, TestPilot and others)
+        - Install, build or tests
+        - Something else
+    validations:
+      required: true
+
+  - type: dropdown
+    id: model-route
+    attributes:
+      label: Model connection
+      options:
+        - None (no model connected)
+        - API key
+        - Subscription
+        - Hosted or local (Ollama, llama.cpp, LM Studio, OpenAI-compatible)
+        - Trial
+    validations:
+      required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: Provider and model ID
+      description: Only if a model is involved. For example, a local server and its model name.
+
+  - type: input
+    id: version
+    attributes:
+      label: OpenDevv version or commit
+      description: The npx version (`npx @autonomops/opendevv --version`) or `git rev-parse --short HEAD`.
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: OS, Chrome and Node.js versions
+      placeholder: Windows 11, Chrome 143, Node 22.13.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Terminal output, console messages or screenshots. Redact secrets and paths first.
+      render: text
+
+  - type: checkboxes
+    id: redaction
+    attributes:
+      label: Before you submit
+      options:
+        - label: I removed pairing codes, keys, tokens, cookies, prompts and private source from this report.
+          required: true
+        - label: I searched the open and closed issues for this problem.
+          required: true

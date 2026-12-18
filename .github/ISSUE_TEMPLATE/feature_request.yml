@@ -1,0 +1,60 @@
+name: Feature request
+description: Suggest a new capability or an improvement to an existing one.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem first. A clear problem helps us find the right fix,
+        even if it differs from the one you have in mind.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+      placeholder: When I review a pull request in CodeHawk AI, I can't ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How it could work, from your point of view.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - AI Coding (Plan, Ask, Auto, Harness, Solo)
+        - Ask Code and the code graph
+        - CodeHawk AI review
+        - Preview
+        - Connect a model and providers
+        - Local companion and desktop app
+        - Skills and workflows
+        - MCP servers
+        - CLI
+        - Extra tools (CodeViz, Flow IQ, TestPilot and others)
+        - Docs
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you tried
+      description: Workarounds you use today, or other tools that handle this.
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this myself.
