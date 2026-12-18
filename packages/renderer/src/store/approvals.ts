@@ -7,6 +7,9 @@
 import type { Store } from './Store';
 import { uid } from './constants';
 
+/** How long a command or deletion must be held before it is approved. */
+const HOLD_MS = 1100;
+
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
 export const approvalsMethods = {
   /* ------------------------------------------------------------ approvals */
@@ -46,25 +49,31 @@ export const approvalsMethods = {
     const fn = this.approvals[id];
     if (fn) fn(ans);
   },
-  holdStart(this: Store, id?: any) {
-    this.ui.hold = { id, start: Date.now() };
+  /** Start holding the approve button. `at` is when the press happened (the pointer event's time), so a press the page
+   * handled late still counts from the moment the button went down. */
+  holdStart(this: Store, id?: any, at?: number) {
+    const start = at ?? Date.now();
+    this.ui.hold = { id, start };
+    const holding = () => this.ui.hold?.id === id && this.ui.hold?.start === start;
+    // Time held approves, not animation frames: a busy or throttled window can stop producing frames, and a hold that
+    // waited for one was released without ever being approved. Frames only move the progress bar.
+    setTimeout(() => {
+      if (holding()) this.answer(id, 'yes');
+    }, Math.max(0, start + HOLD_MS - Date.now()));
     const step = () => {
-      const h = this.ui.hold;
-      if (!h || h.id !== id) return;
-      if (Date.now() - h.start >= 1100) {
-        this.answer(id, 'yes');
-        return;
-      }
+      if (!holding()) return;
       this.changed();
-      requestAnimationFrame(step);
+      if (Date.now() - start < HOLD_MS) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   },
-  holdEnd(this: Store) {
-    if (this.ui.hold) {
-      this.ui.hold = null;
-      this.changed();
-    }
+  /** Stop holding. A release at least HOLD_MS after the press approves, even when no timer or frame ran in between. */
+  holdEnd(this: Store, at?: number) {
+    const hold = this.ui.hold;
+    if (!hold) return;
+    this.ui.hold = null;
+    if ((at ?? Date.now()) - hold.start >= HOLD_MS) this.answer(hold.id, 'yes');
+    this.changed();
   },
 };
 

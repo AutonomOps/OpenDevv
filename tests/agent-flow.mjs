@@ -532,9 +532,9 @@ async function toolFlow(browser) {
       await page.mouse.down()
       await page.waitForTimeout(1500)
       await page.mouse.up()
-      await page.waitForFunction(count => window.__toolHost.state.runs.length >= count, n)
+      await page.waitForFunction(count => window.__toolHost.state.runs.length >= count, n, { polling: 100 })
     }
-    await page.waitForFunction(() => !window.__opendevv.running, null, { timeout: 45_000 })
+    await page.waitForFunction(() => !window.__opendevv.running, null, { timeout: 45_000, polling: 100 })
     assert.deepEqual(steps, ['enhance', 'read_file + read_file + read_file', 'run_command', 'edit_file', 'run_command', 'run_command', 'job_read', 'job_kill', 'finish'])
     const state = await host()
     assert.ok(state.most >= 2, 'the three reads overlap, got at most ' + state.most + ' at once')

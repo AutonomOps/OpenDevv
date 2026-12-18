@@ -584,6 +584,40 @@ test('switching sessions releases a held approval and rejects a late click from 
   assert.equal(await waiting, 'no')
 })
 
+test('a hold approves by time held, not by animation frames', async t => {
+  const { store } = setup(t) // setTimeout is mocked: time moves with t.mock.timers.tick
+  // A busy or throttled window: no animation frame ever comes.
+  const frame = (globalThis as any).requestAnimationFrame
+  ;(globalThis as any).requestAnimationFrame = () => 0
+  t.after(() => { (globalThis as any).requestAnimationFrame = frame })
+  const ask = () => {
+    const waiting = store.requestApproval(store.session, { tool: 'run_command', command: 'sh check.sh' })
+    return { waiting, block: store.session.blocks.at(-1) }
+  }
+
+  // Still held when 1.1 s have passed: the timer approves.
+  const held = ask()
+  store.holdStart(held.block.id, Date.now() - 1050)
+  t.mock.timers.tick(150)
+  assert.equal(held.block.state, 'approved')
+  assert.equal(await held.waiting, 'yes')
+
+  // Pressed and released 1.5 s apart, but the page ran both handlers late, back to back.
+  const late = ask()
+  store.holdStart(late.block.id, Date.now() - 1500)
+  store.holdEnd(Date.now())
+  assert.equal(late.block.state, 'approved')
+  assert.equal(await late.waiting, 'yes')
+
+  // Released after 0.45 s: never approved, not even once the timer would have fired.
+  const short = ask()
+  store.holdStart(short.block.id, Date.now() - 1050)
+  store.holdEnd(Date.now() - 600)
+  t.mock.timers.tick(150)
+  assert.equal(short.block.state, 'pending')
+  assert.equal(store.ui.hold, null)
+})
+
 test('disposal stops a pending run, discards follow-ups and ignores the late result', async t => {
   const { store, run } = setup(t)
   const pending = Promise.withResolvers<{ text: string }>()

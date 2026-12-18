@@ -41,6 +41,14 @@ const scriptLines = (scripts?: any) =>
 
 const flags = (t?: any) => Object.fromEntries(TYPES.map((x) => ['is' + x[0].toUpperCase() + x.slice(1), x === t]));
 
+/** Wall-clock time of a pointer event. Its timeStamp is when the button really went down or up, even when a busy page
+ * runs the handler late; without a usable one it is now. */
+const pressTime = (e?: { timeStamp?: number }) => {
+  const at = e?.timeStamp;
+  const now = performance.now();
+  return typeof at === 'number' && at > 0 && at <= now ? Date.now() - (now - at) : Date.now();
+};
+
 const TOOL = {
   list_files: [I.list, 'Listed files'],
   read_file: [I.file, 'Read'],
@@ -182,8 +190,8 @@ export function blockView(st?: any, s?: any, b?: any) {
         onYes: () => st.answer(b.id, 'yes'),
         onAll: () => st.answer(b.id, 'all'),
         onNo: () => st.answer(b.id, 'no'),
-        onHoldStart: () => st.holdStart(b.id),
-        onHoldEnd: () => st.holdEnd(),
+        onHoldStart: (e?: any) => st.holdStart(b.id, pressTime(e)),
+        onHoldEnd: (e?: any) => st.holdEnd(pressTime(e)),
         headerLabel: pending ? am.label + ' needs your approval' : am.label + ' asked for approval',
         cardBorder: pending ? 'var(--warn)' : 'var(--line-2)',
         cardHalo: pending ? '0 0 0 4px var(--warn-soft), var(--shadow-card)' : 'var(--shadow-card)',
