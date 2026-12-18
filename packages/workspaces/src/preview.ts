@@ -186,6 +186,20 @@ const TEMPLATE_SYNTAX = /\{\{|\{%|\{#|<%|<\?|\$\{|#\{|@\{|\[\[|\{!!/;
 const SERVER_FOLDER = /(^|\/)(templates?|views?|layouts?|partials?|_?includes|_layouts)\//i;
 const SERVER_SYNTAX = /\{%|<%|<\?php|\{\{\s*(?:url_for|static|asset|route|url)\b/i;
 
+/** An event handler attribute's name as a page writes it (onclick, onerror), after a space, a slash or a closing quote. */
+const HANDLER_ATTR = /([\s"'\/])(on[a-z]+)(?=[\s=\/>])/gi;
+
+/**
+ * A page's HTML with its event handler attributes renamed for the parse in OpenDevv's own page, and `restore`, which names
+ * them again. Text that only looks like one ("click once to") is renamed too, and restored the same way.
+ */
+function holdHandlers(html: string) {
+  let mark = '';
+  do mark = 'data-opendevv-held-' + Math.random().toString(36).slice(2, 10) + '-';
+  while (html.includes(mark));
+  return { text: html.replace(HANDLER_ATTR, (_m, before: string, name: string) => before + mark + name), restore: (out: string) => out.split(mark).join('') };
+}
+
 /**
  * Build a self-contained srcdoc from the workspace: relative CSS/JS/SVG are inlined, the bridge is injected first.
  * A link starting with "/" names a file from the workspace root, or from a folder above the page that a server can
@@ -204,6 +218,10 @@ const SERVER_SYNTAX = /\{%|<%|<\?php|\{\{\s*(?:url_for|static|asset|route|url)\b
  * file would, so a page's onerror fallback runs: an image's empty data URL fails to load, a script without its address
  * fires the event on itself (as a classic script: a module has no currentScript), and the bridge fires it on each
  * stylesheet link once the page is parsed.
+ *
+ * The page is parsed here, in OpenDevv's own page, with its event handler attributes renamed (holdHandlers), and the
+ * HTML it returns names them again: the frame runs them under the preview's policy. The desktop app's policy refuses
+ * inline handlers, and the browser printed an error in OpenDevv's console for each one it parsed, though none ran here.
  */
 export async function buildPreview(ws?: any, entry?: any) {
   // A rescan can drop a selected file while its baseline is still cached for diffs.
@@ -212,7 +230,10 @@ export async function buildPreview(ws?: any, entry?: any) {
   entry = entry || (files.includes('index.html') ? 'index.html' : files.find((p: any) => /\.html?$/i.test(p)));
   if (!entry) return { entry: null, html: null, missing: [] as PreviewMissing[] };
   const html = await ws.read(entry);
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const held = holdHandlers(html);
+  const doc = new DOMParser().parseFromString(held.text, 'text/html');
+  /** An attribute's value as the page writes it: holdHandlers also renames text inside a value ("js/onboarding/"). */
+  const attr = (el: Element, name: string) => held.restore(el.getAttribute(name) || '');
   const base = dirOf(entry);
   const rel = (u?: any) => u && !/^([a-z]+:|\/\/|#|data:)/i.test(u);
   const clean = (u: string) => u.split(/[?#]/)[0];
@@ -253,7 +274,7 @@ export async function buildPreview(ws?: any, entry?: any) {
     if (!missing.some((m) => m.path === resolve(ref) && m.kind === kind)) missing.push({ path: resolve(ref), ref, kind });
   };
   for (const link of [...doc.querySelectorAll('link[rel~="stylesheet"][href]')]) {
-    const href = link.getAttribute('href') || '';
+    const href = attr(link, 'href');
     if (!rel(href)) continue;
     const path = local(href);
     if (!path) {
@@ -269,12 +290,12 @@ export async function buildPreview(ws?: any, entry?: any) {
     link.replaceWith(st);
   }
   for (const s of [...doc.querySelectorAll('script[src]')]) {
-    const src = s.getAttribute('src') || '';
+    const src = attr(s, 'src');
     if (!rel(src)) continue;
     const path = local(src);
     if (!path) {
       // The browser requests only a script it runs: JavaScript without nomodule.
-      if (s.getAttribute('nomodule') !== null || !JS_TYPE.test((s.getAttribute('type') || '').trim()) || !(await absent(src))) continue;
+      if (s.getAttribute('nomodule') !== null || !JS_TYPE.test(attr(s, 'type').trim()) || !(await absent(src))) continue;
       lacks(src, 'script');
       s.removeAttribute('src');
       s.removeAttribute('type');
@@ -285,25 +306,25 @@ export async function buildPreview(ws?: any, entry?: any) {
     const ns = doc.createElement('script');
     for (const a of s.attributes) if (a.name !== 'src') ns.setAttribute(a.name, a.value);
     ns.setAttribute('data-src', path);
-    ns.textContent = inlineScript(await ws.read(path), path, s.getAttribute('type'));
+    ns.textContent = inlineScript(await ws.read(path), path, attr(s, 'type'));
     s.replaceWith(ns);
   }
   for (const img of [...doc.querySelectorAll('img[src]')]) {
-    const src = img.getAttribute('src') || '';
+    const src = attr(img, 'src');
     if (!rel(src) || local(src) || !(await absent(src))) continue;
     lacks(src, 'image');
     img.setAttribute('src', 'data:,');
     img.setAttribute('data-missing', resolve(src));
   }
   for (const img of [...doc.querySelectorAll('img[src$=".svg"]')]) {
-    const src = img.getAttribute('src') || '';
+    const src = attr(img, 'src');
     const path = rel(src) ? local(src) : '';
     if (path) img.setAttribute('src', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(await ws.read(path)));
   }
   const bridge = doc.createElement('script');
   bridge.textContent = BRIDGE;
   (doc.head || doc.documentElement).prepend(bridge);
-  return { entry, html: '<!doctype html>\n' + doc.documentElement.outerHTML, missing };
+  return { entry, html: held.restore('<!doctype html>\n' + doc.documentElement.outerHTML), missing };
 }
 
 /**

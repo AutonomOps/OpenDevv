@@ -194,3 +194,35 @@ test('the built-in checks keep eight slots for the page errors and list missing 
     message: `Missing file: part${i}.js, the script index.html links, is not in the workspace. Create it or fix the link.`,
   })))
 })
+
+test("a page's event handlers reach the preview as written, out of sight of the parse in OpenDevv's page", async t => {
+  // The desktop app's policy refuses inline handlers, and the browser printed an error in OpenDevv's console for each
+  // one the parse there met (apps/desktop/preview-smoke.mjs runs the real parser).
+  fakeDomParser(t)
+  const parsed: string[] = []
+  const Parser = (globalThis as any).DOMParser
+  // fakeDomParser puts the global back after the test.
+  Object.defineProperty(globalThis, 'DOMParser', {
+    configurable: true,
+    value: class extends Parser {
+      parseFromString(html: string, type: string) {
+        parsed.push(html)
+        return super.parseFromString(html, type)
+      }
+    },
+  })
+  const page = '<link rel="stylesheet" href="css/one/site.css"><img src="logo.png" alt="Logo" onerror="this.hidden=true">' +
+    `<button onclick="add()" ONDBLCLICK='edit()'>Add</button><script src="js/onboarding/app.js" onload="ready()"></script>` +
+    '<p>Click once to add a student.</p>'
+  const ws = await workspace({ 'index.html': page, 'css/one/site.css': 'p{color:red}', 'js/onboarding/app.js': 'window.ready = () => {}' }, 'cloud')
+  const built = await buildPreview(ws, 'index.html')
+  assert.equal(parsed.length, 1)
+  assert.doesNotMatch(parsed[0], /[\s"'/]on[a-z]+\s*=/i, 'The parse in OpenDevv\'s page meets no handler')
+  assert.deepEqual(built.missing, [{ path: 'logo.png', ref: 'logo.png', kind: 'image' }], 'Paths are read as written')
+  assert.match(built.html!, /<style data-src="css\/one\/site\.css">p\{color:red\}<\/style>/)
+  assert.match(built.html!, /<img src="data:," alt="Logo" onerror="this\.hidden=true" data-missing="logo\.png">/)
+  assert.ok(built.html!.includes(`<button onclick="add()" ONDBLCLICK='edit()'>Add</button>`))
+  assert.match(built.html!, /<script onload="ready\(\)" data-src="js\/onboarding\/app\.js">window\.ready = \(\) => \{\}/)
+  assert.ok(built.html!.includes('<p>Click once to add a student.</p>'))
+  assert.doesNotMatch(built.html!, /data-opendevv-held/)
+})
