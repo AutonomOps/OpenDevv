@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { OpenDevvStore } from '../packages/renderer/src/app/OpenDevvStore'
 import { ESET_KEY } from '../packages/renderer/src/app/constants'
 import { encodeProviderKey, providerSecretId, readProviderKey, readTabProviderKey } from '../packages/providers/src/secrets'
+import { connectModal } from '../packages/renderer/src/app/views/connectModal'
 
 function storage() {
   const values = new Map<string, string>()
@@ -279,4 +280,80 @@ test('blocked native storage does not downgrade to tab storage or expose vault e
   assert.doesNotMatch(localStorage.getItem(ESET_KEY)!, /new-key|browser-only|example-secret-error/)
   assert.match(warnings.join(' '), /Could not update/)
   assert.doesNotMatch(warnings.join(' '), /example-secret-error/)
+})
+
+/** The Connect window's view of a store (opened when closed), and its note on keys left in the browser. */
+const tabNote = (app: OpenDevvStore) => {
+  if (!app.eui.connect) app.openConnect()
+  const view = connectModal({ st: app, e: app.eui } as any)!
+  return { shown: view.hasTabKeys, names: view.tabKeys.map((k: any) => k.name), view }
+}
+const leftInBrowser = 'Keys connected in the browser stay in the browser. Connect Google Gemini again so runs on this computer can use it.'
+
+test('after pairing, a key connected in the browser is named until it is connected again in the companion', async () => {
+  // Before pairing: Gemini connected in this tab.
+  const before: string[] = []
+  const browser = store(before)
+  await browser.loadSecrets()
+  browser.openConnect()
+  browser.setModel('gemini', 'gemini-3.1-flash-lite')
+  browser.eui.keyDraft = { gemini: 'tab-key' }
+  await browser.pickProvider('gemini')
+  assert.equal(browser.connected(), true)
+  assert.deepEqual([before, tabNote(browser).shown], [['Connected · Google Gemini · gemini-3.1-flash-lite'], false], 'Without the companion the key is in use')
+  // Pairing reloads the page with the companion's vault. The key stays in the tab, deliberately.
+  const { contents, writes } = vault()
+  const warnings: string[] = []
+  const app = store(warnings)
+  assert.deepEqual(app.providerSecrets.tabOnly(), [], 'Nothing is known before the vault is read')
+  await app.loadSecrets()
+  assert.equal(app.connected(), false)
+  assert.deepEqual([writes, [...contents.keys()]], [[], []], 'Pairing moves no key')
+  assert.deepEqual(warnings, [leftInBrowser])
+  // The Connect window a waiting request opens says so and offers the card.
+  app.openConnect('Build a school management app')
+  let focused = ''
+  app.focusProvider = (id: string) => { focused = id }
+  const note = tabNote(app)
+  assert.deepEqual([note.view.hasPending, note.shown, note.names], [true, true, ['Google Gemini']])
+  note.view.tabKeys[0].onClick()
+  assert.equal(focused, 'gemini')
+  // Connected again in the companion: the vault keeps the key and the note goes, also after a reload.
+  app.eui.keyDraft = { gemini: 'companion-key' }
+  await app.pickProvider('gemini')
+  assert.deepEqual([app.connected(), writes, tabNote(app).shown], [true, ['key:gemini'], false])
+  const after: string[] = []
+  const reload = store(after)
+  await reload.loadSecrets()
+  assert.deepEqual([reload.connected(), after, tabNote(reload).shown], [true, [], false])
+})
+
+test('no note for a key the companion holds, a vault that cannot be read, or a key forgotten since', async () => {
+  const tabKey = (id: string) => sessionStorage.setItem(providerSecretId(id), encodeProviderKey(id, undefined, 'tab-' + id))
+  tabKey('gemini')
+  tabKey('openai')
+  const { contents, secret } = vault()
+  contents.set('key:openai', encodeProviderKey('openai', undefined, 'vault-openai'))
+  localStorage.setItem(ESET_KEY, JSON.stringify({ provider: 'openai', models: { openai: model, gemini: 'gemini-3.1-flash-lite' } }))
+  // Runs use OpenAI from the vault: no toast, while the Connect window still names Gemini.
+  const warnings: string[] = []
+  const app = store(warnings)
+  await app.loadSecrets()
+  assert.deepEqual([app.connected(), warnings, tabNote(app).names], [true, [], ['Google Gemini']])
+  // Forgotten in the companion: the tab's old copy is not offered again.
+  await app.forgetKey('gemini')
+  assert.equal(tabNote(app).shown, false)
+  // A vault that cannot be read says that, not that keys were left in the browser.
+  const get = secret.get
+  secret.get = async () => { throw Error('locked') }
+  const blocked: string[] = []
+  const locked = store(blocked)
+  await locked.loadSecrets()
+  assert.deepEqual([blocked, tabNote(locked).shown], [['Could not read saved provider keys. Check the vault or tab storage.'], false])
+  // Two keys left in the browser, none in the vault, are both named.
+  secret.get = get
+  contents.clear()
+  const both: string[] = []
+  await store(both).loadSecrets()
+  assert.deepEqual(both, ['Keys connected in the browser stay in the browser. Connect OpenAI API and Google Gemini again so runs on this computer can use them.'])
 })

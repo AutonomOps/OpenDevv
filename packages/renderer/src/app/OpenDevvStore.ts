@@ -15,6 +15,7 @@ import { DOCK, EDEF, ESET_KEY, ensureSkills } from './constants';
 import { lookupWorkflow } from '../../../extras/src/workspace/guidance';
 import { Memory } from '../../../harness/src/context/memory';
 import { priceFor } from '../../../harness/src/models';
+import { providerById } from '../../../providers/src/providers';
 import { ProviderSecrets, providerEndpoint } from '../../../providers/src/secrets';
 import * as H from '../../../harness/src/context';
 import { contextLimit, modelProfile } from '../../../harness/src/context/profile';
@@ -292,7 +293,15 @@ export class OpenDevvStore extends Store {
     localStorage.setItem(ESET_KEY, JSON.stringify({ ...this.es, bases, keys: this.providerSecrets.publicKeys() }));
   }
   async loadSecrets() {
-    if (await this.providerSecrets.load()) this.changed();
+    if (!(await this.providerSecrets.load())) return;
+    this.changed();
+    // Pairing with the companion reloads the page and leaves keys connected in the browser in the browser (only an
+    // explicit Connect saves a key to the vault). Say so when that leaves runs without a model, so a request does not
+    // sit unexplained in the Connect window; its note offers the cards of those providers.
+    const left = this.providerSecrets.tabOnly().map(id => providerById(id)?.name).filter(Boolean);
+    if (!left.length || this.connected()) return;
+    const names = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}` : left[0];
+    this.notify(`Keys connected in the browser stay in the browser. Connect ${names} again so runs on this computer can use ${left.length > 1 ? 'them' : 'it'}.`, 12000);
   }
   get mem() {
     if (!this.ws) return null;

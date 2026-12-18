@@ -38,6 +38,7 @@
     </div>
 
     <sc-if value="{{ c.hasPending }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:10px;align-items:center;margin:12px 20px 0;padding:10px 14px;border-radius:12px;background:var(--e-blue-soft);color:var(--e-blue-ink);font-size:13px"><b style="font-weight:600;white-space:nowrap">Waiting to run:</b><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ c.pending }}</span></div></sc-if>
+    <sc-if value="{{ c.hasTabKeys }}" hint-placeholder-val="{{ false }}"><div role="note" data-connect-tab-keys="1" style="display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;margin:12px 20px 0;padding:10px 14px;border-radius:12px;background:var(--e-amber-soft);color:var(--e-amber-ink);font-size:13px;line-height:1.45"><span style="flex:1;min-width:260px">Keys connected in the browser before pairing with this computer stay in the browser. Connect again here:</span><sc-for list="{{ c.tabKeys }}" as="tk"><button onClick="{{ tk.onClick }}" style="height:28px;padding:0 10px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;font-size:12.5px;font-weight:600;white-space:nowrap">{{ tk.name }}</button></sc-for></div></sc-if>
 
     <div style="flex:1;min-height:0;display:flex">
       <sc-if value="{{ c.isGraph }}" hint-placeholder-val="{{ true }}">

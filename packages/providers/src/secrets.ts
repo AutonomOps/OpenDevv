@@ -64,6 +64,7 @@ export class ProviderSecrets {
   private readonly legacy = new Map<string, string>();
   private pending = Promise.resolve();
   private loadTask?: Promise<boolean>;
+  private loaded = false;
   private disposed = false;
 
   constructor(
@@ -87,6 +88,17 @@ export class ProviderSecrets {
 
   publicKeys() {
     return Object.fromEntries(Array.from(this.markers, id => [id, '']));
+  }
+
+  /**
+   * With the companion's vault, the providers whose key this tab's own storage still holds from before pairing and the
+   * vault does not. Pairing reloads the page and moves no key, as only an explicit Connect saves one, so these need
+   * connecting again (OpenDevvStore.loadSecrets says so, and the Connect window offers their cards). None until the
+   * vault has been read, and none the person has connected, edited or forgotten since.
+   */
+  tabOnly(): string[] {
+    if (!this.vault || !this.loaded || this.disposed) return [];
+    return PROVIDERS.filter(({ id }) => !this.edited.has(id) && !this.state.keys[id] && readTabProviderKey(id, this.state.bases?.[id])).map(({ id }) => id);
   }
 
   /** Also prevent a key-protected hosted server from silently becoming a keyless route. */
@@ -123,6 +135,7 @@ export class ProviderSecrets {
     this.legacy.clear();
     if (failed && !this.disposed) this.warn('Could not read saved provider keys. Check the vault or tab storage.');
     await this.pending;
+    this.loaded = !failed;
     return !this.disposed;
   }
 

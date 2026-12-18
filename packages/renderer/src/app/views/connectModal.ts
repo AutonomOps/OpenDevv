@@ -304,6 +304,8 @@ export function connectModal(ctx: ViewCtx) {
   };
 
   const savedKeys = PROVIDERS.filter((p) => p.group === 'key' && es.keys[p.id]).length;
+  // Keys connected in the browser before pairing with the companion, which keeps its own (OpenDevvStore.loadSecrets).
+  const tabOnly: Provider[] = (st.providerSecrets ? st.providerSecrets.tabOnly() : []).map((id: string) => PROVIDERS.find((p) => p.id === id)).filter(Boolean);
   const rail = ROUTES.map((r) => {
     const sel = r.id === mode;
     const live = !!active && active.group === r.id;
@@ -392,6 +394,8 @@ export function connectModal(ctx: ViewCtx) {
     },
     pending: e.connect.pending ? String(e.connect.pending).slice(0, 140) : '',
     hasPending: !!e.connect.pending,
+    hasTabKeys: tabOnly.length > 0,
+    tabKeys: tabOnly.map((p) => ({ key: p.id, name: p.name, onClick: () => st.focusProvider(p.id) })),
     isGraph,
     isClassic: !isGraph,
     onGraph: () => st.setConnectView('graph'),
