@@ -13,7 +13,8 @@ import { normPath } from '../../../workspaces/src/paths';
 import { nativeProject, type NativeProject } from '../../../workspaces/src/sources';
 import { filesUnder } from './glob';
 import { clampInt } from './tree';
-import type { AgentTool, ToolContext } from './index';
+import type { ToolContext } from './index';
+import type { ToolSpec } from '../registry';
 
 /** Diff text returned per call; whole files are added until the next one would pass this. */
 const MAX_DIFF_CHARS = 40000;
@@ -27,9 +28,10 @@ const pathSchema = (description: string) => ({
 
 const none = (pre: string) => `No changes${pre ? ' under ' + pre : ''} since the workspace was opened.`;
 
-export function gitStatusTool({ self }: ToolContext): AgentTool {
+export function gitStatusTool({ self }: ToolContext): ToolSpec {
   return {
     name: 'git_status',
+    kind: 'git',
     readOnly: true,
     description:
       'List files changed in this workspace since it was opened: A added, M modified, D deleted, with +/− line counts. Works with or without git. Use git_diff to see the changes.',
@@ -51,9 +53,10 @@ export function gitStatusTool({ self }: ToolContext): AgentTool {
   };
 }
 
-export function gitDiffTool({ self }: ToolContext): AgentTool {
+export function gitDiffTool({ self }: ToolContext): ToolSpec {
   return {
     name: 'git_diff',
+    kind: 'git',
     readOnly: true,
     description:
       'Show a unified diff of the changes made in this workspace since it was opened, for one file, a folder or everything. Works with or without git.',
@@ -84,12 +87,13 @@ export function gitDiffTool({ self }: ToolContext): AgentTool {
 type HistoryBridge = NativeProject['bridge'] & { gitLog?(root: string, options?: GitLogOptions): Promise<GitLog> };
 
 /** git_log for an engine that drives a native project on a host that offers it; null anywhere else. */
-export function gitLogTool(self: Engine): AgentTool | null {
+export function gitLogTool(self: Engine): ToolSpec | null {
   const project = nativeProject(self.ws);
   const bridge = project?.bridge as HistoryBridge | undefined;
   if (!project || self.native !== project.bridge || !bridge?.gitLog) return null;
   return {
     name: 'git_log',
+    kind: 'git',
     readOnly: true,
     description:
       "Show the project's Git commit history, newest first: short hash, date, author and subject. Pass path for the commits that touched one file or folder, and skip to page back.",

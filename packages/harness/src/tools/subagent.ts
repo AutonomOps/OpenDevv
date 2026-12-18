@@ -10,7 +10,7 @@
  * by side.
  */
 import type { Engine } from '../Engine';
-import type { AgentTool } from './index';
+import type { ToolSpec } from '../registry';
 import { stripThinking } from '../../../providers/src/clients/toolCalls';
 
 /** Tool calls one subagent may make before it has to report. */
@@ -45,9 +45,10 @@ function subagentTools(self: Engine) {
   return { tools, used: () => Math.min(used, SUBAGENT_CALLS) };
 }
 
-export function subagentTool(self: Engine): AgentTool {
+export function subagentTool(self: Engine): ToolSpec {
   return {
     name: 'subagent',
+    kind: 'agent',
     readOnly: true,
     description:
       'Hand a self-contained research task to a fresh read-only subagent and get its report back, such as finding where something is implemented, tracing a flow across files or surveying a folder. It sees none of your conversation, so include everything it needs. Several subagent calls in one response run in parallel.',

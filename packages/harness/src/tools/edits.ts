@@ -7,7 +7,8 @@
  */
 import { diffStats } from '../../../workspaces/src/diff';
 import { normPath } from '../../../workspaces/src/paths';
-import type { AgentTool, ToolContext } from './index';
+import type { ToolContext } from './index';
+import type { ToolSpec } from '../registry';
 
 const MAX_EDITS = 100;
 const HINT_LINES = 12;
@@ -153,9 +154,10 @@ export function applyEdits(path: string, text: string, edits: any[]): string {
   return cur;
 }
 
-export function multiEditTool({ self, guard }: ToolContext): AgentTool {
+export function multiEditTool({ self, guard }: ToolContext): ToolSpec {
   return {
     name: 'multi_edit',
+    kind: 'edit',
     description:
       'Make several exact-text replacements in one file. Edits apply in order, each to the result of the one before. If any edit fails nothing is written. One approval covers the file.',
     input_schema: {

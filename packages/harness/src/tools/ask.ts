@@ -7,7 +7,7 @@
  * pages that can show the question card set settings.askUser.
  */
 import type { Engine } from '../Engine';
-import type { AgentTool } from './index';
+import type { ToolSpec } from '../registry';
 
 const MAX_QUESTION = 1000;
 const MAX_OPTIONS = 6;
@@ -21,9 +21,10 @@ function optionsOf(value: unknown) {
   return [...new Set(all)].slice(0, MAX_OPTIONS);
 }
 
-export function askUserTool(self: Engine): AgentTool {
+export function askUserTool(self: Engine): ToolSpec {
   return {
     name: 'ask_user',
+    kind: 'ask',
     description:
       'Ask the user one short question and wait for the answer. Use it only when the choice is theirs or the request is ambiguous and a wrong guess would waste work. Offer likely answers as options. Never ask for passwords or keys.',
     input_schema: {

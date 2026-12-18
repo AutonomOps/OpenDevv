@@ -7,7 +7,8 @@
  */
 import { normPath } from '../../../workspaces/src/paths';
 import { filesUnder, relTo } from './glob';
-import type { AgentTool, ToolContext } from './index';
+import type { ToolContext } from './index';
+import type { ToolSpec } from '../registry';
 
 const DEFAULT_DEPTH = 3;
 const MAX_DEPTH = 12;
@@ -46,9 +47,10 @@ function outline(dir: Folder, depth: number, level: number, indent: string, out:
   for (const f of [...dir.files].sort((a, b) => byName(a.name, b.name))) out.push(`${indent}${f.name}  ${formatSize(f.size)}`);
 }
 
-export function treeTool({ self }: ToolContext): AgentTool {
+export function treeTool({ self }: ToolContext): ToolSpec {
   return {
     name: 'tree',
+    kind: 'read',
     readOnly: true,
     description:
       'Show the folder tree under a path with file sizes. Folders deeper than depth collapse to a file count and total size. Use it to get the layout of a project or folder before reading files.',

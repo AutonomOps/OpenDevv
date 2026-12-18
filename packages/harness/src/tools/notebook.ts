@@ -7,7 +7,8 @@
  */
 import { diffStats } from '../../../workspaces/src/diff';
 import { normPath } from '../../../workspaces/src/paths';
-import type { AgentTool, ToolContext } from './index';
+import type { ToolContext } from './index';
+import type { ToolSpec } from '../registry';
 
 const OPS = ['insert', 'replace', 'delete'];
 const TYPES = ['code', 'markdown', 'raw'];
@@ -61,9 +62,10 @@ function serialize(nb: unknown, original: string): string {
   return original.includes('\r\n') ? text.replace(/\n/g, '\r\n') : text;
 }
 
-export function notebookEditTool({ self, guard }: ToolContext): AgentTool {
+export function notebookEditTool({ self, guard }: ToolContext): ToolSpec {
   return {
     name: 'notebook_edit',
+    kind: 'edit',
     description:
       'Edit one cell of a Jupyter notebook (.ipynb): op insert, replace or delete, at a 0-based cell index or a cell_id. Other cells, outputs and metadata are kept. Replacing a code cell clears its outputs.',
     input_schema: {

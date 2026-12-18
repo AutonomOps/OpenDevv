@@ -6,7 +6,8 @@
  * "/" matches file names at any depth, as in ignore files; a pattern with "/" starts at the search folder.
  */
 import { SKIP_DIRS, normPath, skipPath } from '../../../workspaces/src/paths';
-import type { AgentTool, ToolContext } from './index';
+import type { ToolContext } from './index';
+import type { ToolSpec } from '../registry';
 
 const MAX_RESULTS = 500;
 
@@ -132,9 +133,10 @@ export function compileGlob(tool: string, pattern: string, ignoreCase = false): 
   }
 }
 
-export function globTool({ self }: ToolContext): AgentTool {
+export function globTool({ self }: ToolContext): ToolSpec {
   return {
     name: 'glob',
+    kind: 'search',
     readOnly: true,
     description:
       'Find files by name pattern. ** spans folders, * and ? match inside one name, {a,b} lists choices. A pattern without "/" matches names at any depth. Returns sorted paths, at most 500.',

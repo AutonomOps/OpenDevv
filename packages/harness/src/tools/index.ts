@@ -8,6 +8,7 @@
  */
 import type { Engine } from '../Engine';
 import type { ToolImage } from '../../../protocol/src/domain';
+import type { ToolKind, ToolSpec } from '../registry';
 import { globTool } from './glob';
 import { treeTool } from './tree';
 import { grepTool } from './grep';
@@ -33,12 +34,13 @@ export interface ToolDiff {
   after: string | null;
 }
 
-/** A tool as the engine runs it. `readOnly` marks tools that never change files. */
+/** A tool as the engine runs it. `readOnly` marks tools that never change files; `kind` is its group (registry.ts). */
 export interface AgentTool {
   name: string;
   description: string;
   input_schema: Record<string, unknown>;
   readOnly?: boolean;
+  kind?: ToolKind;
   /** `call.id` is the tool event's id, for tools that start work of their own (subagent). `images` go to the model
    * beside the output (view_image, MCP results). */
   run: (
@@ -56,7 +58,7 @@ export function workspaceTools(
   self: Engine,
   access = 'write',
   { qa = false, guard }: { owns?: unknown; qa?: boolean; guard: (path: string) => void },
-): AgentTool[] {
+): ToolSpec[] {
   const ctx: ToolContext = { self, guard };
   const list = [globTool(ctx), treeTool(ctx), grepTool(ctx), gitStatusTool(ctx), gitDiffTool(ctx)];
   if (access === 'write' && !qa) list.push(multiEditTool(ctx), applyPatchTool(ctx), notebookEditTool(ctx));
@@ -65,6 +67,6 @@ export function workspaceTools(
 
 /** Read-only tools that go through the desktop app or the companion. git_log is left out where it cannot run;
  * view_image stays and says why, so the model does not guess at an image it cannot see. */
-export function hostTools(self: Engine): AgentTool[] {
-  return [gitLogTool(self), viewImageTool(self)].filter((t): t is AgentTool => !!t);
+export function hostTools(self: Engine): ToolSpec[] {
+  return [gitLogTool(self), viewImageTool(self)].filter((t): t is ToolSpec => !!t);
 }

@@ -10,6 +10,7 @@ import type { Engine } from '../Engine';
 import type { NativeProject } from '../../../workspaces/src/sources';
 import type { JobInfo, JobOutput } from '../../../runtime/host/bridge';
 import { savedNote } from './shell';
+import type { ToolSpec } from '../registry';
 
 /** Job methods of the native bridge (runtime/host/bridge.ts). Hosts released before background jobs lack them. */
 export type JobBridge = NativeProject['bridge'] & {
@@ -82,7 +83,7 @@ export async function startJob(engine: Engine, project: NativeProject, command: 
 }
 
 /** job_read and job_kill, for an engine that drives a native project. Empty anywhere else. */
-export function jobTools(engine: Engine, project?: NativeProject) {
+export function jobTools(engine: Engine, project?: NativeProject): ToolSpec[] {
   const bridge = project?.bridge as JobBridge | undefined;
   if (!project || engine.native !== project.bridge || !bridge?.jobRead || !bridge.jobKill) return [];
   const own = (id: unknown) => {
@@ -97,6 +98,7 @@ export function jobTools(engine: Engine, project?: NativeProject) {
   return [
     {
       name: 'job_read',
+      kind: 'shell',
       readOnly: true,
       description:
         'Read the output of a background command started with run_command and background: true. Pass the next offset from the previous read to get only new output. Shows whether the job is still running, and its exit code once it ends.',
@@ -119,6 +121,7 @@ export function jobTools(engine: Engine, project?: NativeProject) {
     },
     {
       name: 'job_kill',
+      kind: 'shell',
       description: 'Stop a background command you started. Its output stays readable with job_read.',
       input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
       run: async ({ id }: any) =>

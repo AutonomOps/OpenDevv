@@ -10,7 +10,8 @@
 import { diffStats } from '../../../workspaces/src/diff';
 import { normPath } from '../../../workspaces/src/paths';
 import { missHint } from './edits';
-import type { AgentTool, ToolContext, ToolDiff } from './index';
+import type { ToolContext, ToolDiff } from './index';
+import type { ToolSpec } from '../registry';
 
 /** Context lines at each edge of a hunk that may differ from the file. */
 const FUZZ = 3;
@@ -315,9 +316,10 @@ function checkDeletion(path: string, text: string, hunks: Hunk[]) {
     );
 }
 
-export function applyPatchTool({ self, guard }: ToolContext): AgentTool {
+export function applyPatchTool({ self, guard }: ToolContext): ToolSpec {
   return {
     name: 'apply_patch',
+    kind: 'edit',
     description:
       'Apply a unified diff to one or more files. Each file needs "--- a/path" and "+++ b/path" headers, then "@@" hunks of " " unchanged, "-" removed and "+" added lines. /dev/null creates or deletes a file. Nothing is written unless every hunk applies.',
     input_schema: {

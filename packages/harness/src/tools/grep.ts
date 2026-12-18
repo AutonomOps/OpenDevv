@@ -8,7 +8,8 @@
  */
 import { SKIP_DIRS, normPath, skipPath } from '../../../workspaces/src/paths';
 import { compileGlob, filesUnder, relTo } from './glob';
-import type { AgentTool, ToolContext } from './index';
+import type { ToolContext } from './index';
+import type { ToolSpec } from '../registry';
 import { clampInt } from './tree';
 
 const PARALLEL = 8;
@@ -86,9 +87,10 @@ export function matchFile(path: string, text: string, re: RegExp, context: numbe
   return blocks;
 }
 
-export function grepTool({ self }: ToolContext): AgentTool {
+export function grepTool({ self }: ToolContext): ToolSpec {
   return {
     name: 'grep',
+    kind: 'search',
     readOnly: true,
     description:
       'Search file contents with a regular expression. Returns "path:line: text" per match and how many files were searched. Use glob to filter file names (e.g. "*.ts"), context for surrounding lines, flags "i" to ignore case.',

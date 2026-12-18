@@ -11,7 +11,7 @@ import type { ImageFile } from '../../../runtime/host/bridge';
 import { MAX_IMAGE_BYTES } from '../../../providers/src/clients/toolCalls';
 import { normPath } from '../../../workspaces/src/paths';
 import { nativeProject, type NativeProject } from '../../../workspaces/src/sources';
-import type { AgentTool } from './index';
+import type { ToolSpec } from '../registry';
 
 /** Largest image, in bytes, that view_image passes on: every tool image has this cap, and the host enforces it too. */
 export { MAX_IMAGE_BYTES };
@@ -27,9 +27,10 @@ type ImageBridge = NativeProject['bridge'] & { readImage?(root: string, path: st
 
 const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
-export function viewImageTool(self: Engine): AgentTool {
+export function viewImageTool(self: Engine): ToolSpec {
   return {
     name: 'view_image',
+    kind: 'read',
     readOnly: true,
     description:
       'Look at an image file in the project, such as a screenshot, a mockup, an icon or a chart: PNG, JPEG, GIF or WebP, up to 3.5 MiB. The image comes back with the result. Read SVG files with read_file.',
