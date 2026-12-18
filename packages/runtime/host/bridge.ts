@@ -72,6 +72,9 @@ export interface Operations {
   save(project: string, store: Store, data: unknown): true
   setSecret(key: string, value: string): true
   getSecret(key: string): string
+  /** Waits for the key's vault lease, shared by every window of the host; returns it for unlockSecret. */
+  lockSecret(key: string): string
+  unlockSecret(key: string, lease: string): boolean
   detect(): Record<Runtime, boolean>
   run(kind: Runtime, options: { prompt: string; root: string; requestId?: string }): RuntimeResult
   mcpStart(spec: McpLaunch): { id: string; executable: string }
@@ -79,7 +82,8 @@ export interface Operations {
   mcpRead(id: string, waitMs?: number): McpRead
   mcpStop(id: string): boolean
   /** Asks the operator, then listens for one sign-in callback on 127.0.0.1 for at most five minutes. */
-  oauthListen(label: string): OAuthListener
+  /** Asks the operator, naming the server and its address, before a callback port opens. */
+  oauthListen(label: string, address?: string): OAuthListener
   /** Opens the authorization URL in the system browser; its redirect_uri must be the listener's. */
   oauthOpen(id: string, url: string): true
   /** The callback URL, once the browser returns with the expected state. */
@@ -118,7 +122,9 @@ export function createBridge(invoke: Invoke, platform: string, isElectron: boole
     opendevv: Object.freeze({
       load: bind('load'),
       save: bind('save'),
-      secret: Object.freeze({ set: bind('setSecret'), get: bind('getSecret') }),
+      secret: Object.freeze({
+        set: bind('setSecret'), get: bind('getSecret'), lock: bind('lockSecret'), unlock: bind('unlockSecret'),
+      }),
     }),
     runtime: Object.freeze({ detect: bind('detect'), run: bind('run') }),
     mcp: Object.freeze({ start: bind('mcpStart'), send: bind('mcpSend'), read: bind('mcpRead'), stop: bind('mcpStop') }),

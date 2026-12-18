@@ -128,6 +128,8 @@ test('the browser opens once, over HTTPS, for this listener only', async t => {
   await assert.rejects(call('oauthOpen', id, authorize(redirectUri).replace('https:', 'http:')), /must use HTTPS/)
   await assert.rejects(call('oauthOpen', id, 'file:///etc/passwd?state=x'), /must use HTTPS/)
   await assert.rejects(call('oauthOpen', id, 'javascript:alert(1)'), /must use HTTPS/)
+  await assert.rejects(call('oauthOpen', id, authorize(redirectUri) + '#,\\\\host\\share\\x.exe'), /must not have a fragment/)
+  await assert.rejects(call('oauthOpen', id, authorize(redirectUri) + '#'), /must not have a fragment/)
   await assert.rejects(call('oauthOpen', 'unknown', authorize(redirectUri)), /Unknown or used sign-in/)
   assert.deepEqual(opened, [])
   assert.equal(await call('oauthOpen', id, authorize(redirectUri)), true)
@@ -174,4 +176,30 @@ test('an error reply reaches the client, a late wait still reads the result, and
   host.close()
   await assert.rejects(pending, /OpenDevv closed/)
   for (const item of open) await assert.rejects(send(item.redirectUri + '?state=x'), { code: 'ECONNREFUSED' })
+})
+
+test('the operator sees the server address and the sign-in page origin before the browser opens', async t => {
+  const { call, approvals, opened } = await setup(t)
+  const { id, redirectUri } = await call('oauthListen', 'Linear', 'https://mcp.linear.example/mcp')
+  assert.equal(approvals[0].details.address, 'https://mcp.linear.example/mcp')
+  await call('oauthOpen', id, authorize(redirectUri))
+  assert.equal(approvals.length, 2)
+  assert.deepEqual(approvals[1].details, { server: 'Linear', address: 'https://mcp.linear.example/mcp', 'sign-in page': new URL(authorize(redirectUri)).origin })
+  assert.equal(opened.length, 1)
+})
+
+test('a declined sign-in page opens nothing and ends the sign-in', async t => {
+  let answers = [true, false]
+  const { call, opened } = await setup(t, { get answer() { return answers.shift() } })
+  const { id, redirectUri } = await call('oauthListen', 'Linear', 'https://mcp.linear.example/mcp')
+  await assert.rejects(call('oauthOpen', id, authorize(redirectUri)))
+  assert.deepEqual(opened, [])
+  await assert.rejects(call('oauthWait', id), /not opened/)
+})
+
+test('sign-ins approved together still stop at four open callbacks', async t => {
+  const { call } = await setup(t)
+  const results = await Promise.allSettled([1, 2, 3, 4, 5, 6].map(n => call('oauthListen', 'Server ' + n)))
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 4)
+  assert.match(results.find(r => r.status === 'rejected').reason.message, /Too many sign-ins/)
 })

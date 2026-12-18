@@ -208,6 +208,15 @@ test('the browser opener runs each platform command directly and reports failure
   assert.deepEqual(browserCommand(url, 'darwin'), { command: 'open', args: [url] })
   assert.deepEqual(browserCommand(url, 'win32'), { command: 'explorer.exe', args: [url] })
   assert.deepEqual(browserCommand(url, 'linux'), { command: 'xdg-open', args: [url] })
+  // Explorer splits at commas and follows backslash paths: such URLs never reach it, on any other platform they pass as one argument.
+  const authorize = 'https://auth.example/authorize?state=a,b&x=c%5Cd'
+  for (const bad of [authorize, 'https://auth.example/a\\b', 'https://auth.example/"x', 'https://auth.example/^x', 'https://auth.example/a b']) {
+    assert.throws(() => browserCommand(bad, 'win32'), /cannot be opened safely on Windows/)
+  }
+  assert.deepEqual(browserCommand(authorize, 'darwin'), { command: 'open', args: [authorize] })
+  assert.deepEqual(browserCommand(authorize, 'linux'), { command: 'xdg-open', args: [authorize] })
+  const safe = 'https://auth.example/authorize?state=a%2Cb&redirect_uri=http%3A%2F%2F127.0.0.1%3A5%2Fcallback'
+  assert.deepEqual(browserCommand(safe, 'win32'), { command: 'explorer.exe', args: [safe] })
   const started = new EventEmitter()
   const calls = []
   started.unref = () => calls.push('unref')

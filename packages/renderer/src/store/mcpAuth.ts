@@ -17,13 +17,22 @@ export function oauthHost(native: any): any {
   return native?.oauth?.listen && native?.opendevv?.secret ? native : null;
 }
 
+/** The paired companion keeps its vault in memory only, so a sign-in there does not outlast the session. */
+export const SESSION_ONLY =
+  'The paired companion keeps this sign-in only for this session: it ends when the companion stops, is paired again or sits idle for 30 minutes.';
+
+/** True where sign-ins last only for the session: the paired companion, as opposed to the desktop app's vault. */
+export function sessionOnlySignIn(native: any): boolean {
+  return !!oauthHost(native) && native.isElectron === false;
+}
+
 /** Discovery, registration and token requests go through the host's network path, which has no CORS limit. */
 const fetcher: OAuthFetch = (url, init = {}) => xfetch(url, init as Record<string, any>) as Promise<Response>;
 
 /** A header name: an RFC 9110 token. */
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
-/** Names a credential line may not set: the browser or the host owns them. */
-const RESERVED = new Set(['host', 'cookie', 'origin', 'content-length', 'transfer-encoding', 'connection']);
+/** Names a credential line may not set: the browser or the host owns them. The same list as the host gateway's. */
+export const RESERVED_HEADER = /^(?:host|cookie2?|connection|content-length|transfer-encoding|upgrade|origin|referer|forwarded|te|trailer|via|expect|sec-.*|proxy-.*|x-forwarded-.*)$/i;
 
 /**
  * The request headers in a server's credential text, one per line. "Name: value" sets a header when Name is a valid
@@ -42,7 +51,7 @@ export function credentialHeaders(text?: string): Record<string, string> {
       headers.Authorization = line.trim();
       continue;
     }
-    if (RESERVED.has(name.toLowerCase())) throw new Error(`An auth header cannot set ${name}.`);
+    if (RESERVED_HEADER.test(name)) throw new Error(`An auth header cannot set ${name}.`);
     headers[name] = line.slice(i + 1).trim();
   }
   return headers;
@@ -83,21 +92,54 @@ const response = (reply: OAuthReply) => ({
   headers: { get: (name: string) => (/^www-authenticate$/i.test(name) ? reply.challenge : null) },
 });
 
-/** The token source for one server. Without a listener it can refresh but never opens a browser. */
-export function mcpOAuth(native: any, serverId: string, serverUrl: string, options: OAuthClient & { redirectUri?: string; listener?: string } = {}) {
+/** Token sources by host, then by server id and address. */
+const sources = new WeakMap<object, Map<string, McpOAuth>>();
+
+/**
+ * The token source for one server. Without a listener it can refresh but never opens a browser, and every
+ * connection of the server in this window shares one, so they share one refresh. Refreshes in other windows wait
+ * for the host's vault lease on the same key.
+ */
+export function mcpOAuth(
+  native: any, serverId: string, serverUrl: string,
+  options: OAuthClient & { redirectUri?: string; listener?: string; exists?: () => boolean } = {},
+) {
+  const shared = !options.listener;
+  const name = `${serverId}\n${serverUrl}`;
+  const known = shared ? sources.get(native)?.get(name) : undefined;
+  if (known) return known;
   const vault = native.opendevv.secret;
-  return new McpOAuth({
+  const lock = vault.lock && vault.unlock
+    ? async (key: string) => {
+      const lease = await vault.lock(key);
+      return () => vault.unlock(key, lease);
+    }
+    : undefined;
+  const auth = new McpOAuth({
     serverId,
     serverUrl,
     clientName: 'OpenDevv',
     fetch: fetcher,
-    store: { get: (key) => vault.get(key), set: (key, value) => vault.set(key, value) },
+    store: { get: (key) => vault.get(key), set: (key, value) => vault.set(key, value), lock },
     redirectUri: options.redirectUri || 'http://127.0.0.1/callback',
     clientId: options.clientId || undefined,
     clientSecret: options.clientSecret || undefined,
     openBrowser: (url) => native.oauth.open(options.listener, url),
     awaitCallback: () => native.oauth.wait(options.listener),
+    exists: options.exists,
   });
+  if (shared) {
+    if (!sources.has(native)) sources.set(native, new Map());
+    sources.get(native)!.set(name, auth);
+  }
+  return auth;
+}
+
+/** Removes a server's tokens and this window's token sources for it, whatever its auth was when it was added. */
+export function forgetOAuth(native: any, serverId: string): Promise<unknown> {
+  const known = native ? sources.get(native) : undefined;
+  for (const name of [...(known?.keys() ?? [])]) if (name.startsWith(`${serverId}\n`)) known!.delete(name);
+  return Promise.resolve(native?.opendevv?.secret?.set(`mcp:oauth:${serverId}`, '')).catch(() => {});
 }
 
 /**
@@ -105,10 +147,13 @@ export function mcpOAuth(native: any, serverId: string, serverUrl: string, optio
  * kept 403 reply steps up to the union of the granted and required scopes; anything else signs in from the start.
  * The listener is closed on every outcome.
  */
-export async function signInOAuth(native: any, server: { id: string; url: string; name: string }, client: OAuthClient = {}, reply?: OAuthReply | null) {
-  const { id, redirectUri } = await native.oauth.listen(server.name);
+export async function signInOAuth(
+  native: any, server: { id: string; url: string; name: string }, client: OAuthClient = {}, reply?: OAuthReply | null,
+  exists?: () => boolean,
+) {
+  const { id, redirectUri } = await native.oauth.listen(server.name, server.url);
   try {
-    const auth = mcpOAuth(native, server.id, server.url, { ...client, redirectUri, listener: id });
+    const auth = mcpOAuth(native, server.id, server.url, { ...client, redirectUri, listener: id, exists });
     if (reply?.status === 403) {
       if ((await auth.handle(response(reply), true)) === 'denied') throw new Error('The server refused more access for this sign-in.');
     } else {
@@ -130,7 +175,8 @@ export async function withOAuth<T>(auth: McpOAuth, request: () => Promise<T>): P
   } catch (error: any) {
     if (error?.status !== 401 && error?.status !== 403) throw error;
     const reply: OAuthReply = { status: error.status, challenge: typeof error.challenge === 'string' ? error.challenge : null };
-    const outcome = await auth.handle(response(reply));
+    const sent = /^Bearer\s+(\S+)$/i.exec(String(error.sentAuthorization ?? ''))?.[1];
+    const outcome = await auth.handle(response(reply), false, sent);
     if (outcome === 'retry') return request();
     throw Object.assign(
       new Error(outcome === 'sign-in' ? 'Sign in to use this server.' : 'The server refused this sign-in.'),

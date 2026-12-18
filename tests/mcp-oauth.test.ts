@@ -53,6 +53,9 @@ test('authorization server metadata falls back to OpenID discovery and checks is
   await rejects(discoverServer(async () => Response.json({ ...other.metadata, issuer: `${ISSUER}/` }), ISSUER), 'issuer_mismatch')
   await rejects(discoverServer(async () => Response.json({ ...other.metadata, token_endpoint: 'http://auth.fixture.test/token' }), ISSUER), 'insecure_url')
   await rejects(discoverServer(async () => new Response('', { status: 404 }), ISSUER), 'no_metadata')
+  const fragment = `${other.metadata.authorization_endpoint}#,\\\\host\\share\\x.exe`
+  await rejects(discoverServer(async () => Response.json({ ...other.metadata, authorization_endpoint: fragment }), ISSUER), 'invalid_metadata')
+  await rejects(discoverServer(async () => Response.json({ ...other.metadata, authorization_endpoint: `${other.metadata.authorization_endpoint}#` }), ISSUER), 'invalid_metadata')
 })
 
 test('resource metadata must describe the server it was fetched for', async () => {
@@ -121,7 +124,7 @@ test('a 401 runs the browser flow with resource, PKCE and state, and stores toke
   assert.equal(exchange.get('redirect_uri'), REDIRECT)
   assert.equal(await auth.header(), 'Bearer access-1')
   assert.deepEqual(JSON.parse(f.vault.get('mcp:oauth:fixture')!).tokens, {
-    accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: f.clock.now + 3_600_000, scope: 'read',
+    accessToken: 'access-1', refreshToken: 'refresh-1', expiresAt: f.clock.now + 3_600_000, issuedAt: f.clock.now, scope: 'read',
   })
   const moved = f.client({ serverUrl: 'https://other.fixture.test/mcp' })
   assert.equal(await moved.header(), null, 'a record saved for another URL is never sent')

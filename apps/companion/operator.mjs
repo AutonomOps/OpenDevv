@@ -60,8 +60,13 @@ export function pickFolder(signal) {
 
 /** Opens an OAuth sign-in page in the default browser. The host passes only URLs bound to an approved callback.
  * The opener runs without a shell (see apps/cli/lib/open-browser.mjs), so the URL is never parsed as a command. */
-export function openExternal(url) {
-  const { command, args } = browserCommand(new URL(url).href)
+export function openExternal(url, platform = process.platform) {
+  let command, args
+  try {
+    ({ command, args } = browserCommand(new URL(url).href, platform))
+  } catch {
+    return Promise.resolve(false)
+  }
   return new Promise(resolve => {
     let child
     try {

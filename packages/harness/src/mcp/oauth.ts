@@ -41,13 +41,33 @@ export interface OAuthClientInfo {
   how: 'metadata-document' | 'dynamic' | 'pre-registered';
 }
 
-/** `expiresAt` is epoch milliseconds, from `expires_in` and the injected clock. */
-export interface OAuthTokens { accessToken: string; refreshToken?: string; expiresAt?: number; scope?: string }
+/** `expiresAt` and `issuedAt` are epoch milliseconds, from `expires_in` and the injected clock. */
+export interface OAuthTokens { accessToken: string; refreshToken?: string; expiresAt?: number; issuedAt?: number; scope?: string }
 
-/** The host vault (`opendevv.secret`): get returns '' when nothing is stored, set with '' deletes. */
+/**
+ * The host vault (`opendevv.secret`): get returns '' when nothing is stored, set with '' deletes. `lock` holds the
+ * key against every other window until the returned release runs; a vault without it is read again instead.
+ */
 export interface TokenStore {
   get(key: string): Promise<string | null | undefined>;
   set(key: string, value: string): Promise<unknown>;
+  lock?(key: string): Promise<() => unknown>;
+}
+
+/** Holders of a vault key in this process, for a vault without its own lock. */
+const localLocks = new WeakMap<TokenStore, Map<string, Promise<unknown>>>();
+
+function localLock(store: TokenStore, key: string): Promise<() => void> {
+  if (!localLocks.has(store)) localLocks.set(store, new Map());
+  const held = localLocks.get(store)!;
+  const previous = held.get(key) ?? Promise.resolve();
+  let done!: () => void;
+  const tail = previous.then(() => new Promise<void>((resolve) => { done = resolve; }));
+  held.set(key, tail);
+  return previous.then(() => () => {
+    done();
+    if (held.get(key) === tail) held.delete(key);
+  });
 }
 
 export class OAuthError extends Error {
@@ -65,7 +85,7 @@ const AUTH_ITEM = /([!#$%&'*+\-.^_`|~0-9A-Za-z]+)(?:[ \t]*=[ \t]*("(?:[^"\\]|\\.
 const LOOPBACK = new Set(['127.0.0.1', '[::1]', 'localhost']);
 /** The host vault rejects values above 16 KiB. */
 const VAULT_LIMIT = 16384;
-/** Refresh a token this long before it expires. */
+/** Refresh a token this long before it expires, or half its lifetime when that is shorter. */
 const REFRESH_SKEW = 60_000;
 /** Step-up attempts per connection before a 403 is final. */
 const MAX_STEP_UPS = 2;
@@ -183,7 +203,10 @@ export async function discoverServer(fetcher: OAuthFetch, issuer: string): Promi
     if (data.issuer !== issuer) {
       throw new OAuthError('issuer_mismatch', `The metadata at ${url} belongs to another issuer.`);
     }
-    secureUrl(data.authorization_endpoint, 'The authorization endpoint');
+    // RFC 6749 section 3.1: endpoint URIs must not include a fragment.
+    if (secureUrl(data.authorization_endpoint, 'The authorization endpoint').hash || String(data.authorization_endpoint).includes('#')) {
+      throw new OAuthError('invalid_metadata', 'The authorization endpoint must not have a fragment.');
+    }
     secureUrl(data.token_endpoint, 'The token endpoint');
     if (data.registration_endpoint !== undefined) secureUrl(data.registration_endpoint, 'The registration endpoint');
     // Without a published S256 method there is no PKCE guarantee, and the MCP spec says to stop.
@@ -345,10 +368,13 @@ async function tokenRequest(
   }
   if (String(data.token_type).toLowerCase() !== 'bearer') throw new OAuthError('token_error', 'The token response is not a Bearer token.');
   const seconds = Number(data.expires_in);
+  const issuedAt = now();
+  const lasts = Number.isFinite(seconds) && seconds > 0;
   return {
     accessToken: data.access_token,
     refreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : undefined,
-    expiresAt: Number.isFinite(seconds) && seconds > 0 ? now() + seconds * 1000 : undefined,
+    expiresAt: lasts ? issuedAt + seconds * 1000 : undefined,
+    issuedAt: lasts ? issuedAt : undefined,
     scope: typeof data.scope === 'string' ? data.scope : undefined,
   };
 }
@@ -390,6 +416,8 @@ export interface McpOAuthOptions extends Omit<RegistrationOptions, 'saved' | 'cl
   awaitCallback(redirectUri: string): Promise<string>;
   now?: () => number;
   random?: RandomBytes;
+  /** False once the server is removed: new tokens are then never stored. Absent for a server not yet added. */
+  exists?: () => boolean | Promise<boolean>;
 }
 
 /** Vault record, bound to the resource and issuer it was issued for. `scope` is what was requested. */
@@ -427,6 +455,9 @@ export class McpOAuth {
   }
 
   private async save(saved: Saved | null) {
+    if (saved && this.options.exists && !(await this.options.exists())) {
+      throw new OAuthError('removed', 'This server was removed, so its sign-in was not kept.');
+    }
     const text = saved ? JSON.stringify(saved) : '';
     if (text.length > VAULT_LIMIT) throw new OAuthError('token_error', 'The tokens are too large to store.');
     await this.options.store.set(this.key(), text);
@@ -437,20 +468,55 @@ export class McpOAuth {
     return this.server;
   }
 
-  /** One refresh at a time. A rejected refresh token or client signs the connection out. */
+  /** A token that lives two minutes or less is refreshed at half its lifetime, not on every request. */
+  private expiring = (tokens: OAuthTokens) => {
+    if (tokens.expiresAt === undefined) return false;
+    const lifetime = tokens.issuedAt === undefined ? Infinity : tokens.expiresAt - tokens.issuedAt;
+    return tokens.expiresAt - Math.min(REFRESH_SKEW, lifetime / 2) <= this.now();
+  };
+
+  /** Runs `job` holding the vault key against other windows, where the vault offers that. */
+  private async locked<T>(job: () => Promise<T>): Promise<T> {
+    const { store } = this.options;
+    const release = await (store.lock ? store.lock(this.key()) : localLock(store, this.key()));
+    try {
+      return await job();
+    } finally {
+      await Promise.resolve(release()).catch(() => {});
+    }
+  }
+
+  /**
+   * One refresh at a time per server: in this window through `refreshing`, across windows through the vault lock.
+   * The record is read again first, so tokens another source already refreshed are used instead of spending a
+   * rotated refresh token twice. New tokens are saved only over the record they came from, and a refused refresh
+   * token signs out only while it is still the stored one.
+   */
   private refresh(saved: Saved): Promise<OAuthTokens | null> {
-    this.refreshing ??= (async () => {
+    this.refreshing ??= this.locked(async () => {
+      const current = await this.load();
+      if (!current) return null;
+      const moved = current.tokens.accessToken !== saved.tokens.accessToken;
+      if (moved && !this.expiring(current.tokens)) return current.tokens;
+      if (!current.tokens.refreshToken) return null;
+      const same = (latest: Saved | null) =>
+        latest?.tokens.accessToken === current.tokens.accessToken && latest.tokens.refreshToken === current.tokens.refreshToken;
       try {
-        const server = await this.metadata(saved.issuer);
-        const tokens = await refreshTokens(this.options.fetch, server, saved.client, saved.tokens, saved.resource, this.now);
-        await this.save({ ...saved, tokens });
+        const server = await this.metadata(current.issuer);
+        const tokens = await refreshTokens(this.options.fetch, server, current.client, current.tokens, current.resource, this.now);
+        const latest = await this.load();
+        // Signed out or signed in again while the request was out: that record wins.
+        if (!same(latest)) return latest?.tokens ?? null;
+        await this.save({ ...latest!, tokens });
         return tokens;
       } catch (error) {
         if (!(error instanceof OAuthError && SIGNED_OUT.has(error.code))) throw error;
-        await this.save(null);
+        const latest = await this.load();
+        if (latest && latest.tokens.refreshToken !== current.tokens.refreshToken) return latest.tokens;
+        if (latest) await this.save(null);
         return null;
       }
-    })().finally(() => {
+    }).finally(() => {
       this.refreshing = undefined;
     });
     return this.refreshing;
@@ -470,9 +536,8 @@ export class McpOAuth {
   async header(): Promise<string | null> {
     const saved = await this.load();
     if (!saved) return null;
-    const { accessToken, expiresAt, refreshToken } = saved.tokens;
-    if (expiresAt === undefined || expiresAt - REFRESH_SKEW > this.now()) return `Bearer ${accessToken}`;
-    const tokens = refreshToken ? await this.refresh(saved) : null;
+    if (!this.expiring(saved.tokens)) return `Bearer ${saved.tokens.accessToken}`;
+    const tokens = saved.tokens.refreshToken ? await this.refresh(saved) : null;
     return tokens ? `Bearer ${tokens.accessToken}` : null;
   }
 
@@ -483,6 +548,10 @@ export class McpOAuth {
     const resource = await discoverResource(fetcher, this.options.serverUrl, bearer.resourceMetadata);
     const server = await this.metadata(resource.authorization_servers[0]);
     const previous = await this.load();
+    // A client secret the user registered goes only to the authorization server it was first used with.
+    if (this.options.clientSecret && previous?.client.how === 'pre-registered' && previous.issuer !== server.issuer) {
+      throw new OAuthError('issuer_mismatch', 'This server now signs in somewhere else, so your client secret was not sent. Check its address.');
+    }
     const client = await registerClient(fetcher, server, {
       clientName: this.options.clientName ?? 'OpenDevv',
       redirectUri,
@@ -501,11 +570,13 @@ export class McpOAuth {
     callback.catch(() => {}); // Awaited below; this keeps a failed browser launch from leaving it unhandled.
     const request = { clientId: client.client_id, redirectUri, state, challenge: pkce.challenge, resource: resource.resource, scope: wanted };
     await this.options.openBrowser(authorizationUrl(server, request));
-    const issRequired = server.authorization_response_iss_parameter_supported === true;
+    // RFC 9207 mix-up defence: a sign-in page away from the issuer's origin must name its issuer in the reply.
+    const offOrigin = new URL(server.authorization_endpoint).origin !== new URL(server.issuer).origin;
+    const issRequired = server.authorization_response_iss_parameter_supported === true || offOrigin;
     const code = readCallback(await callback, { redirectUri, state, issuer: server.issuer, issRequired });
     const exchange = { code, verifier: pkce.verifier, redirectUri, resource: resource.resource };
     const tokens = await exchangeCode(fetcher, server, client, exchange, this.now);
-    await this.save({ resource: resource.resource, issuer: server.issuer, client, tokens, scope: wanted });
+    await this.locked(() => this.save({ resource: resource.resource, issuer: server.issuer, client, tokens, scope: wanted }));
     return tokens;
   }
 
@@ -513,10 +584,13 @@ export class McpOAuth {
    * What to do after a 401 or 403. A 401 refreshes once, then needs sign-in. A 403 insufficient_scope asks for the
    * union of the granted and required scopes, at most twice per connection. Without `interactive`, a needed browser
    * sign-in is returned as 'sign-in' rather than opening a window during a run. Callers retry a request once.
+   * `sent` is the access token the refused request carried: when the stored one has changed since (another request,
+   * window or sign-in replaced it), the request is retried with it and nothing is refreshed.
    */
-  async handle(response: ChallengeResponse, interactive = false): Promise<ChallengeOutcome> {
+  async handle(response: ChallengeResponse, interactive = false, sent?: string): Promise<ChallengeOutcome> {
     const header = response.headers.get('www-authenticate');
     const saved = await this.load();
+    if (saved && sent && saved.tokens.accessToken !== sent && (response.status === 401 || response.status === 403)) return 'retry';
     if (response.status === 401) {
       if (saved?.tokens.refreshToken && saved.tokens.accessToken !== this.refreshed) {
         const tokens = await this.refresh(saved);

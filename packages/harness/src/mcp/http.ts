@@ -114,6 +114,13 @@ async function* messagesOf(reply: Reply): AsyncGenerator<RpcMessage> {
   yield* parseMessages(text);
 }
 
+/** Marks a refusal with the Authorization value the request sent, for OAuth's stale-token check. */
+function sentWith(error: McpError, headers: Record<string, string>): McpError {
+  const sent = Object.entries(headers).find(([name]) => name.toLowerCase() === 'authorization')?.[1];
+  if (sent) Object.defineProperty(error, 'sentAuthorization', { value: sent });
+  return error;
+}
+
 export class HttpTransport implements McpTransport {
   readonly kind = 'http' as const;
   era: Era = 'modern';
@@ -199,6 +206,7 @@ export class HttpTransport implements McpTransport {
     void this.post(reply, 'response').catch(() => {});
   }
 
+  /** A refused request keeps the Authorization it carried, off the enumerable fields so it is never copied or logged. */
   private async failure(reply: Reply, method: string): Promise<McpError> {
     const text = await reply.text().catch(() => '');
     const error = parseMessages(text.slice(0, 65536)).find((m) => m.error)?.error;
@@ -229,7 +237,7 @@ export class HttpTransport implements McpTransport {
       if (this.session === null) await this.onSessionExpired();
       return this.exchange(method, params, options, true);
     }
-    if (reply.status < 200 || reply.status >= 300) throw await this.failure(reply, method);
+    if (reply.status < 200 || reply.status >= 300) throw sentWith(await this.failure(reply, method), headers);
     try {
       let lone: RpcMessage | undefined;
       let count = 0;

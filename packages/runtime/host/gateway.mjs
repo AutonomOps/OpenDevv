@@ -7,7 +7,8 @@ const SERVICES = new Set([
   'api.github.com', 'raw.githubusercontent.com',
 ].map(host => 'https://' + host))
 const LOOPBACK = new Set(['localhost', '[::1]', '127.0.0.1'])
-const BLOCKED = /^(?:host|cookie2?|connection|content-length|transfer-encoding|upgrade|origin|referer|forwarded|te|trailer|via|expect|sec-.*|proxy-.*|x-forwarded-.*)$/i
+// The renderer's credential lines refuse the same names (store/mcpAuth.ts RESERVED_HEADER); a test keeps them equal.
+export const BLOCKED = /^(?:host|cookie2?|connection|content-length|transfer-encoding|upgrade|origin|referer|forwarded|te|trailer|via|expect|sec-.*|proxy-.*|x-forwarded-.*)$/i
 const LIMIT = 16 * 1024 * 1024
 
 // The development companion listens on 3001. A launcher companion can use

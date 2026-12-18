@@ -6,7 +6,7 @@ import path from 'node:path'
 import { createHost } from '../packages/runtime/host/index.mjs'
 import { createBridge } from '../packages/runtime/host/bridge'
 import { Store } from '../packages/renderer/src/store/Store'
-import { mcpOAuth, withOAuth } from '../packages/renderer/src/store/mcpAuth'
+import { mcpOAuth, sessionOnlySignIn, withOAuth } from '../packages/renderer/src/store/mcpAuth'
 import { MCP, fixture } from './fixtures/oauth-authorization-server'
 import { startMcpHttpFixture } from './fixtures/mcp-http-server.mjs'
 
@@ -146,4 +146,24 @@ test('signInMcp needs the desktop app or the companion', async t => {
   assert.equal(await app.signInMcp(LINEAR), null)
   assert.match(notes.at(-1)!, /desktop app or the paired companion/)
   assert.equal(app.mcp.length, 0)
+})
+
+test('removing a server clears its OAuth tokens even after it switched to a token header', async t => {
+  const { app, secret, settled } = await setup(t, { mcpToken: 'access-1' })
+  const id = await app.signInMcp(LINEAR)
+  await settled(id)
+  assert.ok(await secret(`mcp:oauth:${id}`))
+  app.mcp.find((x: any) => x.id === id).header = 'Bearer pasted-token'
+  app.removeMcp(id)
+  await until(async () => (await secret(`mcp:oauth:${id}`)) === '', 'the tokens to be cleared')
+})
+
+test('a companion sign-in says plainly that it lasts only for the session', async t => {
+  const { app, notes, settled, native } = await setup(t, { mcpToken: 'access-1' })
+  const id = await app.signInMcp(LINEAR)
+  await settled(id)
+  assert.ok(notes.some(note => note.includes('only for this session') && note.includes('30 minutes')), notes.join(' | '))
+  assert.equal(sessionOnlySignIn(native), true)
+  assert.equal(sessionOnlySignIn({ ...native, isElectron: true }), false)
+  assert.equal(sessionOnlySignIn(null), false)
 })

@@ -12,7 +12,7 @@
  */
 import { catalogById, type McpCatalogEntry } from '../../../../harness/src/mcp/catalog';
 import { isEnabledIn } from '../../../../harness/src/mcp/records';
-import { usesOAuth } from '../../store/mcpAuth';
+import { SESSION_ONLY, sessionOnlySignIn, usesOAuth } from '../../store/mcpAuth';
 import {
   AUTH_LABEL,
   CATEGORY_COLOR,
@@ -161,8 +161,10 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
     md.here = sw(draft.here, `On in ${wsName}`, () => { draft.here = !draft.here; st.changed(); });
     md.everywhere = sw(draft.everywhere, 'On in other workspaces', () => { draft.everywhere = !draft.everywhere; st.changed(); });
     const token = item.secrets.some((s) => s.header && !s.oauth);
+    const bridge = st.native ?? (typeof window !== 'undefined' ? (window as any).opendevvNative : null);
+    const session = sessionOnlySignIn(bridge) ? ` ${SESSION_ONLY}` : '';
     md.oauthNote = signIn
-      ? `Sign in opens ${item.publisher} in your browser after you approve it.${token ? ' An access token works instead.' : ''}`
+      ? `Sign in opens ${item.publisher} in your browser after you approve it.${token ? ' An access token works instead.' : ''}${session}`
       : '';
     md.hasOauthNote = !!md.oauthNote;
     const blocked = (item.transport === 'stdio' && !native) || (item.auth === 'oauth' && !token);

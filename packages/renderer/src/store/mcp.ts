@@ -26,6 +26,9 @@ import {
   mcpOAuth,
   oauthHost,
   signInOAuth,
+  forgetOAuth,
+  sessionOnlySignIn,
+  SESSION_ONLY,
   usesOAuth,
   withOAuth,
   type OAuthClient,
@@ -61,7 +64,7 @@ function describe(st: Store, error: any, m?: McpServerRecord): string {
 /** The OAuth token source of an added OAuth server, where the host can sign in; null otherwise. */
 function authFor(st: Store, m: McpServerRecord): McpOAuth | null {
   const native = oauthHost(nativeOf(st));
-  return native && m.url && usesOAuth(m) ? mcpOAuth(native, m.id, m.url) : null;
+  return native && m.url && usesOAuth(m) ? mcpOAuth(native, m.id, m.url, { exists: () => st.mcp.some((x: any) => x.id === m.id) }) : null;
 }
 
 function clientFor(st: Store, m: McpServerRecord, auth?: McpOAuth | null): McpClient {
@@ -255,7 +258,9 @@ export const mcpMethods = {
     const kept = async (name?: string) => (record && name ? String((await vault.get(mcpSecretKey(record.id, name)).catch(() => '')) || '') : '');
     const registered = { clientId: client.clientId || (await kept(names.id)), clientSecret: client.clientSecret || (await kept(names.secret)) };
     try {
-      await signInOAuth(native, server, registered, record ? this.mcpLive[record.id]?.oauth : null);
+      const exists = record ? () => this.mcp.some((x: any) => x.id === record.id) : undefined;
+      await signInOAuth(native, server, registered, record ? this.mcpLive[record.id]?.oauth : null, exists);
+      if (sessionOnlySignIn(native)) this.notify(`Signed in to ${server.name}. ${SESSION_ONLY}`);
     } catch (e: any) {
       this.notify('The sign-in did not finish: ' + String(e?.message || e));
       return null;
@@ -347,8 +352,8 @@ export const mcpMethods = {
     for (const name of [...(m?.stdio?.secrets || []), client.id, client.secret]) {
       if (name) void vault?.set(mcpSecretKey(id, name), '').catch(() => {});
     }
-    // OAuth tokens and the registration go with the server.
-    if (m) void authFor(this, m)?.signOut().catch(() => {});
+    // OAuth tokens and the registration go with the server, whether or not it still signs in with OAuth.
+    void forgetOAuth(nativeOf(this), id);
     this.changed();
   },
   /** Health check: ping (or server/discover on modern servers). A failure reconnects once before showing an error. */

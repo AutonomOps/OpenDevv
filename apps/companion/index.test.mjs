@@ -98,3 +98,8 @@ test('a launcher port gets its own host allowlist and bridge location', async t 
   }, { setHeader() {}, writeHead(value) { status = value }, end(value) { script = String(value) } })
   assert.deepEqual([status, script], [200, '// bridge'])
 })
+
+test('the companion refuses to hand Explorer an address it would split, without starting anything', async () => {
+  const { openExternal } = await import('./operator.mjs')
+  assert.equal(await openExternal('https://auth.example/authorize?state=a,b', 'win32'), false)
+})

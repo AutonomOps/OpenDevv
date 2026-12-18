@@ -1,10 +1,15 @@
 import { spawn } from 'node:child_process'
 
 /** The command that hands a URL to the default browser on each platform.
- * Each runs without a shell, so the URL is never parsed as a command. */
+ * Each runs without a shell, so the URL is never parsed as a command. Explorer
+ * still splits its command line at commas and reads backslash paths, so on
+ * Windows a URL with a comma, backslash, quote, caret or space is refused. */
 export function browserCommand(url, platform = process.platform) {
   if (platform === 'darwin') return { command: 'open', args: [url] }
-  if (platform === 'win32') return { command: 'explorer.exe', args: [url] }
+  if (platform === 'win32') {
+    if (/[,\\"^\s]/.test(url)) throw new Error('This address cannot be opened safely on Windows.')
+    return { command: 'explorer.exe', args: [url] }
+  }
   return { command: 'xdg-open', args: [url] }
 }
 

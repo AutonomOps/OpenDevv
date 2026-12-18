@@ -52,7 +52,8 @@ export function oauthCallbacks({ approve, openExternal, signal, timeout = TIMEOU
     }
     const port = entry.server.address()?.port
     if (entry.settled) return reply(410, 'This sign-in is finished.')
-    // Only a top-level browser request to the IP literal is accepted, which also refuses DNS rebinding.
+    // Only a GET from a loopback peer, addressed to the IP literal and this port, is accepted. The Host check
+    // refuses DNS rebinding; the state check below ties the request to this sign-in.
     if (req.method !== 'GET' || !LOOPBACK.has(req.socket.remoteAddress) || req.headers.host !== '127.0.0.1:' + port) {
       return reply(400, 'Bad request.')
     }
@@ -66,28 +67,36 @@ export function oauthCallbacks({ approve, openExternal, signal, timeout = TIMEOU
     finish(entry, null, url.href)
   }
 
-  async function oauthListen(label) {
+  const busy = () => [...listeners.values()].filter(entry => !entry.settled).length >= MAX_OPEN
+
+  async function oauthListen(label, address = '') {
     if (typeof label !== 'string' || !label.trim() || label.length > 200) throw new Error('Name the server to sign in to.')
-    if ([...listeners.values()].filter(entry => !entry.settled).length >= MAX_OPEN) {
-      throw new Error('Too many sign-ins are in progress.')
-    }
+    if (typeof address !== 'string' || address.length > 2048) throw new Error('Invalid server address.')
+    if (busy()) throw new Error('Too many sign-ins are in progress.')
     await approve('Sign in to an MCP server in your browser?', {
       server: label.trim(),
+      ...(address && { address }),
       callback: 'One request to http://127.0.0.1 on a free port, for at most five minutes',
     }, signal)
-    const entry = { id: randomUUID(), state: '', settled: false, redirectUri: '', timer: null }
+    // Other sign-ins may have started while the operator was deciding.
+    if (busy()) throw new Error('Too many sign-ins are in progress.')
+    const entry = { id: randomUUID(), label: label.trim(), address, state: '', settled: false, redirectUri: '', timer: null }
     entry.result = new Promise((resolve, reject) => { entry.done = resolve; entry.fail = reject })
     entry.result.catch(() => {})
     entry.server = http.createServer((req, res) => serve(entry, req, res))
-    await new Promise((resolve, reject) => {
-      entry.server.once('error', reject)
-      entry.server.listen(0, '127.0.0.1', resolve)
-    })
-    if (signal.aborted) {
-      entry.server.close()
-      throw new Error('OpenDevv is closing.')
-    }
+    // The slot is taken before the port opens, so sign-ins approved together still count against MAX_OPEN.
     listeners.set(entry.id, entry)
+    try {
+      await new Promise((resolve, reject) => {
+        entry.server.once('error', reject)
+        entry.server.listen(0, '127.0.0.1', resolve)
+      })
+      if (signal.aborted) throw new Error('OpenDevv is closing.')
+    } catch (error) {
+      listeners.delete(entry.id)
+      entry.server.close()
+      throw error
+    }
     entry.redirectUri = 'http://127.0.0.1:' + entry.server.address().port + '/callback'
     entry.timer = setTimeout(() => finish(entry, new Error('The sign-in timed out. Start it again.')), timeout)
     entry.timer.unref?.()
@@ -101,12 +110,25 @@ export function oauthCallbacks({ approve, openExternal, signal, timeout = TIMEOU
     const url = new URL(href)
     const local = url.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname)
     if ((url.protocol !== 'https:' && !local) || url.username || url.password) throw new Error('The sign-in address must use HTTPS.')
+    // RFC 6749 section 3.1: an authorization endpoint has no fragment, and a fragment is where launch tricks hide.
+    if (url.hash || href.includes('#')) throw new Error('The sign-in address must not have a fragment.')
     const state = url.searchParams.get('state') || ''
     if (url.searchParams.get('redirect_uri') !== entry.redirectUri || !state || state.length > 512) {
       throw new Error('The sign-in address does not belong to this sign-in.')
     }
     if (typeof openExternal !== 'function') throw new Error('This host cannot open a browser.')
+    // The sign-in page is chosen by the server's metadata, so the operator sees where it is before it opens.
     entry.state = state
+    try {
+      await approve('Open this sign-in page in your browser?', {
+        server: entry.label,
+        ...(entry.address && { address: entry.address }),
+        'sign-in page': url.origin,
+      }, signal)
+    } catch (error) {
+      finish(entry, new Error('The sign-in was not opened.'))
+      throw error
+    }
     let opened = false
     try {
       opened = (await openExternal(url.href)) !== false
