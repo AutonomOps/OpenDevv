@@ -95,6 +95,42 @@ test('stills draw at t = 0, bake one bitmap per pose and free their scene', () =
   }
 })
 
+// Canvases on a page whose layout goes stale when one of them is resized: reading a size while it is stale lays the
+// page out again, as a browser does.
+function laidOut() {
+  const page = { stale: false, layouts: 0 }
+  const sized = (cw = 34, ch = 34): any => {
+    const c = canvas(cw, ch)
+    let w = c.width, h = c.height
+    const read = (v: number) => {
+      if (page.stale) { page.layouts++; page.stale = false }
+      return v
+    }
+    Object.defineProperties(c, {
+      clientWidth: { get: () => read(cw) },
+      clientHeight: { get: () => read(ch) },
+      width: { get: () => w, set: (v: number) => { w = v; page.stale = true } },
+      height: { get: () => h, set: (v: number) => { h = v; page.stale = true } },
+    })
+    return c
+  }
+  return { page, sized }
+}
+
+test('a pass reads every canvas size before it draws, so a frame of stills lays the page out once', () => {
+  const X = engine()
+  const { page, sized } = laidOut()
+  const rs = Array.from({ length: 40 }, () => mount({ obj: 'a', still: 0.15 }, sized()))
+  try {
+    flush(2)
+    assert.equal(X.poses.length, 1, 'one render bakes the pose')
+    assert.ok(rs.slice(1).every((r) => r.canvas.drawn === 1), 'the other 39 canvases copy the bitmap')
+    assert.ok(page.layouts <= 1, page.layouts + ' layouts for 40 canvases, measured one by one between copies')
+  } finally {
+    rs.forEach((r) => S.detach(r))
+  }
+})
+
 test('at most six records animate; older loops hold their rest bitmap', () => {
   const X = engine()
   const rs = Array.from({ length: 8 }, () => mount({ obj: 'b', play: true }))

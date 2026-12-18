@@ -17,7 +17,8 @@
  *
  * Still poses are drawn at t = 0, so they never depend on earlier play, and are baked once into a bitmap per
  * (object, state, framing, tint, pose, pixel size). A still record then holds no WebGL scene at all: an icon
- * that is not animating costs one 2D blit. At most LIVE_LIMIT records animate at once; older ones hold their rest
+ * that is not animating costs one 2D blit, and a pass reads every canvas size before its first blit, so a frame of
+ * hundreds of blits lays the page out once. At most LIVE_LIMIT records animate at once; older ones hold their rest
  * bitmap until a slot frees. Decorative scenes never compete with input: they are built only in idle time
  * (requestIdleCallback), never within QUIET_MS of a key, input, pointer or wheel event, and on software WebGL only in
  * idle periods of at least LONG_IDLE_MS, which leave a waiting frame alone, and only once
@@ -93,6 +94,8 @@ export interface MascotRecord {
   painted?: boolean;
   /** Whether the canvas is inside the viewport itself (no margin); software WebGL builds decorative scenes only then. */
   onScreen?: boolean;
+  /** The canvas's pixel size, read when the pass started and before it drew anything (see measure). */
+  size?: [number, number];
 }
 
 export interface MascotProps {
@@ -257,6 +260,17 @@ function pixelSize(c: HTMLCanvasElement, X: X3GRenderer): [number, number] {
   return [w, h];
 }
 
+/**
+ * Reads the pixel size of every record a pass may draw, before the pass draws any. Drawing resizes a canvas, which
+ * leaves the page's layout stale, and a size read after that lays the whole page out again: measured one by one, a
+ * frame that drew 300 transcript rows from their baked bitmaps laid the page out 300 times. Read all, then draw.
+ */
+function measure(X: X3GRenderer): void {
+  records.forEach((r) => {
+    r.size = r.canvas.isConnected && r.visible && (r.dirty || r.loop || r.settling) ? pixelSize(r.canvas, X) : undefined;
+  });
+}
+
 /** Copies a canvas (or a baked bitmap) into another, resizing the target to match. */
 function copyInto(to: HTMLCanvasElement, from: HTMLCanvasElement): boolean {
   if (to.width !== from.width || to.height !== from.height) {
@@ -277,7 +291,7 @@ function copyInto(to: HTMLCanvasElement, from: HTMLCanvasElement): boolean {
 function still(r: MascotRecord, X: X3GRenderer, build: BuildBudget): boolean {
   const id = drawnId(r.id);
   if (!X.defs[id]) return draw(r, 0, r.still); // unknown id: draw() reports it once
-  const [w, h] = pixelSize(r.canvas, X);
+  const [w, h] = r.size || pixelSize(r.canvas, X);
   const key = [id, r.opts.state, r.opts.yaw, r.opts.zoom, r.tint || '', r.base || '', r.still, w, h].join('|');
   const hit = bitmaps.get(key);
   if (hit) {
@@ -351,6 +365,7 @@ function pass(now: number, idle: IdleDeadline | null): void {
       .sort((a, b) => (b.liveSince || 0) - (a.liveSince || 0))
       .slice(0, motion && (content || !soft) ? LIVE_LIMIT : 0),
   );
+  if (X && X.K && !X.lost) measure(X);
   records.forEach((r) => {
     if (!r.canvas.isConnected || !r.visible) return;
     if (!X || !X.K) {
