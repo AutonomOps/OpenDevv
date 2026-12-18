@@ -125,7 +125,7 @@
     @media (prefers-reduced-motion: reduce){*{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}}
     /* Library pages (Skills, Memory, MCP): one centred column with equal side margins. */
     .odp-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:6px var(--odp-r,92px) 72px}
-    .odp-col{--odp-muted:var(--e-text-3);container-type:inline-size;width:100%;max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:20px;color:var(--e-text)}
+    .odp-col{--odp-muted:var(--e-text-3);--odp-sel:linear-gradient(var(--e-blue-soft),var(--e-blue-soft)) var(--e-card);container-type:inline-size;width:100%;max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:20px;color:var(--e-text)}
     html[data-theme="light"] .odp-col{--odp-muted:#566174}
     @media (max-width:720px){.odp-scroll{padding:4px 14px 56px}.odp-col{gap:16px}}
     .odp-col :is(button,a,input,[tabindex]):focus-visible{outline:2px solid var(--e-accent);outline-offset:2px}
@@ -146,7 +146,7 @@
     .odp-try > span{font-size:12.5px;color:var(--odp-muted);margin-right:2px}
     .odp-chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text-2);font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap}
     .odp-chip:hover{border-color:var(--e-line-2);color:var(--e-text)}
-    .odp-chip[aria-pressed="true"]{background:var(--e-blue-soft);border-color:transparent;color:var(--e-blue-ink);font-weight:600}
+    .odp-chip[aria-pressed="true"]{background:var(--odp-sel);border-color:transparent;color:var(--e-blue-ink);font-weight:600}
     .odp-link{all:unset;cursor:pointer;padding:4px 6px;border-radius:6px;font-size:12.5px;font-weight:600;color:var(--e-blue-ink)}
     .odp-link:hover{text-decoration:underline}
     .odp-n{font-family:var(--font-mono);font-size:11px;font-weight:400;color:var(--odp-muted)}
@@ -199,7 +199,7 @@
     .odp-cats::-webkit-scrollbar{display:none}
     .odp-cat{flex:none;display:flex;align-items:center;gap:10px;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text-2);font-size:13px;font-weight:500;text-align:left;white-space:nowrap;cursor:pointer}
     .odp-cat:hover{color:var(--e-text);border-color:var(--e-line-2)}
-    .odp-cat[aria-pressed="true"]{background:var(--e-blue-soft);border-color:transparent;color:var(--e-blue-ink);font-weight:600}
+    .odp-cat[aria-pressed="true"]{background:var(--odp-sel);border-color:transparent;color:var(--e-blue-ink);font-weight:600}
     .odp-cat[aria-pressed="true"] .odp-n{color:inherit}
     .odp-cat-l{min-width:0;overflow:hidden;text-overflow:ellipsis}
     @container (min-width:860px){
@@ -212,11 +212,39 @@
     .odp-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
     .odp-pick{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:9px;padding:12px 14px;border-radius:12px;background:var(--e-card-2);border:1px solid var(--e-line);cursor:pointer;transition:border-color .15s}
     .odp-pick:hover{border-color:var(--e-line-2)}
-    .odp-rank{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:var(--e-blue-soft);color:var(--e-blue-ink);font-size:12px;font-weight:700}
+    .odp-rank{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:var(--odp-sel);color:var(--e-blue-ink);font-size:12px;font-weight:700}
     .odp-pick-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:650}
     .odp-score{margin-left:auto;font-family:var(--font-mono);font-size:11px;color:var(--odp-muted)}
     .odp-why{font-family:var(--font-mono);font-size:10.5px;line-height:1.4;padding:2px 6px;border-radius:5px;background:var(--e-card);border:1px solid var(--e-line);color:var(--e-text-2)}
     .odp-col .odp-search input:focus-visible{outline:none}
+    /* Memory: add a note in the hero, filter by kind, one list card. */
+    .odp-add{display:flex;gap:8px;width:100%;max-width:640px}
+    .odp-col .odp-search-plain input{padding-left:16px}
+    .odp-toolbar:not(:has(button)){display:none}
+    .odp-btn-tall{height:48px;padding:0 20px;border-radius:14px}
+    .odp-btn-sm{height:30px;padding:0 12px;border-radius:8px;font-size:12.5px}
+    .odp-btn-quiet{background:transparent;border-color:transparent;color:var(--e-text-2)}
+    .odp-btn-quiet:hover{background:var(--e-chip);border-color:transparent;color:var(--e-text)}
+    .odp-col .odp-danger:hover{color:var(--e-red-ink);background:var(--e-red-soft)}
+    .odp-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+    .odp-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+    .odp-toolbar > .odp-btn{margin-left:auto}
+    .odp-live{width:7px;height:7px;border-radius:50%;background:currentColor}
+    .odp-list{display:flex;flex-direction:column;border-radius:18px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);overflow:hidden}
+    .odp-mem{display:grid;grid-template-columns:112px minmax(0,1fr) auto;align-items:center;gap:16px;padding:14px 16px 14px 20px;animation:opendevv-rise .28s var(--ease-glide) backwards}
+    .odp-mem + .odp-mem{border-top:1px solid var(--e-line)}
+    .odp-mem:hover{background:var(--e-card-2)}
+    .odp-kind{justify-self:start}
+    .odp-mem-body{display:flex;flex-direction:column;gap:4px;min-width:0}
+    .odp-mem-text{font-size:14px;line-height:1.5;color:var(--e-text);overflow-wrap:anywhere}
+    .odp-mem-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12px;color:var(--odp-muted)}
+    .odp-recalled{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;background:var(--odp-sel);color:var(--e-blue-ink);font-size:11.5px;font-weight:600}
+    .odp-mem-edit{min-width:0;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--e-accent);background:var(--e-input);color:var(--e-text);font-size:14px;outline:none}
+    .odp-mem-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+    .odp-icon-btn{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--odp-muted);cursor:pointer}
+    .odp-icon-btn:hover{background:var(--e-chip);color:var(--e-text)}
+    .odp-note{margin:0;max-width:80ch;font-size:12.5px;line-height:1.6;color:var(--odp-muted)}
+    @container (max-width:600px){.odp-add{flex-direction:column}.odp-add .odp-btn{width:100%}.odp-mem{grid-template-columns:minmax(0,1fr);gap:8px;padding:14px}.odp-mem-actions{justify-content:flex-start;margin-left:-6px}}
   </style>
   <script src="assets/logos/logos.js"></script>
   <script src="assets/3d/opendevv-gl-mcp.js"></script>
@@ -1422,35 +1450,44 @@
         </sc-if>
 
         <sc-if value="{{ pgMemory }}">
-          <div style="position:absolute;inset:0;overflow:auto;padding:0 92px 40px 22px">
-            <div style="max-width:880px;display:flex;flex-direction:column;gap:14px">
-              <div style="border-radius:16px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
-                <div style="width:72px;height:72px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="u-memory-crystal" play="{{ true }}" hint-size="72px,72px" style="width:72px;height:72px;display:block"></x-import></div>
-                <div style="flex:1;min-width:260px"><div style="font-size:16px;font-weight:600">{{ memCount }} things OpenDevv remembers about {{ ws.name }}</div><div style="font-size:12.5px;line-height:1.5;color:var(--e-text-3);margin-top:3px">Saved in {{ memWhere }}. After each run OpenDevv suggests the goal, the stack, the files it changed and the evaluator's verdict. Keep the suggestions worth remembering: until then they count for less in recall and are forgotten first. Before the next run it recalls what matches your request and shows it in the graph, and marks it here for the rest of the session.</div><sc-if value="{{ memHasSuggested }}"><div style="font-size:12px;font-weight:500;color:var(--e-text-2);margin-top:6px">{{ memSuggestedText }}</div></sc-if></div>
-                <button onClick="{{ onMemClear }}" style="height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;white-space:nowrap">Forget all</button>
+          <div class="odp-scroll" style="--odp-r:{{ codePadR }}">
+            <div class="odp-col" data-library-page="memory">
+              <section class="odp-hero" aria-labelledby="odp-memory-title">
+                <div class="odp-hero-main">
+                  <h2 id="odp-memory-title" class="odp-title">{{ memCount }} things OpenDevv remembers about {{ ws.name }}</h2>
+                  <p class="odp-lede">Goals, conventions and lessons that runs recall when your request matches them. Saved in {{ memWhere }}.</p>
+                  <div class="odp-add">
+                    <label class="odp-search odp-search-plain"><input value="{{ memDraft }}" onChange="{{ onMemDraft }}" onKeyDown="{{ onMemKey }}" placeholder="Add a note, e.g. Always use CSS variables for colours" aria-label="New memory"></label>
+                    <button onClick="{{ onMemAdd }}" class="odp-btn odp-btn-primary odp-btn-tall">Remember</button>
+                  </div>
+                </div>
+                <div class="odp-hero-art" aria-hidden="true"><x-import component-from-global-scope="OpenDevvMascot" obj="u-memory-crystal" play="{{ true }}" hint-size="148px,148px" style="width:100%;height:100%;display:block"></x-import></div>
+              </section>
+              <div class="odp-toolbar">
+                <sc-if value="{{ memHasChips }}"><div role="group" aria-label="Filter memories" class="odp-chips">
+                  <sc-for list="{{ memChips }}" as="c"><button type="button" onClick="{{ c.onClick }}" aria-pressed="{{ c.on }}" aria-label="{{ c.name }}" title="{{ c.title }}" class="odp-chip"><sc-if value="{{ c.recalled }}"><span class="odp-live" aria-hidden="true"></span></sc-if>{{ c.label }}<span class="odp-n">{{ c.count }}</span></button></sc-for>
+                </div></sc-if>
+                <sc-if value="{{ !memEmpty }}"><button onClick="{{ onMemClear }}" class="odp-btn odp-btn-quiet odp-danger">Forget all</button></sc-if>
               </div>
-              <div style="display:flex;gap:8px"><input value="{{ memDraft }}" onChange="{{ onMemDraft }}" onKeyDown="{{ onMemKey }}" placeholder="Add a note, e.g. Always use CSS variables for colours" style="flex:1;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--e-line);background:var(--e-input);color:var(--e-text);font:inherit;font-size:13px;outline:none"><button onClick="{{ onMemAdd }}" style="height:36px;padding:0 14px;border-radius:10px;border:0;background:var(--accent-grad);color:#fff;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 6px 14px -6px var(--accent-glow)">Remember</button></div>
-              <sc-if value="{{ memHasChips }}"><div role="group" aria-label="Filter memories" style="display:flex;flex-wrap:wrap;gap:6px">
-                <sc-for list="{{ memChips }}" as="c"><button type="button" onClick="{{ c.onClick }}" aria-pressed="{{ c.on }}" aria-label="{{ c.name }}" title="{{ c.title }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid {{ c.border }};background:{{ c.bg }};color:{{ c.fg }};cursor:pointer;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500"><sc-if value="{{ c.recalled }}"><span style="width:8px;height:8px;border-radius:50%;background:var(--e-blue);box-shadow:0 0 0 2px var(--e-card)"></span></sc-if>{{ c.label }}<span style="font-family:var(--font-mono);font-size:11px">{{ c.count }}</span></button></sc-for>
-              </div></sc-if>
-              <sc-if value="{{ memEmpty }}"><div style="padding:30px;text-align:center;color:var(--e-text-3);font-size:13px">Nothing yet. Run a task and OpenDevv will start remembering.</div></sc-if>
-              <div style="border-radius:16px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);overflow:hidden">
+              <sc-if value="{{ memEmpty }}"><div class="odp-empty"><b>Nothing remembered yet</b><span>Run a task and OpenDevv will suggest what to keep, or add a note above.</span></div></sc-if>
+              <sc-if value="{{ !memEmpty }}"><div class="odp-list" role="list" aria-label="Memories">
                 <sc-for list="{{ memItems }}" as="mi">
-                  <div data-memory="{{ mi.key }}" style="display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:14px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--e-line)">
-                    <span style="justify-self:start;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px;background:var(--e-green-soft);color:var(--e-green-ink)">{{ mi.kind }}</span>
-                    <sc-if value="{{ !mi.editing }}"><span style="min-width:0"><span style="display:block;font-size:13px;line-height:1.45">{{ mi.text }}</span><span style="display:block;font-size:11.5px;color:var(--e-text-3);margin-top:2px"><sc-if value="{{ mi.recalled }}"><span data-recalled="{{ mi.recallCount }}" title="{{ mi.recallTitle }}" style="display:inline-block;margin-right:6px;padding:0 7px;border-radius:999px;background:var(--e-blue-soft);color:var(--e-blue-ink);font-size:11px;font-weight:600;line-height:18px">{{ mi.recallLabel }}</span></sc-if>{{ mi.when }} · {{ mi.source }} · {{ mi.uses }}</span></span></sc-if>
-                    <sc-if value="{{ mi.editing }}"><input value="{{ mi.editText }}" onChange="{{ mi.onEditText }}" onKeyDown="{{ mi.onEditKey }}" aria-label="Edit this memory" maxLength="280" autoFocus style="min-width:0;width:100%;height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-input);color:var(--e-text);font:inherit;font-size:13px;outline:none"></sc-if>
-                    <span style="display:flex;gap:6px;align-items:center">
-                      <sc-if value="{{ mi.editing }}"><button onClick="{{ mi.onEditSave }}" style="height:28px;padding:0 12px;border-radius:8px;border:0;background:var(--accent-grad);color:#fff;cursor:pointer;font-size:12.5px;font-weight:600">Save</button><button onClick="{{ mi.onEditCancel }}" style="height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12.5px;font-weight:500">Cancel</button></sc-if>
+                  <div role="listitem" data-memory="{{ mi.key }}" class="odp-mem">
+                    <span class="odp-tag odp-kind">{{ mi.kind }}</span>
+                    <sc-if value="{{ !mi.editing }}"><span class="odp-mem-body"><span class="odp-mem-text">{{ mi.text }}</span><span class="odp-mem-meta"><sc-if value="{{ mi.recalled }}"><span data-recalled="{{ mi.recallCount }}" title="{{ mi.recallTitle }}" class="odp-recalled">{{ mi.recallLabel }}</span></sc-if>{{ mi.when }} · {{ mi.source }} · {{ mi.uses }}</span></span></sc-if>
+                    <sc-if value="{{ mi.editing }}"><input value="{{ mi.editText }}" onChange="{{ mi.onEditText }}" onKeyDown="{{ mi.onEditKey }}" aria-label="Edit this memory" maxLength="280" autoFocus class="odp-mem-edit"></sc-if>
+                    <span class="odp-mem-actions">
+                      <sc-if value="{{ mi.editing }}"><button onClick="{{ mi.onEditSave }}" class="odp-btn odp-btn-primary odp-btn-sm">Save</button><button onClick="{{ mi.onEditCancel }}" class="odp-btn odp-btn-sm">Cancel</button></sc-if>
                       <sc-if value="{{ !mi.editing }}">
-                        <sc-if value="{{ mi.suggested }}"><button onClick="{{ mi.onKeep }}" title="Keep this suggestion" style="height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12.5px;font-weight:500">Keep</button><button onClick="{{ mi.onDismiss }}" title="Dismiss this suggestion" style="height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--e-line);background:transparent;color:var(--e-text-3);cursor:pointer;font-size:12.5px;font-weight:500">Dismiss</button></sc-if>
-                        <button onClick="{{ mi.onEdit }}" title="Edit" style="width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--e-text-3);cursor:pointer;display:grid;place-items:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
-                        <button onClick="{{ mi.onDelete }}" title="Forget" style="width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--e-text-3);cursor:pointer;display:grid;place-items:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path></svg></button>
+                        <sc-if value="{{ mi.suggested }}"><button onClick="{{ mi.onKeep }}" title="Keep this suggestion" class="odp-btn odp-btn-sm">Keep</button><button onClick="{{ mi.onDismiss }}" title="Dismiss this suggestion" class="odp-btn odp-btn-sm odp-btn-quiet">Dismiss</button></sc-if>
+                        <button onClick="{{ mi.onEdit }}" title="Edit" aria-label="Edit" class="odp-icon-btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>
+                        <button onClick="{{ mi.onDelete }}" title="Forget" aria-label="Forget" class="odp-icon-btn odp-danger"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"></path></svg></button>
                       </sc-if>
                     </span>
                   </div>
                 </sc-for>
-              </div>
+              </div></sc-if>
+              <p class="odp-note">After each run OpenDevv suggests the goal, the stack, the files it changed and the evaluator's verdict. Suggestions count for less in recall and are forgotten first until you keep them. Before the next run it recalls what matches your request, shows it in the graph, and marks it here for the rest of the session.</p>
             </div>
           </div>
         </sc-if>
