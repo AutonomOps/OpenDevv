@@ -16,6 +16,8 @@ What an agent can do also depends on the host: browser only, browser with the co
 | `packages/harness/src/verify/` | The verify stage: `detect.ts` finds the command, `run.ts` runs it and `digest.ts` trims a failure for the agent. |
 | `packages/harness/src/context/` | The model profile and its budgets, instruction files, compaction, memory, skills and prompt enhancement. |
 | `packages/harness/src/enhance.ts` | The ten harness enhancements, including the built-in gates. |
+| `packages/harness/src/mcp/` | MCP servers: the catalog, the client, OAuth sign-in and each run's MCP tools. [MCP servers](../mcp/README.md) describes them. |
+| `packages/workspaces/src/preview.ts` | The preview behind `check_preview` and `run_in_preview`: viewport, missing linked files and dialogs. |
 | `packages/providers/src/clients/` | Model clients. `toolCalls.ts` holds the tool-call handling they share. |
 | `packages/providers/src/engines.ts` | Local and self-hosted inference servers: default windows, ports and setup commands. |
 | `packages/runtime/host/` | The native host behind the desktop app and the companion: files, commands, background jobs, scratch files, git and the network gateway. |
@@ -54,11 +56,11 @@ Plan mode is read-only (`strategies/plan.ts`). The graph shows Request, Explorer
 
 ### Solo
 
-Solo (`strategies/solo.ts`) runs one builder for up to 3 passes. When the builder stops with no text, with todos still open, or because the step budget ran out, the run ends with FAIL. If files changed, the checks run next: the built-in gates, then the verify command. A failure goes back to the builder for up to `verifyRounds` fix rounds (Settings → Verify and small models → Solo fix rounds, 0 to 5, default 2) of 2 passes each. With verify switched off, a failed gate ends the run with no fix round. Solo returns FAIL when checks still fail after the last round. A clean pass returns no verdict, because passing checks do not prove the whole task was done.
+Solo (`strategies/solo.ts`) runs one builder. Its passes are sized to the step budget (`buildPasses` in `loop.ts`): the budget divided by the client's 14 model calls, rounded up, at least 3 and at most 24. That is 6 passes at the default 80 steps. The run ends with FAIL when the builder stops with no text, with todos still open or because the step budget ran out. It also fails when two passes in a row say they will continue but call no tool, or when the passes run out while steps remain. If files changed, the checks run next: the built-in gates, then the verify command. A failure goes back to the builder for up to `verifyRounds` fix rounds (Settings → Verify and small models → Solo fix rounds, 0 to 5, default 2) of 2 passes each. With verify switched off, a failed gate ends the run with no fix round. Solo returns FAIL when checks still fail after the last round. A clean pass returns no verdict, because passing checks do not prove the whole task was done.
 
 ### Lite
 
-Lite (`strategies/lite.ts`) is the harness without a planner, contract, rubric or reviewer. The builder's rules say that the checks decide. The graph shows Request, Builder, Checks and Done. Check rounds follow `maxRounds` (Settings → Harness → Build ⇄ QA rounds, 1 to 4, default 2), plus one when the auto-repair enhancement is on. With the defaults that is 3 check rounds, so up to 2 fix rounds. The verdict is PASS when at least one check ran and every check passed, FAIL when checks still fail after the last round, and none when there was nothing to check.
+Lite (`strategies/lite.ts`) is the harness without a planner, contract, rubric or reviewer. The builder's rules say that the checks decide. The graph shows Request, Builder, Checks and Done. The builder gets the same budget-sized passes as in Solo. Check rounds follow `maxRounds` (Settings → Harness → Build ⇄ QA rounds, 1 to 4, default 2), plus one when the auto-repair enhancement is on. With the defaults that is 3 check rounds, so up to 2 fix rounds. The verdict is PASS when at least one check ran and every check passed, FAIL when checks still fail after the last round, and none when there was nothing to check.
 
 ### Harness
 
@@ -66,7 +68,7 @@ Harness (`strategies/harness.ts`) runs these steps:
 
 1. **Planner.** It writes a spec: 4 to 8 features for a new sandbox. For an existing project it writes 1 to 4, scoped to the request and keeping every name the request uses.
 2. **Contract.** The generator proposes testable criteria and the evaluator tightens and approves them. A contract with no approved criteria fails the run.
-3. **Rounds.** Up to `maxRounds` rounds run, plus one with auto-repair. In each round:
+3. **Rounds.** Up to `maxRounds` rounds run, plus one with auto-repair. Steps for the evaluator's checks and the receipt are held back from the planner and the generator: 5, plus 1 with the receipt on, and never more than a quarter of the budget. A round starts only while 6 more steps remain (`ROUND_STEPS`). In each round:
    - The generator works for 2 passes with up to 16,000 output tokens. With the model router on, fix rounds can use a faster model from the same provider.
    - The gates run, then the verify command. A failure in either goes straight back to the generator. In the last round the evaluator sees it instead.
    - The evaluator then checks the work with at most 5 tool calls (`EVALUATOR_TOOL_CALLS`). It scores `product_depth`, `functionality`, `visual_design` and `code_quality`.
@@ -80,9 +82,9 @@ Swarm (`strategies/swarm.ts`) starts with a lead that splits the request into 2 
 
 ## The agent loop
 
-`loop()` gives each agent up to 3 passes by default, and every pass is a fresh conversation. A pass is one `complete()` call to the model client. The client runs up to 14 model calls in it, and the trial client up to 8. The house rules ask the agent to end its reply with `STATUS: DONE` or `STATUS: CONTINUE`. When a pass ends without `STATUS: DONE` while work remains, the next pass starts from a handoff note. The note holds the todo states, the files changed so far and the previous pass's last note, cut to 1,500 characters. When the client runs out of model calls and no pass is left, or no todo is open, one more call without tools writes the summary. `json()` asks for a JSON reply, and if the reply does not parse it makes one repair call without tools. That call carries the last 8 tool results.
+`loop()` gives each agent up to 3 passes by default, the Solo and Lite builders more, and every pass is a fresh conversation. A pass is one `complete()` call to the model client. The client runs up to 14 model calls in it, and the trial client up to 8. The house rules ask the agent to end its reply with `STATUS: DONE` or `STATUS: CONTINUE`. When a pass ends without `STATUS: DONE` while work remains, the next pass starts from a handoff note. The note holds the todo states, the files changed so far and the previous pass's last note, cut to 1,500 characters. When the client runs out of model calls with a pass left, the next pass starts from the handoff, with or without a todo list. One more call without tools writes the summary when every todo is done, on the last pass or once the step budget is spent. A pass that calls no tool adds a note to the handoff that asks the agent to act, and a second such pass in a row ends the loop. `json()` asks for a JSON reply, and if the reply does not parse it makes one repair call without tools. That call carries the last 8 tool results.
 
-`call()` retries a failed model call after 12, 25, 40 and 60 seconds when the error is a rate limit, an overload, a 502, 503 or 529, a timeout or a network failure. It retries only when the failed attempt has not run a tool, so an edit is never replayed. The stream shows each wait. Token usage comes from the provider. Without it the engine counts four characters per token and marks the totals as estimated. A model with no known price adds no cost, and its usage is marked unpriced instead.
+A rate limit (HTTP 429) that says how long to wait is handled in the model client (`clients/rateLimit.ts`): it pauses that long, at least 1 s, and sends the request again, up to 3 times in a row. A 429 that asks for more than 60 s fails at once and names the wait, and a used-up quota or billing limit fails without a retry. `call()` retries other failures after 12, 25, 40 and 60 seconds: a 429 that names no wait, a 408, 500, 502, 503, 504 or 529, a timeout or a network failure. It retries only when the failed attempt has not run a tool, so an edit is never replayed. The stream shows each wait. Token usage comes from the provider. Without it the engine counts four characters per token and marks the totals as estimated. A model with no known price adds no cost, and its usage is marked unpriced instead.
 
 ## Tools
 
@@ -109,7 +111,7 @@ Swarm (`strategies/swarm.ts`) starts with a lead that splits the request into 2 
 | `multi_edit` | no | write access | Up to 100 replacements in one file, applied all or none, with one approval. Keeps CRLF line endings. |
 | `apply_patch` | no | write access | A unified diff over one or more files. Hunks are placed exactly, then ignoring whitespace, then with up to 3 edge context lines that differ, but a relaxed match must fit one place only. Whitespace always counts in Python, YAML and Makefiles. Renames are refused. Each file is approved before anything is written. |
 | `notebook_edit` | no | write access | Inserts, replaces or deletes one notebook cell, keeping cell ids, indentation and line endings. |
-| `check_preview`, `run_in_preview` | no | HTML workspaces and sandboxes with a preview | `check_preview` loads a page and returns its console errors and a DOM snapshot. `run_in_preview` runs a script in it for up to 15 s. |
+| `check_preview`, `run_in_preview` | no | HTML workspaces and sandboxes with a preview | `check_preview` loads a page and returns its console errors, up to 8 warnings, missing linked files, dialogs and a DOM snapshot. On the OpenDevv page it loads at 1280×800, or at a `width` from 320 to 1920 (390 checks the phone layout at 390×844). `run_in_preview` runs a script for up to 15 s in the page `check_preview` loaded. |
 | `run_command` | no | write access, desktop or companion | A shell command in the project folder (see Shell commands). |
 | `job_read`, `job_kill` | `job_read` only | write access, desktop or companion | Read or stop a background command this run started. |
 | `web_fetch` | no | write access | A web page as text (see Web fetch). |
@@ -139,6 +141,10 @@ When one model response asks for several read-only calls in a row, the `anthropi
 
 Each call emits a `tool` event when it starts and when it ends. The event carries `batch` (the model response), `seq` (its position in that response), `parent` (the agent) and, for a subagent's call, `via` (the call that started it), plus `meta` with facts such as an exit code. The execution graph draws parallel calls side by side in lanes from these fields.
 
+### The preview
+
+`check_preview` reports stylesheets, scripts and images the page links but the workspace lacks, after the page's own errors: `Missing file: <path>, the <kind> <entry> links, is not in the workspace. Create it or fix the link.` The page never requests them, so they add no console noise, and the built-in gates count up to 4 of them as failures. Links with template syntax, root-relative links and pages a server renders are left out. A script error names its file and line. Dialogs get the browser's answer (`confirm` false, `prompt` null), except during `run_in_preview`, where `confirm` is true and `prompt` returns its default text unless the script queued answers; the reply lists up to 10 dialogs. While a run works, the live preview holds still and shows `Updates when the agent checks the app`; it reloads when the run ends, and Reload works at any time.
+
 ### Subagents
 
 `subagent` gives one task of up to 4,000 characters to a fresh agent and returns its report, cut to 8,000 characters. The subagent sees none of the conversation and gets the caller's read-only tools, minus `subagent`, `ask_user` and `update_todos`. It may make 24 tool calls (`SUBAGENT_CALLS`). After that, its calls are refused before they count toward the step budget, and one call without tools writes the report. Subagent calls are read-only, so several started in one response run side by side.
@@ -150,12 +156,13 @@ Each call emits a `tool` event when it starts and when it ends. The event carrie
 | Call | Plan | Ask | Auto |
 | --- | --- | --- | --- |
 | File changes (`write_file`, `edit_file`, `delete_file`, `multi_edit`, `apply_patch`, `notebook_edit`, `graph_rename`) | not offered | a diff card: approve, approve all edits for this run, or reject | applied without a card |
-| `run_command` and MCP calls | not offered | a card for every call | a card for every call |
+| `run_command` | not offered | a card for every call | a card for every call |
+| MCP tools | read-only tools only, without a card | a card for every call, except read-only and trusted tools | same as Ask |
 | The verify command | not run | a card once per run, and again if the command or its scripts change | same as Ask |
 | `web_fetch` in a plain browser | not offered | a card once per site per run | same as Ask |
 | `ask_user` questions | asked | asked | asked |
 
-Plan mode offers no tool that changes files or runs commands, and the gate refuses any gated call with `Plan mode is read-only. Describe the change in your plan instead.` Approve all covers file changes only and never commands. Read-only MCP tools and tools you trusted for the workspace skip the card. A rejected card returns `The user rejected this change. Do not retry it as-is; adjust the approach or explain.` to the model.
+Plan mode offers no tool that changes files or runs commands, and the gate refuses any gated call with `Plan mode is read-only. Describe the change in your plan instead.` Approve all covers file changes only and never commands. Read-only MCP tools and tools you trusted for the workspace skip the card; [MCP servers](../mcp/README.md) covers trust, sign-in and the per-workspace switch. A rejected card returns `The user rejected this change. Do not retry it as-is; adjust the approach or explain.` to the model.
 
 Commands also need the host's own approval, because the host cannot trust a click in the page. The desktop app shows a native dialog, and the companion asks in its terminal: type `yes` to approve. The card and the host prompt show the same `Request` reference. For a package manager command such as `npm test`, the host prompt lists the `package.json` scripts it runs, with their pre and post hooks. A declined host prompt counts as a rejection.
 
@@ -204,6 +211,8 @@ Steps join with `&&`. For example, a pnpm project with `typecheck`, `lint` and `
 - `unavailable` when the host cannot run commands, as in a plain browser. Exit code 127 or 9009, or a missing Python module, also count as unavailable, because they mean a tool is not installed rather than that the code is broken. Lite and Solo then decide from the gates alone.
 
 **Fix rounds.** A failure reaches the agent as a digest (`verify/digest.ts`): up to 6 error blocks of about 10 lines, then the closing summary lines, within 2,400 characters and without ANSI colour codes. Output with no recognisable error keeps its last lines. The fix brief tells the agent not to weaken, skip or delete tests, lint rules or scripts. If a command that failed cannot run again after the fix, the run is reported as not verified and gets no verdict.
+
+**Placeholder text.** With the gates enhancement on, the gates also look for placeholder text a person would see in changed HTML files and in JavaScript strings that hold markup (`verify/placeholders.ts`). A line counts when it is only a phrase such as "Coming soon", "Under construction" or "Lorem ipsum", in 12 words or fewer. Hidden elements, status regions, loaders, code, TODO comments, text the file already had and phrases the request names are left out. The first time in a run it fails the gates, so verify waits and the fix brief says `Shows placeholder text a person would see: "…". This is unfinished work: build what it stands in for.` After that, or when no fix round can follow, it is a note that never fails the verdict. The Harness evaluator sees the note and judges it against the request.
 
 **Lessons.** When project memory is on and a later round fixes a failure, the engine stores a `lesson` as a suggestion on the Memory page. It holds up to 280 characters: the command, the error signature and the fix. Secrets are masked first: values of `NAME=value` assignments, passwords in URLs, bearer tokens and common key formats. RECEIPT.md gets the same masking. In recall a lesson weighs as much as a decision. Past the 200-row limit, lessons are kept like notes, conventions and decisions, so file and outcome rows are forgotten first.
 
@@ -255,20 +264,22 @@ Settings → Verify and small models → Small-model profile is Auto, On or Off.
 
 | Phase | Who | Tools |
 | --- | --- | --- |
-| explore | read access (planners, Swarm lead, subagents) | `list_files`, `read_file`, `search`, `glob`, `grep`, `tree`, `git_status`, `git_diff`, `update_todos`, graph queries, MCP tools |
-| edit | write access (builder, generator, workers, integrator) | `list_files`, `read_file`, `search`, `write_file`, `edit_file`, `delete_file`, `update_todos`, `check_preview`, `run_command`, `job_read`, `job_kill`, MCP tools |
-| verify | the evaluator | `list_files`, `read_file`, `search`, `run_command`, `job_read`, `job_kill`, `check_preview`, `run_in_preview` |
+| explore | read access (planners, Swarm lead, subagents) | `list_files`, `read_file`, `search`, `ask_user`, `glob`, `grep`, `tree`, `git_status`, `git_diff`, `git_log`, `view_image`, `update_todos`, graph queries, MCP tools |
+| edit | write access (builder, generator, workers, integrator) | `list_files`, `read_file`, `search`, `ask_user`, `write_file`, `edit_file`, `delete_file`, `update_todos`, `check_preview`, `run_command`, `job_read`, `job_kill`, MCP tools |
+| verify | the evaluator | `list_files`, `read_file`, `search`, `ask_user`, `run_command`, `job_read`, `job_kill`, `check_preview`, `run_in_preview` |
 
-No phase offers `web_fetch`, `multi_edit`, `apply_patch`, `notebook_edit`, `graph_rename`, `git_log`, `view_image`, `ask_user` or `subagent`. Agents on a small model work without them.
+No phase offers `web_fetch`, `multi_edit`, `apply_patch`, `notebook_edit`, `graph_rename` or `subagent`, and the evaluator gets no MCP tools. `ask_user` stays only where the page can show the question. Agents on a small model work without the rest.
 
 ## Limits and failure behaviour
 
 | Situation | What happens |
 | --- | --- |
-| Rate limit, overload or network error before any tool ran | Retried after 12, 25, 40 and 60 s, with a wait notice in the stream. |
+| A rate limit that says how long to wait | The client waits that long, up to 60 s at a time and 3 times in a row. A longer wait fails at once and names it. |
+| Overload, timeout, network error or a rate limit with no wait, before any tool ran | Retried after 12, 25, 40 and 60 s, with a wait notice in the stream. |
 | A model call fails after a tool ran, or the retries run out | The run fails. Retry sends your original request again. |
-| A pass ends with work left | The next pass starts from a handoff note, up to the agent's pass limit (3 for the Solo and Lite builder). |
-| The client's model calls run out (14, trial 8) | With todos open and a pass left, a handoff starts the next pass. Otherwise one call without tools writes the summary. |
+| A pass ends with work left | The next pass starts from a handoff note, up to the agent's pass limit (6 for the Solo and Lite builder at the default 80 steps). |
+| Two passes in a row say they will continue but call no tool | The loop ends. Solo and Lite count the work as unfinished and end with FAIL. |
+| The client's model calls run out (14, trial 8) | With a pass left and work open, a handoff starts the next pass. Otherwise one call without tools writes the summary. |
 | The step budget is spent | Tool calls are refused and each agent writes its summary. Solo and Lite end with FAIL. |
 | Invalid input, an unknown tool or a repeated call | `E_ARGS`, `E_UNKNOWN_TOOL` or `E_LOOP` goes back to the model, which can correct itself. |
 | A shell command runs past 120 s | `exit timeout`, with the output so far. |
@@ -296,5 +307,6 @@ No phase offers `web_fetch`, `multi_edit`, `apply_patch`, `notebook_edit`, `grap
 ## Related docs
 
 - [Install OpenDevv](../install/README.md): the npx launcher, the three hosts, the companion and the desktop app.
+- [MCP servers](../mcp/README.md): the catalog, connecting servers, OAuth sign-in in each host, the per-workspace switch and trust.
 - [Local coding benchmark](../benchmarks/README.md): how to measure the tool belt, verify, the small-model profile and Lite on local models.
 - [Verify a change](../verification.md): the checks OpenDevv's own repository runs in CI, which are separate from the verify stage above.

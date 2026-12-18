@@ -20,7 +20,7 @@ The package holds the built app and a small launcher. Nothing is compiled on you
 | `-v`, `--version` | Print the version |
 | `-h`, `--help` | Show the options |
 
-`--browser-only`, `--port` and `--no-open` imply `--web`. Press Ctrl+C in the terminal to stop the server or close the desktop app. The launcher exits with the desktop app's exit code. If a signal other than `SIGINT`, `SIGTERM` or `SIGHUP` ends the app, such as `SIGTRAP` when the Linux sandbox fails, the launcher reports it and exits with 128 plus the signal number.
+`--browser-only`, `--port` and `--no-open` imply `--web`. Press Ctrl+C in the terminal to stop the server or close the desktop app. Outside Windows, the browser server also stops when the package manager that started it ends. The launcher exits with the desktop app's exit code. If a signal other than `SIGINT`, `SIGTERM` or `SIGHUP` ends the app, such as `SIGTRAP` when the Linux sandbox fails, the launcher reports it and exits with 128 plus the signal number.
 
 ### Desktop app
 
@@ -36,7 +36,7 @@ A running server proves that it is your OpenDevv. Once it owns its port, it save
 
 Your browser keeps settings and sessions per address. The launcher returns to the port it used last when that port is free. Pass the same `--port` each time to be certain.
 
-The terminal prints a one-time pairing code for the local companion. To use native tools, choose **Pair local companion** in the workspace picker and enter it. Keep the code private. Commands you approve run with your operating system permissions. Read the [security guide](../../SECURITY.md) before granting access, or use `--browser-only` to turn the companion off. Each pairing prints a new code for the next one. A paired session ends after 30 minutes without a request, and pairing again replaces it.
+The terminal prints a one-time pairing code for the local companion. To use native tools, choose **Pair local companion** in the workspace picker and enter it. Keep the code private. Commands you approve run with your operating system permissions. Read the [security guide](../../SECURITY.md) before granting access, or use `--browser-only` to turn the companion off. Each pairing prints a new code for the next one. A paired session ends after 30 minutes without a request, and pairing again replaces it. Provider keys connected in the browser tab stay there: when no model is connected on this computer after pairing, OpenDevv names the providers to connect again so runs on this computer can use them.
 
 The package leaves out the tour films and the trial service, which an operator must [configure and fund](../../apps/trial/README.md). Watch the tour from the [README](../../README.md).
 
@@ -54,8 +54,9 @@ The same app runs in three hosts. They differ in what agents can do outside the 
 | `web_fetch` | Sites that allow cross-origin reads, approved per site in the app | Through the companion, approved once per site in the terminal | Through the app, approved once per site in a dialog |
 | Provider keys | Kept for this tab | Kept in the companion's memory until the session ends | Encrypted with the operating system keychain |
 | Project memory | Browser storage | Browser storage and `~/.opendevv/projects` | App storage and `~/.opendevv/projects` |
+| MCP servers | Remote servers that allow browser requests, with no sign-in or an access token | Remote and local servers, and OAuth sign-in that lasts for the session | Remote and local servers, and OAuth sign-in saved in the encrypted vault |
 
-Commands need two approvals: a card in the app, then the host's own prompt, which shows the same request reference. Each command, background job and verify run asks the host again. [How the harness runs a request](../harness/README.md) describes the tools, approvals, background jobs and the verify stage in detail.
+Commands need two approvals: a card in the app, then the host's own prompt, which shows the same request reference. Each command, background job and verify run asks the host again. [How the harness runs a request](../harness/README.md) describes the tools, approvals, background jobs and the verify stage in detail, and [MCP servers](../mcp/README.md) covers connecting servers and signing in to them.
 
 ## Linux
 
