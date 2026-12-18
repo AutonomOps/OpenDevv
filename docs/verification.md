@@ -75,7 +75,7 @@ node apps/desktop/smoke.mjs apps/desktop/dist/mac-arm64/OpenDevv.app/Contents/Ma
 node tests/desktop-lifecycle.mjs apps/desktop/dist/mac-arm64/OpenDevv.app/Contents/MacOS/OpenDevv
 ```
 
-Both launches use disposable profiles. The smoke test checks renderer isolation, folder access, conflicting file changes, grant invalidation on reload, preview and worker behavior. It logs the time to display the home screen. The lifecycle test also opens same-named projects in separate windows, cancels a request and restarts with damaged preferences. It uses a simulated chooser, service and keychain inside the disposable profile.
+Both launches use disposable profiles. The smoke test checks renderer isolation, folder access, conflicting file changes, grant invalidation on reload, preview and worker behavior. It logs the time to display the home screen. The lifecycle test also opens same-named projects in separate windows, cancels a request, restarts with damaged preferences and sends TERM while a window loads, which must quit the app within 5 seconds. It uses a simulated chooser, service and keychain inside the disposable profile.
 
 `pnpm test:desktop` then runs the panel suites in the Electron app: shell panels, tool graph, graph build-up and the MCP catalog. Each launches the app on a fresh profile. The MCP catalog run replaces the keychain in the app's main process and allows only its local fixture server. It stops at the OAuth sign-in choice, because signing in opens the system browser. The web run covers sign-in with a simulated host instead. Pass `desktop` to run one suite alone, for example `node tests/mcp-catalog.mjs desktop`. Without an argument, each suite runs in Chrome against the web server.
 

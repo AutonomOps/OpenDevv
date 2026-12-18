@@ -1,7 +1,7 @@
 // Run after the regular desktop smoke test. An optional executable tests the
 // unpacked distribution. Every path, window and grant belongs to this run.
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -173,6 +173,32 @@ async function launch() {
   })
 }
 
+// The npx launcher passes a stop signal on to the app, and on a slow machine it
+// can arrive while a window still loads its page. Quitting closes that window
+// and aborts the load. The app must exit as for any other quit, not report a
+// failed start in a modal box that nobody answers. The main process sends the
+// signal as a new window starts loading, so it always lands during the load.
+async function stopWhileLoading() {
+  app = await launch()
+  await ready(await app.firstWindow())
+  const exited = new Promise(resolve => app.process().once('exit', (code, signal) => resolve(signal ?? code)))
+  // Signal in a later task, so this evaluation returns before the app quits.
+  await app.evaluate(({ app: main, Menu }) => {
+    main.once('browser-window-created', (_, win) => win.webContents.once('did-start-loading', () =>
+      setTimeout(() => process.kill(process.pid, 'SIGTERM'))))
+    Menu.getApplicationMenu().items.find(item => item.label === 'File').submenu.items
+      .find(item => item.label === 'New Window').click()
+  })
+  let timer
+  const ended = await Promise.race([exited, new Promise(resolve => { timer = setTimeout(resolve, 5000, 'running') })])
+  clearTimeout(timer)
+  if (ended === 'running') app.process().kill('SIGKILL')
+  else app = undefined
+  // A clean quit releases the profile lock; a killed app leaves it behind.
+  const locked = await lstat(join(profile, 'SingletonLock')).then(() => true, () => false)
+  check('stop while a window loads', [ended, locked], [0, false])
+}
+
 try {
   for (const folder of folders) await mkdir(folder, { recursive: true })
   for (const [file, text] of Object.entries(expected)) await writeFile(join(profile, file), text)
@@ -236,6 +262,8 @@ try {
   await app.close()
   app = undefined
   check('startup repairs preferences', JSON.parse(await readFile(state, 'utf8')), restarted)
+  // Windows has no stop signal to handle: the launcher's TERM ends the app at once.
+  if (process.platform !== 'win32') await stopWhileLoading()
   await unchanged('final file integrity')
 } finally {
   try { await app?.close() }

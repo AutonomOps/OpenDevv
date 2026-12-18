@@ -129,14 +129,19 @@ async function start() {
       return { action: 'deny' }
     })
     win.once('ready-to-show', () => win.show())
+    // Closing a window, as a quit or a stop signal does, aborts a page that is
+    // still loading. That load did not fail, and a modal error box would block
+    // the quit until someone answers it.
+    let closing = false
     win.on('close', () => {
+      closing = true
       const { width, height } = win.getNormalBounds()
       try { writeFileSync(path.join(app.getPath('userData'), 'size.json'), JSON.stringify({ width, height })) }
       catch { /* A read-only profile should never prevent closing the app. */ }
     })
     win.once('closed', release)
     win.loadURL(url).catch(error => {
-      if (win.isDestroyed()) return
+      if (closing || win.isDestroyed()) return
       dialog.showErrorBox('Could not open OpenDevv', error.message)
       win.destroy()
     })
