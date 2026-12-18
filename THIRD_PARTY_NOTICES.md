@@ -22,3 +22,16 @@ with the application. Keep any additional bundled notices and review new
 assets individually before wider distribution. This list describes where to
 find the included notices. It does not grant permission to use third-party
 trademarks or certify the redistribution rights of every external catalog.
+
+## Vendor marks on MCP server tiles
+
+The MCP page and the 3D gallery draw a vendor mark on 19 of the 50 MCP server
+tiles (`packages/visuals/assets/3d/opendevv-gl-mcp.js`, marks from
+`packages/visuals/assets/logos/`). The other tiles show a monogram. The marks
+are trademarks of their owners and are shown only to identify each server. A
+listing does not mean the owner endorses OpenDevv.
+
+| Marks | Source | Licence of the SVG files |
+| --- | --- | --- |
+| Cloudflare, Docker, Figma, GitHub, GitLab, Google Chrome, Hugging Face, Kubernetes, Linear, MongoDB, Notion, PostgreSQL, Redis, Sentry, Stripe, Supabase, Vercel | Simple Icons, https://github.com/simple-icons/simple-icons | CC0-1.0 |
+| Playwright, Slack | Devicon, https://github.com/devicons/devicon | MIT |

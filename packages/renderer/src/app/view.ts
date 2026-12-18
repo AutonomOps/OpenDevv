@@ -19,6 +19,8 @@ import * as H from '../../../harness/src/context';
 import { testsSection } from './views/tests';
 import { assetsSection } from './views/assets';
 import { skillsSection } from './views/skills';
+import { mcpCatalogSection } from './views/mcpCatalog';
+import { liveChip, liveSummary } from './views/mcpCatalogModel';
 import { memorySection } from './views/memory';
 import { connectSection } from './views/connect';
 import { harnessStripSection } from './views/harnessStrip';
@@ -110,10 +112,11 @@ export function buildOpenDevvView(st?: any) {
       label: 'Tool calls',
       value: String(toolsN),
       unit: '',
-      delta: mcpN ? mcpN + ' MCP' : 'no MCP',
+      // connected MCP servers and their tools in this workspace; the session's MCP calls as the secondary line
+      delta: liveChip(liveSummary(st.mcp, st.mcpLive, st.ws && st.ws.id)),
       dFg: 'var(--e-violet-ink)',
       dBg: 'var(--e-violet-soft)',
-      sub: 'reads, edits, checks and commands',
+      sub: mcpN ? `${mcpN} MCP ${mcpN === 1 ? 'call' : 'calls'} in this session` : 'reads, edits, checks and commands',
       obj: 'u-tool-call',
     },
     {
@@ -511,6 +514,7 @@ export function buildOpenDevvView(st?: any) {
   out.onHomeSandbox = () => st.newCloud('blank');
   assetsSection(ctx);
   skillsSection(ctx);
+  mcpCatalogSection(ctx);
   memorySection(ctx);
   harnessStripSection({ ...ctx, rs });
   graphOverlaySection(ctx);

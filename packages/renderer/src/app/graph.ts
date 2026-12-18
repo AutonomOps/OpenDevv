@@ -12,7 +12,8 @@ import { toolVersion } from '../store/events';
 /* ═════════════════════════════════════════════════════════════ view model ═════════════════════════════════════════════════════════════ */
 export const toolKind = (name?: any) => {
   const n = String(name || '');
-  if (/^mcp/i.test(n) || n.includes('__')) return 'mcp';
+  // MCP tools reach the model as mcp__<server>__<tool> (harness/src/mcp/records.ts toolNames); nothing else is MCP
+  if (n.startsWith('mcp__')) return 'mcp';
   if (/^(read_file|list_files|search|grep|glob|find|tree|git_status|git_diff|git_log|view_image)/.test(n)) return 'read';
   if (/^(write_file|edit_file|multi_edit|notebook_edit|create_file|delete_file|apply_patch|replace|move_file)/.test(n)) return 'edit';
   if (/preview/.test(n)) return 'preview';

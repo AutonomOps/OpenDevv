@@ -48,10 +48,12 @@ function clientFor(st: Store, m: McpServerRecord): McpClient {
   }
   if (m.hasHeader && !m.header) throw new Error('Missing credentials. Remove this server and add it again with its auth header.');
   const headers: Record<string, any> = {};
-  if (m.header) {
-    const i = m.header.indexOf(':');
-    if (i > 0 && !/^bearer/i.test(m.header)) headers[m.header.slice(0, i).trim()] = m.header.slice(i + 1).trim();
-    else headers.Authorization = m.header.trim();
+  // One header per line: a catalog server can send a read-only header after its token.
+  for (const line of String(m.header || '').split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const i = line.indexOf(':');
+    if (i > 0 && !/^\s*bearer/i.test(line)) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+    else headers.Authorization = line.trim();
   }
   return new McpClient({ url: m.url, headers });
 }

@@ -125,6 +125,7 @@
     @media (prefers-reduced-motion: reduce){*{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}}
   </style>
   <script src="assets/logos/logos.js"></script>
+  <script src="assets/3d/opendevv-gl-mcp.js"></script>
 </helmet>
 <sc-if value="{{ loading }}" hint-placeholder-val="{{ true }}">
   <div style="position:fixed;inset:0;display:grid;place-items:center;background:var(--e-page);color:var(--e-text-3);font-size:13px">Starting OpenDevv…</div>
@@ -1520,51 +1521,156 @@
           </div>
         </sc-if>
         <sc-if value="{{ pgMcpE }}">
-          <div style="position:absolute;inset:0;overflow:auto;padding:0 92px 48px 22px"><div style="max-width:880px;display:flex;flex-direction:column;gap:16px">
-        <div style="max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:16px;animation:v0-rise .4s var(--ease-glide) both">
-          <div>
-            <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-ink)">MCP servers · {{ mcpToolTotal }}</div>
-            <h1 style="font-size:34px;font-weight:400;letter-spacing:-.03em;margin:8px 0 6px">Give agents more tools</h1>
-            <p style="font-size:14px;line-height:1.55;color:var(--text-2);margin:0;max-width:640px">Connect Model Context Protocol servers over Streamable HTTP. Their tools join every agent's tool belt; tools that are not marked read-only ask for approval before each call, and plan mode only sees read-only ones.</p>
-          </div>
-          <section style="padding:20px;border-radius:26px;background:var(--surface-glass);backdrop-filter:var(--glass-filter);border:1px solid var(--edge-light);box-shadow:var(--shadow-panel);display:flex;flex-direction:column;gap:12px">
-            <div style="display:grid;grid-template-columns:minmax(120px,1fr) minmax(200px,2fr);gap:8px">
-              <input value="{{ mcpName }}" onChange="{{ onMcpName }}" placeholder="Name" style="height:40px;padding:0 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface-sunken);font-size:13px;outline:none">
-              <input value="{{ mcpUrl }}" onChange="{{ onMcpUrl }}" placeholder="https://example.com/mcp" style="height:40px;padding:0 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface-sunken);font-family:var(--font-mono);font-size:12.5px;outline:none">
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <input type="password" autocomplete="off" value="{{ mcpHeader }}" onChange="{{ onMcpHeader }}" placeholder="Optional auth: Bearer … or Header-Name: value" style="flex:1;min-width:220px;height:40px;padding:0 14px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface-sunken);font-family:var(--font-mono);font-size:12.5px;outline:none">
-              <button onClick="{{ addMcp }}" style="height:40px;padding:0 18px;border-radius:999px;border:0;background:var(--surface-inverse);color:var(--on-inverse);cursor:pointer;font-size:13px;font-weight:500">Add server</button>
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-              <span style="font-size:12px;color:var(--text-3)">Quick add</span>
-              <sc-for list="{{ mcpPresets }}" as="pr">
-                <button onClick="{{ pr.onClick }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-pill);cursor:pointer;font-size:12px;display:flex;gap:6px;align-items:center" style-hover="background:var(--surface-pill-hover)"><span>{{ pr.name }}</span><span style="color:var(--text-3)">{{ pr.note }}</span></button>
-              </sc-for>
-            </div>
-          </section>
-          <sc-if value="{{ noMcp }}"><div style="font-size:13px;color:var(--text-3);padding:8px 4px">No servers yet. Browser connections need CORS support. On desktop, use HTTPS or a loopback address and approve new service origins when prompted.</div></sc-if>
-          <sc-for list="{{ mcpServers }}" as="sv">
-            <section style="padding:18px 20px;border-radius:24px;background:var(--surface-card);box-shadow:var(--shadow-card);border:1px solid var(--line-1);display:flex;flex-direction:column;gap:10px">
-              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-                <span style="width:10px;height:10px;border-radius:50%;background:{{ sv.statusColor }}"></span>
-                <span style="font-size:16px;font-weight:500">{{ sv.name }}</span>
-                <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ sv.url }}</span>
-                <span style="font-size:12px;color:var(--text-2)">{{ sv.status }} · {{ sv.toolCount }}</span>
-                <button onClick="{{ sv.onRetry }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:transparent;cursor:pointer;font-size:12px">Reconnect</button>
-                <button onClick="{{ sv.onToggle }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line-2);background:transparent;cursor:pointer;font-size:12px">{{ sv.toggleLabel }}</button>
-                <button onClick="{{ sv.onRemove }}" style="height:30px;padding:0 12px;border-radius:999px;border:0;background:transparent;cursor:pointer;font-size:12px;color:var(--crit-ink)" style-hover="background:var(--crit-soft)">Remove</button>
-              </div>
-              <sc-if value="{{ sv.hasError }}"><div style="font-size:12.5px;color:var(--crit-ink);line-height:1.5">{{ sv.error }}</div></sc-if>
-              <sc-if value="{{ sv.hasTools }}">
-                <div style="display:flex;flex-wrap:wrap;gap:6px">
-                  <sc-for list="{{ sv.tools }}" as="tl"><span style="font-family:var(--font-mono);font-size:11.5px;padding:4px 10px;border-radius:999px;background:var(--surface-sunken);border:1px solid var(--line-1)">{{ tl.name }}</span></sc-for>
+          <div style="position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:0 {{ codePadR }} 48px 22px">
+            <div data-mcp-page="" style="max-width:1180px;display:flex;flex-direction:column;gap:16px">
+              <section style="position:relative;overflow:hidden;border-radius:22px;padding:24px 26px;background:radial-gradient(520px 260px at 92% 20%, var(--e-violet-soft), transparent 70%), var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);display:flex;gap:20px;align-items:center;animation:opendevv-pop .4s var(--ease-glide) backwards">
+                <div style="flex:1;display:flex;flex-direction:column;gap:12px;min-width:0">
+                  <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--e-text-3)">MCP servers · {{ mcpToolTotal }}</div>
+                  <h2 style="margin:0;font-size:30px;font-weight:650;letter-spacing:-.03em;line-height:1.1;text-wrap:balance">Give agents more tools</h2>
+                  <p style="margin:0;max-width:620px;font-size:14px;line-height:1.55;color:var(--e-text-2);text-wrap:pretty">Connect Model Context Protocol servers from the catalog or by URL, and choose the workspaces that use them. Tools that are not marked read-only ask before each call unless you trust them in a workspace, and plan mode only sees read-only ones.</p>
+                  <label style="position:relative;display:block;max-width:640px;margin-top:4px">
+                    <span style="position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--e-text-3);display:grid"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg></span>
+                    <input type="search" aria-label="Search MCP servers" value="{{ mcpQ }}" onChange="{{ onMcpQ }}" placeholder="Search servers by name, publisher or use" style="width:100%;box-sizing:border-box;height:50px;padding:0 92px 0 46px;border-radius:14px;border:1px solid var(--e-line-2);background:var(--e-input);font:inherit;font-size:14.5px;color:var(--e-text);outline:none;transition:border-color .2s,box-shadow .2s" style-focus="border-color:var(--e-accent);box-shadow:0 0 0 4px var(--e-blue-soft)">
+                    <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-family:var(--font-mono);font-size:11px;color:var(--e-text-3);white-space:nowrap">{{ mcpShown }}</span>
+                  </label>
+                  <div style="font-size:12px;line-height:1.5;color:var(--e-text-3);max-width:640px">{{ mcpHostNote }}</div>
                 </div>
-              </sc-if>
-            </section>
-          </sc-for>
-        </div>
-          </div></div>
+                <sc-if value="{{ mcpHeroArt }}"><div aria-hidden="true" style="width:132px;height:132px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="u-mcp-plug" play="{{ false }}" hint-size="132px,132px" style="width:132px;height:132px;display:block"></x-import></div></sc-if>
+              </section>
+
+              <section aria-labelledby="mcp-connected-title" style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h3 id="mcp-connected-title" style="margin:0;font-size:15px;font-weight:650">Connected</h3><span style="font-size:12px;color:var(--e-text-3)">{{ mcpConnectedNote }}</span></div>
+                <sc-if value="{{ hasMcpConnected }}">
+                  <div role="list" style="display:flex;flex-wrap:wrap;gap:8px">
+                    <sc-for list="{{ mcpConnected }}" as="cn"><div role="listitem" style="display:flex"><button onClick="{{ cn.onOpen }}" data-mcp-server="{{ cn.name }}" aria-label="{{ cn.aria }}" style="height:48px;padding:0 14px 0 6px;border-radius:14px;border:1px solid var(--e-line);background:var(--e-card-2);color:var(--e-text);display:flex;align-items:center;gap:9px;cursor:pointer;font:inherit;transition:border-color .15s" style-hover="border-color:var(--e-line-2)">
+                      <span style="width:36px;height:36px;flex:none;display:block"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ cn.tile }}" play="{{ false }}" hint-size="36px,36px" style="width:36px;height:36px;display:block"></x-import></span>
+                      <span style="font-size:13px;font-weight:600;white-space:nowrap">{{ cn.name }}</span>
+                      <span style="width:8px;height:8px;flex:none;border-radius:50%;background:{{ cn.color }}"></span>
+                      <span style="font-size:12px;color:var(--e-text-2);white-space:nowrap">{{ cn.status }}</span>
+                      <sc-if value="{{ cn.hasTools }}"><span style="font-family:var(--font-mono);font-size:11px;color:var(--e-text-3);white-space:nowrap">{{ cn.tools }}</span></sc-if>
+                    </button></div></sc-for>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ noMcpConnected }}"><div style="font-size:13px;line-height:1.5;color:var(--e-text-3)">No servers yet. Pick one from the catalog, or add a custom server under Advanced.</div></sc-if>
+              </section>
+
+              <div role="group" aria-label="Server categories" style="display:flex;flex-wrap:wrap;gap:6px">
+                <sc-for list="{{ mcpChips }}" as="c" hint-placeholder-count="10"><button onClick="{{ c.onClick }}" aria-pressed="{{ c.on }}" style="height:32px;padding:0 12px 0 10px;border-radius:999px;border:1px solid {{ c.border }};background:{{ c.bg }};color:{{ c.fg }};cursor:pointer;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;transition:transform .15s var(--ease-glide),box-shadow .15s" style-hover="transform:translateY(-1px);box-shadow:var(--e-node-shadow)" style-active="transform:scale(.96)"><span style="width:8px;height:8px;border-radius:50%;background:{{ c.dot }};box-shadow:0 0 0 2px var(--e-card)"></span>{{ c.label }}<span style="font-family:var(--font-mono);font-size:11px;color:{{ c.cfg }}">{{ c.count }}</span></button></sc-for>
+                <sc-if value="{{ mcpQueryOn }}"><button onClick="{{ onMcpClear }}" style="height:32px;padding:0 12px;border-radius:999px;border:0;background:var(--e-chip);cursor:pointer;font-size:12.5px;color:var(--e-text-2)">Clear search</button></sc-if>
+              </div>
+
+              <div role="list" aria-label="MCP server catalog" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,256px),1fr));gap:12px">
+                <sc-for list="{{ mcpCards }}" as="c" hint-placeholder-count="9">
+                  <div role="listitem" data-mcp-card="{{ c.id }}" style="display:flex;min-width:0">
+                    <button onClick="{{ c.onOpen }}" aria-label="{{ c.aria }}" style="all:unset;box-sizing:border-box;flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:10px;min-height:156px;padding:14px;border-radius:16px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);transition:border-color .2s,box-shadow .2s,transform .2s var(--ease-glide)" style-hover="border-color:{{ c.color }};box-shadow:var(--e-node-hover);transform:translateY(-2px)" style-focus="outline:2px solid var(--e-accent);outline-offset:2px">
+                      <span style="display:flex;align-items:center;gap:11px;min-width:0">
+                        <span style="width:44px;height:44px;flex:none;display:block"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ c.tile }}" play="{{ false }}" hint-size="44px,44px" style="width:44px;height:44px;display:block"></x-import></span>
+                        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:650;letter-spacing:-.01em;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.name }}</span><span style="font-size:11.5px;color:var(--e-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.publisher }}</span></span>
+                        <sc-if value="{{ c.added }}"><span style="flex:none;display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;background:var(--e-chip);font-size:11px;font-weight:600;color:var(--e-text-2)"><span style="width:7px;height:7px;border-radius:50%;background:{{ c.statusColor }}"></span>{{ c.status }}</span></sc-if>
+                      </span>
+                      <span style="font-size:12.5px;line-height:1.45;color:var(--e-text-2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">{{ c.use }}</span>
+                      <span style="margin-top:auto;display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+                        <span style="display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px 0 7px;border-radius:7px;border:1px solid var(--e-line);font-size:11px;color:var(--e-text-2)"><span style="width:7px;height:7px;border-radius:50%;background:{{ c.color }}"></span>{{ c.cat }}</span>
+                        <span style="height:22px;padding:0 8px;border-radius:7px;background:var(--e-chip);font-size:11px;line-height:22px;color:var(--e-text-2)">{{ c.transport }}</span>
+                        <span style="height:22px;padding:0 8px;border-radius:7px;background:var(--e-chip);font-size:11px;line-height:22px;color:var(--e-text-2)">{{ c.auth }}</span>
+                        <span title="{{ c.trustNote }}" style="height:22px;padding:0 8px;border-radius:7px;background:var(--e-blue-soft);font-size:11px;line-height:22px;font-weight:600;color:var(--e-blue-ink)">{{ c.trust }}</span>
+                        <sc-if value="{{ c.needsHost }}"><span data-host-needed="" style="height:22px;padding:0 8px;border-radius:7px;background:var(--e-amber-soft);font-size:11px;line-height:22px;font-weight:600;color:var(--e-amber-ink)">{{ c.hostNeeded }}</span></sc-if>
+                      </span>
+                    </button>
+                  </div>
+                </sc-for>
+              </div>
+              <sc-if value="{{ mcpNoMatch }}"><div style="padding:18px;border-radius:16px;border:1px dashed var(--e-line-2);font-size:13px;color:var(--e-text-2)">No catalog server matches this search. Try a product name or a use such as "issues" or "logs", or add a custom server below.</div></sc-if>
+
+              <section aria-label="Advanced: Add custom server" style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+                <button onClick="{{ onMcpCustom }}" aria-expanded="{{ mcpCustomOpen }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:9px;flex-wrap:wrap" style-focus="outline:2px solid var(--e-accent);outline-offset:3px;border-radius:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transform:{{ mcpCustomChevron }};transition:transform .2s;color:var(--e-text-3)"><path d="m9 6 6 6-6 6"></path></svg><span style="font-size:15px;font-weight:650">Advanced: Add custom server</span><span style="font-size:12px;color:var(--e-text-3)">Any Streamable HTTP endpoint</span></button>
+                <sc-if value="{{ mcpCustomOpen }}">
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px">
+                    <input value="{{ mcpName }}" onChange="{{ onMcpName }}" placeholder="Name" aria-label="Server name" style="min-width:0;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--e-line-2);background:var(--e-input);color:var(--e-text);font:inherit;font-size:13px;outline:none" style-focus="border-color:var(--e-accent)">
+                    <input value="{{ mcpUrl }}" onChange="{{ onMcpUrl }}" placeholder="https://example.com/mcp" aria-label="Server URL" style="min-width:0;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--e-line-2);background:var(--e-input);color:var(--e-text);font-family:var(--font-mono);font-size:12.5px;outline:none" style-focus="border-color:var(--e-accent)">
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <input type="password" autocomplete="off" value="{{ mcpHeader }}" onChange="{{ onMcpHeader }}" placeholder="Optional auth: Bearer … or Header-Name: value" aria-label="Auth header" style="flex:1 1 200px;min-width:0;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--e-line-2);background:var(--e-input);color:var(--e-text);font-family:var(--font-mono);font-size:12.5px;outline:none" style-focus="border-color:var(--e-accent)">
+                    <button onClick="{{ addMcp }}" style="height:40px;padding:0 18px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:13px;font-weight:600">Add server</button>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+                    <span style="font-size:12px;color:var(--e-text-3)">Quick add</span>
+                    <sc-for list="{{ mcpPresets }}" as="pr">
+                      <button onClick="{{ pr.onClick }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12px;display:flex;gap:6px;align-items:center" style-hover="border-color:var(--e-line-2)"><span>{{ pr.name }}</span><span style="color:var(--e-text-3)">{{ pr.note }}</span></button>
+                    </sc-for>
+                  </div>
+                </sc-if>
+              </section>
+              <p style="margin:0;font-size:12px;line-height:1.5;color:var(--e-text-3)">{{ mcpNotice }}</p>
+            </div>
+          </div>
+          <sc-if value="{{ md.has }}">
+            <div onClick="{{ md.onClose }}" aria-hidden="true" style="position:fixed;inset:0;z-index:80;background:var(--scrim);animation:opendevv-rise .18s both"></div>
+            <aside role="dialog" aria-modal="true" aria-label="{{ md.label }}" onKeyDown="{{ md.onKey }}" data-mcp-drawer="" tabindex="-1" style-focus="outline:none" style="position:fixed;top:10px;right:10px;bottom:10px;width:min(520px,calc(100vw - 20px));z-index:81;border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-pop);display:flex;flex-direction:column;overflow:hidden;animation:opendevv-slide .26s var(--ease-glide) both">
+              <div style="display:flex;gap:12px;align-items:flex-start;padding:18px 16px 16px 18px;border-bottom:1px solid var(--e-line)">
+                <span style="width:48px;height:48px;flex:none;display:block"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ md.tile }}" play="{{ false }}" hint-size="48px,48px" style="width:48px;height:48px;display:block"></x-import></span>
+                <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><span style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--e-text-2)"><span style="width:7px;height:7px;border-radius:50%;background:{{ md.color }}"></span>{{ md.cat }}</span><span style="font-size:19px;font-weight:650;letter-spacing:-.02em;line-height:1.2;word-break:break-word">{{ md.name }}</span><span title="{{ md.trustNote }}" style="font-size:12px;color:var(--e-text-3)">{{ md.publisher }}</span></div>
+                <button onClick="{{ md.onClose }}" aria-label="Close" style="width:32px;height:32px;flex:none;border-radius:10px;border:1px solid var(--e-line);background:var(--e-card);cursor:pointer;color:var(--e-text-3);display:grid;place-items:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+              </div>
+              <div style="flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:16px">
+                <div style="display:flex;flex-wrap:wrap;gap:5px"><sc-for list="{{ md.badges }}" as="b"><span style="height:22px;padding:0 8px;border-radius:7px;background:var(--e-chip);font-size:11px;line-height:22px;color:var(--e-text-2)">{{ b.text }}</span></sc-for></div>
+                <sc-if value="{{ md.hasUse }}"><p style="margin:0;font-size:14px;line-height:1.55;color:var(--e-text-2)">{{ md.use }}</p></sc-if>
+                <sc-if value="{{ md.hasNote }}"><p style="margin:0;font-size:12.5px;line-height:1.5;color:var(--e-text-3)">{{ md.note }}</p></sc-if>
+                <sc-if value="{{ md.hasDocs }}"><a href="{{ md.docs }}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start;font-size:12.5px;font-weight:600;color:var(--e-accent);text-decoration:none">Setup guide from the publisher</a></sc-if>
+                <sc-if value="{{ md.needsHost }}"><div role="note" style="padding:10px 12px;border-radius:12px;background:var(--e-amber-soft);color:var(--e-amber-ink);font-size:12.5px;line-height:1.5">{{ md.hostText }}</div></sc-if>
+
+                <sc-if value="{{ md.isEntry }}">
+                  <div style="display:flex;flex-direction:column;gap:14px">
+                    <sc-if value="{{ md.hasParams }}"><div style="display:flex;flex-direction:column;gap:10px"><sc-for list="{{ md.params }}" as="p"><label style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12.5px;font-weight:600">{{ p.label }}</span><input value="{{ p.value }}" onChange="{{ p.onInput }}" placeholder="{{ p.placeholder }}" style="height:38px;padding:0 12px;border-radius:11px;border:1px solid var(--e-line-2);background:var(--e-input);color:var(--e-text);font-family:var(--font-mono);font-size:12.5px;outline:none" style-focus="border-color:var(--e-accent)"></label></sc-for></div></sc-if>
+                    <sc-if value="{{ md.hasSecrets }}">
+                      <div style="display:flex;flex-direction:column;gap:10px">
+                        <sc-for list="{{ md.secrets }}" as="sc"><label style="display:flex;flex-direction:column;gap:6px"><span style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-family:var(--font-mono);font-size:12px;font-weight:600">{{ sc.name }}</span><span style="font-size:12px;color:var(--e-text-3)">{{ sc.label }}</span><a href="{{ sc.where }}" target="_blank" rel="noopener noreferrer" style="margin-left:auto;font-size:12px;color:var(--e-accent);text-decoration:none">Get one</a></span><input type="password" autocomplete="off" aria-label="{{ sc.inputLabel }}" value="{{ sc.value }}" onChange="{{ sc.onInput }}" style="height:38px;padding:0 12px;border-radius:11px;border:1px solid var(--e-line-2);background:var(--e-input);color:var(--e-text);font-family:var(--font-mono);font-size:12.5px;outline:none" style-focus="border-color:var(--e-accent)"></label></sc-for>
+                        <div style="font-size:11.5px;line-height:1.5;color:var(--e-text-3)">{{ md.secretStore }}</div>
+                      </div>
+                    </sc-if>
+                    <sc-if value="{{ md.hasOauthNote }}"><div style="font-size:12.5px;line-height:1.5;color:var(--e-text-2)">{{ md.oauthNote }}</div></sc-if>
+                    <div style="display:flex;flex-direction:column;gap:12px;padding:12px 14px;border-radius:14px;background:var(--e-card-2);border:1px solid var(--e-line)">
+                      <sc-if value="{{ md.readOnly.has }}"><div style="display:flex;align-items:center;gap:12px"><div style="flex:1"><div style="font-size:13px;font-weight:600">Read-only</div><div style="font-size:12px;color:var(--e-text-3);margin-top:2px">Starts the server in its read-only mode.</div></div><button onClick="{{ md.readOnly.onClick }}" role="switch" aria-checked="{{ md.readOnly.on }}" aria-label="Read-only" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ md.readOnly.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ md.readOnly.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div></sc-if>
+                      <sc-if value="{{ md.hasWs }}">
+                        <div style="display:flex;align-items:center;gap:12px"><div style="flex:1;font-size:13px;font-weight:600">{{ md.here.label }}</div><button onClick="{{ md.here.onClick }}" role="switch" aria-checked="{{ md.here.on }}" aria-label="{{ md.here.label }}" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ md.here.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ md.here.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
+                        <div style="display:flex;align-items:center;gap:12px"><div style="flex:1;font-size:13px;font-weight:600">{{ md.everywhere.label }}</div><button onClick="{{ md.everywhere.onClick }}" role="switch" aria-checked="{{ md.everywhere.on }}" aria-label="{{ md.everywhere.label }}" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ md.everywhere.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ md.everywhere.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
+                      </sc-if>
+                      <sc-if value="{{ md.noWs }}"><div style="font-size:12px;color:var(--e-text-3)">On in every workspace. Open a workspace to limit it to that workspace.</div></sc-if>
+                    </div>
+                    <sc-if value="{{ md.hasError }}"><div role="alert" style="font-size:12.5px;line-height:1.5;color:var(--e-red-ink)">{{ md.error }}</div></sc-if>
+                    <button onClick="{{ md.onConnect }}" disabled="{{ md.cannotConnect }}" style="align-self:flex-start;height:40px;padding:0 20px;border-radius:999px;border:0;background:var(--e-accent);color:var(--e-on-accent);cursor:pointer;font-size:13px;font-weight:600" style-disabled="opacity:.45;cursor:not-allowed">{{ md.connectLabel }}</button>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ md.isServer }}">
+                  <div style="display:flex;flex-direction:column;gap:14px">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="width:9px;height:9px;border-radius:50%;background:{{ md.statusColor }}"></span><span data-mcp-status="" style="font-size:13px;font-weight:600">{{ md.status }}</span><span style="flex:1;min-width:0;font-family:var(--font-mono);font-size:11.5px;color:var(--e-text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ md.endpoint }}</span></div>
+                    <sc-if value="{{ md.hasError }}"><div role="alert" style="font-size:12.5px;line-height:1.5;color:var(--e-red-ink)">{{ md.error }}</div></sc-if>
+                    <div style="display:flex;flex-direction:column;gap:12px;padding:12px 14px;border-radius:14px;background:var(--e-card-2);border:1px solid var(--e-line)">
+                      <sc-if value="{{ md.hasWs }}"><div style="display:flex;align-items:center;gap:12px"><div style="flex:1;font-size:13px;font-weight:600">{{ md.here.label }}</div><button onClick="{{ md.here.onClick }}" role="switch" aria-checked="{{ md.here.on }}" aria-label="{{ md.here.label }}" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ md.here.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ md.here.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div></sc-if>
+                      <div style="display:flex;align-items:center;gap:12px"><div style="flex:1;font-size:13px;font-weight:600">{{ md.everywhere.label }}</div><button onClick="{{ md.everywhere.onClick }}" role="switch" aria-checked="{{ md.everywhere.on }}" aria-label="{{ md.everywhere.label }}" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ md.everywhere.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ md.everywhere.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:8px">
+                      <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:14px;font-weight:650">Tools</h3><span style="font-size:12px;color:var(--e-text-3)">{{ md.toolSummary }}</span></div>
+                      <sc-if value="{{ md.hasTools }}">
+                        <div role="list" aria-label="Tools" style="display:flex;flex-direction:column;gap:6px">
+                          <sc-for list="{{ md.tools }}" as="t"><div role="listitem" data-mcp-tool="{{ t.name }}" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--e-line)">
+                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-family:var(--font-mono);font-size:12.5px;font-weight:600;word-break:break-all">{{ t.name }}</span><sc-if value="{{ t.hasTitle }}"><span style="font-size:12px;color:var(--e-text-3)">{{ t.title }}</span></sc-if><sc-if value="{{ t.readOnly }}"><span style="margin-left:auto;height:20px;padding:0 7px;border-radius:6px;background:var(--e-green-soft);color:var(--e-green-ink);font-size:11px;font-weight:600;line-height:20px">Read-only</span></sc-if></div>
+                            <sc-if value="{{ t.hasDesc }}"><div style="font-size:12px;line-height:1.45;color:var(--e-text-2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">{{ t.desc }}</div></sc-if>
+                            <sc-if value="{{ t.canTrust }}"><div role="radiogroup" aria-label="{{ t.group }}" style="align-self:flex-start;display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--e-chip)"><button role="radio" aria-checked="{{ t.ask.on }}" onClick="{{ t.ask.onClick }}" style="height:26px;padding:0 10px;border:0;border-radius:7px;background:{{ t.ask.bg }};color:{{ t.ask.fg }};box-shadow:{{ t.ask.shadow }};cursor:pointer;font-size:12px;font-weight:600">Ask every time</button><button role="radio" aria-checked="{{ t.trust.on }}" onClick="{{ t.trust.onClick }}" style="height:26px;padding:0 10px;border:0;border-radius:7px;background:{{ t.trust.bg }};color:{{ t.trust.fg }};box-shadow:{{ t.trust.shadow }};cursor:pointer;font-size:12px;font-weight:600">Trust in this workspace</button></div></sc-if>
+                          </div></sc-for>
+                        </div>
+                      </sc-if>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                      <button onClick="{{ md.onReconnect }}" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12.5px;font-weight:600">Reconnect</button>
+                      <button onClick="{{ md.onRemove }}" style="height:36px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--e-red-ink);cursor:pointer;font-size:12.5px;font-weight:600" style-hover="background:var(--e-red-soft)">Remove server</button>
+                    </div>
+                  </div>
+                </sc-if>
+              </div>
+            </aside>
+          </sc-if>
         </sc-if>
       </div>
     </div>

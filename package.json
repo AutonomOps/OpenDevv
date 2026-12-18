@@ -35,7 +35,7 @@
     "test:scenario": "node tools/tour/rehearse.mjs --draft",
     "verify:tour": "node tools/tour/verify.mjs",
     "test:agent": "node tests/agent-flow.mjs",
-    "test:panels": "node tests/shell-panels.mjs && node tests/tool-graph.mjs && node tests/graph-buildup.mjs",
+    "test:panels": "node tests/shell-panels.mjs && node tests/tool-graph.mjs && node tests/graph-buildup.mjs && node tests/mcp-catalog.mjs",
     "test:diagnostics": "node tests/browser-diagnostics.mjs",
     "test:routes": "node tests/routes.mjs",
     "test:gallery": "node tests/gallery.mjs && node tools/tour/features.mjs --check && node tools/tour/preparation.mjs --check",
