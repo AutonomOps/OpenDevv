@@ -603,8 +603,13 @@ G.memory = function (root, A) {
   }
   // A quick peek at the start: the deck turns over in a diagonal wave, then turns back.
   busy = true;
-  A.later(function () { A.sfx('riffle', { n: 16, span: 0.42 }); cards.forEach(function (c) { A.later(function () { show(c, true, true); }, (c.r + c.c) * 40); }); }, 300);
-  A.later(function () { A.sfx('riffle', { n: 16, span: 0.38 }); cards.forEach(function (c) { A.later(function () { show(c, false, true); }, (ROWS + COLSN - 2 - c.r - c.c) * 35); }); A.later(function () { busy = false; }, 230 + (ROWS + COLSN) * 35); }, 300 + Math.max(250, PEEK));
+  A.later(function () {
+    A.sfx('riffle', { n: 16, span: 0.42 }); cards.forEach(function (c) { A.later(function () { show(c, true, true); }, (c.r + c.c) * 40); });
+    // A card that turns back before it has turned over stays face up for good, so the return wave starts from here,
+    // after the whole deck has turned. Timed from the start, late timers (a busy main thread) ran both waves back to
+    // back; and on a big board the open wave (40 ms a diagonal) outlasts a late level's short peek.
+    A.later(function () { A.sfx('riffle', { n: 16, span: 0.38 }); cards.forEach(function (c) { A.later(function () { show(c, false, true); }, (ROWS + COLSN - 2 - c.r - c.c) * 35); }); A.later(function () { busy = false; }, 230 + (ROWS + COLSN) * 35); }, Math.max(250, PEEK, (ROWS + COLSN - 2) * 40 + 50));
+  }, 300);
   stats();
   return {};
 };

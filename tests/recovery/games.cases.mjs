@@ -271,6 +271,20 @@ function replay(replace) {
   })
 }
 
+// Let Memory Match's opening peek finish at normal speed. A big board's wave
+// outlasts the short peek of a late level, yet every card must turn back.
+function peek(level) {
+  return withBoard('memory-match', async (_, host) => {
+    const cards = [...host.querySelectorAll('div[style*="perspective"]')]
+    const up = () => cards.filter(card => card.firstElementChild.style.transform !== 'rotateY(0deg)').length
+    // The peek ends about 1.1 s after the mount. A card left face up stays up.
+    for (const end = performance.now() + 10000; up() && performance.now() < end;) {
+      await new Promise(resolve => setTimeout(resolve, 25))
+    }
+    return [cards.length, up()]
+  }, { level })
+}
+
 export async function run() {
   const h = hub()
   h.warm()
@@ -338,5 +352,6 @@ export async function run() {
       [true, ['input', 'timer']], [false, []]],
     ['Replacing a level disconnects its previous inputs', replay, true, false,
       [1, 11, 4, 16, []], [1, 1, 3, 9, [1]]],
+    ['Memory Match turns every card back after the peek on big boards', peek, 100, 79, [36, 0], [30, 0]],
   ])
 }

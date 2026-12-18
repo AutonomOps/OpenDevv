@@ -34,18 +34,30 @@ export const games = [
   },
   {
     id: 'memory-match', label: 'Memory Match',
-    async play({ page, board, stat }) {
+    async play({ page, board, dialog, stat }) {
       const cards = board.locator('div[style*="perspective"]')
-      assert.equal(await cards.count(), 12)
-      // The deck peeks in a wave, then closes. Its input lock lasts through the flip.
-      await page.waitForFunction(() => [...document.querySelectorAll('[data-bb-host] div[style*="perspective"]')]
-        .every(card => card.firstElementChild.style.transform === 'rotateY(0deg)'))
-      await page.waitForTimeout(500)
-      await cards.nth(0).click()
-      await stat('Flips', 1)
+      async function peek() {
+        assert.equal(await cards.count(), 12)
+        // The deck peeks in a wave, then closes. Its input lock lasts through the flip.
+        await page.waitForFunction(() => [...document.querySelectorAll('[data-bb-host] div[style*="perspective"]')]
+          .every(card => card.firstElementChild.style.transform === 'rotateY(0deg)'))
+        await page.waitForTimeout(500)
+        await cards.nth(0).click()
+        await stat('Flips', 1)
+      }
+      await peek()
       await cards.nth(5).click()
       await stat('Pairs', 1)
       await stat('Flips', 2)
+      // A busy main thread, such as software WebGL on CI, runs the peek's timers late.
+      // Restart, then hold the thread past both level 1 deadlines (0.3 s and 1.9 s)
+      // so they come due together. Every card must still turn back.
+      await dialog.getByRole('button', { name: 'Restart level', exact: true }).evaluate(button => {
+        button.click()
+        const end = performance.now() + 2500
+        while (performance.now() < end) { /* hold the main thread */ }
+      })
+      await peek()
     },
   },
   {
