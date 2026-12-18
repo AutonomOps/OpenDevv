@@ -32,6 +32,11 @@ import { dirOf, normPath } from './paths';
  *
  * Every dialog goes to the host as a record, apart from the console, so a page's console.warn cannot pass for one. A
  * script's queued answers that no dialog used are reported when it ends.
+ *
+ * An error line names the workspace file the error came from when buildPreview inlined that file (inlineScript), with
+ * the file's own line number. The frame writes the page into itself with document.write, so the browser puts "Failed
+ * to execute 'write' on 'Document'" before a script's syntax error; the line leaves that out, as the page never called
+ * document.write.
  */
 export const BRIDGE = `(function(){
 try{window.localStorage.getItem('__opendevv')}catch(e){var mk=function(){var d={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}};try{Object.defineProperty(window,'localStorage',{value:mk(),configurable:true});Object.defineProperty(window,'sessionStorage',{value:mk(),configurable:true})}catch(_){}}
@@ -39,7 +44,7 @@ var ticket=location.hash.slice(1);
 var P=function(m){try{m.__opendevv=1;m.ticket=ticket;parent.postMessage(m,'*')}catch(e){}};
 var fmt=function(a){try{return typeof a==='string'?a:(a instanceof Error?a.message:JSON.stringify(a))}catch(e){return String(a)}};
 ['log','info','warn','error'].forEach(function(l){var o=console[l];console[l]=function(){P({kind:'console',level:l,text:[].map.call(arguments,fmt).join(' ').slice(0,500)});o.apply(console,arguments)}});
-addEventListener('error',function(e){P({kind:'console',level:'error',text:(e.message||'Error')+(e.lineno?' (line '+e.lineno+')':'')})});
+addEventListener('error',function(e){var f=String(e.filename||'');if(/^[a-z][a-z0-9+.-]*:/i.test(f))f='';else try{f=decodeURI(f)}catch(x){}P({kind:'console',level:'error',text:String(e.message||'Error').replace("Failed to execute 'write' on 'Document': ",'')+(e.lineno?' ('+(f?f+' ':'')+'line '+e.lineno+')':'')})});
 addEventListener('unhandledrejection',function(e){P({kind:'console',level:'error',text:'Unhandled rejection: '+fmt(e.reason&&e.reason.message||e.reason)})});
 var scripts={},args=function(a){return [].slice.call(a,0,2).map(function(v){return String(v).slice(0,200)})};
 var said=function(name,a,answer,how){P({kind:'dialog',dialog:name,args:args(a),answer:answer,how:how})};
@@ -114,6 +119,19 @@ export function dialogText(d: PreviewDialog) {
   return `${call} answered ${d.answer === null ? 'null' : JSON.stringify(d.answer)}${d.how === 'queued' ? ' (queued)' : why ? ` (${why}: the browser's answer)` : ''}`;
 }
 
+/** Script types the browser runs as JavaScript; a sourceURL comment would corrupt any other kind, such as JSON data. */
+const JS_TYPE = /^(|module|(text|application)\/(x-)?(java|ecma)script)$/i;
+
+/**
+ * A workspace script's text for its inline tag in the preview: `</script` inside it cannot close the tag early, and a
+ * JavaScript one ends with a sourceURL comment naming its file, so the browser reports its errors as that file with the
+ * file's own line numbers. Without it, a syntax error in app.js reached the agent as a line number with no file.
+ */
+export function inlineScript(text: string, path: string, type: string | null = null) {
+  const safe = text.replace(/<\/script/gi, '<\\/script');
+  return JS_TYPE.test((type || '').trim()) ? safe + '\n//# sourceURL=' + encodeURI(path) : safe;
+}
+
 /** Build a self-contained srcdoc from the workspace: relative CSS/JS/SVG are inlined, the bridge is injected first. */
 export async function buildPreview(ws?: any, entry?: any) {
   // A rescan can drop a selected file while its baseline is still cached for diffs.
@@ -140,7 +158,7 @@ export async function buildPreview(ws?: any, entry?: any) {
     const ns = doc.createElement('script');
     for (const a of s.attributes) if (a.name !== 'src') ns.setAttribute(a.name, a.value);
     ns.setAttribute('data-src', resolve(src));
-    ns.textContent = (await ws.read(resolve(src))).replace(/<\/script/gi, '<\\/script');
+    ns.textContent = inlineScript(await ws.read(resolve(src)), resolve(src), s.getAttribute('type'));
     s.replaceWith(ns);
   }
   for (const img of [...doc.querySelectorAll('img[src$=".svg"]')]) {

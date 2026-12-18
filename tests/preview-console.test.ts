@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { loadReport, takeUnread } from '../packages/harness/src/tools/previewReport'
-import type { PreviewDialog } from '../packages/workspaces/src/preview'
-import { drivenPreview } from './fixtures/preview-page'
+import { inlineScript, type PreviewDialog } from '../packages/workspaces/src/preview'
+import { drivenPreview, previewPage } from './fixtures/preview-page'
 
 // PreviewHost keeps the last 300 console entries. run_in_preview used to note how many entries there were before its
 // script and read from that position afterwards, so once the log was full every new line fell outside the slice and
@@ -78,4 +78,31 @@ test('a report takes what came after the last one, split at the point it names',
   const report = loadReport('index.html', { ok: true, logs: [] }, {}, before)
   assert.deepEqual(report.earlier, { console: ['error: line 5', '… 2 earlier entries were dropped before they could be read'], dialogs: ['alert("Saved") (not during an agent\'s script)'] })
   assert.equal('earlier' in loadReport('index.html', { ok: true, logs: [] }, {}, { logs: [], dialogs: [], dropped: 0 }), false)
+})
+
+// In a live run check_preview told the agent "Uncaught SyntaxError: Failed to execute 'write' on 'Document': Unexpected
+// token '}' (line 26)". The frame writes the page into itself, so the browser blamed document.write, and the line had no
+// file. The agent read and edited three files, got the same error again, then rewrote app.js whole. An inlined script
+// now ends with a sourceURL comment, so the browser names its file, and the bridge leaves out the frame's document.write.
+test('a script error names its file and line, without the preview frame\'s document.write', () => {
+  const { dispatch, lines } = previewPage()
+  // What Chrome reports for files inlined with their sourceURL comment: a syntax error, then a runtime one.
+  dispatch('error', { message: "Uncaught SyntaxError: Failed to execute 'write' on 'Document': Unexpected token '}'", filename: 'app.js', lineno: 26 })
+  dispatch('error', { message: "Uncaught TypeError: Cannot set properties of null (setting 'innerHTML')", filename: 'js/my%20app.js', lineno: 5 })
+  // A page's own inline script: the browser names the preview page, which tells the agent nothing.
+  dispatch('error', { message: 'Uncaught ReferenceError: total is not defined', filename: 'http://127.0.0.1:3121/preview.html?load=1#ticket', lineno: 3 })
+  dispatch('error', { message: 'Script error.' })
+  assert.deepEqual(lines(), [
+    "error: Uncaught SyntaxError: Unexpected token '}' (app.js line 26)",
+    "error: Uncaught TypeError: Cannot set properties of null (setting 'innerHTML') (js/my app.js line 5)",
+    'error: Uncaught ReferenceError: total is not defined (line 3)',
+    'error: Script error.',
+  ])
+})
+
+test('an inlined script names its file for the browser, unless it is not JavaScript', () => {
+  assert.equal(inlineScript('render()', 'js/app.js'), 'render()\n//# sourceURL=js/app.js')
+  assert.equal(inlineScript("el.innerHTML = '</script>'", 'my app.js', 'module'), "el.innerHTML = '<\\/script>'\n//# sourceURL=my%20app.js")
+  assert.equal(inlineScript('start()', 'a.js', ' text/javascript '), 'start()\n//# sourceURL=a.js')
+  assert.equal(inlineScript('{"rows": []}', 'data.json', 'application/json'), '{"rows": []}')
 })
