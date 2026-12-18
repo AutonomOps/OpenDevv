@@ -343,8 +343,8 @@ export const mcpMethods = {
   removeMcp(this: Store, id?: any) {
     const m = this.mcp.find((x: any) => x.id === id);
     void this.mcpLive[id]?.client?.close?.().catch(() => {});
-    // Slugs depend on the whole list: a server that no longer shares its name loses its suffix, as after a reload.
-    this.mcp = assignSlugs(this.mcp.filter((x: any) => x.id !== id));
+    // Slugs are stored, so the other servers keep theirs and with them their tool names.
+    this.mcp = this.mcp.filter((x: any) => x.id !== id);
     delete this.mcpLive[id];
     this.saveMcp();
     const vault = nativeOf(this)?.opendevv?.secret;

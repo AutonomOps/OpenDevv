@@ -89,7 +89,8 @@ export const runsMethods = {
     const hooks = this as Store & { runSettings?: () => Settings; runContext?: string; runMemory?: () => Engine['memory'] };
     const settings = hooks.runSettings ? hooks.runSettings() : { ...this.settings };
     // Servers switched on for this workspace (a workspace setting wins over the server's own switch), with stable
-    // tool names, per-workspace trust and the per-run tool cap applied.
+    // tool names, per-workspace trust and the per-run tool cap applied. The cap follows the run's settings: an explicit
+    // mcpToolLimit, else the small-model profile.
     const workspaceId = this.ws?.id;
     this.prepareMcp(workspaceId);
     const connected = this.mcp

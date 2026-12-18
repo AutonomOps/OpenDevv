@@ -11,7 +11,7 @@ function session(annotations: unknown) {
     ws: new Workspace({ kind: 'local', name: 'sample', source: {} }),
     mcp: [{
       slug: 'docs', name: 'Docs', tools: [{ name: 'sample', annotations }],
-      client: { call: async (name: string) => { calls.push(name); return 'ok' } },
+      client: { reply: async (name: string) => { calls.push(name); return { text: 'ok', images: [] } } },
     }],
     emit() {},
     approve: async ({ tool }: { tool: string }) => { approvals.push(tool); return 'no' },

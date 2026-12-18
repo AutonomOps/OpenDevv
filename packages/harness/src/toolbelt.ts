@@ -102,8 +102,8 @@ export const toolbeltMethods = {
         ...place,
       });
       const text = String(out.output).slice(0, 60000) + note;
-      // An image (view_image) goes back beside the text; the model client sends it as an image part.
-      return out.image ? { text, images: [out.image] } : text;
+      // Images (view_image, MCP results) go back beside the text; the model client sends them as image parts.
+      return out.images?.length ? { text, images: out.images } : text;
     } catch (e) {
       if (e.aborted || this.signal.aborted) throw e;
       if (!e.looping && e instanceof Error) e.message += repeats.after(key, e.message);
@@ -492,8 +492,9 @@ export const toolbeltMethods = {
               });
             self.checkAbort();
             try {
-              const text = await (srv.client as McpClient).call(t.name, input, { signal: self.signal });
-              return wrapUntrusted(srv.name, t.name, text);
+              // The server's images go beside its text (mcp/client.ts toolReply); the model client sends what it can.
+              const reply = await (srv.client as McpClient).reply(t.name, input, { signal: self.signal });
+              return { output: wrapUntrusted(srv.name, t.name, reply.text), images: reply.images };
             } catch (e) {
               // A tool error carries the server's own text, so the model sees it marked the same way.
               if (!e?.toolError) throw e;

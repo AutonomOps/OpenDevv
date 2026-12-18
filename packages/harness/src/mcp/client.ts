@@ -3,9 +3,11 @@
  *
  * MCP client. It first speaks the pinned modern revision (server/discover); a server that does not understand that
  * gets the legacy initialize handshake instead. It lists tools page by page, keeps the list current when the server
- * reports a change, calls tools with structured results and records health for the MCP page.
+ * reports a change, calls tools with structured results and records health for the MCP page. Images in a result go to
+ * the model beside its text, where the model client can send them.
  */
-import type { Tool } from '../../../protocol/src/domain';
+import type { ImageReply, Tool, ToolImage } from '../../../protocol/src/domain';
+import { toolImage } from '../../../providers/src/clients/toolCalls';
 import { HttpTransport, headerValue, type HeaderSource } from './http';
 import {
   HEADER_MISMATCH,
@@ -68,11 +70,17 @@ function size(base64: string): string {
   return bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
 }
 
-/** Text for the model: text as is, media and resources as labelled references with their URI and type. */
-export function renderToolResult(result: McpToolResult): string {
+/**
+ * Text for the model: text as is, media and resources as labelled references with their URI and type. Given `shown`
+ * (toolReply), the label of an image that does not go to the model beside the text says so.
+ */
+export function renderToolResult(result: McpToolResult, shown?: ReadonlySet<McpContent>): string {
   const parts = result.content.map((c: any) => {
     if (c.type === 'text') return String(c.text ?? '');
-    if (c.type === 'image' || c.type === 'audio') return `[${c.type}: ${c.mimeType || 'unknown type'}, ${size(String(c.data || ''))}]`;
+    if (c.type === 'image' || c.type === 'audio') {
+      const label = `${c.type}: ${c.mimeType || 'unknown type'}, ${size(String(c.data || ''))}`;
+      return shown && c.type === 'image' && !shown.has(c) ? `[${label}, not shown]` : `[${label}]`;
+    }
     if (c.type === 'resource_link') {
       const label = c.title || c.name || c.uri;
       return `[resource link] ${label} <${c.uri}>${c.mimeType ? ` (${c.mimeType})` : ''}${c.description ? ` — ${c.description}` : ''}`;
@@ -89,6 +97,38 @@ export function renderToolResult(result: McpToolResult): string {
     return [text, JSON.stringify(result.structuredContent)].filter(Boolean).join('\n');
   }
   return text;
+}
+
+/** The most images one result hands the model: each costs context on every later step, and APIs limit a request's. */
+const MAX_RESULT_IMAGES = 4;
+
+/**
+ * A result as the model gets it: the text renderToolResult gives and, beside it, up to MAX_RESULT_IMAGES of its images
+ * that a model client can send (toolImage). Any other image keeps only its label, marked as not shown, and a tool
+ * error carries none, as it reaches the model as an error message. A client that cannot send images sends the text and
+ * says so (IMAGE_NOT_SENT in providers/src/clients/toolCalls.ts).
+ */
+export function toolReply(result: McpToolResult): ImageReply {
+  const images: ToolImage[] = [];
+  const shown = new Set<McpContent>();
+  for (const c of result.isError ? [] : result.content) {
+    if (c.type !== 'image') continue;
+    if (images.length >= MAX_RESULT_IMAGES) break;
+    const image = toolImage(c.mimeType, c.data);
+    if (!image) continue;
+    images.push(image);
+    shown.add(c);
+  }
+  return { text: renderToolResult(result, shown), images };
+}
+
+/**
+ * The text a call hands the model. A tool error is thrown with the server's text: `toolError` marks text written by the
+ * server, as opposed to a transport failure. An empty result is sent as its JSON.
+ */
+function answer(result: McpToolResult, text: string): string {
+  if (result.isError) throw Object.assign(new Error(text || 'MCP tool error'), { toolError: true });
+  return text || JSON.stringify(result);
 }
 
 /** Arguments mirrored into Mcp-Param-* headers: header name to the property path inside the arguments. */
@@ -348,10 +388,14 @@ export class McpClient {
   /** Calls a tool and returns its result as text for the model. A tool error is thrown with the server's message. */
   async call(name: string, args?: object, options: { signal?: AbortSignal } = {}): Promise<string> {
     const result = await this.callTool(name, (args || {}) as Record<string, unknown>, options);
-    const text = renderToolResult(result);
-    // toolError marks text written by the server, as opposed to a transport failure.
-    if (result.isError) throw Object.assign(new Error(text || 'MCP tool error'), { toolError: true });
-    return text || JSON.stringify(result);
+    return answer(result, renderToolResult(result));
+  }
+
+  /** Like call, with the result's images beside its text (toolReply): what the tool belt hands the model client. */
+  async reply(name: string, args?: object, options: { signal?: AbortSignal } = {}): Promise<ImageReply> {
+    const result = await this.callTool(name, (args || {}) as Record<string, unknown>, options);
+    const { text, images } = toolReply(result);
+    return { text: answer(result, text), images };
   }
 
   /**

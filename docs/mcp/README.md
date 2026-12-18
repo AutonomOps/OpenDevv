@@ -120,20 +120,20 @@ Each server has a switch for each workspace. `isEnabledIn` in `records.ts` appli
 
 ## Trust and approvals
 
-Agents see each tool as `mcp__<server>__<tool>`, at most 64 characters. A tool counts as read-only when the server marks it `readOnlyHint: true` and not `destructiveHint: true`.
+Agents see each tool as `mcp__<server>__<tool>`, at most 64 characters. `<server>` is a slug stored with the server when it is added, so renaming a server, or removing another, keeps its tool names and their trust. A tool counts as read-only when the server marks it `readOnlyHint: true` and not `destructiveHint: true`.
 
 - Read-only tools and tools you trust run without an approval card.
 - Every other MCP call asks each time, in Ask mode and in Auto mode. **Approve all** covers file changes only, never MCP calls.
 - Plan mode, planners and subagents get only the read-only tools.
 - **Trust in this workspace** applies to one tool in one workspace.
 
-Results come back inside `<mcp_result server="…" tool="…" trust="untrusted">`, which marks them as data from the server. A closing tag inside a result is escaped, so a server cannot end the block early and pose as the user.
+Results come back inside `<mcp_result server="…" tool="…" trust="untrusted">`, which marks them as data from the server. A closing tag inside a result is escaped, so a server cannot end the block early and pose as the user. Images in a result (PNG, JPEG, GIF or WebP, up to 4 per result and 3.5 MiB each) go to the model beside the text where the model client can send images; elsewhere, and for any other image, the text keeps a label in its place.
 
 ## Limits
 
 | Limit | Value | Set in |
 | --- | --- | --- |
-| MCP tools offered per run | 96; 24 with Ollama, llama.cpp or LM Studio. Trusted tools come first, then read-only ones. | `MCP_TOOL_LIMIT`, `SMALL_MODEL_TOOL_LIMIT`, `settings.mcpToolLimit` |
+| MCP tools offered per run | 96; 24 when the small-model profile is on (Settings → Verify and small models). Trusted tools come first, then read-only ones. | `MCP_TOOL_LIMIT`, `SMALL_MODEL_TOOL_LIMIT`, `settings.mcpToolLimit` |
 | Tools read from one server | 2,000, over at most 50 pages | `client.ts` |
 | Connecting and listing tools | 60 s; 45 s for a local server to start | `client.ts` |
 | Health check | Every 5 minutes, 15 s to answer | `store/mcp.ts`, `client.ts` |

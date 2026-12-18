@@ -8,12 +8,13 @@
  */
 import type { Engine } from '../Engine';
 import type { ImageFile } from '../../../runtime/host/bridge';
+import { MAX_IMAGE_BYTES } from '../../../providers/src/clients/toolCalls';
 import { normPath } from '../../../workspaces/src/paths';
 import { nativeProject, type NativeProject } from '../../../workspaces/src/sources';
 import type { AgentTool } from './index';
 
-/** Largest image, in bytes, that view_image passes on (the host enforces the same cap). */
-export const MAX_IMAGE_BYTES = 3.5 * 1024 * 1024;
+/** Largest image, in bytes, that view_image passes on: every tool image has this cap, and the host enforces it too. */
+export { MAX_IMAGE_BYTES };
 const MAX_BASE64 = Math.ceil(MAX_IMAGE_BYTES / 3) * 4;
 const TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
@@ -52,7 +53,7 @@ export function viewImageTool(self: Engine): AgentTool {
       const bytes = Number(img.bytes) || Math.floor((img.data.length * 3) / 4);
       return {
         output: `${p}: ${img.mime.slice(6).toUpperCase()} image, ${size(bytes)}.`,
-        image: { mime: img.mime, data: img.data },
+        images: [{ mime: img.mime, data: img.data }],
         meta: { mime: img.mime, bytes },
       };
     },

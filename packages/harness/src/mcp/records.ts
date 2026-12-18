@@ -6,10 +6,11 @@
  *
  * Storage keeps two keys. `opendevv-v0.mcp` stays the classic array of HTTP servers ({id, name, url, enabled,
  * hasHeader}) that the classic page reads and writes. `opendevv.mcp.v1` holds the full records, local (stdio) servers
- * included; for HTTP servers the classic array decides which servers exist and their name, URL and switch.
+ * included; for HTTP servers the classic array decides which servers exist and their name, URL and switch. A full
+ * record also keeps the server's slug, so its tool names outlive a rename.
  */
-import type { Tool } from '../../../protocol/src/domain';
-import { providerById } from '../../../providers/src/providers';
+import type { Settings, Tool } from '../../../protocol/src/domain';
+import { smallModel } from '../context/profile';
 
 export const CLASSIC_KEY = 'opendevv-v0.mcp';
 export const RECORDS_KEY = 'opendevv.mcp.v1';
@@ -37,7 +38,10 @@ export interface McpServerRecord {
   /** In-memory credential for HTTP servers; never written to localStorage. */
   header?: string;
   hasHeader?: boolean;
-  /** Prefix of this server's tool names, derived from the display name by `assignSlugs`. Not stored. */
+  /**
+   * Prefix of this server's tool names. `assignSlugs` gives it once, when the record is added or first loaded without
+   * one, and it is stored: renaming the server or removing another never renames its tools.
+   */
   slug: string;
   /** The catalog entry this record was added from, if any. */
   catalogId?: string;
@@ -57,6 +61,8 @@ const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === '
 
 /** The longest readable part of a slug, before any collision suffix. Models pick tools by name, so it stays short. */
 const SLUG_CHARS = 20;
+/** A stored slug: lowercase letters, digits and underscores, as nameSlug and the suffixes below make them. */
+const SLUG = /^[a-z0-9_]{1,40}$/;
 
 /** 32-bit FNV-1a in base 36, for short deterministic suffixes: the last `width` characters, at most 7. */
 function hash(text: string, width = 4): string {
@@ -73,12 +79,11 @@ export function nameSlug(name: string): string {
 }
 
 /**
- * Sets every record's slug from its display name. Servers whose names give the same slug all get a short suffix
- * hashed from their ids, so a slug depends only on the set of names and ids: never on list order, and the same after
- * a restart. A longer suffix settles the rare slug that still matches another; `toolNames` keeps the final tool names
- * unique in any case. Mutates and returns the list.
+ * The slug each record's display name gives. Servers whose names give the same slug all get a short suffix hashed from
+ * their ids, so a slug depends only on the set of names and ids, never on list order; a longer suffix settles the rare
+ * slug that still matches another. Every server had this slug, derived again on each load, before slugs were stored.
  */
-export function assignSlugs(records: McpServerRecord[]): McpServerRecord[] {
+function derivedSlugs(records: Pick<McpServerRecord, 'id' | 'name'>[]): string[] {
   const slugs = records.map((r) => nameSlug(r.name));
   for (const width of [4, 7]) {
     const count = new Map<string, number>();
@@ -88,8 +93,30 @@ export function assignSlugs(records: McpServerRecord[]): McpServerRecord[] {
       if (count.get(slugs[i])! > 1) slugs[i] = `${slugs[i]}_${hash(String(r.id), width)}`;
     });
   }
+  return slugs;
+}
+
+/**
+ * Gives each record without a valid slug one that no other record has, and leaves every other slug as it is, so a
+ * server keeps its tool names when it is renamed or another is removed. The new slug is the one derivedSlugs gives,
+ * which keeps the tool names of records stored before slugs were; when another record holds it already, the id's
+ * longer hash or a number is added. Of two records with one slug (storage edited by hand) the first keeps it. Mutates
+ * and returns the list.
+ */
+export function assignSlugs(records: McpServerRecord[]): McpServerRecord[] {
+  const taken = new Set<string>();
+  for (const r of records) {
+    if (typeof r.slug === 'string' && SLUG.test(r.slug) && !taken.has(r.slug)) taken.add(r.slug);
+    else r.slug = '';
+  }
+  const derived = derivedSlugs(records);
   records.forEach((r, i) => {
-    r.slug = slugs[i];
+    if (r.slug) return;
+    let slug = derived[i];
+    if (taken.has(slug)) slug = `${nameSlug(r.name)}_${hash(String(r.id), 7)}`;
+    for (let n = 2; taken.has(slug); n++) slug = `${nameSlug(r.name)}_${n}`;
+    r.slug = slug;
+    taken.add(slug);
   });
   return records;
 }
@@ -108,8 +135,9 @@ function stdioOf(value: unknown): McpStdioCommand | null {
   return { command: value.command, args: [...args], env, secrets: [...new Set(secrets as string[])] };
 }
 
-/** Copies the optional per-workspace and health fields that pass validation. */
+/** Copies the stored slug and the optional per-workspace and health fields that pass validation. */
 function extras(from: Record<string, any>, into: McpServerRecord) {
+  if (typeof from.slug === 'string' && SLUG.test(from.slug)) into.slug = from.slug;
   if (isText(from.catalogId, 128)) into.catalogId = from.catalogId;
   if (typeof from.trustHints === 'boolean') into.trustHints = from.trustHints;
   if (isObject(from.enabledIn)) {
@@ -132,7 +160,8 @@ function extras(from: Record<string, any>, into: McpServerRecord) {
 /**
  * Builds the typed list from the classic array and the full records. HTTP servers come from the classic array, in its
  * order, with their extra fields joined by id; stdio servers follow. Full records of HTTP servers that the classic
- * page removed are dropped. Credentials already restored on the classic objects are kept.
+ * page removed are dropped. Credentials already restored on the classic objects are kept. A record stored without a
+ * slug gets one (assignSlugs); patchSlugs stores it.
  */
 export function mergeRecords(classic: unknown, stored: unknown): McpServerRecord[] {
   const saved = new Map<string, Record<string, any>>();
@@ -185,12 +214,12 @@ export function classicServers(records: Partial<McpServerRecord>[]) {
     .map(({ id, name, url, enabled, header, hasHeader }) => ({ id, name, url, enabled, hasHeader: !!(header || hasHeader) }));
 }
 
-/** The full records without credentials or derived slugs. Secret values are never part of a record. */
+/** The full records, slugs included, without credentials. Secret values are never part of a record. */
 export function storedRecords(records: Partial<McpServerRecord>[]) {
   return {
     version: 1,
     servers: records.filter((r) => typeof r.id === 'string').map((r) => {
-      const { header, hasHeader, slug, ...rest } = r;
+      const { header, hasHeader, ...rest } = r;
       return { ...rest, transport: r.transport === 'stdio' ? 'stdio' : 'http' };
     }),
   };
@@ -212,6 +241,30 @@ export function patchHealth(storage: Pick<Storage, 'getItem' | 'setItem'>, id: s
   if (typeof health.lastError === 'string') entry.lastError = health.lastError.slice(0, 500);
   if (typeof health.lastConnectedAt === 'number') entry.lastConnectedAt = health.lastConnectedAt;
   storage.setItem(RECORDS_KEY, JSON.stringify(data));
+}
+
+/**
+ * Stores the slugs that loading gave records stored without one (the migration to stored slugs), so a later rename
+ * keeps them. Everything else stays as stored; an HTTP server that only the classic array holds gets its full record.
+ * Unreadable storage is left for the next save.
+ */
+export function patchSlugs(storage: Pick<Storage, 'getItem' | 'setItem'>, records: McpServerRecord[]) {
+  let data: any;
+  try {
+    data = JSON.parse(storage.getItem(RECORDS_KEY) || 'null') ?? { version: 1, servers: [] };
+  } catch {
+    return;
+  }
+  if (!isObject(data) || !Array.isArray(data.servers)) return;
+  let changed = false;
+  for (const record of records) {
+    const entry = data.servers.find((s: unknown) => isObject(s) && s.id === record.id);
+    if (entry?.slug === record.slug) continue;
+    if (entry) entry.slug = record.slug;
+    else data.servers.push(storedRecords([record]).servers[0]);
+    changed = true;
+  }
+  if (changed) storage.setItem(RECORDS_KEY, JSON.stringify(data));
 }
 
 /** Is the server on in this workspace? A workspace setting wins; otherwise the server's own switch applies. */
@@ -243,14 +296,18 @@ export function setToolTrust(record: McpServerRecord, workspaceId: string, tool:
 
 /** OpenAI-compatible APIs accept at most 128 tools per request; leave room for the built-in tools. */
 export const MCP_TOOL_LIMIT = 96;
-/** Small local models choose tools poorly from long lists, and every schema costs context on each call. */
+/** Small models choose tools poorly from long lists, and every schema costs context on each call. */
 export const SMALL_MODEL_TOOL_LIMIT = 24;
 
-/** The most MCP tools one run offers. `settings.mcpToolLimit` overrides; local providers get the small cap. */
-export function mcpToolLimit(settings: { provider?: unknown; mcpToolLimit?: unknown } | null | undefined): number {
+/**
+ * The most MCP tools one run offers. A whole `settings.mcpToolLimit` of zero or more wins; otherwise the small-model
+ * profile decides (context/profile.ts smallModel), so the cap follows Settings → Small-model profile: on, off, or its
+ * 'auto' rule.
+ */
+export function mcpToolLimit(settings: (Partial<Settings> & { mcpToolLimit?: unknown }) | null | undefined): number {
   const own = settings?.mcpToolLimit;
   if (typeof own === 'number' && Number.isInteger(own) && own >= 0) return own;
-  return providerById(String(settings?.provider || ''))?.tier === 'personal' ? SMALL_MODEL_TOOL_LIMIT : MCP_TOOL_LIMIT;
+  return smallModel(settings) ? SMALL_MODEL_TOOL_LIMIT : MCP_TOOL_LIMIT;
 }
 
 /**
@@ -279,6 +336,7 @@ export interface McpRunServer {
   id: string;
   name: string;
   slug: string;
+  /** The McpClient. The tool belt calls its reply(), which keeps the result's images beside the text. */
   client: any;
   tools: Tool[];
   /** Original tool name to the name the model sees. */

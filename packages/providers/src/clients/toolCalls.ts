@@ -67,6 +67,33 @@ export const IMAGE_NOT_SENT = '[The image could not be sent to this model, so yo
 /** Introduces the images that follow a turn's tool results, for APIs that take images only in user messages. */
 export const IMAGES_FOLLOW = 'The images returned by the tool calls above:';
 
+/** Largest image, in bytes, a tool hands the model (view_image, MCP results): the model APIs take about 5 MB of Base64
+ * per image, and 3.5 MiB stays under that once encoded. */
+export const MAX_IMAGE_BYTES = 3.5 * 1024 * 1024;
+
+/** The image types every model API takes, told apart by their leading bytes, as the host tells view_image's files. */
+const IMAGE_MAGIC = new Map<string, (head: string) => boolean>([
+  ['image/png', (head) => head.startsWith('\x89PNG\r\n\x1a\n')],
+  ['image/jpeg', (head) => head.startsWith('\xff\xd8\xff')],
+  ['image/gif', (head) => /^GIF8[79]a/.test(head)],
+  ['image/webp', (head) => head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP'],
+]);
+
+/**
+ * An image a tool got from elsewhere (an MCP server), as a client may send it: PNG, JPEG, GIF or WebP in standard
+ * Base64 of at most MAX_IMAGE_BYTES whose leading bytes match the type it claims. An API refuses a whole request for
+ * one image it cannot read, so anything else gives null.
+ */
+export function toolImage(mime: unknown, data: unknown): ToolImage | null {
+  const type = typeof mime === 'string' ? mime.trim().toLowerCase() : '';
+  const magic = IMAGE_MAGIC.get(type);
+  if (!magic || typeof data !== 'string') return null;
+  const base64 = data.replace(/\s+/g, '');
+  const bytes = (base64.length / 4) * 3 - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
+  if (!base64 || base64.length % 4 || bytes > MAX_IMAGE_BYTES || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return null;
+  return magic(atob(base64.slice(0, 16))) ? { mime: type, data: base64 } : null;
+}
+
 const IMAGE_PARTS = new Set(['image', 'image_url', 'input_image']);
 
 /** Replaces every image part in a request's messages (nested content included) with IMAGE_NOT_SENT, in place, so a

@@ -39,13 +39,13 @@ export interface AgentTool {
   description: string;
   input_schema: Record<string, unknown>;
   readOnly?: boolean;
-  /** `call.id` is the tool event's id, for tools that start work of their own (subagent). An `image` goes to the
-   * model beside the output (view_image). */
+  /** `call.id` is the tool event's id, for tools that start work of their own (subagent). `images` go to the model
+   * beside the output (view_image, MCP results). */
   run: (
     input: any,
     agent?: any,
     call?: { id: string },
-  ) => Promise<string | { output: string; diff?: ToolDiff; meta?: Record<string, unknown>; image?: ToolImage }>;
+  ) => Promise<string | { output: string; diff?: ToolDiff; meta?: Record<string, unknown>; images?: ToolImage[] }>;
 }
 
 /**

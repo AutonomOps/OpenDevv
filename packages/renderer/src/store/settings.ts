@@ -7,7 +7,7 @@ import type { Store } from './Store';
 import { makeClient } from '../../../providers/src/clients/makeClient';
 import { trialApproved } from '../../../providers/src/trial';
 import { CLASSIC_GITHUB_TOKEN, DEFAULT_SETTINGS } from './constants';
-import { CLASSIC_KEY, RECORDS_KEY, classicServers, readRecords, storedRecords } from '../../../harness/src/mcp/records';
+import { CLASSIC_KEY, RECORDS_KEY, classicServers, patchSlugs, readRecords, storedRecords } from '../../../harness/src/mcp/records';
 
 const apiKeyId = 'opendevv.classic.anthropic';
 const mcpKey = (id: string) => 'opendevv.classic.mcp.' + id;
@@ -80,6 +80,10 @@ export class ClassicCredentials {
     // localStorage global throws when the browser blocks site data, so it is read inside readRecords, which then finds
     // no records.
     this.st.mcp = readRecords({ getItem: (key) => localStorage.getItem(key) }, this.st.mcp);
+    // Records saved before slugs were stored got theirs from their names just now; store them so a rename keeps them.
+    try {
+      patchSlugs(localStorage, this.st.mcp);
+    } catch { /* Storage may be blocked or full; the next save stores them. */ }
     const { settings, gh, mcp } = this.st;
     const restore = async (id: string, legacy: string) => {
       const saved = await this.read(id);
