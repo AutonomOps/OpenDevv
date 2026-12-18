@@ -3,18 +3,24 @@
 // badges and per-tool trust, the per-workspace switches, the custom server form and the status chip, and focus in the
 // drawer (a modal dialog). A fake desktop bridge (callback listener, browser, vault and network path, all in the page)
 // stands in for OAuth sign-in.
-// Runs against the web server on 127.0.0.1:3001 (OPENDEVV_BASE points it at another build of the same app). Every
+// Pass web (the default) or desktop. The web run needs the server on 127.0.0.1:3001 (OPENDEVV_BASE points it at
+// another build of the same app). The desktop run launches the Electron app, once per window, on fresh profiles,
+// with the OS keychain replaced by a private one and the fixture's origin allowed in the app's main process; it checks
+// what differs on a host (no host badges, tokens in the vault) and stops at the sign-in choice, which would open the
+// system browser. Every
 // request outside the app and the fixture is refused, so no real MCP server or OAuth provider is contacted.
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
-import { chromium } from 'playwright'
 import { startMcpHttpFixture } from './fixtures/mcp-http-server.mjs'
+import { hostArg, hostPages } from './host.mjs'
 
-const base = process.env.OPENDEVV_BASE || 'http://127.0.0.1:3001/'
-const shots = 'test-results/mcp-catalog'
+const host = hostArg()
+const onDesktop = host === 'desktop'
+const shots = 'test-results/mcp-catalog' + (onDesktop ? '-desktop' : '')
 const TOKEN = 'fixture-token-5d2c71'
 const fixture = await startMcpHttpFixture({ token: TOKEN })
-const browser = await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
+const pages = await hostPages(host)
+const apps = new Map()
 const errors = []
 const results = []
 const check = (name, actual, expected) => {
@@ -105,23 +111,55 @@ function fakeDesktop({ mcpUrl, token }) {
   })
 }
 
+/**
+ * The desktop app's main process for this run: private handles replace the OS keychain, so no login vault is touched,
+ * and the operator allows the fixture's origin, and only that, when the app asks before it first contacts a service.
+ */
+function fixtureHost({ dialog, safeStorage }, origin) {
+  dialog.showMessageBox = async (_win, options) => {
+    let detail = {}
+    try { detail = JSON.parse(options.detail) } catch {}
+    const allow = options.message === 'Allow this service for the current session?' && detail.origin === origin
+    return { response: allow ? 1 : 0 }
+  }
+  const entries = new Map()
+  globalThis.__testVault = entries
+  if (process.platform === 'linux') safeStorage.getSelectedStorageBackend = () => 'test'
+  safeStorage.isAsyncEncryptionAvailable = async () => true
+  safeStorage.encryptStringAsync = async text => {
+    const id = process.getBuiltinModule('node:crypto').randomUUID()
+    entries.set(id, text)
+    return Buffer.from(id)
+  }
+  safeStorage.decryptStringAsync = async bytes => ({ result: entries.get(bytes.toString()) })
+}
+// Everything the app has encrypted so far, as one text.
+const vaulted = page => apps.get(page).evaluate(() => [...globalThis.__testVault.values()].join('\n'))
+
 const open = async (width, height, theme = 'light', { desktop = false } = {}) => {
-  const context = await browser.newContext({ viewport: { width, height } })
-  if (desktop) await context.addInitScript(fakeDesktop, { mcpUrl: fixture.url, token: TOKEN })
+  const init = []
+  if (desktop) init.push([fakeDesktop, { mcpUrl: fixture.url, token: TOKEN }])
   // Init scripts also run in the app's sandboxed preview frames, which have no storage.
-  if (theme === 'dark') await context.addInitScript(() => { try { localStorage.setItem('opendevv-v0.settings', JSON.stringify({ themePref: 'dark' })) } catch {} })
-  const page = await context.newPage()
-  page.setDefaultTimeout(9000)
-  page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url())
-    if (/^https?:$/.test(url.protocol) && url.origin !== new URL(base).origin && url.origin !== fixture.origin) {
-      errors.push('Unexpected network request to ' + url.origin)
-      return route.abort()
-    }
-    return route.continue()
+  if (theme === 'dark') init.push([() => { try { localStorage.setItem('opendevv-v0.settings', JSON.stringify({ themePref: 'dark' })) } catch {} }])
+  const page = await pages.open(width, height, {
+    init,
+    route: route => {
+      const url = new URL(route.request().url())
+      if (/^https?:$/.test(url.protocol) && url.origin !== pages.origin && url.origin !== fixture.origin) {
+        errors.push('Unexpected network request to ' + url.origin)
+        return route.abort()
+      }
+      return route.continue()
+    },
+    setup: async (page, app) => {
+      page.setDefaultTimeout(9000)
+      page.on('pageerror', error => errors.push(error.message))
+      if (app) {
+        apps.set(page, app)
+        await app.evaluate(fixtureHost, fixture.origin)
+      }
+    },
   })
-  await page.goto(base + 'OpenDevv.dc.html')
   await page.locator('[data-screen-label="OpenDevv app"]').waitFor()
   await page.locator('nav button[aria-label="MCP"]').first().click()
   await page.getByRole('heading', { name: 'Give agents more tools' }).waitFor()
@@ -178,7 +216,7 @@ try {
 
   // Badges: in a browser tab, local (stdio) and OAuth servers name the host they need.
   const hostBadge = id => page.locator(`[data-mcp-card="${id}"] [data-host-needed]`).count()
-  check('Host requirement badges', [await hostBadge('filesystem'), await hostBadge('sentry'), await hostBadge('github'), await hostBadge('deepwiki')], [1, 1, 0, 0])
+  check('Host requirement badges', [await hostBadge('filesystem'), await hostBadge('sentry'), await hostBadge('github'), await hostBadge('deepwiki')], onDesktop ? [0, 0, 0, 0] : [1, 1, 0, 0])
   check('Card badges', await page.locator('[data-mcp-card="github"]').innerText().then(t => ['Remote (HTTP)', 'Access token', 'Publisher'].every(b => t.includes(b))), true)
 
   // Search and chips.
@@ -201,11 +239,17 @@ try {
   await page.getByRole('button', { name: /^All/ }).click()
   await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length === 50)
 
-  // A local server cannot connect from a browser tab.
+  // A local server cannot connect from a browser tab. The desktop app starts local servers itself.
   await page.locator('[data-mcp-card="filesystem"] button').click()
-  await drawer(page).getByRole('note').waitFor()
-  check('A local server explains its host', (await drawer(page).getByRole('note').innerText()).includes('desktop app'), true)
-  check('A local server cannot connect here', await drawer(page).getByRole('button', { name: 'Connect' }).isDisabled(), true)
+  if (onDesktop) {
+    await drawer(page).getByRole('button', { name: 'Connect' }).waitFor()
+    check('A local server needs no other host here', await drawer(page).getByRole('note').filter({ hasText: 'desktop app' }).count(), 0)
+    check('A local server can connect here', await drawer(page).getByRole('button', { name: 'Connect' }).isDisabled(), false)
+  } else {
+    await drawer(page).getByRole('note').waitFor()
+    check('A local server explains its host', (await drawer(page).getByRole('note').innerText()).includes('desktop app'), true)
+    check('A local server cannot connect here', await drawer(page).getByRole('button', { name: 'Connect' }).isDisabled(), true)
+  }
   // The drawer is a modal dialog: focus moves in when it opens and Tab stays inside.
   check('Focus moves into the dialog', await focusIn(page), true)
   await drawerEnd(page, 'last', true)
@@ -301,7 +345,8 @@ try {
   const local = await page.evaluate(() => Object.keys(localStorage).map(k => localStorage.getItem(k)).join('\n'))
   const session = await page.evaluate(() => Object.keys(sessionStorage).map(k => sessionStorage.getItem(k)).join('\n'))
   check('Tokens never reach localStorage', local.includes(TOKEN), false)
-  check('Tokens stay in this tab', session.includes(TOKEN), true)
+  if (onDesktop) check('Tokens stay in the host vault, not this window', [session.includes(TOKEN), (await vaulted(page)).includes(TOKEN)], [false, true])
+  else check('Tokens stay in this tab', session.includes(TOKEN), true)
 
   // Status chip: connected servers and tools in this workspace.
   await page.locator('nav button[aria-label="AI Coding"]').first().click()
@@ -331,35 +376,49 @@ try {
   check('Focus stays in the dialog after adding', await focusIn(page), true)
   await githubServer.getByRole('button', { name: 'Remove server' }).click()
   check('Removing returns focus to the server card', await focusOn(page, 'github'), 'github')
-  await page.context().close()
+  await pages.close(page)
 
-  // Desktop app or companion (the fake bridge): no host badges, and an OAuth server signs in from its drawer.
-  const desk = await open(1440, 900, 'light', { desktop: true })
-  const deskBadge = id => desk.locator(`[data-mcp-card="${id}"] [data-host-needed]`).count()
-  check('A host shows no host badges', [await deskBadge('sentry'), await deskBadge('filesystem')], [0, 0])
-  await desk.locator('[data-mcp-card="linear"] button').click()
-  const linear = desk.getByRole('dialog', { name: 'Connect Linear' })
-  await linear.waitFor()
-  check('An OAuth server offers sign-in', await linear.getByRole('button', { name: 'Sign in with Linear' }).count(), 1)
-  check('An access token still works instead', await linear.getByRole('button', { name: 'Connect with token' }).count(), 1)
-  await shot(desk, 'signin-drawer-1440')
-  await linear.getByRole('button', { name: 'Sign in with Linear' }).click()
-  const signedIn = desk.getByRole('dialog', { name: 'Linear server' })
-  await signedIn.locator('[data-mcp-status]').filter({ hasText: 'Connected' }).waitFor()
-  check('Focus stays in the dialog after signing in', await focusIn(desk), true)
-  check('The signed-in server lists its tools', await signedIn.locator('[data-mcp-tool]').count(), 3)
-  const { log, keys } = await desk.evaluate(() => ({ log: window.__desktop.log, keys: [...window.__desktop.vault.keys()] }))
-  check('One sign-in through the host', [log.listened, log.opened.length, log.grants], [['Linear'], 1, ['authorization_code']])
-  const request = new URL(log.opened[0]).searchParams
-  check('The sign-in uses PKCE and names the resource', [request.get('code_challenge_method'), request.get('resource')], ['S256', 'https://mcp.linear.app/mcp'])
-  check('Tokens are kept in the host vault', keys.some(key => /^mcp:oauth:m_/.test(key)), true)
-  const deskStorage = await desk.evaluate(() => [localStorage, sessionStorage].flatMap(s => Object.keys(s).map(k => s.getItem(k))).join('\n'))
-  check('Signed-in tokens never reach web storage', deskStorage.includes(TOKEN), false)
-  await shot(desk, 'signed-in-drawer-1440')
-  await signedIn.getByRole('button', { name: 'Remove server' }).click()
-  await desk.waitForFunction(() => ![...window.__desktop.vault.keys()].some(key => key.startsWith('mcp:oauth:')))
-  results.push('Removing a signed-in server deletes its tokens')
-  await desk.context().close()
+  if (onDesktop) {
+    // The desktop app itself: an OAuth server offers sign-in through the app, or a token instead. Signing in opens
+    // the system browser, so this run stops at the choice; the web run drives sign-in through the fake bridge.
+    const desk = await open(1440, 900)
+    await desk.locator('[data-mcp-card="linear"] button').click()
+    const linear = desk.getByRole('dialog', { name: 'Connect Linear' })
+    await linear.waitFor()
+    check('An OAuth server offers sign-in', await linear.getByRole('button', { name: 'Sign in with Linear' }).count(), 1)
+    check('An access token still works instead', await linear.getByRole('button', { name: 'Connect with token' }).count(), 1)
+    await shot(desk, 'signin-drawer-1440')
+    await pages.close(desk)
+  } else {
+    // Desktop app or companion (the fake bridge): no host badges, and an OAuth server signs in from its drawer.
+    const desk = await open(1440, 900, 'light', { desktop: true })
+    const deskBadge = id => desk.locator(`[data-mcp-card="${id}"] [data-host-needed]`).count()
+    check('A host shows no host badges', [await deskBadge('sentry'), await deskBadge('filesystem')], [0, 0])
+    await desk.locator('[data-mcp-card="linear"] button').click()
+    const linear = desk.getByRole('dialog', { name: 'Connect Linear' })
+    await linear.waitFor()
+    check('An OAuth server offers sign-in', await linear.getByRole('button', { name: 'Sign in with Linear' }).count(), 1)
+    check('An access token still works instead', await linear.getByRole('button', { name: 'Connect with token' }).count(), 1)
+    await shot(desk, 'signin-drawer-1440')
+    await linear.getByRole('button', { name: 'Sign in with Linear' }).click()
+    const signedIn = desk.getByRole('dialog', { name: 'Linear server' })
+    await signedIn.locator('[data-mcp-status]').filter({ hasText: 'Connected' }).waitFor()
+    check('Focus stays in the dialog after signing in', await focusIn(desk), true)
+    check('The signed-in server lists its tools', await signedIn.locator('[data-mcp-tool]').count(), 3)
+    const { log, keys } = await desk.evaluate(() => ({ log: window.__desktop.log, keys: [...window.__desktop.vault.keys()] }))
+    check('One sign-in through the host', [log.listened, log.opened.length, log.grants], [['Linear'], 1, ['authorization_code']])
+    const request = new URL(log.opened[0]).searchParams
+    check('The sign-in uses PKCE and names the resource', [request.get('code_challenge_method'), request.get('resource')], ['S256', 'https://mcp.linear.app/mcp'])
+    check('Tokens are kept in the host vault', keys.some(key => /^mcp:oauth:m_/.test(key)), true)
+    const deskStorage = await desk.evaluate(() => [localStorage, sessionStorage].flatMap(s => Object.keys(s).map(k => s.getItem(k))).join('\n'))
+    check('Signed-in tokens never reach web storage', deskStorage.includes(TOKEN), false)
+    await shot(desk, 'signed-in-drawer-1440')
+    await signedIn.getByRole('button', { name: 'Remove server' }).click()
+    await desk.waitForFunction(() => ![...window.__desktop.vault.keys()].some(key => key.startsWith('mcp:oauth:')))
+    results.push('Removing a signed-in server deletes its tokens')
+    await pages.close(desk)
+
+  }
 
   // Narrow and dark: no sideways scroll, the custom URL field fits, the drawer fits.
   for (const [width, theme] of [[390, 'light'], [1024, 'dark']]) {
@@ -377,16 +436,16 @@ try {
     const sheet = await drawer(small).boundingBox()
     check(`The drawer fits at ${width}px`, sheet.x >= 0 && sheet.x + sheet.width <= width, true)
     await shot(small, `connect-drawer-${theme}-${width}`)
-    await small.context().close()
+    await pages.close(small)
   }
 
   check('No page errors or outside requests', errors, [])
-  console.log(`mcp-catalog: ${results.length} checks passed`)
+  console.log(`mcp-catalog (${host}): ${results.length} checks passed`)
 } catch (error) {
   console.error(results.map(r => '  ok ' + r).join('\n'))
   if (errors.length) console.error('Page errors:\n' + errors.join('\n'))
   throw error
 } finally {
-  await browser.close()
+  await pages.closeAll()
   await fixture.close()
 }

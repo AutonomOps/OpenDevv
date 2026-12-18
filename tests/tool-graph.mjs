@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
+import { exerciseHost, hostArg } from './host.mjs'
 
-// Tool calls as nodes of the AI Coding execution graph, in Chrome. A recorded session is injected into the running
-// store and the real event reducer appends calls, so lanes, folds, keys, linking and settings are checked without a
-// model provider. Needs the dev server on 3001 (pnpm dev).
-const origin = 'http://127.0.0.1:3001'
+// Tool calls as nodes of the AI Coding execution graph. A recorded session is injected into the running store and
+// the real event reducer appends calls, so lanes, folds, keys, linking and settings are checked without a model
+// provider. Pass web (the default: Chrome against the server on 3001, or OPENDEVV_BASE) or desktop (the Electron app).
+const host = hostArg()
 
 const call = (id, name, extra = {}) => ({
   type: 'tool', id: 'b_' + id, toolId: id, agent: 'builder', name, input: { path: 'src/' + id + '.ts' },
@@ -37,13 +37,14 @@ async function inject(page, tools, graph = agentGraph, strategy = 'solo') {
 const node = (page, key) => page.locator(`[data-gnode="${key}"]`)
 const styleOf = (page, selector, prop) => page.locator(selector).first().evaluate((el, p) => el.style[p], prop)
 
-async function exercise(browser) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+async function exercise(page) {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => message.type() === 'error' && errors.push(message.text()))
   try {
-    await page.goto(origin)
+    // Load again at the measured size with the listeners in place, so errors during start-up count too.
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.reload()
     await page.waitForFunction(() => window.__opendevv?.ready)
 
     // parallel reads fan out into lanes; a failed call has a red ring; pills name the batch, the exit code, approval
@@ -160,18 +161,11 @@ async function exercise(browser) {
     await node(page, 't1:tool:n299').waitFor()
 
     assert.deepEqual(errors, [])
-    console.info('PASS tool graph · lanes, failure ring, pills, linking, keys, workers, folds, compact, motion, 300 calls in', timing.ms.toFixed(0), 'ms')
+    console.info('PASS tool graph (' + host + ') · lanes, failure ring, pills, linking, keys, workers, folds, compact, motion, 300 calls in', timing.ms.toFixed(0), 'ms')
   } catch (error) {
     console.error(errors)
     throw error
-  } finally {
-    await page.close()
   }
 }
 
-const browser = await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
-try {
-  await exercise(browser)
-} finally {
-  await browser.close()
-}
+await exerciseHost(host, exercise)

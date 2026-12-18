@@ -1,10 +1,11 @@
 // Panel shell: the sidebar that folds into a rail, the explorer, the workbench and their keyboard contract.
-// Runs against the web server on 127.0.0.1:3001 (OPENDEVV_BASE points it at another build of the same app).
+// Pass web (the default) or desktop. The web run needs the server on 127.0.0.1:3001 (OPENDEVV_BASE points it at
+// another build of the same app); the desktop run launches the Electron app, once per window, on fresh profiles.
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
+import { hostArg, hostPages } from './host.mjs'
 
-const base = process.env.OPENDEVV_BASE || 'http://127.0.0.1:3001/'
-const browser = await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
+const host = hostArg()
+const pages = await hostPages(host)
 const errors = []
 const results = []
 const record = (name, actual, expected) => {
@@ -12,19 +13,23 @@ const record = (name, actual, expected) => {
   assert.deepEqual(actual, expected, name)
 }
 
+// Every request outside the app is refused and reported.
+const guard = route => {
+  const url = new URL(route.request().url())
+  if (/^https?:$/.test(url.protocol) && url.origin !== pages.origin) {
+    errors.push('Unexpected network request to ' + url.origin)
+    return route.abort()
+  }
+  return route.continue()
+}
 const open = async (width, height) => {
-  const page = await browser.newPage({ viewport: { width, height } })
-  page.setDefaultTimeout(9000)
-  page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url())
-    if (/^https?:$/.test(url.protocol) && url.origin !== new URL(base).origin) {
-      errors.push('Unexpected network request to ' + url.origin)
-      return route.abort()
-    }
-    return route.continue()
+  const page = await pages.open(width, height, {
+    route: guard,
+    setup: page => {
+      page.setDefaultTimeout(9000)
+      page.on('pageerror', error => errors.push(error.message))
+    },
   })
-  await page.goto(base + 'OpenDevv.dc.html')
   await page.locator('[data-screen-label="OpenDevv app"]').waitFor()
   return page
 }
@@ -116,7 +121,7 @@ try {
   await app(page).waitFor()
   record('The pin persists', await rail(page), 'rail')
   await page.locator('[data-rail-toggle]').click()
-  await page.close()
+  await pages.close(page)
 
   // Workbench: tabs, keyboard, splitter, closing and focus return.
   page = await open(1920, 1080)
@@ -180,7 +185,7 @@ try {
   record('Ctrl+` opens the terminal', await selected(bench, 'Terminal'), 'Terminal')
   await page.keyboard.press(mod + '+j')
   await bench.waitFor({ state: 'hidden' })
-  await page.close()
+  await pages.close(page)
 
   // Very wide windows keep the explorer, the grid and the workbench side by side.
   page = await open(2560, 1440)
@@ -190,7 +195,7 @@ try {
   await page.locator('[aria-label="Workbench"][data-workbench="split"]').waitFor()
   record('2560px: explorer and in-flow workbench without sideways scrolling',
     [await rail(page), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], ['rail', true])
-  await page.close()
+  await pages.close(page)
 
   // The floating preview card. An agent's check sees the page at a desktop viewport, or at the phone width it asks for,
   // whatever size the person gave the card or with the card folded; the card keeps its size and shows the whole page
@@ -226,12 +231,12 @@ try {
   await page.evaluate(() => window.__opendevv.refreshPreview())
   await page.waitForFunction(() => window.__opendevv.previewHost.viewport === null)
   record("The live preview gives the frame back the card's size", (await geometry()).client[0] <= 1, true)
-  await page.close()
+  await pages.close(page)
 
   // Narrow windows: the rail is forced at 1080px and the strip below 800px keeps every destination.
   page = await open(1024, 768)
   record('Compact windows use the rail', [await rail(page), await page.locator('[data-rail-toggle]').count()], ['rail', 0])
-  await page.close()
+  await pages.close(page)
 
   // Shrinking into a compact window closes the explorer; opened there, it is a modal dialog that keeps focus.
   page = await open(1440, 900)
@@ -254,13 +259,13 @@ try {
   await explorer.waitFor({ state: 'detached' })
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Projects and sessions').catch(() => {})
   record('Esc closes it and focus returns to the toggle', await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Projects and sessions')
-  await page.close()
+  await pages.close(page)
   page = await open(390, 760)
   record('Phones get the strip without group labels', [await rail(page), await page.locator('nav [data-nav-group]').first().isVisible()], ['strip', false])
   record('No sideways scrolling', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
-  await page.close()
+  await pages.close(page)
 } finally {
-  await browser.close()
+  await pages.closeAll()
 }
 assert.deepEqual(errors, [])
-console.log('Shell panels: ' + results.length + ' checks passed')
+console.log(`Shell panels (${host}): ${results.length} checks passed`)
