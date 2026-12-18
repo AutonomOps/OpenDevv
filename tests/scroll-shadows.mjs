@@ -19,13 +19,16 @@ await exerciseHost(process.argv[2], async (page, host) => {
     }, position)
     // Chromium samples scroll-state during layout. Wait for the actual
     // position and its painted edges together, even in a background window.
+    // Poll on a timer, not on animation frames: a throttled CI window can
+    // starve requestAnimationFrame while the pane already shows the expected
+    // edges (run 50276836537 timed out at 2157 of 4314 with both shadows on).
     await page.waitForFunction(([fraction, overflow, top, bottom]) => {
       const el = document.querySelector('[data-connect-scroll]')
       const extent = el.scrollHeight - el.clientHeight
       const shadow = edge => getComputedStyle(el, edge).boxShadow !== 'none'
       return Math.abs(el.scrollTop - extent * fraction) <= 1 && (extent > 0) === overflow &&
         shadow('::before') === top && shadow('::after') === bottom
-    }, [position, ...expected], { timeout: 5000 }).catch(async error => {
+    }, [position, ...expected], { timeout: 5000, polling: 50 }).catch(async error => {
       console.error(host, position, await pane.evaluate(el => ({
         extent: el.scrollHeight - el.clientHeight, position: el.scrollTop, scale: devicePixelRatio,
         top: getComputedStyle(el, '::before').boxShadow, bottom: getComputedStyle(el, '::after').boxShadow,
