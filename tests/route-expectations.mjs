@@ -40,6 +40,52 @@ function search(field, query, result) {
   }
 }
 
+// The 3D gallery: search works, and every object of the catalog renders. The catalog has 300 explainer objects, and
+// the tool and MCP packs add theirs when they load, so the group sizes show a pack that failed to load. The page
+// draws only the tiles near the view, so the check draws them all at rest and looks for the object in each picture.
+const GALLERY_GROUPS = { section: 100, structure: 100, idea: 100, tool: 20, mcp: 50 }
+async function objectsGallery(page) {
+  await search('Search objects', 'Rocket', 'Rocket')(page)
+  await page.getByLabel('Search objects', { exact: true }).fill('')
+  const total = Object.values(GALLERY_GROUPS).reduce((sum, n) => sum + n)
+  await page.waitForFunction(n => document.querySelectorAll('canvas[data-obj]').length === n, total, { timeout: 30_000 })
+  const listed = await page.evaluate(() => {
+    const groups = {}
+    for (const [, , group] of window.X3G_CATALOG) groups[group] = (groups[group] || 0) + 1
+    const tiles = [...document.querySelectorAll('canvas[data-obj]')].map(c => c.dataset.obj)
+    const ids = window.X3G_CATALOG.map(row => row[0])
+    return {
+      groups, repeated: tiles.length - new Set(tiles).size,
+      untiled: ids.filter(id => !tiles.includes(id)), unbuilt: ids.filter(id => !window.X3G.defs[id]),
+    }
+  })
+  assert.deepEqual(listed, { groups: GALLERY_GROUPS, repeated: 0, untiled: [], unbuilt: [] }, 'Gallery objects missing')
+  // A tile whose object fails to build stops drawing (and logs the error). A tile also redraws when a late asset
+  // arrives (an MCP mark), but only while the page counts it in view. So draw every tile, let late assets land, and
+  // check the pictures once a pass ends with every tile drawn, or name the tiles that never were.
+  const drawn = () => [...document.querySelectorAll('canvas[data-obj]')].every(c => c.__x3g?.v && !c.__x3g.dirty)
+  let blank = null
+  for (let pass = 0; pass < 5 && !blank; pass++) {
+    await page.evaluate(() => window.X3G.scrubAll(0))
+    if (!await page.waitForFunction(drawn, null, { timeout: 120_000, polling: 250 }).then(() => true, () => false)) break
+    await page.waitForTimeout(500)
+    blank = await page.evaluate(() => {
+      const tiles = [...document.querySelectorAll('canvas[data-obj]')]
+      if (tiles.some(c => c.__x3g.dirty)) return null
+      return tiles.filter(c => {
+        if (!c.width || !c.height) return true
+        const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height)
+        let painted = 0
+        for (let i = 3; i < data.length; i += 4) if (data[i] > 8) painted++
+        return painted < c.width * c.height * 0.01
+      }).map(c => c.dataset.obj)
+    })
+  }
+  blank ??= await page.evaluate(() => [...document.querySelectorAll('canvas[data-obj]')]
+    .filter(c => !c.__x3g?.v || c.__x3g.dirty).map(c => c.dataset.obj + ' (not drawn)'))
+  assert.deepEqual(blank, [], 'Gallery tiles drawn without their object')
+}
+
 function guide(title, step, next) {
   return async page => {
     const article = page.getByRole('article')
@@ -197,7 +243,7 @@ export const expectations = {
   'Studio Widgets Kitchensink.dc.html': reveal(/^Websites/, 'Navigation & banners', 'tab'),
   'Theme Gallery.dc.html': reveal(/^Systems/, 'Glass & light', 'tab'),
   'assets/3d/300_glossy_objects_lab.dc.html': reveal(/^Structures/, 'Array blocks', 'radio'),
-  'assets/3d/3d_objects_gallery.dc.html': search('Search objects', 'Rocket', 'Rocket'),
+  'assets/3d/3d_objects_gallery.dc.html': objectsGallery,
   'docs/Agents.dc.html': guide('Solo, Harness and Swarm', 'Planner', 'Modes'),
   'docs/Checkpoints.dc.html': guide('Checkpoints, undo and fork', 'Restore', 'Sandbox'),
   'docs/Commands.dc.html': guide('Slash commands', '/build', 'Extras'),
