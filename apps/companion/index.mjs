@@ -108,9 +108,20 @@ export function createCompanion({
       if (route === 'disconnect') { revoke(); return reply(200, true) }
       if (route === 'invoke') {
         const active = session
-        const value = await active.host.invoke(data.method, data.args)
+        let value, failure
+        try { value = await active.host.invoke(data.method, data.args) }
+        catch (error) {
+          // A call the host cannot take is a bad request (400 below). An operation that ran and failed is its answer,
+          // as over the desktop app's IPC: the page probes a file it is about to create, and the host says it does
+          // not exist. A 400 for that put "Failed to load resource" in the console once per new file.
+          if (error?.request) throw error
+          failure = String(error?.message || error)
+        }
         if (active !== session) return reply(401, 'Session revoked.')
-        return reply(200, value)
+        if (failure === undefined) return reply(200, value)
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ error: failure }))
+        return true
       }
       return reply(404, 'Unknown companion operation.')
     } catch (error) {

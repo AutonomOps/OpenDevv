@@ -138,8 +138,12 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
   return {
     async invoke(method, args) {
       signal.throwIfAborted()
+      // A call no host operation can take is the caller's mistake, apart from an operation that ran and failed (a file
+      // that does not exist yet, a declined approval): `request` marks it, and a companion answers it with HTTP 400.
       if (typeof method !== 'string' || !Object.hasOwn(methods, method) || !Array.isArray(args) || args.length > 3) {
-        throw new Error('Unsupported native operation.')
+        const name = typeof method === 'string' ? method.replace(/[^\w-]/g, '').slice(0, 40) : ''
+        throw Object.assign(new Error(`Unsupported native operation${name ? ' ' + name : ''}: ${
+          Array.isArray(args) && args.length > 3 ? 'at most 3 arguments' : 'no such operation, or its arguments are not a list'}.`), { request: true })
       }
       try {
         const result = await methods[method](...args)

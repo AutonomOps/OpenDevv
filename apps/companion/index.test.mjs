@@ -6,9 +6,9 @@ import { test } from 'node:test'
 import { Readable } from 'node:stream'
 import { createCompanion } from './index.mjs'
 
-function fixture(t, port) {
+function fixture(t, port, controls) {
   let code
-  const companion = createCompanion({ port, announce: line => { code = line.split(' ').at(-1) } })
+  const companion = createCompanion({ port, announce: line => { code = line.split(' ').at(-1) }, ...(controls && { controls }) })
   t.after(() => companion.close())
   const address = '127.0.0.1:' + (port ?? 3001)
   const send = async (route, body = {}, token, headers, remoteAddress = '127.0.0.1') => {
@@ -102,4 +102,26 @@ test('a launcher port gets its own host allowlist and bridge location', async t 
 test('the companion refuses to hand Explorer an address it would split, without starting anything', async () => {
   const { openExternal } = await import('./operator.mjs')
   assert.equal(await openExternal('https://auth.example/authorize?state=a,b', 'win32'), false)
+})
+
+test('an operation that fails is an answer, and only a call no operation takes is a bad request', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'opendevv-companion-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const { send, pair } = fixture(t, undefined, { pickFolder: async () => dir, confirm: async () => false })
+  const { token } = (await pair()).value
+  const invoke = (method, ...args) => send('invoke', { method, args }, token)
+  const root = (await invoke('pickFolder')).value
+  // The page reads a file it is about to create to check nobody else did: the browser logged a 400 for each one.
+  const probe = await invoke('readFile', root, 'index.html')
+  assert.deepEqual(probe, { status: 200, error: 'File does not exist.' })
+  assert.equal((await invoke('writeFile', root, 'index.html', '<h1>Hi</h1>')).value, true)
+  assert.equal((await invoke('readFile', root, 'index.html')).value, '<h1>Hi</h1>')
+  assert.deepEqual(await invoke('readFile', root, '.env'), { status: 200, error: 'Invalid or protected workspace path.' })
+  const unknown = await invoke('rawInvoke')
+  assert.equal(unknown.status, 400)
+  assert.match(unknown.error, /^Unsupported native operation rawInvoke: no such operation/)
+  const many = await invoke('readFile', root, 'a', 'b', 'c')
+  assert.equal(many.status, 400)
+  assert.match(many.error, /at most 3 arguments/)
+  assert.equal((await send('invoke', { method: 'readFile', args: 'index.html' }, token)).status, 400)
 })

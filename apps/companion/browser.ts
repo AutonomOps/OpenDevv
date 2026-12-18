@@ -27,6 +27,8 @@ async function post(route: string, value: unknown, token?: string) {
     if (response.status === 401 && token && token === current?.token) clear()
     throw new Error(result.error || 'The local companion is unavailable.')
   }
+  // An operation that ran and failed comes back with status 200 and its error (companion/index.mjs).
+  if (result && typeof result === 'object' && 'error' in result) throw new Error(String(result.error))
   return result.value
 }
 
