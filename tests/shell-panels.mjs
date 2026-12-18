@@ -39,6 +39,13 @@ const attr = (loc, name, want) => loc.evaluate((el, [n, v]) => new Promise(done 
   const tick = () => (el.getAttribute(n) === v || Date.now() - t0 > 3000 ? done(el.getAttribute(n)) : requestAnimationFrame(tick))
   tick()
 }), [name, String(want)])
+// Reads the nav width once it reaches the expected value (or after 3s), since the sidebar folds over a transition.
+const navWidthAt = (page, want) => page.locator('[data-screen-label="OpenDevv app"] > nav').evaluate((el, w) => new Promise(done => {
+  const t0 = Date.now()
+  const width = () => Math.round(el.getBoundingClientRect().width)
+  const tick = () => (width() === w || Date.now() - t0 > 3000 ? done(width()) : requestAnimationFrame(tick))
+  tick()
+}), want)
 // Selection follows a re-render: wait for the selected tab to carry the expected name, then read it.
 const selected = async (scope, name) => {
   await scope.locator('[role="tab"][aria-selected="true"]', { hasText: name }).waitFor().catch(() => {})
@@ -74,8 +81,7 @@ try {
   const toggle = page.locator('header button[aria-label="Projects and sessions"]')
   record('Explorer toggle starts collapsed', await toggle.getAttribute('aria-expanded'), 'false')
   await toggle.click()
-  await settle(page)
-  record('Explorer opens and the sidebar folds', [await toggle.getAttribute('aria-expanded'), await rail(page), await navWidth(page)], ['true', 'rail', 68])
+  record('Explorer opens and the sidebar folds', [await attr(toggle, 'aria-expanded', 'true'), await rail(page), await navWidthAt(page, 68)], ['true', 'rail', 68])
   const tabs = page.locator('#opendevv-explorer [role="tab"]')
   record('Explorer tabs', await tabs.allTextContents(), ['Sessions', 'Files', 'Search'])
   await tabs.first().focus()
@@ -105,8 +111,7 @@ try {
 
   // A manual pin overrides the automatic rail and survives a reload.
   await page.locator('[data-rail-toggle]').click()
-  await settle(page)
-  record('Collapse pins the rail', await rail(page), 'rail')
+  record('Collapse pins the rail', await attr(app(page), 'data-rail', 'rail'), 'rail')
   await page.reload()
   await app(page).waitFor()
   record('The pin persists', await rail(page), 'rail')
