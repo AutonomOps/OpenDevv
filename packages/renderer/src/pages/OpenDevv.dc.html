@@ -245,6 +245,40 @@
     .odp-icon-btn:hover{background:var(--e-chip);color:var(--e-text)}
     .odp-note{margin:0;max-width:80ch;font-size:12.5px;line-height:1.6;color:var(--odp-muted)}
     @container (max-width:600px){.odp-add{flex-direction:column}.odp-add .odp-btn{width:100%}.odp-mem{grid-template-columns:minmax(0,1fr);gap:8px;padding:14px}.odp-mem-actions{justify-content:flex-start;margin-left:-6px}}
+    /* MCP: connected servers, then the catalog, then the custom server form. */
+    .odp-hero-note{margin:0;max-width:72ch}
+    .odp-push{margin-left:auto}
+    .odp-flat{margin:0}
+    .odp-section{display:flex;flex-direction:column;gap:14px;min-width:0}
+    .odp-conn{display:flex;flex-wrap:wrap;gap:8px}
+    .odp-conn-item{display:flex;min-width:0}
+    .odp-conn-btn{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;height:52px;padding:0 14px 0 8px;border-radius:14px;background:var(--e-card-2);border:1px solid var(--e-line);cursor:pointer;transition:border-color .15s}
+    .odp-conn-btn:hover{border-color:var(--e-line-2)}
+    .odp-conn-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:600}
+    .odp-tile{flex:none;width:44px;height:44px;display:grid;place-items:center}
+    .odp-tile-sm{width:36px;height:36px}
+    .odp-status{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:12px;font-weight:500;color:var(--e-text-2);white-space:nowrap}
+    .odp-dot{width:8px;height:8px;border-radius:50%;background:var(--st,var(--e-text-4))}
+    .odp-grid-wide{grid-template-columns:repeat(auto-fill,minmax(288px,1fr))}
+    .odp-mcp-head{display:flex;align-items:center;gap:12px;min-width:0}
+    .odp-mcp-id{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+    .odp-mcp-pub{font-size:12px;color:var(--odp-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .odp-badges{margin-top:auto;padding-top:4px;display:flex;flex-wrap:wrap;gap:5px}
+    .odp-badge{height:22px;line-height:20px;padding:0 7px;border-radius:6px;border:1px solid var(--e-line);color:var(--e-text-2);font-size:11.5px;white-space:nowrap}
+    .odp-badge-warn{border-color:transparent;background:var(--e-amber-soft);color:var(--e-amber-ink)}
+    .odp-disclosure{all:unset;box-sizing:border-box;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;cursor:pointer;border-radius:8px}
+    .odp-disclosure > svg{flex:none;color:var(--odp-muted);transition:transform .2s var(--ease-glide)}
+    .odp-form{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) minmax(0,1.2fr) auto;gap:12px;align-items:end}
+    @container (max-width:900px){.odp-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.odp-btn-field{justify-self:start}}
+    .odp-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12.5px;font-weight:600;color:var(--e-text-2)}
+    .odp-input{min-width:0;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--e-line-2);background:var(--e-input);color:var(--e-text);font-size:13.5px;font-weight:400;outline:none}
+    .odp-input::placeholder{color:var(--odp-muted)}
+    .odp-input:focus{border-color:var(--e-accent)}
+    .odp-btn-field{height:40px}
+    .odp-quick{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+    .odp-quick .odp-sub{margin-right:4px}
+    .odp-quick .odp-n{font-family:inherit;font-size:12px}
+    @container (max-width:600px){.odp-chips-scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px;margin:-2px}.odp-chips-scroll > *{flex:none}.odp-form{grid-template-columns:minmax(0,1fr)}.odp-btn-field{width:100%}.odp-grid-wide{grid-template-columns:minmax(0,1fr)}}
   </style>
   <script src="assets/logos/logos.js"></script>
   <script src="assets/3d/opendevv-gl-mcp.js"></script>
@@ -1656,87 +1690,81 @@
           </div>
         </sc-if>
         <sc-if value="{{ pgMcpE }}">
-          <div style="position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:0 {{ codePadR }} 48px 22px">
-            <div data-mcp-page="" style="max-width:1180px;display:flex;flex-direction:column;gap:16px">
-              <section style="position:relative;overflow:hidden;border-radius:22px;padding:24px 26px;background:radial-gradient(520px 260px at 92% 20%, var(--e-violet-soft), transparent 70%), var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);display:flex;gap:20px;align-items:center;animation:opendevv-pop .4s var(--ease-glide) backwards">
-                <div style="flex:1;display:flex;flex-direction:column;gap:12px;min-width:0">
-                  <div style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--e-text-3)">MCP servers · {{ mcpToolTotal }}</div>
-                  <h2 style="margin:0;font-size:30px;font-weight:650;letter-spacing:-.03em;line-height:1.1;text-wrap:balance">Give agents more tools</h2>
-                  <p style="margin:0;max-width:620px;font-size:14px;line-height:1.55;color:var(--e-text-2);text-wrap:pretty">Connect Model Context Protocol servers from the catalog or by URL, and choose the workspaces that use them. Tools that are not marked read-only ask before each call unless you trust them in a workspace, and plan mode only sees read-only ones.</p>
-                  <label style="position:relative;display:block;max-width:640px;margin-top:4px">
-                    <span style="position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--e-text-3);display:grid"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg></span>
-                    <input type="search" aria-label="Search MCP servers" value="{{ mcpQ }}" onChange="{{ onMcpQ }}" placeholder="Search servers by name, publisher or use" style="width:100%;box-sizing:border-box;height:50px;padding:0 92px 0 46px;border-radius:14px;border:1px solid var(--e-line-2);background:var(--e-input);font:inherit;font-size:14.5px;color:var(--e-text);outline:none;transition:border-color .2s,box-shadow .2s" style-focus="border-color:var(--e-accent);box-shadow:0 0 0 4px var(--e-blue-soft)">
-                    <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-family:var(--font-mono);font-size:11px;color:var(--e-text-3);white-space:nowrap">{{ mcpShown }}</span>
+          <div class="odp-scroll" style="--odp-r:{{ codePadR }}">
+            <div data-mcp-page="" class="odp-col" data-library-page="mcp">
+              <section class="odp-hero" aria-labelledby="odp-mcp-title">
+                <div class="odp-hero-main">
+                  <h2 id="odp-mcp-title" class="odp-title">Give agents more tools</h2>
+                  <p class="odp-lede">Connect Model Context Protocol servers from the catalog or by URL. Tools that are not read-only ask before each call.</p>
+                  <label class="odp-search">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg>
+                    <input type="search" aria-label="Search MCP servers" value="{{ mcpQ }}" onChange="{{ onMcpQ }}" placeholder="Search servers by name, publisher or use">
+                    <span class="odp-search-n">{{ mcpShown }}</span>
                   </label>
-                  <div style="font-size:12px;line-height:1.5;color:var(--e-text-3);max-width:640px">{{ mcpHostNote }}</div>
+                  <p class="odp-sub odp-hero-note">{{ mcpHostNote }}</p>
                 </div>
-                <sc-if value="{{ mcpHeroArt }}"><div aria-hidden="true" style="width:132px;height:132px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="u-mcp-plug" play="{{ false }}" hint-size="148px,148px" style="width:132px;height:132px;display:block"></x-import></div></sc-if>
+                <sc-if value="{{ mcpHeroArt }}"><div class="odp-hero-art" aria-hidden="true"><x-import component-from-global-scope="OpenDevvMascot" obj="u-mcp-plug" play="{{ false }}" hint-size="148px,148px" style="width:100%;height:100%;display:block"></x-import></div></sc-if>
               </section>
-
-              <section aria-labelledby="mcp-connected-title" style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:14px 16px;display:flex;flex-direction:column;gap:10px">
-                <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h3 id="mcp-connected-title" style="margin:0;font-size:15px;font-weight:650">Connected</h3><span style="font-size:12px;color:var(--e-text-3)">{{ mcpConnectedNote }}</span></div>
+              <section aria-labelledby="mcp-connected-title" class="odp-panel">
+                <div class="odp-panel-head"><h3 id="mcp-connected-title" class="odp-h3">Connected</h3><span class="odp-sub">{{ mcpConnectedNote }}</span><span class="odp-n odp-push">{{ mcpToolTotal }}</span></div>
                 <sc-if value="{{ hasMcpConnected }}">
-                  <div role="list" style="display:flex;flex-wrap:wrap;gap:8px">
-                    <sc-for list="{{ mcpConnected }}" as="cn"><div role="listitem" style="display:flex"><button onClick="{{ cn.onOpen }}" data-mcp-server="{{ cn.name }}" aria-label="{{ cn.aria }}" style="height:48px;padding:0 14px 0 6px;border-radius:14px;border:1px solid var(--e-line);background:var(--e-card-2);color:var(--e-text);display:flex;align-items:center;gap:9px;cursor:pointer;font:inherit;transition:border-color .15s" style-hover="border-color:var(--e-line-2)">
-                      <span style="width:36px;height:36px;flex:none;display:block"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ cn.tile }}" play="{{ false }}" hint-size="36px,36px" style="width:36px;height:36px;display:block"></x-import></span>
-                      <span style="font-size:13px;font-weight:600;white-space:nowrap">{{ cn.name }}</span>
-                      <span style="width:8px;height:8px;flex:none;border-radius:50%;background:{{ cn.color }}"></span>
-                      <span style="font-size:12px;color:var(--e-text-2);white-space:nowrap">{{ cn.status }}</span>
-                      <sc-if value="{{ cn.hasTools }}"><span style="font-family:var(--font-mono);font-size:11px;color:var(--e-text-3);white-space:nowrap">{{ cn.tools }}</span></sc-if>
+                  <div role="list" class="odp-conn">
+                    <sc-for list="{{ mcpConnected }}" as="cn"><div role="listitem" class="odp-conn-item"><button onClick="{{ cn.onOpen }}" data-mcp-server="{{ cn.name }}" aria-label="{{ cn.aria }}" class="odp-conn-btn" style="--st:{{ cn.color }}">
+                      <span class="odp-tile odp-tile-sm"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ cn.tile }}" play="{{ false }}" hint-size="36px,36px" style="width:36px;height:36px;display:block"></x-import></span>
+                      <span class="odp-conn-name">{{ cn.name }}</span>
+                      <span class="odp-status"><span class="odp-dot" aria-hidden="true"></span>{{ cn.status }}</span>
+                      <sc-if value="{{ cn.hasTools }}"><span class="odp-n">{{ cn.tools }}</span></sc-if>
                     </button></div></sc-for>
                   </div>
                 </sc-if>
-                <sc-if value="{{ noMcpConnected }}"><div style="font-size:13px;line-height:1.5;color:var(--e-text-3)">No servers yet. Pick one from the catalog, or add a custom server under Advanced.</div></sc-if>
+                <sc-if value="{{ noMcpConnected }}"><p class="odp-sub odp-flat">No servers yet. Pick one from the catalog, or add a custom server under Advanced.</p></sc-if>
               </section>
-
-              <div role="group" aria-label="Server categories" style="display:flex;flex-wrap:wrap;gap:6px">
-                <sc-for list="{{ mcpChips }}" as="c" hint-placeholder-count="10"><button onClick="{{ c.onClick }}" aria-pressed="{{ c.on }}" style="height:32px;padding:0 12px 0 10px;border-radius:999px;border:1px solid {{ c.border }};background:{{ c.bg }};color:{{ c.fg }};cursor:pointer;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;transition:transform .15s var(--ease-glide),box-shadow .15s" style-hover="transform:translateY(-1px);box-shadow:var(--e-node-shadow)" style-active="transform:scale(.96)"><span style="width:8px;height:8px;border-radius:50%;background:{{ c.dot }};box-shadow:0 0 0 2px var(--e-card)"></span>{{ c.label }}<span style="font-family:var(--font-mono);font-size:11px;color:{{ c.cfg }}">{{ c.count }}</span></button></sc-for>
-                <sc-if value="{{ mcpQueryOn }}"><button onClick="{{ onMcpClear }}" style="height:32px;padding:0 12px;border-radius:999px;border:0;background:var(--e-chip);cursor:pointer;font-size:12.5px;color:var(--e-text-2)">Clear search</button></sc-if>
-              </div>
-
-              <div role="list" aria-label="MCP server catalog" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,256px),1fr));gap:12px">
-                <sc-for list="{{ mcpCards }}" as="c" hint-placeholder-count="9">
-                  <div role="listitem" data-mcp-card="{{ c.id }}" style="display:flex;min-width:0">
-                    <button onClick="{{ c.onOpen }}" aria-label="{{ c.aria }}" style="all:unset;box-sizing:border-box;flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:10px;min-height:156px;padding:14px;border-radius:16px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);transition:border-color .2s,box-shadow .2s,transform .2s var(--ease-glide)" style-hover="border-color:{{ c.color }};box-shadow:var(--e-node-hover);transform:translateY(-2px)" style-focus="outline:2px solid var(--e-accent);outline-offset:2px">
-                      <span style="display:flex;align-items:center;gap:11px;min-width:0">
-                        <span style="width:44px;height:44px;flex:none;display:block"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ c.tile }}" play="{{ false }}" hint-size="44px,44px" style="width:44px;height:44px;display:block"></x-import></span>
-                        <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:650;letter-spacing:-.01em;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.name }}</span><span style="font-size:11.5px;color:var(--e-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.publisher }}</span></span>
-                        <sc-if value="{{ c.added }}"><span style="flex:none;display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;background:var(--e-chip);font-size:11px;font-weight:600;color:var(--e-text-2)"><span style="width:7px;height:7px;border-radius:50%;background:{{ c.statusColor }}"></span>{{ c.status }}</span></sc-if>
-                      </span>
-                      <span style="font-size:12.5px;line-height:1.45;color:var(--e-text-2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">{{ c.use }}</span>
-                      <span style="margin-top:auto;display:flex;flex-wrap:wrap;gap:5px;align-items:center">
-                        <span style="display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px 0 7px;border-radius:7px;border:1px solid var(--e-line);font-size:11px;color:var(--e-text-2)"><span style="width:7px;height:7px;border-radius:50%;background:{{ c.color }}"></span>{{ c.cat }}</span>
-                        <span style="height:22px;padding:0 8px;border-radius:7px;background:var(--e-chip);font-size:11px;line-height:22px;color:var(--e-text-2)">{{ c.transport }}</span>
-                        <span style="height:22px;padding:0 8px;border-radius:7px;background:var(--e-chip);font-size:11px;line-height:22px;color:var(--e-text-2)">{{ c.auth }}</span>
-                        <span title="{{ c.trustNote }}" style="height:22px;padding:0 8px;border-radius:7px;background:var(--e-blue-soft);font-size:11px;line-height:22px;font-weight:600;color:var(--e-blue-ink)">{{ c.trust }}</span>
-                        <sc-if value="{{ c.needsHost }}"><span data-host-needed="" style="height:22px;padding:0 8px;border-radius:7px;background:var(--e-amber-soft);font-size:11px;line-height:22px;font-weight:600;color:var(--e-amber-ink)">{{ c.hostNeeded }}</span></sc-if>
-                      </span>
-                    </button>
-                  </div>
-                </sc-for>
-              </div>
-              <sc-if value="{{ mcpNoMatch }}"><div style="padding:18px;border-radius:16px;border:1px dashed var(--e-line-2);font-size:13px;color:var(--e-text-2)">No catalog server matches this search. Try a product name or a use such as "issues" or "logs", or add a custom server below.</div></sc-if>
-
-              <section aria-label="Advanced: Add custom server" style="border-radius:20px;background:var(--e-card);border:1px solid var(--e-line);box-shadow:var(--shadow-card);padding:14px 16px;display:flex;flex-direction:column;gap:12px">
-                <button onClick="{{ onMcpCustom }}" aria-expanded="{{ mcpCustomOpen }}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:9px;flex-wrap:wrap" style-focus="outline:2px solid var(--e-accent);outline-offset:3px;border-radius:6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transform:{{ mcpCustomChevron }};transition:transform .2s;color:var(--e-text-3)"><path d="m9 6 6 6-6 6"></path></svg><span style="font-size:15px;font-weight:650">Advanced: Add custom server</span><span style="font-size:12px;color:var(--e-text-3)">Any Streamable HTTP endpoint</span></button>
+              <section aria-labelledby="odp-catalog-title" class="odp-section">
+                <div class="odp-panel-head"><h3 id="odp-catalog-title" class="odp-h3">Catalog</h3><span class="odp-sub">Servers you can connect in a few clicks</span></div>
+                <div role="group" aria-label="Server categories" class="odp-chips odp-chips-scroll">
+                  <sc-for list="{{ mcpChips }}" as="c" hint-placeholder-count="10"><button onClick="{{ c.onClick }}" aria-pressed="{{ c.on }}" class="odp-chip">{{ c.label }}<span class="odp-n">{{ c.count }}</span></button></sc-for>
+                  <sc-if value="{{ mcpQueryOn }}"><button onClick="{{ onMcpClear }}" class="odp-link">Clear search</button></sc-if>
+                </div>
+                <div role="list" aria-label="MCP server catalog" class="odp-grid odp-grid-wide">
+                  <sc-for list="{{ mcpCards }}" as="c" hint-placeholder-count="9">
+                    <div role="listitem" data-mcp-card="{{ c.id }}" class="odp-card">
+                      <button onClick="{{ c.onOpen }}" aria-label="{{ c.aria }}" class="odp-card-main">
+                        <span class="odp-mcp-head">
+                          <span class="odp-tile"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ c.tile }}" play="{{ false }}" hint-size="44px,44px" style="width:44px;height:44px;display:block"></x-import></span>
+                          <span class="odp-mcp-id"><span class="odp-card-name">{{ c.name }}</span><span class="odp-mcp-pub">{{ c.publisher }}</span></span>
+                          <sc-if value="{{ c.added }}"><span class="odp-status" style="--st:{{ c.statusColor }}"><span class="odp-dot" aria-hidden="true"></span>{{ c.status }}</span></sc-if>
+                        </span>
+                        <span class="odp-card-desc">{{ c.use }}</span>
+                        <span class="odp-badges">
+                          <span class="odp-badge">{{ c.transport }}</span>
+                          <span class="odp-badge">{{ c.auth }}</span>
+                          <span title="{{ c.trustNote }}" class="odp-badge">{{ c.trust }}</span>
+                          <sc-if value="{{ c.needsHost }}"><span data-host-needed="" class="odp-badge odp-badge-warn">{{ c.hostNeeded }}</span></sc-if>
+                        </span>
+                      </button>
+                    </div>
+                  </sc-for>
+                </div>
+                <sc-if value="{{ mcpNoMatch }}"><div class="odp-empty"><b>No catalog server matches this search.</b><span>Try a product name or a use such as "issues" or "logs", or add a custom server below.</span></div></sc-if>
+              </section>
+              <section aria-label="Advanced: Add custom server" class="odp-panel">
+                <button onClick="{{ onMcpCustom }}" aria-expanded="{{ mcpCustomOpen }}" class="odp-disclosure"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform:{{ mcpCustomChevron }}"><path d="m9 6 6 6-6 6"></path></svg><span class="odp-h3">Advanced: Add custom server</span><span class="odp-sub">Any Streamable HTTP endpoint</span></button>
                 <sc-if value="{{ mcpCustomOpen }}">
-                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px">
-                    <input value="{{ mcpName }}" onChange="{{ onMcpName }}" placeholder="Name" aria-label="Server name" style="min-width:0;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--e-line-2);background:var(--e-input);color:var(--e-text);font:inherit;font-size:13px;outline:none" style-focus="border-color:var(--e-accent)">
-                    <input value="{{ mcpUrl }}" onChange="{{ onMcpUrl }}" placeholder="https://example.com/mcp" aria-label="Server URL" style="min-width:0;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--e-line-2);background:var(--e-input);color:var(--e-text);font-family:var(--font-mono);font-size:12.5px;outline:none" style-focus="border-color:var(--e-accent)">
+                  <div class="odp-form">
+                    <label class="odp-field"><span>Display name</span><input value="{{ mcpName }}" onChange="{{ onMcpName }}" placeholder="Name" aria-label="Server name" class="odp-input"></label>
+                    <label class="odp-field"><span>Server URL</span><input value="{{ mcpUrl }}" onChange="{{ onMcpUrl }}" placeholder="https://example.com/mcp" aria-label="Server URL" class="odp-input"></label>
+                    <label class="odp-field"><span>Auth header, optional</span><input type="password" autocomplete="off" value="{{ mcpHeader }}" onChange="{{ onMcpHeader }}" placeholder="Optional auth: Bearer … or Header-Name: value" aria-label="Auth header" class="odp-input"></label>
+                    <button onClick="{{ addMcp }}" class="odp-btn odp-btn-primary odp-btn-field">Add server</button>
                   </div>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap">
-                    <input type="password" autocomplete="off" value="{{ mcpHeader }}" onChange="{{ onMcpHeader }}" placeholder="Optional auth: Bearer … or Header-Name: value" aria-label="Auth header" style="flex:1 1 200px;min-width:0;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--e-line-2);background:var(--e-input);color:var(--e-text);font-family:var(--font-mono);font-size:12.5px;outline:none" style-focus="border-color:var(--e-accent)">
-                    <button onClick="{{ addMcp }}" style="height:40px;padding:0 18px;border-radius:999px;border:0;background:var(--e-text);color:var(--e-card);cursor:pointer;font-size:13px;font-weight:600">Add server</button>
-                  </div>
-                  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-                    <span style="font-size:12px;color:var(--e-text-3)">Quick add</span>
+                  <div class="odp-quick">
+                    <span class="odp-sub">Quick add</span>
                     <sc-for list="{{ mcpPresets }}" as="pr">
-                      <button onClick="{{ pr.onClick }}" style="height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-card);color:var(--e-text);cursor:pointer;font-size:12px;display:flex;gap:6px;align-items:center" style-hover="border-color:var(--e-line-2)"><span>{{ pr.name }}</span><span style="color:var(--e-text-3)">{{ pr.note }}</span></button>
+                      <button onClick="{{ pr.onClick }}" class="odp-chip"><span>{{ pr.name }}</span><span class="odp-n">{{ pr.note }}</span></button>
                     </sc-for>
                   </div>
                 </sc-if>
               </section>
-              <p style="margin:0;font-size:12px;line-height:1.5;color:var(--e-text-3)">{{ mcpNotice }}</p>
+              <p class="odp-note">{{ mcpNotice }}</p>
             </div>
           </div>
           <sc-if value="{{ md.has }}">
