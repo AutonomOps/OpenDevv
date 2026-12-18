@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { afterEach, beforeEach, mock } from 'node:test'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 // A minimal page for the mascot scheduler: frames run only when the test flushes them, canvases are plain objects
 // and the X3G engine is a fake that records every view it builds and every pose it draws.
 // Each flushed frame is followed by an idle period of idleMs, measured with performance.now().
+// The scheduler's own timers (the frame fallback and the quiet-window wait) are fake too: they run only as flush()
+// moves time on, 40 ms a frame, or when a test ticks them, so none fires between tests on wall time.
 const queue: ((now: number) => void)[] = []
 const idle: ((deadline: IdleDeadline) => void)[] = []
 const idleMs = 50
@@ -19,12 +21,16 @@ Object.assign(globalThis, {
   requestIdleCallback: (fn: (deadline: IdleDeadline) => void) => idle.push(fn),
 })
 const frames = () => queue.splice(0).forEach((fn) => fn(clock))
+const idles = () => {
+  const end = performance.now() + idleMs
+  idle.splice(0).forEach((fn) => fn({ didTimeout: false, timeRemaining: () => Math.max(0, end - performance.now()) }))
+}
 const flush = (n = 1) => {
   for (let i = 0; i < n; i++) {
     clock += 40
+    mock.timers.tick(40)
     frames()
-    const end = performance.now() + idleMs
-    idle.splice(0).forEach((fn) => fn({ didTimeout: false, timeRemaining: () => Math.max(0, end - performance.now()) }))
+    idles()
   }
 }
 function canvas(cw = 34, ch = 34): any {
@@ -32,12 +38,15 @@ function canvas(cw = 34, ch = 34): any {
   c.getContext = () => ({ clearRect() {}, drawImage() { c.drawn++ } })
   return c
 }
-const engine = () => {
-  // The scheduler remembers the last input across tests: stamp it far in the past, so no earlier test holds this one.
+// The scheduler remembers the last input across tests: stamp it far in the past, so no earlier test holds this one.
+const pastInput = () => {
   const now = performance.now
   performance.now = () => -1e9
   win.dispatchEvent(new Event('keydown'))
   performance.now = now
+}
+const engine = () => {
+  pastInput()
   const X: any = { K: {}, SIZE: 1024, defs: { a: { dur: 2 }, b: { dur: 2 } }, built: 0, poses: [] as number[][], lost: false }
   X.view = (id: string) => { X.built++; return { d: X.defs[id], dispose() { X.disposed = (X.disposed || 0) + 1 } } }
   X.render = (_v: unknown, c: any, t: number, p: number) => {
@@ -51,57 +60,89 @@ const engine = () => {
 const S = await import('../packages/visuals/src/mascot/scheduler')
 const mount = (props: any, c = canvas()) => { const r = S.attach(c, props); S.update(r, props); return r }
 
+// Each test runs on fake timers and detaches its records in finally. Afterwards the scheduler is brought back to quiet,
+// as far as it can be reached from outside: input is stamped far in the past, baked bitmaps are dropped the way an
+// arriving asset drops them, and the frames, idle requests and timers still queued run against no records until none
+// is left. loopMs, the cost of the last loop frame, is out of reach; it only counts within QUIET_MS of input.
+beforeEach(() => mock.timers.enable({ apis: ['setTimeout'] }))
+afterEach(() => {
+  try {
+    pastInput()
+    win.dispatchEvent(new Event('x3g-asset-ready'))
+    for (let round = 0; round < 10; round++) {
+      mock.timers.runAll()
+      if (!queue.length && !idle.length) break
+      frames()
+      idles()
+    }
+  } finally {
+    mock.timers.reset()
+  }
+})
+
 test('stills draw at t = 0, bake one bitmap per pose and free their scene', () => {
   const X = engine()
   const one = mount({ obj: 'a' }), two = mount({ obj: 'a' })
-  flush(2)
-  assert.deepEqual(X.poses, [[0, 0]], 'one render at the rest pose; the second canvas reuses the bitmap')
-  assert.equal(X.built, 1)
-  assert.equal(two.canvas.drawn, 1, 'the second canvas got the baked bitmap')
-  assert.equal(S.debugState().bitmaps, 1)
-  assert.equal(S.debugState().live, 0, 'no record keeps a WebGL scene for a still')
-  S.detach(one); S.detach(two)
+  try {
+    flush(2)
+    assert.deepEqual(X.poses, [[0, 0]], 'one render at the rest pose; the second canvas reuses the bitmap')
+    assert.equal(X.built, 1)
+    assert.equal(two.canvas.drawn, 1, 'the second canvas got the baked bitmap')
+    assert.equal(S.debugState().bitmaps, 1)
+    assert.equal(S.debugState().live, 0, 'no record keeps a WebGL scene for a still')
+  } finally {
+    S.detach(one); S.detach(two)
+  }
 })
 
 test('at most six records animate; older loops hold their rest bitmap', () => {
   const X = engine()
   const rs = Array.from({ length: 8 }, () => mount({ obj: 'b', play: true }))
-  rs.forEach((r, i) => { r.liveSince = i })
-  flush(3)
-  assert.equal(S.LIVE_LIMIT, 6)
-  assert.equal(rs.filter((r) => r.view).length, 6)
-  assert.deepEqual(rs.map((r) => !!r.held), [true, true, false, false, false, false, false, false])
-  assert.ok(X.poses.some(([t]) => t > 0), 'live records play with time')
-  rs.slice(2).forEach((r) => S.update(r, { obj: 'b', play: false, settle: false }))
-  flush(2)
-  assert.deepEqual(rs.slice(0, 2).map((r) => !!r.held), [false, false], 'freed slots go back to the held loops')
-  rs.forEach((r) => S.detach(r))
+  try {
+    rs.forEach((r, i) => { r.liveSince = i })
+    flush(3)
+    assert.equal(S.LIVE_LIMIT, 6)
+    assert.equal(rs.filter((r) => r.view).length, 6)
+    assert.deepEqual(rs.map((r) => !!r.held), [true, true, false, false, false, false, false, false])
+    assert.ok(X.poses.some(([t]) => t > 0), 'live records play with time')
+    rs.slice(2).forEach((r) => S.update(r, { obj: 'b', play: false, settle: false }))
+    flush(2)
+    assert.deepEqual(rs.slice(0, 2).map((r) => !!r.held), [false, false], 'freed slots go back to the held loops')
+  } finally {
+    rs.forEach((r) => S.detach(r))
+  }
 })
 
 test('a lost context draws nothing until the engine reports the restore', () => {
   const X = engine()
   X.lost = true
   const r = mount({ obj: 'a', still: 0.5 })
-  flush(2)
-  assert.equal(X.poses.length, 0)
-  assert.equal(queue.length, 0, 'no frames spin while the context is lost')
-  X.lost = false
-  win.dispatchEvent(new Event('x3g-restored'))
-  flush(2)
-  assert.deepEqual(X.poses, [[0, 0.5]])
-  S.detach(r)
+  try {
+    flush(2)
+    assert.equal(X.poses.length, 0)
+    assert.equal(queue.length, 0, 'no frames spin while the context is lost')
+    X.lost = false
+    win.dispatchEvent(new Event('x3g-restored'))
+    flush(2)
+    assert.deepEqual(X.poses, [[0, 0.5]])
+  } finally {
+    S.detach(r)
+  }
 })
 
 test('an engine that failed to start reports once and stops the loop', async () => {
   win.X3G = { failed: 'WebGL is not available', defs: {}, ready: Promise.resolve(), view() {}, render() {} }
   const errors: string[] = []
   const r = mount({ obj: 'a', onError: (_id: string, m: string) => errors.push(m) })
-  flush(3)
-  await Promise.resolve()
-  flush(3)
-  assert.deepEqual(errors, ['WebGL unavailable: WebGL is not available'])
-  assert.equal(queue.length, 0, 'no frame is pending after the failure')
-  S.detach(r)
+  try {
+    flush(3)
+    await Promise.resolve()
+    flush(3)
+    assert.deepEqual(errors, ['WebGL unavailable: WebGL is not available'])
+    assert.equal(queue.length, 0, 'no frame is pending after the failure')
+  } finally {
+    S.detach(r)
+  }
 })
 
 test('tool and MCP categories resolve their accent for tinting', async () => {
@@ -117,17 +158,20 @@ test('tool and MCP categories resolve their accent for tinting', async () => {
 test('a held loop takes a freed slot even when every live loop settles in the same frame', () => {
   const X = engine()
   const rs = Array.from({ length: 7 }, () => mount({ obj: 'b', play: true }))
-  rs.forEach((r, i) => { r.liveSince = i })
-  flush(2)
-  assert.deepEqual(rs.map((r) => !!r.held), [true, false, false, false, false, false, false])
-  // The six live loops started together, so they finish their take in the same frame.
-  rs.slice(1).forEach((r) => S.update(r, { obj: 'b', play: false }))
-  flush(120)
-  assert.ok(rs.slice(1).every((r) => !r.settling && !r.view), 'the six loops landed and hold their still')
-  assert.equal(rs[0].held, false, 'the held loop animates again')
-  assert.ok(rs[0].view && X.poses.length > 0)
-  rs.forEach((r) => S.detach(r))
-  flush(1)
+  try {
+    rs.forEach((r, i) => { r.liveSince = i })
+    flush(2)
+    assert.deepEqual(rs.map((r) => !!r.held), [true, false, false, false, false, false, false])
+    // The six live loops started together, so they finish their take in the same frame.
+    rs.slice(1).forEach((r) => S.update(r, { obj: 'b', play: false }))
+    flush(120)
+    assert.ok(rs.slice(1).every((r) => !r.settling && !r.view), 'the six loops landed and hold their still')
+    assert.equal(rs[0].held, false, 'the held loop animates again')
+    assert.ok(rs[0].view && X.poses.length > 0)
+  } finally {
+    rs.forEach((r) => S.detach(r))
+    flush(1)
+  }
 })
 
 test('while fonts load, stills free their scene after drawing and bake once the fonts arrive', async () => {
@@ -140,17 +184,20 @@ test('while fonts load, stills free their scene after drawing and bake once the 
   delete doc.fonts
   const X = engine()
   const rs = Array.from({ length: 10 }, () => { const r = F.attach(canvas(), { obj: 'a' }); F.update(r, { obj: 'a' }); return r })
-  flush(4)
-  assert.equal(X.poses.length, 10, 'every tile drew its rest pose, four new scenes a frame')
-  assert.equal(F.debugState().live, 0, 'no tile keeps its scene while fonts load')
-  assert.equal(F.debugState().bitmaps, 0, 'nothing is baked with fallback fonts')
-  arrive()
-  await new Promise((res) => setImmediate(res))
-  flush(4)
-  assert.equal(F.debugState().bitmaps, 1, 'the pose is baked once the fonts arrived')
-  assert.equal(X.poses.length, 11, 'one rebuild bakes it; the other tiles reuse the bitmap')
-  assert.equal(F.debugState().live, 0)
-  rs.forEach((r) => F.detach(r))
+  try {
+    flush(4)
+    assert.equal(X.poses.length, 10, 'every tile drew its rest pose, four new scenes a frame')
+    assert.equal(F.debugState().live, 0, 'no tile keeps its scene while fonts load')
+    assert.equal(F.debugState().bitmaps, 0, 'nothing is baked with fallback fonts')
+    arrive()
+    await new Promise((res) => setImmediate(res))
+    flush(4)
+    assert.equal(F.debugState().bitmaps, 1, 'the pose is baked once the fonts arrived')
+    assert.equal(X.poses.length, 11, 'one rebuild bakes it; the other tiles reuse the bitmap')
+    assert.equal(F.debugState().live, 0)
+  } finally {
+    rs.forEach((r) => F.detach(r))
+  }
 })
 
 test('every page that loads the utility pack loads the shared stage first', () => {
@@ -172,9 +219,11 @@ test('every page that loads the utility pack loads the shared stage first', () =
 })
 
 // Builds that take `cost` and draws that take `draw` milliseconds of the fake clock: performance.now() moves only then.
+// The clock starts on a whole millisecond, so whole-millisecond steps stay exact. From the real, fractional time a
+// step across a power of two rounds: (at + QUIET_MS) - at came out 0.0000000000002 short, and input still counted.
 function timed(X: any): { cost: number; draw: number; at: number; restore(): void } {
   const real = performance.now
-  const t = { cost: 0, draw: 0, at: real.call(performance), restore: () => { performance.now = real } }
+  const t = { cost: 0, draw: 0, at: Math.ceil(real.call(performance)), restore: () => { performance.now = real } }
   performance.now = () => t.at
   const build = X.view, render = X.render
   X.view = (id: string) => { t.at += t.cost; return build(id) }
@@ -186,8 +235,9 @@ const stills = (from: number, n = 3) => Array.from({ length: n }, (_, i) => moun
 test('decorative scenes are built only in idle time: the first of a period always, more while its deadline lasts', () => {
   const X = engine()
   const t = timed(X)
+  let rs: any[] = []
   try {
-    let rs = stills(0.1)
+    rs = stills(0.1)
     frames()
     assert.equal(X.built, 0, 'an animation frame builds no decorative scene')
     assert.equal(queue.length, 0, 'and asks for no more frames while it waits for idle time')
@@ -200,8 +250,8 @@ test('decorative scenes are built only in idle time: the first of a period alway
     assert.equal(X.built, 1)
     flush()
     assert.equal(X.built, 2)
-    rs.forEach((r) => S.detach(r))
   } finally {
+    rs.forEach((r) => S.detach(r))
     t.restore()
   }
 })
@@ -210,48 +260,57 @@ test('on software WebGL a short idle period, with a frame due, builds no decorat
   const X = engine()
   X.software = true
   const rs = stills(0.95)
-  frames()
-  const run = (didTimeout: boolean, ms: number) =>
-    idle.splice(0).forEach((fn) => fn({ didTimeout, timeRemaining: () => ms }))
-  run(false, 5)
-  assert.equal(X.built, 0, 'the gap before a due frame is left to the frame')
-  assert.equal(idle.length, 1, 'and the scenes ask for the next idle period')
-  run(true, 0)
-  assert.equal(X.built, 1, 'a request that timed out still starts one build')
-  flush()
-  assert.equal(X.built, 3, 'a long idle period builds the rest')
-  rs.forEach((r) => S.detach(r))
+  try {
+    frames()
+    const run = (didTimeout: boolean, ms: number) =>
+      idle.splice(0).forEach((fn) => fn({ didTimeout, timeRemaining: () => ms }))
+    run(false, 5)
+    assert.equal(X.built, 0, 'the gap before a due frame is left to the frame')
+    assert.equal(idle.length, 1, 'and the scenes ask for the next idle period')
+    run(true, 0)
+    assert.equal(X.built, 1, 'a request that timed out still starts one build')
+    flush()
+    assert.equal(X.built, 3, 'a long idle period builds the rest')
+  } finally {
+    rs.forEach((r) => S.detach(r))
+  }
 })
 
 test('with a GPU any idle period starts a decorative build, so a page with a looping mascot keeps baking', () => {
   const X = engine()
-  const rs = stills(0.75) // a pose no other test bakes: the bitmap cache outlives each test
-  frames()
-  idle.splice(0).forEach((fn) => fn({ didTimeout: false, timeRemaining: () => 0 }))
-  assert.equal(X.built, 1, 'the first build of an idle period runs however short it is')
-  rs.forEach((r) => S.detach(r))
+  const rs = stills(0.75)
+  try {
+    frames()
+    idle.splice(0).forEach((fn) => fn({ didTimeout: false, timeRemaining: () => 0 }))
+    assert.equal(X.built, 1, 'the first build of an idle period runs however short it is')
+  } finally {
+    rs.forEach((r) => S.detach(r))
+  }
 })
 
 test('on software WebGL a decorative scene waits until its canvas is on screen', () => {
   const X = engine()
   X.software = true
   const r = mount({ obj: 'a', still: 0.3 })
-  r.onScreen = false
-  flush(2)
-  assert.equal(X.built, 0)
-  assert.equal(queue.length + idle.length, 0, 'nothing spins while it waits')
-  r.onScreen = true
-  S.refreshAll()
-  flush()
-  assert.equal(X.built, 1)
-  S.detach(r)
+  try {
+    r.onScreen = false
+    flush(2)
+    assert.equal(X.built, 0)
+    assert.equal(queue.length + idle.length, 0, 'nothing spins while it waits')
+    r.onScreen = true
+    S.refreshAll()
+    flush()
+    assert.equal(X.built, 1)
+  } finally {
+    S.detach(r)
+  }
 })
 
-test('no decorative scene is built within QUIET_MS of a key, input, pointer or wheel event', async () => {
+test('no decorative scene is built within QUIET_MS of a key, input, pointer or wheel event', () => {
   const X = engine()
   const t = timed(X)
+  const rs: any[] = []
   try {
-    const rs: any[] = []
     for (const type of ['keydown', 'input', 'pointerdown', 'pointermove', 'wheel']) {
       win.dispatchEvent(new Event(type))
       rs.push(...stills(0.4 + rs.length / 10, 1))
@@ -261,11 +320,11 @@ test('no decorative scene is built within QUIET_MS of a key, input, pointer or w
     }
     t.at += 2
     // The scheduler waits out the quiet window on a timer, then asks for idle time.
-    await new Promise((res) => setTimeout(res, S.QUIET_MS + 50))
+    mock.timers.tick(S.QUIET_MS + 50)
     flush()
     assert.equal(X.built, 5, 'all five build once input has been quiet')
-    rs.forEach((r) => S.detach(r))
   } finally {
+    rs.forEach((r) => S.detach(r))
     t.restore()
   }
 })
@@ -279,8 +338,8 @@ const asContent = () => {
 test('decorative loop frames that cost LOOP_SLOW_MS hold within QUIET_MS of input; cheap ones keep playing', () => {
   const X = engine()
   const t = timed(X)
+  const r = mount({ obj: 'b', play: true }, canvas(52, 52))
   try {
-    const r = mount({ obj: 'b', play: true }, canvas(52, 52))
     flush(2)
     assert.ok(r.view && X.poses.length > 1, 'idle time built the scene and frames play it')
     win.dispatchEvent(new Event('keydown'))
@@ -296,8 +355,8 @@ test('decorative loop frames that cost LOOP_SLOW_MS hold within QUIET_MS of inpu
     t.at += S.QUIET_MS
     flush(2)
     assert.ok(X.poses.length > drawn, 'the loop resumes once input has been quiet')
-    S.detach(r)
   } finally {
+    S.detach(r)
     t.restore()
   }
 })
@@ -306,17 +365,20 @@ test('on software WebGL decorative loops hold their still, and content loops pla
   const X = engine()
   X.software = true
   const r = mount({ obj: 'b', play: true }, canvas(46, 46))
-  flush(4)
-  assert.equal(r.held, true)
-  assert.deepEqual(X.poses, [[0, 0]], 'one rest still and no loop frame')
-  const done = asContent()
   try {
-    X.poses.length = 0
-    S.refreshAll()
-    flush(25) // one second of frames, 40 ms apart
-    assert.ok(X.poses.length >= 5 && X.poses.length <= S.SOFT_FPS, X.poses.length + ' loop frames in one second')
+    flush(4)
+    assert.equal(r.held, true)
+    assert.deepEqual(X.poses, [[0, 0]], 'one rest still and no loop frame')
+    const done = asContent()
+    try {
+      X.poses.length = 0
+      S.refreshAll()
+      flush(25) // one second of frames, 40 ms apart
+      assert.ok(X.poses.length >= 5 && X.poses.length <= S.SOFT_FPS, X.poses.length + ' loop frames in one second')
+    } finally {
+      done()
+    }
   } finally {
-    done()
     S.detach(r)
   }
 })
@@ -325,9 +387,10 @@ test('a content page stops a frame\'s builds once it has used its time, but alwa
   const X = engine()
   const t = timed(X)
   const done = asContent()
+  let rs: any[] = []
   try {
     t.cost = 30
-    let rs = stills(0.85, 4)
+    rs = stills(0.85, 4)
     frames()
     assert.equal(X.built, 2, 'the second 30 ms build starts at 30 ms, a third would start past 50 ms')
     rs.forEach((r) => S.detach(r))
@@ -336,8 +399,8 @@ test('a content page stops a frame\'s builds once it has used its time, but alwa
     assert.equal(X.built, 1, 'a slow build still runs, alone in its frame')
     frames()
     assert.equal(X.built, 2)
-    rs.forEach((r) => S.detach(r))
   } finally {
+    rs.forEach((r) => S.detach(r))
     t.restore()
     done()
   }
@@ -346,16 +409,17 @@ test('a content page stops a frame\'s builds once it has used its time, but alwa
 test('a content page builds four scenes a frame, without waiting for idle time or quiet input', () => {
   const X = engine()
   const done = asContent()
+  let rs: any[] = []
   try {
     win.dispatchEvent(new Event('keydown'))
-    const rs = stills(0.6, 5)
+    rs = stills(0.6, 5)
     frames()
     assert.equal(X.built, 4, 'one animation frame, no idle period')
     frames()
     assert.equal(X.built, 5)
     assert.equal(S.debugState().content, true)
-    rs.forEach((r) => S.detach(r))
   } finally {
+    rs.forEach((r) => S.detach(r))
     done()
   }
 })
