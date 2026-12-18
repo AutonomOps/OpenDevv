@@ -7,10 +7,10 @@
  *   es.verify          run the project's verify command after Solo, Harness and Lite runs (on unless false)
  *   es.verifyRounds    Solo's fix rounds after a failed check, 0 to 5 (2 when unset)
  *   es.verifyCommands  a command saved per workspace id; it replaces detection
- *   es.smallModel      'auto' (on for local engines), 'on' or 'off'
+ *   es.smallModel      'auto' (on for local engines and local addresses), 'on' or 'off'
  */
 import { detectVerify, MAX_VERIFY_ROUNDS, verifyRounds, type VerifyPlan } from '../../../../harness/src/verify/detect';
-import { smallModel, smallModelMode } from '../../../../harness/src/context/profile';
+import { localModel, smallModel, smallModelMode } from '../../../../harness/src/context/profile';
 import { nativeProject } from '../../../../workspaces/src/sources';
 import type { ViewCtx } from './ctx';
 
@@ -100,6 +100,7 @@ export function verifySettingsSection({ st, e, out, page, rs }: ViewCtx): void {
   }));
   const settings = rs || st.runSettings();
   const active = smallModel(settings);
-  const why = mode === 'auto' ? (active ? ' (a local engine)' : ' (not a local engine)') : '';
+  const local = localModel(settings);
+  const why = mode !== 'auto' ? '' : local === 'engine' ? ' (a local engine)' : local ? ' (a local address)' : ' (not a local engine or address)';
   out.smNow = `${active ? 'On' : 'Off'} for ${settings.model || 'the current model'}${why}`;
 }

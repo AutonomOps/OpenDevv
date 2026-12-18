@@ -255,7 +255,7 @@ The OpenAI-compatible client also adjusts to the server. If the prompt and the r
 
 ### The small-model profile
 
-Settings → Verify and small models → Small-model profile is Auto, On or Off. Auto turns it on for Ollama, llama.cpp and LM Studio, chosen by the engine rather than the address. When it is on:
+Settings → Verify and small models → Small-model profile is Auto, On or Off. Auto turns it on for Ollama, llama.cpp and LM Studio at any address, and for any other provider whose base URL is local: localhost, 127.0.0.1, ::1, a `.local` host or a private LAN range (10/8, 172.16/12, 192.168/16). Switch it off for a large model served from your own machine. When it is on:
 
 - Each phase keeps only the tools in the table below that the agent already has, and tool descriptions are cut to 160 characters.
 - JSON tool mode uses a shorter prompt: one line per tool with its fields.

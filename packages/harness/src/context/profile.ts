@@ -11,8 +11,8 @@
  *   3. DEFAULT_PROFILE.window
  *
  * The small-model profile (settings.smallModel: 'auto' | 'on' | 'off', on by itself for the local engines Ollama,
- * llama.cpp and LM Studio, whatever their address) fits the
- * harness to models that lose track of a long prompt or a long tool list: each phase is offered only the tools it
+ * llama.cpp and LM Studio whatever their address, and for any provider at a local address) fits the harness to
+ * models that lose track of a long prompt or a long tool list: each phase is offered only the tools it
  * needs, tool descriptions are cut to one or two sentences, JSON tool mode uses a shorter prompt, the "write complete
  * files" rule is dropped, the temperature is lowered and read_file numbers its lines.
  */
@@ -75,13 +75,21 @@ export function smallModelMode(settings?: Partial<Settings> | null): SmallModelM
 }
 
 /**
- * True when the small-model profile applies: switched on, or 'auto' on a local engine (the personal tier of the hosted
- * route: Ollama, llama.cpp, LM Studio). The engine decides, not the address: a server on localhost or the LAN may be a
- * proxy to a large model, and GPU servers such as vLLM usually serve large ones.
+ * Why 'auto' counts a connection as local, or null when it does not: 'engine' for a local engine (the personal tier of
+ * the hosted route: Ollama, llama.cpp, LM Studio) at any address, 'address' for any other provider whose base URL is
+ * on this computer or the local network (localhost, 127.0.0.1, ::1, *.local and the private LAN ranges 10/8,
+ * 172.16/12 and 192.168/16; providers.ts isLocalBase). A person who runs a large model on their own server switches
+ * the profile off in Settings.
  */
+export function localModel(settings?: Partial<Settings> | null): 'engine' | 'address' | null {
+  if (providerById(String(settings?.provider || ''))?.tier === 'personal') return 'engine';
+  return settings?.baseUrl && isLocalBase(settings.baseUrl) ? 'address' : null;
+}
+
+/** True when the small-model profile applies: switched on, or 'auto' on a local engine or at a local address. */
 export function smallModel(settings?: Partial<Settings> | null): boolean {
   const mode = smallModelMode(settings);
-  return mode === 'on' || (mode === 'auto' && providerById(String(settings?.provider || ''))?.tier === 'personal');
+  return mode === 'on' || (mode === 'auto' && localModel(settings) !== null);
 }
 
 /** read_file numbers its lines: an explicit settings.readLineNumbers wins, otherwise the small-model profile decides. */

@@ -153,4 +153,13 @@ test('Settings shows the detected verify command, saves one per workspace and th
   assert.equal(view().smNow, 'On for qwen (a local engine)')
   view().smModes[2].onClick()
   assert.equal(view().smNow, 'Off for qwen')
+  // Any provider at a local address counts too; a remote one does not.
+  const shown = (rs: Record<string, unknown>) => {
+    const out: Record<string, any> = {}
+    verifySettingsSection({ st, s: null, e, v: {}, out, page: 'settings', dark: false, R: null, rs: { model: 'qwen', ...rs } })
+    return out.smNow
+  }
+  st.es.smallModel = 'auto'
+  assert.equal(shown({ provider: 'custom', baseUrl: 'http://192.168.1.20:8000/v1' }), 'On for qwen (a local address)')
+  assert.equal(shown({ provider: 'custom', baseUrl: 'https://gpu.example/v1' }), 'Off for qwen (not a local engine or address)')
 })

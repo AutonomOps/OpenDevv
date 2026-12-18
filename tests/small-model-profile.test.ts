@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Engine } from '../packages/harness/src/Engine'
 import {
-  compactDescription, COMPACT_DESCRIPTION, fitTools, lineNumbers, modelProfile, phaseTools, SMALL_TEMPERATURE, smallModel, smallModelMode,
+  compactDescription, COMPACT_DESCRIPTION, fitTools, lineNumbers, localModel, modelProfile, phaseTools, SMALL_TEMPERATURE, smallModel,
+  smallModelMode,
 } from '../packages/harness/src/context/profile'
 import { makeClient } from '../packages/providers/src/clients/makeClient'
 import { jsonToolPrompt } from '../packages/providers/src/clients/openai'
@@ -19,17 +20,32 @@ function engine(settings: Record<string, unknown>) {
 test('the small-model profile turns on for local engines and follows the Settings switch', () => {
   assert.equal(smallModel(local), true)
   assert.equal(smallModel({ provider: 'llamacpp', model: 'm' }), true)
-  // The engine decides, not the address: a local or LAN server may be a proxy to a large model, and GPU servers such
-  // as vLLM usually serve large ones. The engine guide window still does not apply to a provider at a local address.
+  // Auto also counts any provider at a local address: this computer or the local network. The engine guide window
+  // still does not apply to a provider at a local address.
   const lan = { provider: 'openai', model: 'm', baseUrl: 'http://192.168.1.20:8000/v1' }
-  assert.equal(smallModel(lan), false)
+  assert.equal(smallModel(lan), true)
   assert.deepEqual(modelProfile(lan), { window: 200000, maxOut: 12000, local: true })
-  assert.equal(smallModel({ provider: 'custom', model: 'm', baseUrl: 'http://localhost:4000/v1' }), false)
-  assert.equal(smallModel({ provider: 'vllm', model: 'm', baseUrl: 'http://127.0.0.1:8000/v1' }), false)
+  const at = (baseUrl: string) => ({ provider: 'custom', model: 'm', baseUrl })
+  for (const base of [
+    'http://localhost:4000/v1', 'http://127.0.0.1:8000/v1', 'http://[::1]:8080/v1', 'http://gpu-box.local:8000/v1',
+    'http://10.0.0.5:8000/v1', 'http://172.16.4.2:8000/v1', 'http://172.31.255.1:8000/v1', 'localhost:1234/v1',
+  ]) {
+    assert.equal(smallModel(at(base)), true, base)
+    assert.equal(localModel(at(base)), 'address', base)
+  }
+  assert.equal(smallModel({ provider: 'vllm', model: 'm', baseUrl: 'http://127.0.0.1:8000/v1' }), true)
+  // Hosts that only look private are not local, and an explicit off wins over a local address.
+  for (const base of ['http://172.32.0.1:8000/v1', 'https://gpu-box.example:8000/v1', 'https://localhost.example.com/v1', 'not a url'])
+    assert.equal(smallModel(at(base)), false, base)
+  assert.equal(smallModel({ ...lan, smallModel: 'off' }), false)
   assert.equal(smallModel({ provider: 'lmstudio', model: 'm' }), true)
+  // A local engine stays small at any address.
   assert.equal(smallModel({ ...local, baseUrl: 'http://gpu-box.example:11434/v1' }), true)
-  for (const settings of [cloud, { provider: 'builtin', model: 'test' }, { provider: 'openai', baseUrl: 'https://api.openai.com/v1' }, null])
+  assert.equal(localModel({ ...local, baseUrl: 'http://gpu-box.example:11434/v1' }), 'engine')
+  for (const settings of [cloud, { provider: 'builtin', model: 'test' }, { provider: 'openai', baseUrl: 'https://api.openai.com/v1' }, null]) {
     assert.equal(smallModel(settings), false)
+    assert.equal(localModel(settings), null)
+  }
   assert.equal(smallModel({ ...cloud, smallModel: 'on' }), true)
   assert.equal(smallModel({ ...cloud, smallModel: true }), true)
   assert.equal(smallModel({ ...local, smallModel: 'off' }), false)
