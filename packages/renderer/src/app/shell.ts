@@ -7,6 +7,7 @@ import type { OpenDevvStore } from './OpenDevvStore';
 import { DOCK, ensureSkills, WB_TABS } from './constants';
 import { LEFT_W, RIGHT_MIN, saveLayout, shellGeometry, workbenchSize, type Layout } from './views/layout';
 import { Terminal } from './terminal';
+import { closeDrawer, drawerShown } from './views/mcpFocus';
 import { nativeProject } from '../../../workspaces/src/sources';
 
 /** OpenDevvStore methods in this group; mixed into OpenDevvStore.prototype by OpenDevvStore.ts. */
@@ -108,6 +109,14 @@ export const shellMethods = {
    * stopping a run), and leaves Esc to it whenever that handler has work to do. */
   onShellKey(this: OpenDevvStore, ev: KeyboardEvent) {
     if (ev.defaultPrevented) return;
+    // The MCP drawer is a modal dialog: Esc closes it wherever focus is. A store modal (an approval) keeps Esc, and
+    // a running agent is not stopped while the drawer is open.
+    if (ev.key === 'Escape' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.isComposing && !this.ui.modal && drawerShown(this)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeDrawer(this);
+      return;
+    }
     const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
     const mod = (mac ? ev.metaKey : ev.ctrlKey) && !ev.altKey;
     const key = ev.key.toLowerCase();

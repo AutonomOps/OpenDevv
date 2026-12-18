@@ -6,6 +6,7 @@
  */
 import { MODELS } from '../../../../harness/src/models';
 import { isReadOnlyMcpTool } from '../../../../harness/src/mcp';
+import { isEnabledIn } from '../../../../harness/src/mcp/records';
 import { COMMANDS, EXAMPLES } from '../../store/constants';
 import { STATUS, STRATEGY_INFO, agentMeta } from '../agents';
 import { blockView } from '../blocks';
@@ -222,8 +223,10 @@ export function settingsValues(c: BuildCtx): Record<string, any> {
 
     // MCP
     mcpServers: st.mcp.map((m: any) => {
-      const live = st.mcpLive[m.id] || { status: m.enabled ? 'connecting' : 'off' };
-      const status = m.enabled ? live.status : 'off';
+      // The open workspace's setting, the one runs use. It is the server's switch unless the MCP page set it apart.
+      const on = isEnabledIn(m, st.ws?.id);
+      const live = st.mcpLive[m.id] || { status: on ? 'connecting' : 'off' };
+      const status = on ? live.status : 'off';
       return {
         key: m.id,
         name: m.name,
@@ -239,8 +242,8 @@ export function settingsValues(c: BuildCtx): Record<string, any> {
         hasTools: !!(live.tools && live.tools.length),
         error: live.error || '',
         hasError: status === 'failed' && !!live.error,
-        enabled: m.enabled,
-        toggleLabel: m.enabled ? 'Disable' : 'Enable',
+        enabled: on,
+        toggleLabel: on ? 'Disable' : 'Enable',
         onToggle: () => st.toggleMcp(m.id),
         onRemove: () => st.removeMcp(m.id),
         onRetry: () => st.connectMcp(m.id),

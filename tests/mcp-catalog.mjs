@@ -1,7 +1,8 @@
 // MCP page: catalog search and category chips, glossy tiles and badges, the connect drawer against a local fixture
 // HTTP server (named secret, read-only switch, workspace switches), the Connected row, the tool list with read-only
-// badges and per-tool trust, the per-workspace switch, the custom server form and the status chip. A fake desktop
-// bridge (callback listener, browser, vault and network path, all in the page) stands in for OAuth sign-in.
+// badges and per-tool trust, the per-workspace switches, the custom server form and the status chip, and focus in the
+// drawer (a modal dialog). A fake desktop bridge (callback listener, browser, vault and network path, all in the page)
+// stands in for OAuth sign-in.
 // Runs against the web server on 127.0.0.1:3001 (OPENDEVV_BASE points it at another build of the same app). Every
 // request outside the app and the fixture is refused, so no real MCP server or OAuth provider is contacted.
 import assert from 'node:assert/strict'
@@ -135,6 +136,28 @@ const attr = (loc, name, want) => loc.evaluate((el, [n, v]) => new Promise(done 
   const tick = () => (el.getAttribute(n) === v || Date.now() - t0 > 4000 ? done(el.getAttribute(n)) : requestAnimationFrame(tick))
   tick()
 }), [name, String(want)])
+// Focus: inside the drawer, or the card, or the labelled control that holds it (waits up to 3s for `want`).
+const FOCUSABLE = ['button:not([disabled])', 'input:not([disabled])', 'select:not([disabled])', 'textarea:not([disabled])', 'a[href]', '[tabindex]:not([tabindex="-1"])']
+  .map(s => '[data-mcp-drawer] ' + s).join(', ')
+const focusIn = p => p.waitForFunction(() => !!document.activeElement?.closest('[data-mcp-drawer]'), null, { timeout: 3000 }).then(() => true, () => false)
+const focused = () => {
+  const el = document.activeElement
+  return el?.closest('[data-mcp-card]')?.getAttribute('data-mcp-card') || el?.getAttribute('aria-label') || el?.tagName
+}
+const focusOn = async (p, want) => {
+  await p.waitForFunction(w => {
+    const el = document.activeElement
+    return (el?.closest('[data-mcp-card]')?.getAttribute('data-mcp-card') || el?.getAttribute('aria-label')) === w
+  }, want, { timeout: 3000 }).catch(() => {})
+  return p.evaluate(focused)
+}
+// Focuses the first or last control in the drawer, or tells whether focus is there.
+const drawerEnd = (p, which, move) => p.evaluate(([sel, w, m]) => {
+  const list = [...document.querySelectorAll(sel)].filter(el => el.getClientRects().length)
+  const el = list[w === 'last' ? list.length - 1 : 0]
+  if (m) el.focus()
+  return list.length > 1 && document.activeElement === el
+}, [FOCUSABLE, which, move])
 // Screenshots wait two frames, so the last render is painted.
 const shot = async (page, name) => {
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
@@ -183,10 +206,32 @@ try {
   await drawer(page).getByRole('note').waitFor()
   check('A local server explains its host', (await drawer(page).getByRole('note').innerText()).includes('desktop app'), true)
   check('A local server cannot connect here', await drawer(page).getByRole('button', { name: 'Connect' }).isDisabled(), true)
-  // Focus moves into the dialog when it opens, so Escape closes it.
-  await page.waitForFunction(() => !!document.activeElement?.closest('[data-mcp-drawer]'))
+  // The drawer is a modal dialog: focus moves in when it opens and Tab stays inside.
+  check('Focus moves into the dialog', await focusIn(page), true)
+  await drawerEnd(page, 'last', true)
+  await page.keyboard.press('Tab')
+  check('Tab past the last control wraps to the first', await drawerEnd(page, 'first'), true)
+  await page.keyboard.press('Shift+Tab')
+  check('Shift+Tab from the first control wraps to the last', await drawerEnd(page, 'last'), true)
+  // Escape closes it wherever focus is, before a running agent would be stopped, and focus goes back to the card.
+  await page.evaluate(() => {
+    const st = window.__opendevv
+    window.__stops = 0
+    st.__stop = st.stop
+    st.stop = () => { window.__stops++ }
+    st.running = true
+    document.activeElement.blur()
+  })
   await page.keyboard.press('Escape')
   await drawer(page).waitFor({ state: 'detached' })
+  check('Escape from the page closes the dialog, not the run', await page.evaluate(() => {
+    const st = window.__opendevv
+    st.running = false
+    st.stop = st.__stop
+    delete st.__stop
+    return window.__stops
+  }), 0)
+  check('Closing returns focus to the card that opened the dialog', await focusOn(page, 'filesystem'), 'filesystem')
 
   // Connect from the catalog: GitLab at the fixture's loopback address with a token, read-only on, this workspace only.
   await page.locator('[data-mcp-card="gitlab"] button').click()
@@ -201,6 +246,7 @@ try {
   await connect.getByRole('button', { name: 'Connect' }).click()
   const gitlab = page.getByRole('dialog', { name: 'GitLab server' })
   await gitlab.locator('[data-mcp-status]').filter({ hasText: 'Connected' }).waitFor()
+  check('Focus stays in the dialog after Connect', await focusIn(page), true)
   check('The token reached the fixture', fixture.seen.some(s => s.headers.authorization === 'Bearer ' + TOKEN), true)
   check('The read-only header reached the fixture', fixture.seen.some(s => s.headers['x-gitlab-mcp-server-read-only'] === 'true'), true)
   const [gitlabRecord] = (await stored(page)).filter(r => r.catalogId === 'gitlab')
@@ -226,7 +272,20 @@ try {
   check('The workspace setting is stored', (await stored(page)).find(r => r.catalogId === 'gitlab').enabledIn[ws], false)
   await here.click()
   await gitlab.locator('[data-mcp-status]').filter({ hasText: 'Connected' }).waitFor()
+
+  // "On in other workspaces" changes the default only: the connection in this workspace stays up.
+  const sessions = () => ['initialize', 'DELETE'].map(m => fixture.seen.filter(s => s.method === m).length)
+  const before = sessions()
+  const everywhere = gitlab.getByRole('switch', { name: 'On in other workspaces' })
+  await everywhere.click()
+  check('On in other workspaces', await attr(everywhere, 'aria-checked', true), 'true')
+  const gitlabNow = (await stored(page)).find(r => r.catalogId === 'gitlab')
+  check('Only the default changes', [gitlabNow.enabled, gitlabNow.enabledIn[ws]], [true, true])
+  await everywhere.click()
+  await attr(everywhere, 'aria-checked', false)
+  check('The connection here stays up', [await gitlab.locator('[data-mcp-status]').innerText(), sessions()], ['Connected', before])
   await gitlab.getByRole('button', { name: 'Close' }).click()
+  check('Close returns focus to the card', await focusOn(page, 'gitlab'), 'gitlab')
 
   // The custom server form, under Advanced, keeps its fields and behaviour.
   check('Advanced starts open', await page.getByRole('button', { name: /^Advanced: Add custom server/ }).getAttribute('aria-expanded'), 'true')
@@ -255,6 +314,23 @@ try {
   await page.getByRole('dialog', { name: 'Fixture issues server' }).getByRole('button', { name: 'Remove server' }).click()
   await pill.waitFor({ state: 'detached' })
   check('Removing leaves one server', await page.locator('[data-mcp-server]').count(), 1)
+  check('Focus goes to the search box once the pill is gone', await focusOn(page, 'Search MCP servers'), 'Search MCP servers')
+
+  // Connect with "On in <workspace>" off: the server is added and nothing connects here (a request to GitHub would be
+  // refused and reported).
+  await page.locator('[data-mcp-card="github"] button').click()
+  const github = page.getByRole('dialog', { name: 'Connect GitHub' })
+  await github.getByLabel(/GITHUB_PERSONAL_ACCESS_TOKEN/).fill('ghp_fixture')
+  const githubHere = github.getByRole('switch', { name: /^On in / }).first()
+  await githubHere.click()
+  await attr(githubHere, 'aria-checked', false)
+  await github.getByRole('button', { name: 'Connect' }).click()
+  const githubServer = page.getByRole('dialog', { name: 'GitHub server' })
+  await githubServer.locator('[data-mcp-status]').filter({ hasText: 'Off in this workspace' }).waitFor()
+  check('A server added off here never connects', [errors.filter(e => e.includes('github')), (await stored(page)).find(r => r.catalogId === 'github').enabledIn[ws]], [[], false])
+  check('Focus stays in the dialog after adding', await focusIn(page), true)
+  await githubServer.getByRole('button', { name: 'Remove server' }).click()
+  check('Removing returns focus to the server card', await focusOn(page, 'github'), 'github')
   await page.context().close()
 
   // Desktop app or companion (the fake bridge): no host badges, and an OAuth server signs in from its drawer.
@@ -270,6 +346,7 @@ try {
   await linear.getByRole('button', { name: 'Sign in with Linear' }).click()
   const signedIn = desk.getByRole('dialog', { name: 'Linear server' })
   await signedIn.locator('[data-mcp-status]').filter({ hasText: 'Connected' }).waitFor()
+  check('Focus stays in the dialog after signing in', await focusIn(desk), true)
   check('The signed-in server lists its tools', await signedIn.locator('[data-mcp-tool]').count(), 3)
   const { log, keys } = await desk.evaluate(() => ({ log: window.__desktop.log, keys: [...window.__desktop.vault.keys()] }))
   check('One sign-in through the host', [log.listened, log.opened.length, log.grants], [['Linear'], 1, ['authorization_code']])

@@ -133,7 +133,7 @@ export function draftParams(entry: McpCatalogEntry) {
   });
 }
 
-/** Input for the store's addMcpServer, plus the workspace switch it cannot express. */
+/** Input for the store's addMcpServer. */
 export interface ConnectInput {
   name: string;
   url?: string;
@@ -142,12 +142,14 @@ export interface ConnectInput {
   secretValues?: Record<string, string>;
   catalogId: string;
   trustHints: boolean;
+  /** "On in other workspaces": the default for workspaces without their own setting. */
   enabled: boolean;
-  workspaceId?: string;
+  /** "On in <workspace>": the open workspace's own setting, so the store connects only where the server is on. */
+  enabledIn?: Record<string, boolean>;
 }
 
 export type ConnectPlan =
-  | { ok: true; input: ConnectInput; offHere: boolean; client: { clientId?: string; clientSecret?: string } }
+  | { ok: true; input: ConnectInput; client: { clientId?: string; clientSecret?: string } }
   | { ok: false; error: string };
 
 /**
@@ -170,9 +172,8 @@ export function connectPlan(entry: McpCatalogEntry, draft: McpDraft, host: { nat
     catalogId: entry.id,
     trustHints: true,
     enabled: draft.everywhere || !host.workspaceId,
-    workspaceId: host.workspaceId && draft.here ? host.workspaceId : undefined,
+    ...(host.workspaceId ? { enabledIn: { [host.workspaceId]: draft.here } } : {}),
   };
-  const offHere = !!host.workspaceId && !draft.here && draft.everywhere;
   const client = {
     clientId: entry.secrets.filter((s) => s.oauth === 'client-id').map(value).find(Boolean),
     clientSecret: entry.secrets.filter((s) => s.oauth === 'client-secret').map(value).find(Boolean),
@@ -187,13 +188,13 @@ export function connectPlan(entry: McpCatalogEntry, draft: McpDraft, host: { nat
     }
     const lines = tokens.map((s) => `${s.header}: ${s.prefix || ''}${value(s)}`);
     for (const [name, v] of Object.entries(resolved.headers)) lines.push(`${name}: ${v}`);
-    return { ok: true, offHere, client, input: { name: entry.name, url: resolved.url, header: lines.join('\n'), ...scope } };
+    return { ok: true, client, input: { name: entry.name, url: resolved.url, header: lines.join('\n'), ...scope } };
   }
   if (!host.native) return { ok: false, error: `${entry.name} runs on this computer. It ${HOST_NEEDED.toLowerCase()}.` };
   const secretValues: Record<string, string> = {};
   for (const s of entry.secrets) if (!s.oauth && value(s)) secretValues[s.name] = value(s);
   const stdio = { command: resolved.command, args: resolved.args, env: resolved.env, secrets: Object.keys(secretValues) };
-  return { ok: true, offHere, client, input: { name: entry.name, stdio, secretValues, ...scope } };
+  return { ok: true, client, input: { name: entry.name, stdio, secretValues, ...scope } };
 }
 
 /* ───────────── added servers ───────────── */

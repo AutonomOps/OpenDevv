@@ -63,21 +63,27 @@ test('an HTTP server carries its token and read-only header as header lines, sco
   assert.ok(plan.ok)
   assert.deepEqual(plan.input, {
     name: 'GitHub', url: 'https://api.githubcopilot.com/mcp/', header: 'Authorization: Bearer ghp_x\nX-MCP-Readonly: true',
-    catalogId: 'github', trustHints: true, enabled: false, workspaceId: 'w1',
+    catalogId: 'github', trustHints: true, enabled: false, enabledIn: { w1: true },
   })
-  assert.equal(plan.offHere, false)
   const writable = connectPlan(entry('github'), draft('github', { readOnly: false, secrets: { GITHUB_PERSONAL_ACCESS_TOKEN: 't' } }), { native: false, workspaceId: 'w1' })
   assert.ok(writable.ok && writable.input.header === 'Authorization: Bearer t')
   const missing = connectPlan(entry('github'), draft('github'), { native: true, workspaceId: 'w1' })
   assert.ok(!missing.ok && missing.error.includes('GITHUB_PERSONAL_ACCESS_TOKEN'))
 })
 
-test('workspace switches map to the record default and this workspace', () => {
+test('workspace switches map to the record default and this workspace, before anything connects', () => {
   const secrets = { GITHUB_PERSONAL_ACCESS_TOKEN: 't' }
   const elsewhere = connectPlan(entry('github'), draft('github', { secrets, here: false, everywhere: true }), { native: false, workspaceId: 'w1' })
-  assert.ok(elsewhere.ok && elsewhere.offHere && elsewhere.input.enabled && !elsewhere.input.workspaceId)
+  assert.ok(elsewhere.ok)
+  assert.deepEqual([elsewhere.input.enabled, elsewhere.input.enabledIn], [true, { w1: false }])
+  const nowhere = connectPlan(entry('github'), draft('github', { secrets, here: false }), { native: false, workspaceId: 'w1' })
+  assert.ok(nowhere.ok)
+  assert.deepEqual([nowhere.input.enabled, nowhere.input.enabledIn], [false, { w1: false }])
   const noWorkspace = connectPlan(entry('github'), draft('github', { secrets }), { native: false, workspaceId: null })
-  assert.ok(noWorkspace.ok && noWorkspace.input.enabled === true && noWorkspace.input.workspaceId === undefined && !noWorkspace.offHere)
+  assert.ok(noWorkspace.ok && noWorkspace.input.enabled === true && noWorkspace.input.enabledIn === undefined)
+  const signIn = connectPlan(entry('linear'), draft('linear', { here: false }), { native: true, workspaceId: 'w1', signIn: true })
+  assert.ok(signIn.ok)
+  assert.deepEqual(signIn.input.enabledIn, { w1: false })
 })
 
 test('an OAuth server connects from a browser tab only with an access token', () => {

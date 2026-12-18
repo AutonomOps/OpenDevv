@@ -19,7 +19,18 @@ import {
 } from '../../../harness/src/mcp/records';
 import { mcpSecretKey } from '../../../harness/src/mcp/stdio';
 import type { McpOAuth } from '../../../harness/src/mcp/oauth';
-import { clientNames, guardToolCalls, mcpOAuth, oauthHost, signInOAuth, usesOAuth, withOAuth, type OAuthClient, type OAuthReply } from './mcpAuth';
+import {
+  clientNames,
+  credentialHeaders,
+  guardToolCalls,
+  mcpOAuth,
+  oauthHost,
+  signInOAuth,
+  usesOAuth,
+  withOAuth,
+  type OAuthClient,
+  type OAuthReply,
+} from './mcpAuth';
 import { uid } from './constants';
 
 /** How often connected servers are checked. */
@@ -60,14 +71,8 @@ function clientFor(st: Store, m: McpServerRecord, auth?: McpOAuth | null): McpCl
     return new McpClient({ stdio: { server: m.id, command, args, env, secrets }, native: nativeOf(st) });
   }
   if (m.hasHeader && !m.header) throw new Error('Missing credentials. Remove this server and add it again with its auth header.');
-  const headers: Record<string, any> = {};
   // One header per line: a catalog server can send a read-only header after its token.
-  for (const line of String(m.header || '').split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    const i = line.indexOf(':');
-    if (i > 0 && !/^\s*bearer/i.test(line)) headers[line.slice(0, i).trim()] = line.slice(i + 1).trim();
-    else headers.Authorization = line.trim();
-  }
+  const headers: Record<string, any> = credentialHeaders(m.header);
   if (auth) {
     // Each request asks for the current token, refreshed shortly before it expires.
     return new McpClient({ url: m.url, headers: async () => {
@@ -89,6 +94,19 @@ function scheduleHealth(st: Store) {
   }, HEALTH_MS);
   (timer as any).unref?.();
   healthTimers.set(st, timer);
+}
+
+/**
+ * After a switch changes: a server that is now off in the open workspace keeps no process or session open, and one
+ * that is now on connects. Runs, prepareMcp and both pages read the same rule (isEnabledIn).
+ */
+function syncHere(st: Store, m: McpServerRecord) {
+  const live = st.mcpLive[m.id];
+  if (!isEnabledIn(m, st.ws?.id)) {
+    if (!live) return;
+    void live.client?.close?.().catch(() => {});
+    delete st.mcpLive[m.id];
+  } else if (!live || (live.status !== 'connected' && live.status !== 'connecting')) void st.connectMcp(m.id);
 }
 
 /** Store methods in this group; mixed into Store.prototype by Store.ts. */
@@ -169,6 +187,8 @@ export const mcpMethods = {
   async addMcpServer(this: Store, input: {
     name: string; url?: string; header?: string; stdio?: Partial<McpStdioCommand>; secretValues?: Record<string, string>;
     catalogId?: string; trustHints?: boolean; enabled?: boolean; workspaceId?: string;
+    /** Workspace settings to start with. A server off in the open workspace is added without connecting. */
+    enabledIn?: Record<string, boolean>;
     /** An id chosen earlier, such as the one an OAuth sign-in stored its tokens under. */
     id?: string;
   }): Promise<string | null> {
@@ -177,6 +197,12 @@ export const mcpMethods = {
     const command = String(input?.stdio?.command || '').trim();
     if (!name || (!/^https?:\/\//.test(url) && !command)) {
       this.notify('Add a name and either an http(s) URL or a command');
+      return null;
+    }
+    try {
+      credentialHeaders(input.header);
+    } catch (e: any) {
+      this.notify(String(e?.message || e));
       return null;
     }
     const id = typeof input.id === 'string' && /^m_[\w-]{1,64}$/.test(input.id) && !this.mcp.some((x: any) => x.id === input.id) ? input.id : uid('m_');
@@ -189,8 +215,17 @@ export const mcpMethods = {
     if (input.catalogId) m.catalogId = input.catalogId;
     if (typeof input.trustHints === 'boolean') m.trustHints = input.trustHints;
     if (input.workspaceId) setEnabledIn(m, input.workspaceId, true);
+    for (const [ws, on] of Object.entries(input.enabledIn || {})) if (ws && typeof on === 'boolean') setEnabledIn(m, ws, on);
+    const written: string[] = [];
     for (const [key, value] of Object.entries(input.secretValues || {})) {
-      if (!(await this.setMcpSecret(m.id, key, value))) return null;
+      if (await this.setMcpSecret(m.id, key, value)) {
+        written.push(key);
+        continue;
+      }
+      // A server that was not added leaves no secret behind.
+      const vault = nativeOf(this)?.opendevv?.secret;
+      await Promise.all(written.map((name) => vault?.set(mcpSecretKey(m.id, name), '').catch(() => {})));
+      return null;
     }
     this.mcp.push(m);
     assignSlugs(this.mcp);
@@ -226,7 +261,7 @@ export const mcpMethods = {
       return null;
     }
     if (record) {
-      await this.connectMcp(record.id);
+      if (isEnabledIn(record, this.ws?.id)) await this.connectMcp(record.id);
       return record.id;
     }
     const secretValues: Record<string, string> = {};
@@ -255,26 +290,41 @@ export const mcpMethods = {
       return false;
     }
   },
+  /**
+   * The classic page's Enable and Disable. It turns the server off or on in the open workspace and makes that the
+   * server's switch, so the switch, the open workspace and runs agree. Other workspaces keep their own setting.
+   */
   toggleMcp(this: Store, id?: any) {
     const m = this.mcp.find((x: any) => x.id === id);
     if (!m) return;
-    m.enabled = !m.enabled;
+    const ws = this.ws?.id;
+    m.enabled = !isEnabledIn(m, ws);
+    if (ws) setEnabledIn(m, ws, null);
     this.saveMcp();
-    if (!m.enabled) {
-      // A disabled server keeps no process or session open.
-      void this.mcpLive[id]?.client?.close?.().catch(() => {});
-      delete this.mcpLive[id];
-    }
-    if (m.enabled && (!this.mcpLive[id] || this.mcpLive[id].status !== 'connected')) this.connectMcp(id);
+    syncHere(this, m);
     this.changed();
   },
   /** Turns a server on or off for one workspace; null returns that workspace to the server's own switch. */
   setMcpEnabledIn(this: Store, id: string, workspaceId: string, on: boolean | null) {
     const m = this.mcp.find((x: any) => x.id === id);
     if (!m || !workspaceId) return;
+    const before = isEnabledIn(m, this.ws?.id);
     setEnabledIn(m, workspaceId, on);
     this.saveMcp();
-    if (isEnabledIn(m, workspaceId) && workspaceId === this.ws?.id && this.mcpLive[id]?.status !== 'connected') this.connectMcp(id);
+    if (isEnabledIn(m, this.ws?.id) !== before) syncHere(this, m);
+    this.changed();
+  },
+  /**
+   * The server's switch for workspaces without their own setting (the MCP page's "On in other workspaces"). A
+   * connection in the open workspace is left alone unless its result changes.
+   */
+  setMcpDefault(this: Store, id: string, on: boolean) {
+    const m = this.mcp.find((x: any) => x.id === id);
+    if (!m) return;
+    const before = isEnabledIn(m, this.ws?.id);
+    m.enabled = !!on;
+    this.saveMcp();
+    if (isEnabledIn(m, this.ws?.id) !== before) syncHere(this, m);
     this.changed();
   },
   /** "trust" lets this tool run without asking in this workspace; "ask" (the default) prompts before each call. */

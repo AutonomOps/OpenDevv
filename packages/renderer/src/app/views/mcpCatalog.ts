@@ -4,7 +4,7 @@
  * The MCP page: the catalog search, category chips, the "Connected" row, the catalog cards with their glossy tiles
  * and badges, and the "Advanced: Add custom server" form (the classic form's values, unchanged). The connect drawer
  * lives in mcpDrawer.ts and the store-free view model in mcpCatalogModel.ts. Reads the shared view context and writes
- * template values onto ctx.out, like the Skills page.
+ * template values onto ctx.out, like the Skills page. The drawer's focus handling is in mcpFocus.ts.
  *
  * Tiles are held at their rest pose (play false), so the scheduler blits one cached bitmap per tile and the page adds
  * no live WebGL views.
@@ -25,6 +25,7 @@ import {
   useLine,
 } from './mcpCatalogModel';
 import { mcpDrawerSection } from './mcpDrawer';
+import { openDrawer } from './mcpFocus';
 import type { ViewCtx } from './ctx';
 
 /** The desktop bridge or the paired companion, including one paired after this page loaded (as store/mcp.ts reads it). */
@@ -38,22 +39,6 @@ export function tileFor(...keys: (string | undefined)[]): string {
     if (id) return id;
   }
   return 'u-mcp-plug';
-}
-
-/** Opens the drawer on a catalog entry (a new draft) or on an added server. */
-export function openDrawer(st: any, target: { kind: 'entry' | 'server'; id: string }) {
-  const e = st.eui;
-  e.mcpOpen = target;
-  e.mcpDraft = null;
-  st.changed();
-  // Move focus into the dialog once it renders (a few frames at most), so Escape and Tab start there.
-  const focus = (tries: number) =>
-    requestAnimationFrame(() => {
-      const el = document.querySelector('[data-mcp-drawer]') as HTMLElement | null;
-      if (el) el.focus();
-      else if (tries > 0) focus(tries - 1);
-    });
-  if (typeof requestAnimationFrame === 'function') focus(10);
 }
 
 export function mcpCatalogSection(ctx: ViewCtx): void {
@@ -81,15 +66,17 @@ export function mcpCatalogSection(ctx: ViewCtx): void {
   out.mcpChips = categoryChips(q).map((c) => {
     const on = cat === c.id;
     const col = c.color || 'var(--e-text)';
+    // "All" has no category colour. Chosen, it takes the theme's inverse pair, which reads in light and dark.
+    const ink = c.color ? '#fff' : 'var(--on-inverse)';
     return {
       key: c.id,
       label: c.label,
       count: String(c.count),
       on,
       dot: col,
-      bg: on ? col : 'var(--e-card)',
-      fg: on ? '#fff' : 'var(--e-text-2)',
-      cfg: on ? 'rgba(255,255,255,.8)' : 'var(--e-text-4)',
+      bg: on ? c.color || 'var(--surface-inverse)' : 'var(--e-card)',
+      fg: on ? ink : 'var(--e-text-2)',
+      cfg: on ? (c.color ? 'rgba(255,255,255,.8)' : ink) : 'var(--e-text-4)',
       border: on ? 'transparent' : 'var(--e-line)',
       onClick: () => {
         e.mcpCat = c.id;

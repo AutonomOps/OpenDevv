@@ -84,6 +84,14 @@ await exerciseHost(host, async page => {
     // Wait for transient startup notices and font loading rather than hiding
     // controls or masking parts of a capture.
     await page.waitForFunction(() => !window.__opendevv.toast)
+    // Mascot tiles bake a few per frame once their objects load. Wait until the
+    // scheduler has drawn every tile on screen (one that loops redraws anyway).
+    await page.waitForFunction(() => [...document.querySelectorAll('canvas[data-obj]')].every(canvas => {
+      const box = canvas.getBoundingClientRect()
+      const shown = box.width > 0 && box.height > 0 && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth
+      const tile = canvas.__mascot
+      return !shown || (tile && (!tile.dirty || tile.loop || tile.settling || !tile.visible))
+    }))
     const metrics = await title.evaluate(async element => {
       await document.fonts.ready
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
@@ -124,16 +132,24 @@ await exerciseHost(host, async page => {
     }
     assert.ok(matches(pair), JSON.stringify(result))
     if (name === 'MCP') {
-      // Live input control. The changed field must fail the visual match.
-      // Clearing it should restore the same image without adding a server.
-      const field = page.getByPlaceholder('https://example.com/mcp')
-      await field.fill('https://example.invalid/unavailable')
-      await field.blur()
+      // Live input control: the catalog search, which stays on screen (the custom
+      // server form sits below the catalog, and filling it would scroll the page).
+      // The changed field must fail the visual match. Clearing it should restore
+      // the same image without adding a server. The value goes in through the
+      // field's input event without focus: redrawing the focus ring leaves one
+      // antialiased corner pixel a level off.
+      const field = page.getByRole('searchbox', { name: 'Search MCP servers' })
+      const type = value => field.evaluate((element, text) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(element, text)
+        element.dispatchEvent(new Event('input', { bubbles: true }))
+      }, value)
+      await type('https://example.invalid/unavailable')
+      await page.getByText('No catalog server matches this search.').waitFor()
       result.changed = await compare(page, expected, await capture())
       assert.equal(await field.inputValue(), 'https://example.invalid/unavailable')
       assert.ok(!matches(result.changed))
-      await field.clear()
-      await field.blur()
+      await type('')
+      await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length === 50)
       result.recovered = await compare(page, expected, await capture())
       assert.equal(await field.inputValue(), '')
       assert.ok(matches(result.recovered), JSON.stringify(result))

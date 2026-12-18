@@ -20,8 +20,42 @@ export function oauthHost(native: any): any {
 /** Discovery, registration and token requests go through the host's network path, which has no CORS limit. */
 const fetcher: OAuthFetch = (url, init = {}) => xfetch(url, init as Record<string, any>) as Promise<Response>;
 
+/** A header name: an RFC 9110 token. */
+const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+/** Names a credential line may not set: the browser or the host owns them. */
+const RESERVED = new Set(['host', 'cookie', 'origin', 'content-length', 'transfer-encoding', 'connection']);
+
+/**
+ * The request headers in a server's credential text, one per line. "Name: value" sets a header when Name is a valid
+ * header name. Any other line (a raw token, "Bearer …", or a colon after something that is not a header name) is the
+ * Authorization value. Throws on a reserved name, or a CR or NUL inside a line.
+ */
+export function credentialHeaders(text?: string): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+    if (!line.trim()) continue;
+    if (/[\r\0]/.test(line)) throw new Error('An auth header cannot contain a line break or a NUL character.');
+    const i = line.indexOf(':');
+    const name = i > 0 ? line.slice(0, i).trim() : '';
+    if (!name || !HEADER_NAME.test(name) || /^\s*bearer\b/i.test(line)) {
+      headers.Authorization = line.trim();
+      continue;
+    }
+    if (RESERVED.has(name.toLowerCase())) throw new Error(`An auth header cannot set ${name}.`);
+    headers[name] = line.slice(i + 1).trim();
+  }
+  return headers;
+}
+
 /** True when the record's credential lines already carry an Authorization value (a token instead of sign-in). */
-export const hasToken = (header?: string) => /^\s*(authorization\s*:|bearer\s)/im.test(String(header || ''));
+export function hasToken(header?: string): boolean {
+  try {
+    return Object.keys(credentialHeaders(header)).some((name) => name.toLowerCase() === 'authorization');
+  } catch {
+    return false;
+  }
+}
 
 /** An added server that signs in with OAuth: a catalog OAuth server connected without a token. */
 export function usesOAuth(record: { transport?: string; catalogId?: string; header?: string }): boolean {

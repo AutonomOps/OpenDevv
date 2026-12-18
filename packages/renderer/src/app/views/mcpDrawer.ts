@@ -31,6 +31,7 @@ import {
   useLine,
   type McpDraft,
 } from './mcpCatalogModel';
+import { SERVER_VIEW, closeDrawer, focusDrawer, trapTab } from './mcpFocus';
 import type { ViewCtx } from './ctx';
 
 /** A switch's template values (the same shape as the Settings switches). */
@@ -79,11 +80,8 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
     out.md = { has: false };
     return;
   }
-  const close = () => {
-    e.mcpOpen = null;
-    e.mcpDraft = null;
-    st.changed();
-  };
+  // Focus goes back to the opener, or to this server's catalog card once its pill is gone.
+  const close = () => closeDrawer(st, entry?.id);
   const wsName = st.ws?.name || 'this workspace';
   const name = record ? record.name : entry!.name;
   const md: Record<string, any> = {
@@ -91,9 +89,13 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
     label: open.kind === 'entry' ? `Connect ${name}` : `${name} server`,
     onClose: close,
     onKey: (ev?: any) => {
-      if (ev?.key !== 'Escape') return;
-      ev.stopPropagation?.();
-      close();
+      // app/shell.ts closes the drawer on Escape from anywhere first; this covers a page without that listener.
+      // A store modal (an approval) above the drawer keeps Escape.
+      if (ev?.key === 'Escape') {
+        if (st.ui?.modal) return;
+        ev.stopPropagation?.();
+        close();
+      } else trapTab(ev);
     },
     name,
     tile: tileFor(entry?.id, name),
@@ -188,18 +190,21 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
       st.changed();
       const id = await st.signInMcp(plan.input, plan.client);
       draft.busy = false;
+      // The browser can take a while; update the drawer only if it still shows this entry.
+      const here = e.mcpOpen?.kind === 'entry' && e.mcpOpen.id === item.id;
       if (!id) {
         draft.error = 'The sign-in did not finish. Check the message at the bottom of the window.';
         st.changed();
+        if (here) focusDrawer();
         return;
       }
-      if (plan.offHere && wsId) st.setMcpEnabledIn(id, wsId, false);
-      // The browser can take a while; show the server only if this drawer is still open.
-      if (e.mcpOpen?.kind === 'entry' && e.mcpOpen.id === item.id) {
+      if (here) {
         e.mcpDraft = null;
         e.mcpOpen = { kind: 'server', id };
       }
       st.changed();
+      // The Sign in button is gone: keep focus in the dialog.
+      if (here) focusDrawer(SERVER_VIEW);
     };
     md.error = draft.error || '';
     md.hasError = !!draft.error;
@@ -214,17 +219,20 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
       draft.error = '';
       draft.busy = true;
       st.changed();
+      // The store connects only where the server is on, so one switched off here is added without connecting.
       const id = await st.addMcpServer(plan.input);
       draft.busy = false;
       if (!id) {
         draft.error = 'This server was not added. Check the message at the bottom of the window.';
         st.changed();
+        focusDrawer();
         return;
       }
-      if (plan.offHere && wsId) st.setMcpEnabledIn(id, wsId, false);
       e.mcpDraft = null;
       e.mcpOpen = { kind: 'server', id };
       st.changed();
+      // Connect is gone once the drawer shows the server: keep focus in the dialog.
+      focusDrawer(SERVER_VIEW);
     };
     return;
   }
@@ -263,10 +271,9 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
   const hereOn = isEnabledIn(record, wsId);
   md.here = sw(hereOn, `On in ${wsName}`, () => st.setMcpEnabledIn(record.id, wsId, !hereOn));
   md.everywhere = sw(record.enabled !== false, 'On in other workspaces', () => {
-    // Pin this workspace first, so the default only changes the other workspaces.
+    // Pin this workspace first, so the default only changes the other workspaces and the connection here stays up.
     if (wsId && typeof record.enabledIn?.[wsId] !== 'boolean') st.setMcpEnabledIn(record.id, wsId, hereOn);
-    st.toggleMcp(record.id);
-    if (wsId && isEnabledIn(record, wsId) && st.mcpLive?.[record.id]?.status !== 'connected') st.connectMcp(record.id);
+    st.setMcpDefault(record.id, record.enabled === false);
   });
   md.onReconnect = () => st.connectMcp(record.id);
   // OAuth servers: sign in again after a refused or missing token, or for the wider scope a tool asked for.
@@ -288,6 +295,8 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
     } finally {
       e.mcpSigningIn = null;
       st.changed();
+      // The button was disabled while the browser was open, which drops focus to the page.
+      if (e.mcpOpen?.kind === 'server' && e.mcpOpen.id === record.id) focusDrawer();
     }
   };
   md.onRemove = () => {
