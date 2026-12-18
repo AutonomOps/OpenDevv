@@ -135,6 +135,10 @@ export interface CompleteRequest {
    * or the run stops, the caller still counts the requests that were billed. Null once an answer reported no usage:
    * a partial count would understate the call. */
   onUsage?: (usage: Usage | null) => void;
+  /** Characters of tool results a request sends whole (harness/src/context/profile.ts toolResultLimit). Clients that
+   * run their own tool loop send older results past it as short stubs (clients/stubs.ts); without it, the default
+   * window's budget applies. */
+  resultBudget?: number;
   signal?: AbortSignal;
 }
 

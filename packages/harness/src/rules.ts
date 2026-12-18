@@ -14,12 +14,16 @@ function tree(ws?: any, max = 220) {
   return lines.join('\n') || '  (empty)';
 }
 
+/** The "Project instructions" part that ends the workspace header, or '' without instructions. Engine.sys keeps the
+ * parts around it, so a later model call can send the prompt with the run's instructions as they are then. */
+export const instructionsSection = (instructions?: string) => (instructions ? `\n\nProject instructions:\n${instructions}` : '');
+
 // `instructions` arrives fitted to the model's window, one "### <file>" section per instruction file
 // (context/instructions.ts), so the header names no single file and does not cut the text again.
 export function wsHeader(ws?: any, instructions?: any) {
   const d = ws.describe();
   const where = d.kind === 'github' ? ` on branch ${ws.meta.branch}` : '';
-  return `Workspace: ${d.kindLabel} "${d.name}"${where} · ${d.fileCount} files\n${tree(ws)}${instructions ? `\n\nProject instructions:\n${instructions}` : ''}`;
+  return `Workspace: ${d.kindLabel} "${d.name}"${where} · ${d.fileCount} files\n${tree(ws)}${instructionsSection(instructions)}`;
 }
 
 /** The small-model profile (context/profile.ts) and whether read_file numbers its lines. */

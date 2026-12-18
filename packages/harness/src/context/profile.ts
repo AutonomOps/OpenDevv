@@ -182,6 +182,15 @@ export const instructionLimit = (profile: ModelProfile = DEFAULT_PROFILE) => sca
 export const transcriptLimit = (profile: ModelProfile = DEFAULT_PROFILE) => scaled(profile, 60000, 0.5, 4000);
 
 /**
+ * Tool results one model call sends whole, all together: half the room the prompt has (the window less the reply),
+ * never under 2000 characters. Past it the provider clients send the oldest results as short stubs
+ * (providers/src/clients/stubs.ts). 376,000 characters at the default window, so short loops on large windows send
+ * every result as before, while a long loop on an 8K window keeps the newest 12,288 characters.
+ */
+export const toolResultLimit = (profile: ModelProfile = DEFAULT_PROFILE) =>
+  Math.max(2000, Math.floor((profile.window - profile.maxOut) * CHARS_PER_TOKEN * 0.5));
+
+/**
  * @mention budget: the whole message may inline `total` characters and one file `perFile`. At the default window this
  * is six files of 20,000 characters, as before; a small window gets 15% of its size for mentioned files.
  */

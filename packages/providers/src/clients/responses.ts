@@ -3,7 +3,8 @@ import { ProviderError, failureKind } from '../../../protocol/src/errors';
 import { xstream } from '../../../workspaces/src/net';
 import { normalizeBase, providerById, validEndpoint } from '../providers';
 import { pauseForRateLimit, quotaError, quotaReason } from './rateLimit';
-import { IMAGES_FOLLOW, dropImages, isImageReply, replyText, toolErrorText, uniqueToolCalls } from './toolCalls';
+import { IMAGES_FOLLOW, dropImages, isImageReply, replyText, toolErrorText, uniqueToolCalls, withGuide } from './toolCalls';
+import { readOnlyTools, stubOldResults } from './stubs';
 
 type Item = {
   type: string;
@@ -142,7 +143,8 @@ async function readReply(body: ReadableStream<Uint8Array>, signal?: AbortSignal,
 
 /** Opt-in OpenAI protocol. Keep context local to a single completion and
  * replay reasoning items alongside tool results without server-side storage.
- * Images a tool returns (view_image) follow the call outputs in a user message.
+ * Images a tool returns (view_image) follow the call outputs in a user message. Old outputs past the request's budget
+ * go as stubs (stubs.ts).
  * A request reserved for one provider call (`singleAttempt`) is not paused and sent again when it is rate limited. */
 export function responsesClient(apiKey: string, model: string, base?: string, onDelta?: (delta: string) => void, opts: { singleAttempt?: boolean } = {}): ModelClient {
   const provider = providerById('openai');
@@ -150,13 +152,15 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
   const maxCalls = 14;
   return {
     kind: 'openai', model, maxCalls,
-    async complete({ system, messages, tools = [], max_tokens, onTool, onText, onWait, onUsage, signal }) {
+    async complete({ system, messages, tools = [], max_tokens, onTool, onText, onWait, onUsage, resultBudget, signal }) {
       signal?.throwIfAborted();
       if (!apiKey?.trim()) throw new Error('Connect an OpenAI API key to use Responses.');
       if (!provider || !validEndpoint(provider, root)) throw new Error('Check the OpenAI endpoint.');
       const input: unknown[] = messages.map(({ role, content }) => ({
         role, content: typeof content === 'string' ? content : content.map((p: any) => p?.text || '').join('\n'),
       }));
+      // Stubs of old results offer to run a tool again only when it just reads (stubs.ts).
+      const readOnly = readOnlyTools(tools);
       const functions = tools.map(({ name, description, input_schema }) => ({
         type: 'function', name, description, parameters: input_schema, strict: false,
       }));
@@ -170,7 +174,8 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
           method: 'POST', redirect: 'error', signal,
           headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey },
           body: JSON.stringify({
-            model, instructions: system, input, store: false, stream: true,
+            // input keeps every output whole; the oldest past the budget go as stubs in this request.
+            model, instructions: system, input: stubOldResults(input, resultBudget, messages.length, readOnly), store: false, stream: true,
             // https://developers.openai.com/api/docs/guides/reasoning
             include: ['reasoning.encrypted_content'],
             max_output_tokens: max_tokens || 4096, ...(functions.length ? { tools: functions } : {}),
@@ -235,7 +240,7 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
             result = toolErrorText(error);
           }
           signal?.throwIfAborted();
-          input.push({ type: 'function_call_output', call_id: id, output: replyText(result) });
+          input.push(withGuide({ type: 'function_call_output', call_id: id, output: replyText(result) }, result));
           if (isImageReply(result))
             shown.push(...result.images.map(i => ({ type: 'input_image', image_url: `data:${i.mime};base64,${i.data}`, detail: 'auto' })));
         }

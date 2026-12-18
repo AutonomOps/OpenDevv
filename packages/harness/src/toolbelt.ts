@@ -26,6 +26,7 @@ import { loadReport, scriptFailure, scriptReport, takeUnread } from './tools/pre
 import { subagentTool } from './tools/subagent';
 import { webTools } from './tools/web';
 import { fitTools, lineNumbers, type ToolPhase } from './context/profile';
+import { unmarked } from '../../providers/src/clients/toolCalls';
 
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
 export const toolbeltMethods = {
@@ -80,10 +81,12 @@ export const toolbeltMethods = {
         res && typeof res === 'object' && 'output' in res
           ? res
           : { output: typeof res === 'string' ? res : JSON.stringify(res) };
+      // Instruction files of the folders this call touched that its conversation has not seen (context/nested.ts).
+      const guide = await this.folderInstructions(ready, out, at.call);
       if (at.call) {
-        at.call.readChars += String(out.output).length;
+        at.call.readChars += String(out.output).length + guide.length;
         at.call.observed.push(
-          `${tool.name} ${JSON.stringify(input).slice(0, 200)} → ${String(out.output).slice(0, 1200)}`,
+          `${tool.name} ${JSON.stringify(input).slice(0, 200)} → ${unmarked(String(out.output).slice(0, 1200))}`,
         );
       }
       const note = repeats.after(key, String(out.output));
@@ -101,12 +104,19 @@ export const toolbeltMethods = {
         ms: Date.now() - t0,
         ...place,
       });
-      const text = String(out.output).slice(0, 60000) + note;
-      // Images (view_image, MCP results) go back beside the text; the model client sends them as image parts.
-      return out.images?.length ? { text, images: out.images } : text;
+      // A result stops at 60,000 characters, and a client may cut it there again: instruction files sent with a long
+      // result take their room from the output, so they are never cut off. A copy of their marker in the output is
+      // replaced, so what a tool returned cannot pose as instruction files.
+      const room = guide ? Math.max(0, 60000 - note.length - guide.length) : 60000;
+      const text = unmarked(String(out.output).slice(0, room)) + note + guide;
+      // Images (view_image, MCP results) go back beside the text; the model client sends them as image parts. The
+      // instruction files travel as data too (toolCalls.ts withGuide), so a stub of this result keeps exactly them.
+      const extra = guide ? { guide } : null;
+      if (out.images?.length) return { text, images: out.images, ...extra };
+      return extra ? { text, ...extra } : text;
     } catch (e) {
       if (e.aborted || this.signal.aborted) throw e;
-      if (!e.looping && e instanceof Error) e.message += repeats.after(key, e.message);
+      if (!e.looping && e instanceof Error) e.message = unmarked(e.message) + repeats.after(key, e.message);
       this.emit({
         type: 'tool',
         id,

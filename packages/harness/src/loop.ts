@@ -10,6 +10,8 @@ import type { Engine } from './Engine';
 import { failureKind } from '../../protocol/src/errors';
 import type { StoppedError, Usage } from '../../protocol/src/domain';
 import { stripThinking } from '../../providers/src/clients/toolCalls';
+import { modelProfile, toolResultLimit } from './context/profile';
+import type { Held } from './context/nested';
 
 /** Bookkeeping for one model-call attempt. Every attempt owns one, so swarm workers calling the model side by side
  * never mix up each other's file reads, evidence or retry decision. */
@@ -22,6 +24,8 @@ export interface CallState {
   tools: number;
   /** Set when another model call ran at the same time, so the global tool count also moved for other agents. */
   shared: boolean;
+  /** The nested instruction files this attempt's conversation holds (context/nested.ts); set on first use otherwise. */
+  held?: Held;
 }
 
 /**
@@ -43,10 +47,15 @@ export const loopMethods = {
   /* ---------------- model call with retry/backoff (rate limits are real: 15 calls/min on the built-in helper) */
   async call(this: Engine, { agent, system, messages, tools, max_tokens }: any) {
     const delays = [12, 25, 40, 60];
+    // Older tool results past this share of the window go to the model as stubs (providers/src/clients/stubs.ts).
+    const resultBudget = toolResultLimit(modelProfile(this.s));
     for (let attempt = 0; ; attempt++) {
       this.checkAbort();
+      // A prompt sys() built goes with the run's instructions as they are now, nested files found since included.
+      const built = !!this.prompts?.has(system);
+      const prompt = built ? this.promptNow(system) : system;
       const parts = {
-        system: est(system) - est(this.agentsMd),
+        system: est(prompt) - est(this.agentsMd),
         instructions: est(this.agentsMd),
         tools: est(JSON.stringify((tools || []).map((t: any) => [t.name, t.description, t.input_schema]))),
         history: est(JSON.stringify(messages)),
@@ -55,7 +64,7 @@ export const loopMethods = {
       // A retry restarts the entire provider loop. Do not replay an edit
       // when a later request fails after tool dispatch.
       const toolsBefore = this.toolCount;
-      const state: CallState = { readChars: 0, observed: [], tools: 0, shared: false };
+      const state: CallState = { readChars: 0, observed: [], tools: 0, shared: false, held: this.instructionSet?.held(built) };
       const live = (this.live ||= new Set<CallState>());
       for (const other of live) other.shared = state.shared = true;
       live.add(state);
@@ -68,10 +77,11 @@ export const loopMethods = {
       let answered = null as Usage | null;
       try {
         const r = await this.client.complete({
-          system,
+          system: prompt,
           messages,
           tools,
           max_tokens,
+          resultBudget,
           signal: this.signal,
           onTool: (t?, input?, at?) => this.runTool(agent, t, input, { ...at, call: state }),
           onText: (t?) => this.emit({ type: 'text', agent, text: t, interim: true }),

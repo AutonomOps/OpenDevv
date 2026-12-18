@@ -127,7 +127,7 @@ Agents see each tool as `mcp__<server>__<tool>`, at most 64 characters. `<server
 - Plan mode, planners and subagents get only the read-only tools.
 - **Trust in this workspace** applies to one tool in one workspace.
 
-Results come back inside `<mcp_result server="…" tool="…" trust="untrusted">`, which marks them as data from the server. A closing tag inside a result is escaped, so a server cannot end the block early and pose as the user. Images in a result (PNG, JPEG, GIF or WebP, up to 4 per result and 3.5 MiB each) go to the model beside the text where the model client can send images; elsewhere, and for any other image, the text keeps a label in its place.
+Results come back inside `<mcp_result server="…" tool="…" trust="untrusted">`, which marks them as data from the server. A closing tag inside a result is escaped, so a server cannot end the block early and pose as the user. Images in a result (PNG, JPEG, GIF or WebP, up to 4 per result and 3.5 MiB each) go to the model beside the text where the model client can send images; elsewhere, and for any other image, the text keeps a label in its place. One request carries the newest 20 images and at most 20 MiB of image data, or 15 MiB for the one provider whose API refuses a request over 20 MB in all (`requestImageChars` in `providers/src/clients/stubs.ts`); older images are left out with a note.
 
 ## Limits
 

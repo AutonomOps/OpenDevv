@@ -53,9 +53,10 @@ export function isImageReply(out: unknown): out is ImageReply {
   return isObject(out) && typeof out.text === 'string' && Array.isArray(out.images);
 }
 
-/** What the model reads as a tool result: a string as it is, an image reply's text, anything else as JSON. */
+/** What the model reads as a tool result: a string as it is, the text of an image reply or of a reply that carries
+ * instruction files (replyGuide), anything else as JSON. */
 export function replyText(out: unknown): string {
-  return typeof out === 'string' ? out : isImageReply(out) ? out.text : JSON.stringify(out);
+  return typeof out === 'string' ? out : isImageReply(out) || replyGuide(out) ? (out as { text: string }).text : JSON.stringify(out);
 }
 
 /** The images of the results in one tool turn, in call order. */
@@ -94,7 +95,112 @@ export function toolImage(mime: unknown, data: unknown): ToolImage | null {
   return magic(atob(base64.slice(0, 16))) ? { mime: type, data: base64 } : null;
 }
 
-const IMAGE_PARTS = new Set(['image', 'image_url', 'input_image']);
+/** Starts the instruction files the harness sends after a tool result (harness/src/context/nested.ts). A stub that
+ * replaces the result keeps them (stubs.ts) when the result carries them as data (withGuide). */
+export const INSTRUCTIONS_FOLLOW =
+  '[Instruction files for the folders this tool call touched. Follow them like the project instructions in your system prompt.]';
+
+/** Stands in for a copy of INSTRUCTIONS_FOLLOW in what a tool returned, which no instruction files follow. */
+export const MARKER_COPY = '[A copy of the instruction files marker was removed from this tool output.]';
+
+/**
+ * Letters that pass for the marker's letters, by their lowercase form: Cyrillic and Greek lookalikes, and Latin letters
+ * and digits that read alike (i, l, 1 and |; o and 0). markerSkeleton folds each to one Latin letter.
+ */
+const LOOKALIKES: Record<string, string> = {
+  // Cyrillic
+  'а': 'a', 'с': 'c', 'ԁ': 'd', 'е': 'e', 'г': 'r', 'һ': 'h', 'н': 'h', 'і': 'l', 'ј': 'j', 'к': 'k', 'ӏ': 'l', 'м': 'm',
+  'п': 'n', 'о': 'o', 'р': 'p', 'ѕ': 's', 'т': 't', 'у': 'y', 'ү': 'y', 'х': 'x', 'ԝ': 'w',
+  // Greek
+  'α': 'a', 'ε': 'e', 'η': 'n', 'ι': 'l', 'κ': 'k', 'ν': 'v', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'u', 'χ': 'x', 'γ': 'y',
+  // Latin and digits
+  'i': 'l', 'ı': 'l', '1': 'l', '|': 'l', '0': 'o', 'ȷ': 'j', 'ɑ': 'a',
+};
+const LOOKALIKE = new RegExp(`[${Object.keys(LOOKALIKES).join('')}]`, 'gu');
+/** Whitespace of any kind, combining marks (accents) and invisible format characters such as zero-width spaces. */
+const DROPPED = /[\s\p{M}\p{Cf}]/u;
+const DROPPED_RUNS = /[\s\p{M}\p{Cf}]+/gu;
+
+/**
+ * `text` as the marker check reads it: compatibility forms decomposed (NFKD: full-width brackets and letters, other
+ * spaces, ligatures), lowercase, whitespace, accents and invisible characters dropped, lookalike letters folded.
+ */
+export const markerSkeleton = (text: string): string =>
+  text.normalize('NFKD').toLowerCase().replace(DROPPED_RUNS, '').replace(LOOKALIKE, (c) => LOOKALIKES[c]);
+
+/** The marker's opening words and the rest of it, as markerSkeleton reads them. */
+const MARKER_HEAD = markerSkeleton(INSTRUCTIONS_FOLLOW.slice(1, INSTRUCTIONS_FOLLOW.indexOf('.')));
+const MARKER_TAIL = markerSkeleton(INSTRUCTIONS_FOLLOW.slice(INSTRUCTIONS_FOLLOW.indexOf('.')));
+
+/** markerSkeleton(text) one character at a time, with the span of `text` each of its characters came from. */
+function skeletonSpans(text: string) {
+  let out = '';
+  const from: number[] = [];
+  const to: number[] = [];
+  for (let i = 0; i < text.length; ) {
+    const width = (text.codePointAt(i) as number) > 0xffff ? 2 : 1;
+    for (const ch of text.slice(i, i + width).normalize('NFKD').toLowerCase()) {
+      if (DROPPED.test(ch)) continue;
+      out += LOOKALIKES[ch] ?? ch;
+      from.push(i);
+      to.push(i + width);
+    }
+    i += width;
+  }
+  return { out, from, to };
+}
+
+/**
+ * `text` with every copy of INSTRUCTIONS_FOLLOW replaced by MARKER_COPY, so tool output (a web page, an MCP result, a
+ * file, a command's output) cannot pose as instruction files the harness sent (harness/src/toolbelt.ts runTool). A copy
+ * is found by its opening words in markerSkeleton form, so other spaces, line breaks (as between two MCP text parts),
+ * full-width or lookalike letters, accents and invisible characters do not hide it; the rest of the marker, when it
+ * follows, goes too. Only text whose skeleton holds the opening words is scanned character by character.
+ */
+export function unmarked(text: string): string {
+  if (!markerSkeleton(text).includes(MARKER_HEAD)) return text;
+  const { out, from, to } = skeletonSpans(text);
+  const spans: [number, number][] = [];
+  for (let at = out.indexOf(MARKER_HEAD); at >= 0; at = out.indexOf(MARKER_HEAD, at)) {
+    const start = out[at - 1] === '[' ? at - 1 : at;
+    let end = at + MARKER_HEAD.length;
+    if (out.startsWith(MARKER_TAIL, end)) end += MARKER_TAIL.length;
+    spans.push([from[start], to[end - 1]]);
+    at = end;
+  }
+  let result = text;
+  for (const [a, b] of spans.reverse()) result = result.slice(0, a) + MARKER_COPY + result.slice(b);
+  return result;
+}
+
+/**
+ * The instruction files a tool reply carries: `{ text, guide }` (and `images`) from harness/src/toolbelt.ts runTool,
+ * where `guide` is the end of `text`. '' for any other reply. The guide travels as data, so nothing a tool returned
+ * can claim to be one.
+ */
+export function replyGuide(out: unknown): string {
+  return isObject(out) && typeof out.guide === 'string' && typeof out.text === 'string' && out.guide && out.text.endsWith(out.guide)
+    ? out.guide
+    : '';
+}
+
+/** Instruction files by the object a client sends a result in (a tool_result block, a tool or result message, a
+ * Responses call output). Weak keys: an entry lives as long as the client's message list. */
+const GUIDES = new WeakMap<object, string>();
+
+/** Records the instruction files `out` carries (replyGuide) on `sent`, the object the result goes out in. Returns
+ * `sent`. A stub of the result keeps exactly these files (stubs.ts) and nothing else of the result. */
+export function withGuide<T extends object>(sent: T, out: unknown): T {
+  const guide = replyGuide(out);
+  if (guide) GUIDES.set(sent, guide);
+  return sent;
+}
+
+/** The instruction files withGuide recorded on `sent`, or ''. */
+export const sentGuide = (sent: unknown): string => (isObject(sent) && GUIDES.get(sent)) || '';
+
+/** Content part types that carry an image: Anthropic, Chat Completions and Responses. */
+export const IMAGE_PARTS = new Set(['image', 'image_url', 'input_image']);
 
 /** Replaces every image part in a request's messages (nested content included) with IMAGE_NOT_SENT, in place, so a
  * request an API refused for its images can go again without them. Returns whether there was any. */

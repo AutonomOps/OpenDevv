@@ -4,7 +4,7 @@
  * Project instruction files. AGENTS.md and CLAUDE.md are read together, then .cursorrules and
  * .github/copilot-instructions.md. Text an earlier file already gave is dropped, the rest shares the profile's
  * character budget, and every file keeps its name and sizes for the context inspector.
- * nestedInstructionFiles() lists the same files in the directories a task touches, for callers that add them.
+ * nestedInstructionFiles() lists the same files in the directories a task touches; nested.ts adds them to a run.
  */
 import { allocate } from './context';
 
@@ -36,7 +36,22 @@ const POINTER = /^(?:@|see |read |follow )?\.?\/?([\w./-]+\.md)\.?$/;
 
 const cut = (text: string, length: number) => text.slice(0, length).replace(/[\uD800-\uDBFF]$/, '');
 
-/** Pure part of loadInstructions: deduplicates the files found, fits them to `limit` and labels each one. */
+/**
+ * One file's "### <path>" section with at most `cap` characters of `body`, and the characters of it shown. A shorter
+ * cap than the body leaves a note that names the file and says to read the rest.
+ */
+export function instructionSection(path: string, body: string, cap: number) {
+  const shown = cut(body, Math.max(0, cap));
+  let text = shown;
+  if (shown.length < body.length)
+    text += `\n[${path} is cut here to fit the model's window: ${shown.length} of ${body.length} characters shown. Read the file for the rest.]`;
+  return { text: `### ${path}\n${text}`, used: shown.length };
+}
+
+/**
+ * Pure part of loadInstructions: deduplicates the files found, fits them to `limit` and labels each one. `bodies` has
+ * each file's text after deduplication ('' when it repeats earlier files), for callers that fit it again.
+ */
 export function combineInstructions(found: { path: string; text: string }[], limit: number) {
   const names = new Set(found.map((f) => f.path.toLowerCase()));
   const seen = new Set<string>();
@@ -68,21 +83,16 @@ export function combineInstructions(found: { path: string; text: string }[], lim
       files.push({ path, size, used: 0, note: 'duplicate' });
       return;
     }
-    const shown = cut(body, budgets[i]);
-    const file: InstructionFile = { path, size, used: shown.length };
-    let text = shown;
-    if (shown.length < body.length) {
-      file.note = 'truncated';
-      text += `\n[${path} is cut here to fit the model's window: ${shown.length} of ${body.length} characters shown. Read the file for the rest.]`;
-    }
-    files.push(file);
-    parts.push(`### ${path}\n${text}`);
+    const { text, used } = instructionSection(path, body, budgets[i]);
+    files.push(used < body.length ? { path, size, used, note: 'truncated' } : { path, size, used });
+    parts.push(text);
   });
-  return { text: parts.join('\n\n'), files };
+  return { text: parts.join('\n\n'), files, bodies: bodies.map((b) => b.body) };
 }
 
-/** Reads the instruction files that exist in `ws` (root files by default) and combines them within `limit`. */
-export async function loadInstructions(ws: Readable, limit: number, paths: string[] = INSTRUCTION_FILES) {
+/** The instruction files of `paths` (root files by default) that exist in `ws`, with their text. A file that cannot
+ * be read is left out. */
+export async function readInstructionFiles(ws: Readable, paths: string[] = INSTRUCTION_FILES) {
   const found: { path: string; text: string }[] = [];
   for (const path of paths) {
     if (!ws.has(path)) continue;
@@ -90,7 +100,12 @@ export async function loadInstructions(ws: Readable, limit: number, paths: strin
       found.push({ path, text: String(await ws.read(path)) });
     } catch {}
   }
-  return combineInstructions(found, limit);
+  return found;
+}
+
+/** Reads the instruction files that exist in `ws` (root files by default) and combines them within `limit`. */
+export async function loadInstructions(ws: Readable, limit: number, paths: string[] = INSTRUCTION_FILES) {
+  return combineInstructions(await readInstructionFiles(ws, paths), limit);
 }
 
 /**
@@ -98,7 +113,10 @@ export async function loadInstructions(ws: Readable, limit: number, paths: strin
  * the root files loadInstructions already reads. For src/app/page.tsx this finds src/AGENTS.md and src/app/CLAUDE.md
  * when they exist. Pass the result after INSTRUCTION_FILES to loadInstructions.
  */
-export function nestedInstructionFiles(ws: { has(path: string): boolean }, touched: string[], names = ['AGENTS.md', 'CLAUDE.md']) {
+/** Instruction files read in subfolders (nestedInstructionFiles, context/nested.ts). */
+export const NESTED_INSTRUCTION_FILES = ['AGENTS.md', 'CLAUDE.md'];
+
+export function nestedInstructionFiles(ws: { has(path: string): boolean }, touched: string[], names = NESTED_INSTRUCTION_FILES) {
   const dirs = new Set<string>();
   for (const file of touched) {
     const parts = String(file).replace(/^\.?\/+/, '').split('/').slice(0, -1);

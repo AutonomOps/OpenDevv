@@ -9,9 +9,10 @@
  *   verify/      the project's verify command and the fix rounds after a failed check
  */
 import { makeClient } from '../../providers/src/clients/makeClient';
-import { buildRules, wsHeader } from './rules';
+import { buildRules, instructionsSection, wsHeader } from './rules';
 import { contextLimit, instructionLimit, lineNumbers, modelProfile, smallModel, transcriptLimit } from './context/profile';
-import { loadInstructions, type InstructionFile } from './context/instructions';
+import type { InstructionFile } from './context/instructions';
+import { namedPaths, RunInstructions, touchedPaths } from './context/nested';
 import { fitHistory, KEEP_SHARE, transcript } from './context/compaction';
 import { stopJobs } from './tools/jobs';
 import type { Workspace } from '../../workspaces/src/Workspace';
@@ -56,6 +57,10 @@ export class Engine {
   declare t0: number;
   declare agentsMd: string;
   declare instructionFiles: InstructionFile[];
+  /** This run's instruction files, root and nested (context/nested.ts); agentsMd and instructionFiles are its fit. */
+  declare instructionSet?: RunInstructions;
+  /** System prompts sys() built, by their text: the parts before and after the project instructions (loop.ts call). */
+  declare prompts?: Map<string, { head: string; tail: string }>;
   private preparedContext = '';
   /** The latest model call of each agent (loop.ts CallState), kept per agent because swarm workers run side by side. */
   declare calls?: Record<string, CallState>;
@@ -159,24 +164,49 @@ export class Engine {
   /**
    * Project instructions: AGENTS.md and CLAUDE.md together, then .cursorrules and .github/copilot-instructions.md,
    * deduplicated and fitted to the model's window. Each file's name and sizes stay on the engine for the context
-   * inspector.
+   * inspector. The nested instruction files of the folders `named` (paths named at run start) come with them; the ones
+   * tool calls bring in later join through folderInstructions, which reports the new fit.
    */
-  async instructions() {
-    const { text, files } = await loadInstructions(this.ws, instructionLimit(modelProfile(this.s)));
-    this.instructionFiles = files;
-    return text;
+  async instructions(named: string[] = []) {
+    const set = await new RunInstructions(this.ws, instructionLimit(modelProfile(this.s))).load(named);
+    set.onChange = () => {
+      this.agentsMd = set.text;
+      this.instructionFiles = set.files;
+      this.emit({ type: 'instructions', files: set.files });
+    };
+    this.instructionSet = set;
+    this.instructionFiles = set.files;
+    return set.text;
+  }
+
+  /**
+   * The nested instruction files of the folders a tool call touched that its conversation (`call`, a model call's
+   * state) does not hold yet, as text to send after the call's result. '' when there are none, and for a tool call
+   * the harness makes itself, which no model reads.
+   */
+  async folderInstructions(input: unknown, out: { diff?: { path?: unknown } | null }, call?: CallState) {
+    const set = this.instructionSet;
+    if (!set || !call) return '';
+    try {
+      return await set.forResult(touchedPaths(this.ws, input, out), (call.held ||= set.held(false)));
+    } catch {
+      // A file that cannot be read or parsed never fails the tool call that touched its folder.
+      return '';
+    }
   }
 
   /** Public entry. Returns { text } with the final summary. */
   async run({ prompt, strategy = 'solo', mode = 'ask', history = [], context = '' }: any) {
     this.mode = mode;
     this.t0 = Date.now();
+    this.prompts = new Map();
     // Keep the project's full existing allowance. Appending before wsHeader clips
     // long instructions used to silently discard some or all of the prepared text.
     const profile = modelProfile(this.s);
-    this.agentsMd = await this.instructions();
-    if (this.instructionFiles.length) this.emit({ type: 'instructions', files: this.instructionFiles });
     this.preparedContext = context.slice(0, contextLimit(profile));
+    // Paths the request and the prepared context name bring their folders' instruction files from the start.
+    this.agentsMd = await this.instructions(namedPaths(`${prompt ?? ''}\n${this.preparedContext}`, this.ws));
+    if (this.instructionFiles.length) this.emit({ type: 'instructions', files: this.instructionFiles });
     // A small window cannot hold eight long messages beside the system prompt and tools; the newest turns stay.
     history = fitHistory(history, Math.floor(profile.window * KEEP_SHARE));
     try {
@@ -193,7 +223,20 @@ export class Engine {
 
   sys(role?: any, extra = '') {
     const guidance = this.preparedContext ? '\n\n' + this.preparedContext : '';
-    return `You are OpenDevv, ${role}, running inside a coding harness that shows every step to the user. You change the workspace only through tools.\n\n${wsHeader(this.ws, this.agentsMd)}${guidance}\n\n${extra}`;
+    const head = `You are OpenDevv, ${role}, running inside a coding harness that shows every step to the user. You change the workspace only through tools.\n\n${wsHeader(this.ws)}`;
+    const tail = `${guidance}\n\n${extra}`;
+    const text = head + instructionsSection(this.agentsMd) + tail;
+    (this.prompts ||= new Map()).set(text, { head, tail });
+    return text;
+  }
+
+  /**
+   * `system` as a model call sends it now: a prompt sys() built carries the run's instructions as they are, nested
+   * files found after it was built included (a loop's later passes reuse their first prompt). Others go as they are.
+   */
+  promptNow(system: string) {
+    const parts = this.prompts?.get(system);
+    return parts ? parts.head + instructionsSection(this.agentsMd) + parts.tail : system;
   }
 
   /** The house rules for an agent that edits files, fitted to the small-model profile (rules.ts). */

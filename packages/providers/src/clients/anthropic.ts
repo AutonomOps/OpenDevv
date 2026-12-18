@@ -2,13 +2,14 @@
  * OpenDevv-v0/engine/clients/anthropic.ts
  *
  * Anthropic Messages API with the user's key. Runs its own tool loop so every intermediate step is visible. Images a
- * tool returns (view_image) go inside its tool_result.
+ * tool returns (view_image) go inside its tool_result. Old results past the request's budget go as stubs (stubs.ts).
  */
 import type { ModelClient, ToolImage } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
 import { ProviderError } from '../../../protocol/src/errors';
 import { pauseForRateLimit, quotaError, quotaReason } from './rateLimit';
-import { batchId, dropImages, isImageReply, replyText, runToolCalls, unknownToolText, uniqueToolCalls } from './toolCalls';
+import { batchId, dropImages, isImageReply, replyText, runToolCalls, unknownToolText, uniqueToolCalls, withGuide } from './toolCalls';
+import { readOnlyTools, stubOldResults } from './stubs';
 
 const imageBlock = (i: ToolImage) => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.data } });
 
@@ -19,15 +20,18 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14, opts: 
     kind: 'anthropic',
     model,
     maxCalls: maxSteps,
-    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, onUsage, signal }: any) {
+    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, onUsage, resultBudget, signal }: any) {
       if (!apiKey) throw new Error('No Anthropic API key set. Open Settings → Model.');
       const msgs = messages.slice();
+      // Stubs of old results offer to run a tool again only when it just reads (stubs.ts).
+      const readOnly = readOnlyTools(tools);
       let usage: { in: number; out: number } | null = { in: 0, out: 0 };
       let text = '';
       // Rate-limit pauses for the current step (clients/rateLimit.ts); a step that gets an answer starts again from zero.
       let waits = 0;
       for (let step = 0; step < maxSteps; step++) {
-        const body: Record<string, any> = { model, max_tokens: max_tokens || 4096, system, messages: msgs };
+        // msgs keeps every result whole; the oldest past the budget go as stubs in this request.
+        const body: Record<string, any> = { model, max_tokens: max_tokens || 4096, system, messages: stubOldResults(msgs, resultBudget, messages.length, readOnly) };
         if (tools && tools.length)
           body.tools = tools.map(({ name, description, input_schema }: any) => ({ name, description, input_schema }));
         const r = await xfetch('https://api.anthropic.com/v1/messages', {
@@ -106,12 +110,12 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14, opts: 
             isErr = true;
           }
           const said = replyText(out).slice(0, 60000);
-          return {
+          return withGuide({
             type: 'tool_result',
             tool_use_id: u.id,
             content: isImageReply(out) ? [{ type: 'text', text: said }, ...out.images.map(imageBlock)] : said,
             is_error: isErr,
-          };
+          }, out);
         }, signal);
         msgs.push({ role: 'user', content: results });
       }

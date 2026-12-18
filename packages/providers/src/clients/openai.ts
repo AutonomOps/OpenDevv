@@ -16,18 +16,19 @@
  * Images a tool returns (view_image) follow the turn's tool results in a user message, the only place Chat Completions
  * takes them. The trial route takes text only, and a request with images that fails in any way (a text-only model can
  * answer anything from 400 to 500) goes again without them, with no images after that; the model is told it could not
- * see them.
+ * see them. Old results past the request's budget go as stubs (stubs.ts).
  */
 import type { ModelClient, ToolImage } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
 import { parseJSON } from '../../../harness/src/json';
 import { ProviderError } from '../../../protocol/src/errors';
 import {
-  IMAGE_NOT_SENT, IMAGES_FOLLOW, batchId, dropImages, isImageReply, replyImages, replyText, runToolCalls, stripThinking,
-  toolArguments, toolErrorText, unknownToolText, uniqueToolCalls,
+  IMAGE_NOT_SENT, IMAGES_FOLLOW, batchId, dropImages, isImageReply, replyGuide, replyImages, replyText, runToolCalls, stripThinking,
+  toolArguments, toolErrorText, unknownToolText, uniqueToolCalls, withGuide,
 } from './toolCalls';
 import { PROVIDERS, fetchHints, isLocalBase, normalizeBase, providerById, validEndpoint } from '../providers';
 import { pauseForRateLimit, quotaError, quotaReason } from './rateLimit';
+import { readOnlyTools, requestImageChars, stubOldResults } from './stubs';
 
 /** Every OpenAI-dialect provider: label, default base URL and whether the key may be empty. Derived from the registry. */
 export const OPENAI_COMPAT: Record<string, { label: string; base: string; keyOptional?: boolean }> = Object.fromEntries(
@@ -230,15 +231,21 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
     kind,
     model,
     maxCalls: maxSteps,
-    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, onUsage, signal }: any) {
+    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, onUsage, resultBudget, signal }: any) {
       if (!apiKey && !keyOptional) throw new Error(`No ${label} API key set. Open Connect a model and paste your key.`);
       if (!opts.transport && (!provider || provider.api !== 'openai' || !validEndpoint(provider, root))) {
         throw new Error(`Check the server URL for ${label} in Connect a model.`);
       }
       const list = tools || [];
+      // Stubs of old results offer to run a tool again only when it just reads (stubs.ts), and Gemini takes less image
+      // data in one request than the others.
+      const readOnly = readOnlyTools(list);
+      const imageChars = requestImageChars(kind, root);
       const names = list.map((t: any) => t.name);
       const fns = list.map(({ name, description, input_schema }: any) => ({ type: 'function', function: { name, description, parameters: input_schema } }));
       const msgs: any[] = [{ role: 'system', content: system }, ...messages.map((m: any) => ({ role: m.role, content: flat(m.content) }))];
+      // The loop's own messages (tool calls and results) start here.
+      const start = msgs.length;
       let usage: { in: number; out: number } | null = { in: 0, out: 0 };
       let text = '';
       // Output budget for this request; shrunk when a server says the prompt plus the output do not fit.
@@ -255,7 +262,8 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
       for (let step = 0; step < maxSteps; step++) {
         const json = list.length > 0 && toolMode === 'json';
         const sent = json ? [{ role: 'system', content: `${system}\n\n${jsonToolPrompt(list, opts.lean)}` }, ...msgs.slice(1)] : msgs;
-        const body: Record<string, any> = { model, messages: sent, [tokenParam]: cap };
+        // msgs keeps every result whole; the oldest past the budget go as stubs in this request.
+        const body: Record<string, any> = { model, messages: stubOldResults(sent, resultBudget, start, readOnly, imageChars), [tokenParam]: cap };
         if (temperature !== undefined) body.temperature = temperature;
         if (fns.length && !json) body.tools = fns;
         let r: any;
@@ -349,7 +357,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
             }
           }
           msgs.push({ role: 'assistant', content });
-          msgs.push({ role: 'user', content: withImages(`Result of ${call.name || 'the tool block'}:\n${replyText(out)}`, replyImages([out])) });
+          msgs.push(withGuide({ role: 'user', content: withImages(`Result of ${call.name || 'the tool block'}:\n${replyText(out)}`, replyImages([out])) }, out));
           continue;
         }
         if (content) {
@@ -371,14 +379,14 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
           if ('error' in args) return args.error;
           try {
             const out = await onTool(t, args.input, { batch, seq });
-            return isImageReply(out) ? out : replyText(out);
+            return isImageReply(out) || replyGuide(out) ? out : replyText(out);
           } catch (e: any) {
             return toolErrorText(e);
           }
         }, signal);
         const shown = replyImages(outs);
         calls.forEach((c: any, i: number) =>
-          msgs.push({ role: 'tool', tool_call_id: c.id, content: replyText(outs[i]) + (isImageReply(outs[i]) && !images ? '\n' + IMAGE_NOT_SENT : '') }),
+          msgs.push(withGuide({ role: 'tool', tool_call_id: c.id, content: replyText(outs[i]) + (isImageReply(outs[i]) && !images ? '\n' + IMAGE_NOT_SENT : '') }, outs[i])),
         );
         if (shown.length && images) msgs.push({ role: 'user', content: withImages(IMAGES_FOLLOW, shown) });
       }
