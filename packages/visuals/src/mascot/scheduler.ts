@@ -30,6 +30,7 @@
  * report onError once and the loop stops instead of spinning.
  */
 import { accentOf, tintObject } from '../../../runtime/src/shared/tint3d';
+import { QUIET_MS, lastInput, idleQueued, startsBuild, requestIdle } from './idle';
 
 /** The renderer (assets/3d/explainer-gl.js) as far as the scheduler uses it. */
 interface X3GRenderer {
@@ -134,22 +135,9 @@ const CONTENT_MS = 50;
 export const SOFT_FPS = 8;
 /** An animation frame whose loop draws took this long competes with input: loops then hold within QUIET_MS of it. */
 export const LOOP_SLOW_MS = 8;
-/**
- * Decorative scenes wait this long after the last key, input, pointer or wheel event: a build cannot be interrupted,
- * and on software WebGL one compiles shaders on the CPU for hundreds of milliseconds.
- */
-export const QUIET_MS = 400;
-/**
- * An idle period at least this long has no frame waiting: the browser ends idle time at the next frame while one is
- * due, and grants up to 50 ms when none is. A build cannot be split, so on software WebGL, where one takes tens to
- * hundreds of milliseconds, the gap before a due frame is left to the frame. A GPU build is short enough for any idle
- * period: requiring long ones there would leave a page with a looping mascot, which never has one, baking a single
- * icon each time a request times out.
- */
-const LONG_IDLE_MS = 20;
-let lastInput = -Infinity;
+// The input quiet window lives with its listeners in idle.ts; the scheduler exports it with its other timings.
+export { QUIET_MS };
 let loopMs = 0; // main-thread time the last animation frame that drew a loop spent drawing loops
-let idleQueued = false;
 const bitmaps = new Map<string, HTMLCanvasElement>();
 let waiting = false;
 const fonts = typeof document !== 'undefined' ? (document as any).fonts : null;
@@ -217,9 +205,6 @@ interface BuildBudget {
 /** A page whose 3D objects are its content (<html data-3d="content">): its scenes skip the decorative rules. */
 const contentPage = (): boolean =>
   typeof document !== 'undefined' && !!document.documentElement && document.documentElement.getAttribute('data-3d') === 'content';
-
-/** Whether an idle period may start a build: with a GPU any may; on software WebGL a long one, or a timed-out request. */
-const startsBuild = (d: IdleDeadline, soft: boolean): boolean => !soft || d.didTimeout || d.timeRemaining() >= LONG_IDLE_MS;
 
 /**
  * Whether a new scene may be built now. A content page takes one from the frame's budget. A decorative scene is built
@@ -336,33 +321,6 @@ function waitForEngine(X: X3GRenderer): void {
   Promise.resolve(X.ready).then(done, done);
 }
 
-/** Asks for an idle period for decorative builds, once input has been quiet for QUIET_MS. */
-function requestIdle(): void {
-  if (idleQueued) return;
-  idleQueued = true;
-  const wait = lastInput + QUIET_MS - performance.now();
-  if (wait > 0) {
-    setTimeout(() => {
-      idleQueued = false;
-      requestIdle();
-    }, wait);
-    return;
-  }
-  const run = (deadline: IdleDeadline): void => {
-    idleQueued = false;
-    pass(performance.now(), deadline);
-  };
-  // A busy page still gets its icons within a second or two. Safari has no requestIdleCallback: a timer stands in,
-  // and like a request that timed out it starts one build.
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 });
-  else {
-    setTimeout(() => {
-      const end = performance.now() + 8;
-      run({ didTimeout: true, timeRemaining: () => Math.max(0, end - performance.now()) });
-    }, 16);
-  }
-}
-
 function frame(now: number): void {
   raf = 0;
   if (fallback) clearTimeout(fallback);
@@ -466,7 +424,7 @@ function pass(now: number, idle: IdleDeadline | null): void {
     if (!raf) raf = requestAnimationFrame(frame);
     if (stillPending) armFallback();
   }
-  if (build.wantIdle) requestIdle();
+  if (build.wantIdle) requestIdle(pass);
 }
 
 /**
@@ -599,13 +557,6 @@ export function refreshAll(): void {
 }
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  // Typing and pointing come first: decorative scenes wait until input has been quiet for QUIET_MS.
-  const touched = (): void => {
-    lastInput = performance.now();
-  };
-  ['keydown', 'input', 'pointerdown', 'pointermove', 'wheel'].forEach((type) =>
-    window.addEventListener(type, touched, { capture: true, passive: true }),
-  );
   // The context came back: baked bitmaps are still valid, live scenes were re-lit by the engine.
   window.addEventListener('x3g-restored', refreshAll);
   // One object's late asset (a decoded vendor mark) arrived: re-bake its stills.
