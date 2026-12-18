@@ -62,6 +62,7 @@ try {
   // Sidebar: groups, labels and one capsule under the current page.
   let page = await open(1440, 900)
   record('Sidebar is expanded on a wide window', [await rail(page), await navWidth(page)], ['sidebar', 232])
+  record('The app root names the layout', await attr(app(page), 'data-layout', 'overlay'), 'overlay')
   const groups = await page.locator('nav [data-nav-group]').allTextContents()
   record('Navigation groups', groups.map(g => g.trim()), ['Build', 'Review', 'Library'])
   const cases = await page.locator('nav [data-nav-group]').evaluateAll(els => els.map(el => getComputedStyle(el).textTransform + ' ' + getComputedStyle(el).letterSpacing))
@@ -130,6 +131,7 @@ try {
   const bench = page.locator('[aria-label="Workbench"]')
   await bench.getByText('Revert all').waitFor()
   record('Wide windows keep the workbench in flow', await bench.getAttribute('data-workbench'), 'split')
+  record('The layout is split beside the in-flow workbench', await attr(app(page), 'data-layout', 'split'), 'split')
   const labels = await bench.locator('[role="tab"]').allTextContents()
   record('Workbench tabs', labels, ['Files', 'Changes', 'Terminal', 'Preview', 'Tests', 'Tools', 'Agents', 'Trace'])
   await bench.locator('[role="tab"][aria-selected="true"]').focus()
@@ -194,7 +196,8 @@ try {
   await page.locator('button[aria-label="Files"]').first().click()
   await page.locator('[aria-label="Workbench"][data-workbench="split"]').waitFor()
   record('2560px: explorer and in-flow workbench without sideways scrolling',
-    [await rail(page), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], ['rail', true])
+    [await rail(page), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), await attr(app(page), 'data-layout', 'split')],
+    ['rail', true, 'split'])
   await pages.close(page)
 
   // The floating preview card. An agent's check sees the page at a desktop viewport, or at the phone width it asks for,
@@ -233,9 +236,24 @@ try {
   record("The live preview gives the frame back the card's size", (await geometry()).client[0] <= 1, true)
   await pages.close(page)
 
+  // Panels over the page end at the layout's right edge (--edge-r on the app root), clear of the dock strip.
+  page = await open(1440, 900)
+  await nav(page, 'AI Coding').click()
+  await page.getByTitle(/^Code graph:/).click()
+  const overlay = page.locator('[data-screen-label="OpenDevv-Graph overlay"]')
+  await overlay.waitFor()
+  await overlay.evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+  record("The graph overlay ends at the layout's right edge", await overlay.evaluate(el => [
+    getComputedStyle(el.closest('[data-screen-label="OpenDevv app"]')).getPropertyValue('--edge-r'),
+    getComputedStyle(el).right, Math.round(innerWidth - el.getBoundingClientRect().right),
+  ]), ['84px', '84px', 84])
+  await pages.close(page)
+
   // Narrow windows: the rail is forced at 1080px and the strip below 800px keeps every destination.
   page = await open(1024, 768)
   record('Compact windows use the rail', [await rail(page), await page.locator('[data-rail-toggle]').count()], ['rail', 0])
+  await nav(page, 'AI Coding').click()
+  record('Compact windows lay the workbench over the page', await attr(app(page), 'data-layout', 'overlay'), 'overlay')
   await pages.close(page)
 
   // Shrinking into a compact window closes the explorer; opened there, it is a modal dialog that keeps focus.

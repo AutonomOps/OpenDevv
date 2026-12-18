@@ -75,6 +75,9 @@ export interface Geometry {
   collapsed: boolean;
   railW: number;
   leftW: number;
+  /** The right edge that panels floating over the page keep clear of (px from the window's right): the dock strip's
+   * gutter and a 12px margin. The page sets it as --edge-r, the right-hand partner of --rail-w. */
+  edgeR: number;
   /** The workbench rect (fixed position); split keeps it beside the AI Coding grid, overlay floats it over the page. */
   wb: { mode: 'split' | 'overlay'; x: number; top: number; bottom: number; width: number; h: number; size: number; reserve: number };
 }
@@ -106,8 +109,15 @@ export function shellGeometry(st: any): Geometry {
   const bottom = split ? 16 : 8;
   const x = l.expanded ? railW + leftInFlow + 12 : W - SIZES.gutter - size;
   const wb = { mode: split ? ('split' as const) : ('overlay' as const), x, top, bottom, width: W - SIZES.gutter - x, h: H - top - bottom, size, reserve };
-  return { W, H, strip, compact, collapsed, railW, leftW, wb };
+  return { W, H, strip, compact, collapsed, railW, leftW, edgeR: SIZES.gutter + 12, wb };
 }
+
+/**
+ * The layout the shell is in, set as `data-layout` on the app root so CSS and tests read the value the view uses:
+ * 'split' while AI Coding keeps the workbench in flow beside the graph and the chat, else 'overlay', where the
+ * workbench floats over the page. It holds whether or not the workbench is open; `data-workbench` says that.
+ */
+export const layoutName = (g: Geometry): 'split' | 'overlay' => g.wb.mode;
 
 /** Where the preview window sits while the Preview tab is open: the workbench body, under its title bar. Using the
  * same rect as the panel keeps PreviewHost's iframe mounted while the panel moves or resizes. */
@@ -449,7 +459,9 @@ function workbenchSection(ctx: ViewCtx, g: Geometry): void {
 export function layoutSection(ctx: ViewCtx, g: Geometry): void {
   const { out } = ctx;
   out.railW = g.railW + 'px';
+  out.edgeR = g.edgeR + 'px';
   out.railState = g.strip ? 'strip' : g.collapsed ? 'rail' : 'sidebar';
+  out.layoutName = layoutName(g);
   navSection(ctx, g);
   explorerSection(ctx, g);
   workbenchSection(ctx, g);

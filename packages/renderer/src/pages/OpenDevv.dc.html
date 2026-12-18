@@ -132,7 +132,7 @@
 </sc-if>
 <sc-if value="{{ loadError }}"><div style="position:fixed;inset:0;display:grid;place-items:center;padding:24px;color:var(--e-red-ink);font-size:13px">OpenDevv failed to start: {{ loadError }}</div></sc-if>
 <sc-if value="{{ ready }}">
-  <div data-screen-label="OpenDevv app" data-rail="{{ railState }}" style="position:fixed;inset:0;display:flex;background:var(--e-page);--rail-w:{{ railW }}">
+  <div data-screen-label="OpenDevv app" data-rail="{{ railState }}" data-layout="{{ layoutName }}" style="position:fixed;inset:0;display:flex;background:var(--e-page);--rail-w:{{ railW }};--edge-r:{{ edgeR }}">
     <input ref="{{ dirInputRef }}" type="file" webkitdirectory="" multiple="" onChange="{{ onDirInput }}" aria-hidden="true" tabindex="-1" style="display:none">
 
     <nav aria-label="Main" onKeyDown="{{ onNavKey }}" onBlur="{{ onNavBlur }}" style="position:relative;width:var(--rail-w, 76px);flex:none;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:14px 10px;background:var(--e-rail);border-right:1px solid var(--e-line);z-index:20;overflow-x:hidden;overflow-y:auto;transition:width .28s var(--ease-glide)">
@@ -455,7 +455,7 @@
                   </div>
                 </div>
                 <sc-if value="{{ gxOpen }}">
-                  <div data-gui="1" data-screen-label="OpenDevv-Graph overlay" data-gx-skin="{{ gxSkin }}" role="dialog" aria-label="OpenDevv-Graph" onMouseMove="{{ onGxMove }}" onMouseLeave="{{ onGxLeave }}" style="--gx-surface:{{ gxSurface }};--gx-border:{{ gxBorder }};position:fixed;left:calc(var(--rail-w, 76px) + 20px);right:84px;top:76px;bottom:18px;z-index:60;display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:var(--gx-surface,#090E1D);border:1px solid var(--gx-border,rgba(140,170,255,.22));box-shadow:var(--gx-shadow,0 40px 90px -40px rgba(4,8,24,.85));color:var(--gx-ink,#E6ECFF);animation:opendevv-pop .32s var(--ease-glide) both">
+                  <div data-gui="1" data-screen-label="OpenDevv-Graph overlay" data-gx-skin="{{ gxSkin }}" role="dialog" aria-label="OpenDevv-Graph" onMouseMove="{{ onGxMove }}" onMouseLeave="{{ onGxLeave }}" style="--gx-surface:{{ gxSurface }};--gx-border:{{ gxBorder }};position:fixed;left:calc(var(--rail-w, 76px) + 20px);right:var(--edge-r);top:76px;bottom:18px;z-index:60;display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:var(--gx-surface,#090E1D);border:1px solid var(--gx-border,rgba(140,170,255,.22));box-shadow:var(--gx-shadow,0 40px 90px -40px rgba(4,8,24,.85));color:var(--gx-ink,#E6ECFF);animation:opendevv-pop .32s var(--ease-glide) both">
                     <div style="flex:none;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--gx-border,rgba(255,255,255,.08));background:var(--gx-surface,linear-gradient(180deg,rgba(91,140,255,.16),rgba(91,140,255,0)))">
                       <div style="width:36px;height:36px;flex:none;border-radius:11px;background:rgba(91,140,255,.16)"><x-import component-from-global-scope="OpenDevvMascot" obj="u-radar" play="{{ gxLive }}" hint-size="36px,36px" style="width:36px;height:36px;display:block"></x-import></div>
                       <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
@@ -516,7 +516,7 @@
                   </div>
                 </sc-if>
                 <sc-if value="{{ gbOpen }}">
-                  <div data-screen-label="Code graph build-up" role="dialog" aria-label="Building the code graph" style="position:fixed;left:calc(var(--rail-w, 76px) + 20px);right:84px;top:76px;bottom:18px;z-index:61;border-radius:20px;overflow:hidden;border:1px solid rgba(140,240,225,.16);box-shadow:0 40px 90px -40px rgba(2,10,12,.9);animation:opendevv-pop .32s var(--ease-glide) both">
+                  <div data-screen-label="Code graph build-up" role="dialog" aria-label="Building the code graph" style="position:fixed;left:calc(var(--rail-w, 76px) + 20px);right:var(--edge-r);top:76px;bottom:18px;z-index:61;border-radius:20px;overflow:hidden;border:1px solid rgba(140,240,225,.16);box-shadow:0 40px 90px -40px rgba(2,10,12,.9);animation:opendevv-pop .32s var(--ease-glide) both">
                     <x-import component-from-global-scope="OpenDevvGraphBuildUp" graph="{{ gbGraph }}" scene="{{ gbScene }}" on-cancel="{{ onGbCancel }}" on-close="{{ onGbClose }}" on-ask="{{ onGbAsk }}" on-explore="{{ onGbExplore }}" hint-size="100%,100%" style="position:absolute;inset:0"></x-import>
                   </div>
                 </sc-if>
@@ -1155,7 +1155,7 @@
         </sc-if>
 
         <sc-if value="{{ pgExtras }}">
-          <sc-if value="{{ extrasHasFeature }}"><iframe src="{{ extrasSrc }}" title="{{ extrasTitle }}" allow="local-network-access; loopback-network; local-network; clipboard-write" style="position:absolute;top:0;left:0;bottom:0;right:84px;width:calc(100% - 84px);height:100%;border:0;background:var(--e-page)"></iframe></sc-if>
+          <sc-if value="{{ extrasHasFeature }}"><iframe src="{{ extrasSrc }}" title="{{ extrasTitle }}" allow="local-network-access; loopback-network; local-network; clipboard-write" style="position:absolute;top:0;left:0;bottom:0;right:var(--edge-r);width:calc(100% - var(--edge-r));height:100%;border:0;background:var(--e-page)"></iframe></sc-if>
           <sc-if value="{{ extrasHub }}">
             <div style="position:absolute;inset:0;overflow:auto;padding:0 92px 40px 22px">
               <section style="position:relative;overflow:hidden;border-radius:24px;background:radial-gradient(760px 280px at 88% -30%, rgba(47,107,255,.55), transparent 62%), radial-gradient(520px 240px at 4% 130%, rgba(124,92,255,.35), transparent 62%), #0A1020;color:#fff;padding:22px 24px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:16px;animation:opendevv-pop .4s var(--ease-glide) both">
