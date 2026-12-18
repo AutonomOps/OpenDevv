@@ -69,6 +69,9 @@ export class OpenDevvStore extends Store {
   declare graphRef: { current: any };
   declare gRefCb: (el: any) => void;
   declare gRO: ResizeObserver;
+  /** Ref callback of the preview frame's box, and its observer: app/view.ts scales an agent's page to fit the box. */
+  declare pvBoxCb: (el: any) => void;
+  declare pvRO?: ResizeObserver;
   declare onWinResize: () => void;
   declare rzRaf: number;
   /** Whether the window was compact (views/layout.ts BP.compact) at the last resize. */
@@ -164,6 +167,21 @@ export class OpenDevvStore extends Store {
         this.gRO.observe(el);
       } else requestAnimationFrame(() => this.changed());
     };
+    // The preview frame's box (card or panel, 1 by 1 when folded), kept in eui.pvBox: an agent's check draws its page at
+    // the viewport it asked for, scaled to fit this box (app/view.ts), so a new size re-renders while one is shown.
+    this.pvBoxCb = (el?) => {
+      if (!el || typeof ResizeObserver === 'undefined') return;
+      this.pvRO?.disconnect();
+      this.pvRO = new ResizeObserver((entries) => {
+        const r = entries[0] && entries[0].contentRect;
+        if (!r) return;
+        const box = { w: Math.floor(r.width), h: Math.floor(r.height) };
+        if (this.eui.pvBox && this.eui.pvBox.w === box.w && this.eui.pvBox.h === box.h) return;
+        this.eui.pvBox = box;
+        if (this.previewHost?.viewport) this.changed();
+      });
+      this.pvRO.observe(el);
+    };
     this.wasCompact = window.innerWidth <= BP.compact;
     this.onWinResize = () => {
       cancelAnimationFrame(this.rzRaf);
@@ -184,6 +202,17 @@ export class OpenDevvStore extends Store {
     } catch {}
   }
   /** Shared run summaries request a tab even after the floating preview has folded. */
+  /**
+   * The live preview holds still while a run writes files, and reloads when the run ends (store/runs.ts): a reload
+   * between one write and the next showed a page before the files it links existed, and in live runs filled this
+   * page's console with errors. The agent's own checks load the page as before, and Reload still reloads it at once.
+   * Classic pages keep following the files during a run.
+   */
+  override schedulePreview(delay: number) {
+    if (!this.running) return super.schedulePreview(delay);
+    this.previewRequest = undefined;
+    clearTimeout(this._pvT);
+  }
   override setTab(tab?: string) {
     const tool = DOCK.find(item => item.tab === tab);
     if (!tool) return super.setTab(tab);
@@ -220,6 +249,11 @@ export class OpenDevvStore extends Store {
   async init() {
     await super.init();
     if (this.disposed) return;
+    // This page draws the preview frame at the viewport of an agent's check (app/view.ts), so the host may ask for one.
+    if (this.previewHost) this.previewHost.onViewport = () => {
+      this.eui.pvVpAt = Date.now();
+      this.changed();
+    };
     if (this.session && this.session.blocks.length) this.eui.page = 'code';
     ensureSkills().then(() => this.changed());
     this.loadSecrets();
@@ -577,6 +611,7 @@ export class OpenDevvStore extends Store {
     this._gxWs?.dispose();
     this._gxWs = undefined;
     if (this.gRO) this.gRO.disconnect();
+    this.pvRO?.disconnect();
     if ((super.dispose as any)) super.dispose();
   }
 }

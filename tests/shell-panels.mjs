@@ -192,6 +192,42 @@ try {
     [await rail(page), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], ['rail', true])
   await page.close()
 
+  // The floating preview card. An agent's check sees the page at a desktop viewport, or at the phone width it asks for,
+  // whatever size the person gave the card or with the card folded; the card keeps its size and shows the whole page
+  // scaled down. In live runs the agents saw "264x100", the card's frame, so only the phone layout.
+  page = await open(1440, 900)
+  await nav(page, 'AI Coding').click()
+  await page.locator('button:not([title])', { hasText: /^Preview$/ }).click()
+  await page.waitForFunction(() => window.__opendevv.preview.html && document.querySelector('iframe[title="Preview"]').clientWidth > 100)
+  const geometry = () => page.evaluate(() => {
+    const frame = document.querySelector('iframe[title="Preview"]')
+    const box = frame.parentElement
+    const rect = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round) }
+    return {
+      card: rect(frame.closest('div[style*="position: fixed"]')), box: rect(box), frame: rect(frame),
+      client: [frame.clientWidth, frame.clientHeight], boxSize: [box.clientWidth, box.clientHeight],
+      scrolls: box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight,
+    }
+  })
+  const check = width => page.evaluate(async viewport => {
+    const app = window.__opendevv
+    const loaded = await app.previewHost.load(app.preview.html, undefined, app.ws.revision, viewport)
+    return loaded.ok && JSON.parse(await app.previewHost.evaluate('return window.__opendevv.snapshot()', 5000, app.ws.revision)).viewport
+  }, width === 390 ? { width: 390, height: 844 } : { width: 1280, height: 800 })
+  const card = await geometry()
+  record("The person's page fills the card's frame", [card.client, card.scrolls], [card.boxSize, false])
+  record("An agent's check in a small card sees a desktop viewport", await check(1280), '1280x800')
+  const shown = await geometry()
+  const inside = shown.frame[0] >= shown.box[0] && shown.frame[1] >= shown.box[1] && shown.frame[2] <= shown.box[2] && shown.frame[3] <= shown.box[3]
+  record('The card keeps its size and shows the whole page scaled to fit', [shown.card, shown.client, inside, shown.scrolls], [card.card, [1280, 800], true, false])
+  await page.getByTitle('Minimize', { exact: true }).click()
+  await page.waitForFunction(() => document.querySelector('iframe[title="Preview"]').parentElement.clientWidth <= 1)
+  record("Folded, an agent's phone check sees a phone viewport", await check(390), '390x844')
+  await page.evaluate(() => window.__opendevv.refreshPreview())
+  await page.waitForFunction(() => window.__opendevv.previewHost.viewport === null)
+  record("The live preview gives the frame back the card's size", (await geometry()).client[0] <= 1, true)
+  await page.close()
+
   // Narrow windows: the rail is forced at 1080px and the strip below 800px keeps every destination.
   page = await open(1024, 768)
   record('Compact windows use the rail', [await rail(page), await page.locator('[data-rail-toggle]').count()], ['rail', 0])

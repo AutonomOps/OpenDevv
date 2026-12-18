@@ -74,6 +74,13 @@ function completion({ messages, tools }, steps, original) {
         assert.equal(result.loaded, true)
         assert.deepEqual(result.errors, [])
         assert.deepEqual(result.snapshot.headings, [heading])
+        // The agent checks at a desktop viewport whatever the size of the person's preview card, and at a phone width
+        // when it asks for one.
+        if (!JSON.parse(previous.function.arguments).width) {
+          assert.equal(result.snapshot.viewport, '1280x800')
+          return call('check_preview', { entry: 'index.html', width: 390 })
+        }
+        assert.equal(result.snapshot.viewport, '390x844')
         steps.push('finish')
         return { content: summary + '\nSTATUS: DONE' }
       }
@@ -225,7 +232,7 @@ async function exercise(browser, strategy) {
     const usage = await page.evaluate(() => window.__opendevv.session.usage)
     assert.equal(usage.unpriced, true)
     assert.equal(usage.in + usage.out, steps.length * 48)
-    const expected = ['read_file', 'edit_file', 'check_preview', 'finish']
+    const expected = ['read_file', 'edit_file', 'check_preview', 'check_preview', 'finish']
     assert.deepEqual(steps, strategy === 'Harness'
       ? ['enhance', 'plan', 'propose', 'agree', ...expected, 'review']
       : ['enhance', ...expected])

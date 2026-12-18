@@ -33,6 +33,10 @@ import { dirOf, normPath } from './paths';
  * Every dialog goes to the host as a record, apart from the console, so a page's console.warn cannot pass for one. A
  * script's queued answers that no dialog used are reported when it ends.
  *
+ * The agent's type() focuses its field only when the frame can take focus: the browser refuses focus to a frame a person
+ * has not clicked into, and printed each refusal ("Permissions policy violation: focus-without-user-activation") in
+ * OpenDevv's console, 51 times in one replayed run. The field gets its value and input events either way.
+ *
  * An error line names the workspace file the error came from when buildPreview inlined that file (inlineScript), with
  * the file's own line number. The frame writes the page into itself with document.write, so the browser puts "Failed
  * to execute 'write' on 'Document'" before a script's syntax error; the line leaves that out, as the page never called
@@ -63,10 +67,11 @@ window.print=function(){var h=how(current());if(h!=='auto')own('print',arguments
 window.confirm=function(){var s=current(),h=how(s),a;if(h!=='auto')a=own('confirm',arguments);else if(s.queue.confirm.length){a=s.queue.confirm.shift();h='queued'}else a=true;said('confirm',arguments,a,h);return a};
 window.prompt=function(m,d){var s=current(),h=how(s),a;if(h!=='auto')a=own('prompt',arguments);else if(s.queue.prompt.length){a=s.queue.prompt.shift();h='queued'}else a=String(d===undefined?'':d);said('prompt',arguments,a,h);return a};
 var el=function(s){var n=typeof s==='string'?document.querySelector(s):s;if(!n)throw new Error('No element matches '+s);return n};
+var focusable=function(){try{return document.hasFocus()||!!(navigator.userActivation&&navigator.userActivation.isActive)}catch(e){return true}};
 window.__opendevv={
  flash:function(n){try{var r=n.getBoundingClientRect(),d=document.createElement('div');d.style.cssText='position:fixed;left:'+(r.left-4)+'px;top:'+(r.top-4)+'px;width:'+(r.width+8)+'px;height:'+(r.height+8)+'px;border:2px solid #0FA6A8;border-radius:10px;box-shadow:0 0 0 6px rgba(15,166,168,.18);pointer-events:none;z-index:2147483647;transition:opacity .5s';document.documentElement.appendChild(d);setTimeout(function(){d.style.opacity='0';setTimeout(function(){d.remove()},500)},650)}catch(e){}},
  click:function(s){var n=el(s);this.flash(n);n.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));n.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));n.click();return true},
- type:function(s,t){var n=el(s);this.flash(n);n.focus();var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value');if(d&&d.set)d.set.call(n,t);else n.value=t;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));return true},
+ type:function(s,t){var n=el(s);this.flash(n);if(focusable())n.focus();var d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(n),'value');if(d&&d.set)d.set.call(n,t);else n.value=t;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));return true},
  key:function(k,s){var n=s?el(s):document.activeElement||document.body;['keydown','keypress','keyup'].forEach(function(t){n.dispatchEvent(new KeyboardEvent(t,{key:k,code:k,bubbles:true}))});return true},
  text:function(s){var n=s?el(s):document.body;return (n.innerText||n.value||'').trim().slice(0,3000)},
  all:function(s){return [].map.call(document.querySelectorAll(s),function(n){return (n.innerText||n.value||n.getAttribute('aria-label')||'').trim().slice(0,80)})},
@@ -119,6 +124,29 @@ export function dialogText(d: PreviewDialog) {
   return `${call} answered ${d.answer === null ? 'null' : JSON.stringify(d.answer)}${d.how === 'queued' ? ' (queued)' : why ? ` (${why}: the browser's answer)` : ''}`;
 }
 
+/** The size of the page an agent's check sees, in CSS pixels. */
+export interface PreviewViewport {
+  width: number;
+  height: number;
+}
+
+/**
+ * The viewport of an agent's check that names no width: a common laptop window. The agents' checks used to see the
+ * page at the size of the person's preview card, 264 by 100 pixels or 1 by 1 when minimised, so only the phone layout.
+ */
+export const DESKTOP_VIEWPORT: PreviewViewport = { width: 1280, height: 800 };
+
+/**
+ * The viewport for check_preview's `width`: the desktop one when it names none, a phone's height (844) under 600 pixels
+ * wide, the desktop height from there on. Widths are whole pixels from 320 to 1920.
+ */
+export function previewViewport(width?: unknown): PreviewViewport {
+  const n = Math.round(Number(width));
+  if (width == null || width === '' || !Number.isFinite(n)) return { ...DESKTOP_VIEWPORT };
+  const w = Math.max(320, Math.min(1920, n));
+  return { width: w, height: w < 600 ? 844 : DESKTOP_VIEWPORT.height };
+}
+
 /** Script types the browser runs as JavaScript; a sourceURL comment would corrupt any other kind, such as JSON data. */
 const JS_TYPE = /^(|module|(text|application)\/(x-)?(java|ecma)script)$/i;
 
@@ -132,34 +160,87 @@ export function inlineScript(text: string, path: string, type: string | null = n
   return JS_TYPE.test((type || '').trim()) ? safe + '\n//# sourceURL=' + encodeURI(path) : safe;
 }
 
-/** Build a self-contained srcdoc from the workspace: relative CSS/JS/SVG are inlined, the bridge is injected first. */
+/** A file the page links (stylesheet, script or image) that the workspace does not have, so the page loads without it. */
+export interface PreviewMissing {
+  /** The workspace path the reference resolves to. */
+  path: string;
+  /** The reference as the page writes it. */
+  ref: string;
+  kind: 'stylesheet' | 'script' | 'image';
+}
+
+/**
+ * Build a self-contained srcdoc from the workspace: relative CSS/JS/SVG are inlined, the bridge is injected first.
+ * `missing` lists the relative stylesheets, scripts and images the page links that the workspace does not have: the
+ * page loaded without them and nothing said so, since the browser's refusal reaches only its own console. The page
+ * does not request them: each request went to the preview's own address, which its policy refuses, and every refusal
+ * printed an error in OpenDevv's console (27 to 210 a run, as the live preview reloaded between an agent's writes).
+ * Their elements stay, marked data-missing: a stylesheet link without its href, an empty script, an image whose
+ * empty data URL fails to load as the missing file would, with its error event.
+ */
 export async function buildPreview(ws?: any, entry?: any) {
   // A rescan can drop a selected file while its baseline is still cached for diffs.
   if (entry && !ws.has(entry)) throw new Error(`File not found: ${normPath(entry)}`);
   const files = ws.list().map((f: any) => f.path);
   entry = entry || (files.includes('index.html') ? 'index.html' : files.find((p: any) => /\.html?$/i.test(p)));
-  if (!entry) return { entry: null, html: null };
+  if (!entry) return { entry: null, html: null, missing: [] as PreviewMissing[] };
   const html = await ws.read(entry);
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const base = dirOf(entry);
   const rel = (u?: any) => u && !/^([a-z]+:|\/\/|#|data:)/i.test(u);
   const resolve = (u?: any) => normPath((base ? base + '/' : '') + u.split(/[?#]/)[0]);
+  /** The workspace path a relative reference names, as written or percent-decoded ("my%20styles.css"); '' if neither. */
+  const local = (u: string) => {
+    if (ws.has(resolve(u))) return resolve(u);
+    try {
+      if (ws.has(resolve(decodeURI(u)))) return resolve(decodeURI(u));
+    } catch {
+      // not a valid percent-encoding: only the reference as written can name a file
+    }
+    return '';
+  };
+  const missing: PreviewMissing[] = [];
+  const lacks = (ref: string, kind: PreviewMissing['kind']) => {
+    if (!missing.some((m) => m.path === resolve(ref) && m.kind === kind)) missing.push({ path: resolve(ref), ref, kind });
+  };
   for (const link of [...doc.querySelectorAll('link[rel~="stylesheet"][href]')]) {
-    const href = link.getAttribute('href');
-    if (!rel(href) || !ws.has(resolve(href))) continue;
+    const href = link.getAttribute('href') || '';
+    if (!rel(href)) continue;
+    const path = local(href);
+    if (!path) {
+      lacks(href, 'stylesheet');
+      link.removeAttribute('href');
+      link.setAttribute('data-missing', resolve(href));
+      continue;
+    }
     const st = doc.createElement('style');
-    st.setAttribute('data-src', resolve(href));
-    st.textContent = await ws.read(resolve(href));
+    st.setAttribute('data-src', path);
+    st.textContent = await ws.read(path);
     link.replaceWith(st);
   }
   for (const s of [...doc.querySelectorAll('script[src]')]) {
-    const src = s.getAttribute('src');
-    if (!rel(src) || !ws.has(resolve(src))) continue;
+    const src = s.getAttribute('src') || '';
+    if (!rel(src)) continue;
+    const path = local(src);
+    if (!path) {
+      lacks(src, 'script');
+      s.removeAttribute('src');
+      s.textContent = ''; // a script with a src runs none of its own text; without one it would
+      s.setAttribute('data-missing', resolve(src));
+      continue;
+    }
     const ns = doc.createElement('script');
     for (const a of s.attributes) if (a.name !== 'src') ns.setAttribute(a.name, a.value);
-    ns.setAttribute('data-src', resolve(src));
-    ns.textContent = inlineScript(await ws.read(resolve(src)), resolve(src), s.getAttribute('type'));
+    ns.setAttribute('data-src', path);
+    ns.textContent = inlineScript(await ws.read(path), path, s.getAttribute('type'));
     s.replaceWith(ns);
+  }
+  for (const img of [...doc.querySelectorAll('img[src]')]) {
+    const src = img.getAttribute('src') || '';
+    if (!rel(src) || local(src)) continue;
+    lacks(src, 'image');
+    img.setAttribute('src', 'data:,');
+    img.setAttribute('data-missing', resolve(src));
   }
   for (const img of [...doc.querySelectorAll('img[src$=".svg"]')]) {
     const src = img.getAttribute('src');
@@ -169,7 +250,7 @@ export async function buildPreview(ws?: any, entry?: any) {
   const bridge = doc.createElement('script');
   bridge.textContent = BRIDGE;
   (doc.head || doc.documentElement).prepend(bridge);
-  return { entry, html: '<!doctype html>\n' + doc.documentElement.outerHTML };
+  return { entry, html: '<!doctype html>\n' + doc.documentElement.outerHTML, missing };
 }
 
 /**
@@ -193,6 +274,16 @@ export class PreviewHost {
   declare readyWaiters: any[];
   declare _onMsg: (e: any) => void;
   declare title: any;
+  /**
+   * The size the page in the frame was loaded at for an agent's check (check_preview), or null when the page has the
+   * frame's own size, as the person's live preview does. Set only on a page that draws the frame at this size.
+   */
+  declare viewport: PreviewViewport | null;
+  /**
+   * Set by a page that draws the frame at `viewport` and scales it to fit its box (app/view.ts), so the person keeps
+   * the card or panel they chose; called when `viewport` changes. Without it a requested size is ignored.
+   */
+  declare onViewport?: () => void;
   private transfer?: () => void;
   private bootstrap?: { frame: HTMLIFrameElement; ticket: string; announced: boolean };
   private navigationTimer?: ReturnType<typeof setTimeout>;
@@ -213,6 +304,7 @@ export class PreviewHost {
     this.seq = 0;
     this.reported = 0;
     this.dialogs = [];
+    this.viewport = null;
     this.readyWaiters = [];
     this._onMsg = (e?) => {
       const f = this.getFrame();
@@ -313,9 +405,17 @@ export class PreviewHost {
     // move the frame back into this process: keep it.
     else if (clearFrame && frame && !empty) frame.src = 'about:blank';
   }
-  async load(html?: any, timeout?: number, revision?: string) {
+  /** @param viewport the size an agent's check sees the page at (check_preview); none for the person's live preview */
+  async load(html?: any, timeout?: number, revision?: string, viewport?: PreviewViewport) {
     const f = this.getFrame();
     if (this.disposed || !f) throw new Error('Preview is not mounted');
+    // An agent's check sees the page at the size it asked for, whatever size the person gave the preview: the page draws
+    // the frame at that size (onViewport), and the HTML waits for it below, so the page's first layout already has it.
+    const size = viewport && this.onViewport ? { width: viewport.width, height: viewport.height } : null;
+    if (size?.width !== this.viewport?.width || size?.height !== this.viewport?.height) {
+      this.viewport = size;
+      this.onViewport?.();
+    }
     // Only an unused workspace bootstrap can be claimed. A second load
     // supersedes the first even if its document has yet to announce itself.
     let ticket: string;
@@ -325,6 +425,10 @@ export class PreviewHost {
       ticket = this.startSandbox(f);
     }
     this.loadedRevision = revision;
+    if (size) {
+      await this.fitted(f, size, ticket);
+      if (ticket !== this.activeTicket) return { ok: false, title: '', logs: [] };
+    }
     let timeoutError: string | undefined;
     const ready = new Promise<boolean>((res) => {
       const expire = () => {
@@ -356,6 +460,15 @@ export class PreviewHost {
     if (ok) await new Promise((r) => setTimeout(r, 450)); // let first-frame scripts run and report errors
     if (ticket !== this.activeTicket) return { ok: false, title: '', logs: [] };
     return { ok, title: this.title, logs: this.logs.slice() };
+  }
+  /**
+   * Waits until the frame has the size `size` (the page draws it after onViewport, on its next render), for at most
+   * two seconds, or until another load replaces this one. Polled with timers: animation frames stop in a hidden tab.
+   */
+  private async fitted(f: any, size: PreviewViewport, ticket: string) {
+    const until = Date.now() + 2000;
+    while (ticket === this.activeTicket && (f.clientWidth !== size.width || f.clientHeight !== size.height) && Date.now() < until)
+      await new Promise((r) => setTimeout(r, 16));
   }
   /**
    * Runs `script` in the page after the scripts sent before it have settled: one at a time, so the dialogs that come

@@ -9,7 +9,7 @@ import { isReadOnlyMcpTool, wrapUntrusted, type McpClient } from './mcp';
 import { diffStats } from '../../workspaces/src/diff';
 import { normPath } from '../../workspaces/src/paths';
 import { nativeProject } from '../../workspaces/src/sources';
-import { buildPreview } from '../../workspaces/src/preview';
+import { buildPreview, previewViewport } from '../../workspaces/src/preview';
 import type { Engine } from './Engine';
 import type { ApprovalAnswer } from '../../protocol/src/domain';
 import type { CallState } from './loop';
@@ -286,12 +286,15 @@ export const toolbeltMethods = {
       T.push({
         name: 'check_preview',
         description:
-          'Load an HTML page from the workspace in the live preview. Returns console errors/warnings, the dialogs (alert, confirm, prompt) the page opened while loading, which get the browser\'s answer (confirm false, prompt null), and a DOM snapshot (title, headings, buttons, inputs, visible text). What the page it replaced reported after your last preview call, such as a dialog a timer opened, comes under "earlier".',
+          'Load an HTML page from the workspace in the live preview, in a 1280×800 desktop viewport unless width asks for another. Returns console errors/warnings (linked stylesheets, scripts and images missing from the workspace among the errors), the dialogs (alert, confirm, prompt) the page opened while loading, which get the browser\'s answer (confirm false, prompt null), and a DOM snapshot (title, headings, buttons, inputs, visible text, viewport). What the page it replaced reported after your last preview call, such as a dialog a timer opened, comes under "earlier". run_in_preview runs in the page at the same viewport.',
         input_schema: {
           type: 'object',
-          properties: { entry: { type: 'string', description: 'HTML file, default index.html' } },
+          properties: {
+            entry: { type: 'string', description: 'HTML file, default index.html' },
+            width: { type: 'number', description: 'Viewport width in CSS pixels, 320 to 1920. Default 1280 (desktop, 1280×800); use 390 to check the phone layout (390×844).' },
+          },
         },
-        run: async ({ entry }: any, agent?: any) => {
+        run: async ({ entry, width }: any, agent?: any) => {
           self.checkAbort();
           const revision = ws.revision;
           const built = await buildPreview(ws, entry);
@@ -301,7 +304,8 @@ export const toolbeltMethods = {
           self.emit({ type: 'preview', agent, entry: built.entry, html: built.html, driving: true });
           // What the page in the preview reported after the last report: loading the new page clears it.
           const earlier = takeUnread(self.preview);
-          const res = await self.preview.load(built.html, undefined, revision);
+          // The agent's viewport, not the size of the person's preview card (workspaces/src/preview.ts DESKTOP_VIEWPORT).
+          const res = await self.preview.load(built.html, undefined, revision, previewViewport(width));
           self.checkAbort();
           if (revision !== ws.revision) throw new Error('Workspace changed while loading the preview. Check it again.');
           if (!res.ok) throw new Error((res.error || 'Preview was replaced.') + ' Check it again.');
@@ -312,7 +316,7 @@ export const toolbeltMethods = {
           if (revision !== ws.revision) throw new Error('Workspace changed while inspecting the preview. Check it again.');
           // The new page's console and dialogs, the snapshot's included; what comes later goes into the next report.
           const page = takeUnread(self.preview);
-          const report = loadReport(built.entry, { ok: res.ok, logs: page.logs, dialogs: page.dialogs }, snap, earlier);
+          const report = loadReport(built.entry, { ok: res.ok, logs: page.logs, dialogs: page.dialogs }, snap, earlier, built.missing);
           self.emit({ type: 'verify', agent, errors: report.errors.length, entry: built.entry });
           return JSON.stringify(report);
         },
@@ -325,6 +329,10 @@ export const toolbeltMethods = {
         run: async ({ script }: any, agent?: any) => {
           self.checkAbort();
           const revision = ws.revision;
+          // A page that draws the frame at the agent's viewport keeps the size check_preview asked for until the live
+          // preview reloads the frame with the person's page, at the size of their card: the script would run there.
+          if (self.preview.onViewport && !self.preview.viewport)
+            throw new Error('The preview shows the live page, not one check_preview loaded. Run check_preview first.');
           // The log keeps its last 300 entries, so a position in it moves; a sequence number does not.
           const mark = self.preview.seq;
           self.emit({ type: 'probe', agent, script });

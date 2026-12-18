@@ -472,6 +472,22 @@ export function buildOpenDevvView(st?: any) {
   out.pvW = pv.w + 'px';
   out.pvH = pv.h + 'px';
   out.pvVis = pv.mode === 'hidden' ? 'hidden' : 'visible';
+  // An agent's check sees its page at the viewport it asked for (preview.ts PreviewHost.viewport), whatever the size of
+  // this card or panel, folded included: the frame takes that size and is scaled down to fit the box (eui.pvBox), so
+  // the person sees the whole page the agent checks. Pages the live preview loads keep the frame's own size and device.
+  const vp = st.previewHost && st.previewHost.viewport;
+  const fit = vp && e.pvBox ? Math.min(1, e.pvBox.w / vp.width, e.pvBox.h / vp.height) : 0.25;
+  const k = Math.max(0.05, Math.floor(fit * 1e4) / 1e4); // rounded down: the scaled page never overflows the box
+  out.pvBoxRef = st.pvBoxCb;
+  if (vp) out.frameW = vp.width + 'px';
+  out.frameMaxW = vp ? 'none' : '100%';
+  out.frameH = vp ? vp.height + 'px' : '100%';
+  out.frameFlex = vp ? 'none' : '0 1 auto';
+  out.frameTf = vp ? `scale(${k})` : 'none';
+  // negative margins shrink the frame's layout box to its scaled size, so the box neither scrolls nor offsets it
+  out.frameMargin = vp ? `0 ${Math.round(vp.width * (k - 1))}px ${Math.round(vp.height * (k - 1))}px 0` : '0';
+  // the device width eases; the switch to or from an agent's viewport (eui.pvVpAt) is immediate, as the page reloads
+  out.frameTr = vp || Date.now() - (e.pvVpAt || 0) < 1000 ? 'none' : 'width var(--dur-panel) var(--ease-glide)';
   out.pvDevicesShow = pv.mode !== 'float' || pv.w >= 260; // narrow card: refresh/open/expand only; device sizes live in the Preview panel
   // narrow viewports: give the graph more of the row, trim the dock gutter, and drop the header chips so the title stays readable
   out.codeCols = W < 1100 ? 'minmax(0,1fr) minmax(330px,.8fr)' : 'minmax(0,1.12fr) minmax(400px,.88fr)';
@@ -503,7 +519,7 @@ export function buildOpenDevvView(st?: any) {
   out.pvStatus = st.running
     ? st.preview.driving
       ? 'Agent is using the app'
-      : 'Live · updates as files change'
+      : 'Updates when the agent checks the app' // the live preview holds still during a run (OpenDevvStore.schedulePreview)
     : 'Live preview';
   out.pvDot = st.running ? 'var(--e-amber)' : counts.preview ? 'var(--e-red)' : 'var(--e-green)';
   /* home */

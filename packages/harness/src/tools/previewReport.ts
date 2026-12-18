@@ -7,7 +7,7 @@
  * line that counts what was left out. Each report takes what came after the previous one (takeUnread), so what a page
  * does after a script returned, such as a dialog a timer opens, is reported once, by the next report.
  */
-import { dialogText, type PreviewDialog } from '../../../workspaces/src/preview';
+import { dialogText, type PreviewDialog, type PreviewMissing } from '../../../workspaces/src/preview';
 
 /** Console lines one run_in_preview script returns at most; a script in a loop can log thousands. */
 export const CONSOLE_LINES = 20;
@@ -74,14 +74,27 @@ const earlierPart = (unread?: Unread) => {
 };
 
 /**
- * check_preview's reply: the page's errors and first warnings, the dialogs it opened while loading, its snapshot, and
- * under "earlier" what the page it replaced reported after the last report.
+ * An error line for each file the page links that the workspace does not have (workspaces/src/preview.ts
+ * buildPreview): the page loads without it and the browser tells only its own console, so a page whose styles.css was
+ * never written looked loaded and clean to the agent.
  */
-export function loadReport(entry: string, res: { ok: boolean; logs: Entry[]; dialogs?: PreviewDialog[] }, snapshot: unknown, earlier?: Unread) {
+export function missingLines(entry: string, missing: PreviewMissing[] = []) {
+  return missing.map((m) => {
+    const as = m.ref.replace(/^\.\//, '') === m.path ? '' : ` as "${m.ref}"`;
+    return `Missing file: ${m.path}, the ${m.kind} ${entry} links${as}, is not in the workspace. Create it or fix the link.`;
+  });
+}
+
+/**
+ * check_preview's reply: the page's errors (the linked files missing from the workspace first) and first warnings, the
+ * dialogs it opened while loading, its snapshot, and under "earlier" what the page it replaced reported after the last
+ * report.
+ */
+export function loadReport(entry: string, res: { ok: boolean; logs: Entry[]; dialogs?: PreviewDialog[] }, snapshot: unknown, earlier?: Unread, missing?: PreviewMissing[]) {
   return {
     entry,
     loaded: res.ok,
-    errors: res.logs.filter((l) => l.level === 'error').map((l) => l.text),
+    errors: [...missingLines(entry, missing), ...res.logs.filter((l) => l.level === 'error').map((l) => l.text)],
     warnings: res.logs
       .filter((l) => l.level === 'warn')
       .map((l) => l.text)

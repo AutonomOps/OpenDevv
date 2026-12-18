@@ -2011,8 +2011,8 @@
                 </sc-for>
               </div>
             </sc-if>
-            <div style="position:relative;flex:1;min-height:0;display:flex;justify-content:center;background:var(--surface-sunken);overflow:auto">
-              <iframe ref="{{ frameRef }}" title="Preview" sandbox="allow-scripts" style="width:{{ frameW }};max-width:100%;height:100%;border:0;background:#FFFFFF;border-radius:{{ frameRadius }};transition:width var(--dur-panel) var(--ease-glide)"></iframe>
+            <div ref="{{ pvBoxRef }}" style="position:relative;flex:1;min-height:0;display:flex;justify-content:center;background:var(--surface-sunken);overflow:auto">
+              <iframe ref="{{ frameRef }}" title="Preview" sandbox="allow-scripts" style="width:{{ frameW }};max-width:{{ frameMaxW }};height:{{ frameH }};flex:{{ frameFlex }};transform:{{ frameTf }};transform-origin:0 0;margin:{{ frameMargin }};border:0;background:#FFFFFF;border-radius:{{ frameRadius }};transition:{{ frameTr }}"></iframe>
               <sc-if value="{{ noPreview }}">
                 <div style="position:absolute;inset:0;display:grid;place-items:center;padding:32px;background:var(--surface-sunken)">
                   <div style="max-width:320px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px">
