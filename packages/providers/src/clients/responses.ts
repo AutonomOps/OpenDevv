@@ -4,8 +4,8 @@ import { xstream } from '../../../workspaces/src/net';
 import { normalizeBase, providerById, validEndpoint } from '../providers';
 import { pauseForRateLimit, quotaError, quotaReason } from './rateLimit';
 import {
-  IMAGES_FOLLOW, batchId, dropImages, isImageReply, replyText, runToolCalls, toolArguments, toolErrorText, unknownToolText,
-  uniqueToolCalls, withGuide,
+  CHOICE_REFUSED, IMAGES_FOLLOW, batchId, dropImages, isImageReply, nextToolChoice, replyText, runToolCalls, toolArguments,
+  toolErrorText, unknownToolText, uniqueToolCalls, withGuide,
 } from './toolCalls';
 import { readOnlyTools, stubOldResults } from './stubs';
 
@@ -155,7 +155,7 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
   const maxCalls = 14;
   return {
     kind: 'openai', model, maxCalls,
-    async complete({ system, messages, tools = [], max_tokens, onTool, onText, onWait, onUsage, resultBudget, signal }) {
+    async complete({ system, messages, tools = [], max_tokens, onTool, onText, onWait, onUsage, resultBudget, signal, tool_choice }) {
       signal?.throwIfAborted();
       if (!apiKey?.trim()) throw new Error('Connect an OpenAI API key to use Responses.');
       if (!provider || !validEndpoint(provider, root)) throw new Error('Check the OpenAI endpoint.');
@@ -171,8 +171,12 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
       let text = '';
       // Rate-limit pauses for the current step (clients/rateLimit.ts); a step that gets an answer starts again from zero.
       let waits = 0;
+      // tool_choice holds until a reply calls a tool; a refusal of it sends the step again without it.
+      let called = false;
+      let choosing = true;
       for (let step = 0; step < maxCalls; step++) {
         signal?.throwIfAborted();
+        const choice = choosing ? nextToolChoice(tool_choice, called, functions.map(f => f.name)) : undefined;
         const response = await xstream(root + '/responses', {
           method: 'POST', redirect: 'error', signal,
           headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey },
@@ -182,6 +186,7 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
             // https://developers.openai.com/api/docs/guides/reasoning
             include: ['reasoning.encrypted_content'],
             max_output_tokens: max_tokens || 4096, ...(functions.length ? { tools: functions } : {}),
+            ...(choice && { tool_choice: typeof choice === 'object' ? { type: 'function', name: choice.name } : choice }),
           }),
         });
         if (!response.ok) {
@@ -197,6 +202,11 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
           }
           // An image the API refuses: send the step again with a note in its place.
           if ((response.status === 400 || response.status === 413) && dropImages(input, 'input_text')) {
+            step--;
+            continue;
+          }
+          if (response.status === 400 && choice && CHOICE_REFUSED.test(t)) {
+            choosing = false;
             step--;
             continue;
           }
@@ -228,6 +238,7 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
           if (!text) interrupted();
           return { text, usage };
         }
+        called = true;
         input.push(...output);
         const find = (item: Item) => tools.find(t => t.name === item.name);
         const batch = batchId();

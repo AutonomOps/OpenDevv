@@ -9,6 +9,7 @@ import type { NativeProject } from '../../../workspaces/src/sources';
 import { defineTool, type ToolSpec } from '../registry';
 import { hostRejection, startJob } from './jobs';
 import { commandOutput, type CommandReply } from './shell';
+import { byteLength } from './meta';
 
 /** The tool for a project whose bridge is the engine's own; null elsewhere. */
 export function runCommandTool(self: Engine, project: NativeProject | null | undefined): ToolSpec | null {
@@ -46,7 +47,9 @@ export function runCommandTool(self: Engine, project: NativeProject | null | und
         self.signal.removeEventListener('abort', cancel);
         await ws.scan().catch(() => {});
       }
-      return commandOutput(r);
+      // The exit code and output size as facts for the tool row; the text says the same for the model.
+      const bytes = byteLength(r.stdout || '') + byteLength(r.stderr || '');
+      return { output: commandOutput(r), meta: { command, exit: r.code, bytes, ...(r.timedOut && { timedOut: true }) } };
     },
   });
 }

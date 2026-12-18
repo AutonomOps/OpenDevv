@@ -22,11 +22,27 @@ export interface CallState {
   observed: string[];
   /** Tool calls dispatched in this attempt. */
   tools: number;
+  /** Of those, the calls to tools not marked read-only: once one ran, a retry could repeat a change. */
+  writes: number;
   /** Set when another model call ran at the same time, so the global tool count also moved for other agents. */
   shared: boolean;
   /** The nested instruction files this attempt's conversation holds (context/nested.ts); set on first use otherwise. */
   held?: Held;
+  /** Steps this attempt's tool calls counted, with those of the subagents they started. */
+  steps: number;
+  /** Puts back what this attempt's tool calls counted, run newest first when the attempt is retried: their steps, a
+   * budget refusal, their repeat-guard counts and the call limits of capped tools (subagents, the evaluator). A
+   * subagent's attempts that are not retried hand theirs to the call that started the subagent. */
+  undo: Array<() => void>;
 }
+
+/** Adds to an attempt's undo list (CallState.undo): `put` gives back what a tool call counted, `steps` of them steps. */
+export type Undo = (put: () => void, steps?: number) => void;
+
+/** Gives back everything on an attempt's undo list, newest first, and empties it. */
+const undoAll = (state: CallState) => {
+  for (const put of state.undo.splice(0).reverse()) put();
+};
 
 /**
  * The most passes a builder's main loop gets (buildPasses), each a fresh context that resends the system prompt and the
@@ -45,7 +61,11 @@ const IDLE_NOTE = 'Your last pass called no tool, so nothing changed. Act now: c
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
 export const loopMethods = {
   /* ---------------- model call with retry/backoff (rate limits are real: 15 calls/min on the built-in helper) */
-  async call(this: Engine, { agent, system, messages, tools, max_tokens }: any) {
+  /**
+   * @param tool_choice whether the model must call a tool (CompleteRequest.tool_choice), where the provider takes it
+   * @param onText receives the assistant's text as each model reply brings it, before the call returns
+   */
+  async call(this: Engine, { agent, system, messages, tools, max_tokens, tool_choice, onText }: any) {
     const delays = [12, 25, 40, 60];
     // Older tool results past this share of the window go to the model as stubs (providers/src/clients/stubs.ts).
     const resultBudget = toolResultLimit(modelProfile(this.s));
@@ -61,10 +81,10 @@ export const loopMethods = {
         history: est(JSON.stringify(messages)),
         files: 0,
       };
-      // A retry restarts the entire provider loop. Do not replay an edit
-      // when a later request fails after tool dispatch.
-      const toolsBefore = this.toolCount;
-      const state: CallState = { readChars: 0, observed: [], tools: 0, shared: false, held: this.instructionSet?.held(built) };
+      // A retry restarts the entire provider loop. Do not replay an edit when a later request fails after tool
+      // dispatch; rounds that only read can run again, as they changed nothing.
+      const toolsBefore = this.toolCount || 0;
+      const state: CallState = { readChars: 0, observed: [], tools: 0, writes: 0, shared: false, steps: 0, undo: [], held: this.instructionSet?.held(built) };
       const live = (this.live ||= new Set<CallState>());
       for (const other of live) other.shared = state.shared = true;
       live.add(state);
@@ -82,9 +102,13 @@ export const loopMethods = {
           tools,
           max_tokens,
           resultBudget,
+          ...(tool_choice && { tool_choice }),
           signal: this.signal,
           onTool: (t?, input?, at?) => this.runTool(agent, t, input, { ...at, call: state }),
-          onText: (t?) => this.emit({ type: 'text', agent, text: t, interim: true }),
+          onText: (t?) => {
+            this.emit({ type: 'text', agent, text: t, interim: true });
+            onText?.(t);
+          },
           onWait: (seconds?, reason?) => this.emit({ type: 'wait', agent, seconds, reason }),
           onUsage: (u: Usage | null) => (answered = u),
         });
@@ -146,8 +170,14 @@ export const loopMethods = {
         // 3 × 60 = 180 s, in the client's last attempt: 317 s. A server error after the client's pauses is a new failure
         // and gets this loop's retry; only when every attempt pairs three asked-for pauses with one do the waits reach
         // 5 × 180 + 137 = 1037 s, each shown as a wait row. tests/rate-limit.test.ts holds the loop to both bounds.
+        // An attempt whose tool calls all only read can run again: a pass that explored before the API failed goes on
+        // (tests/loop-retry.test.ts). When no other call ran alongside, every tool call since the attempt started
+        // must be its own, so none went uncounted. The steps a retry gives back are work done twice, so a run gives
+        // back at most its step budget: past that, an attempt that ran tools is not retried.
+        const refunded = (this.refunded || 0) + state.steps;
         if (
-          attempt < delays.length && !state.tools && (state.shared || this.toolCount === toolsBefore) && !e?.retried &&
+          attempt < delays.length && !state.writes && (state.shared || (this.toolCount || 0) - toolsBefore === state.tools) && !e?.retried &&
+          refunded <= (this.s?.stepBudget || 80) &&
           (kind === 'retryable' || (kind === 'unknown' &&
             /rate|429|too many|overload|529|503|502|timeout|network|failed to fetch/i.test(msg)))
         ) {
@@ -157,12 +187,21 @@ export const loopMethods = {
             seconds: delays[attempt],
             reason: /rate|429|too many/i.test(msg) ? 'Rate limited by the model API' : msg.slice(0, 140),
           });
+          // The model starts its turn again and makes the reads again as new calls, so the discarded ones give back
+          // what they counted. Otherwise each replayed read costs a step again, the third gets the repeated-call note
+          // and the fifth is refused as a loop (E_LOOP), a subagent spends its own call limit, and an attempt that ran
+          // into the budget leaves the run marked as out of budget.
+          this.refunded = refunded;
+          undoAll(state);
           await this.sleep(delays[attempt] * 1000);
           continue;
         }
         throw e;
       } finally {
         live.delete(state);
+        // A subagent's attempt that is not retried hands what it counted to the call that started the subagent, which
+        // gives it back in turn if that call's attempt is retried.
+        if (state.undo.length) this.subagents?.[agent]?.undo?.(() => undoAll(state), state.steps);
       }
     }
   },
@@ -193,7 +232,7 @@ export const loopMethods = {
     }
   },
   /** Tool turns ran out without a final message: one tool-less call so the user still gets a summary. */
-  async wrapUp(this: Engine, agent?: any, system?: any, prompt?: any, last?: any) {
+  async wrapUp(this: Engine, agent?: any, system?: any, prompt?: any, last?: any, onText?: (text: string) => void) {
     const w = await this.call({
       agent,
       system,
@@ -206,21 +245,26 @@ export const loopMethods = {
       max_tokens: 900,
     });
     const t = (w.text || '').replace(/\n?STATUS:\s*(DONE|CONTINUE)\s*$/i, '').trim();
-    if (t) this.emit({ type: 'text', agent, text: t });
+    if (t) {
+      this.emit({ type: 'text', agent, text: t });
+      onText?.(t);
+    }
     return t || last;
   },
   /**
    * Agent loop with context resets: each pass is a fresh conversation. When a pass ends without "STATUS: DONE"
    * while todos are still open, the next pass starts from a structured handoff (todos, changed files, last note).
    */
-  async loop(this: Engine, { agent, system, prompt, history = [], tools, max_tokens = 12000, passes = 3, budgeted = false }: any) {
+  /** @param onText receives the assistant's text as it arrives: each model reply's, then the summary of a wrap-up */
+  async loop(this: Engine, { agent, system, prompt, history = [], tools, max_tokens = 12000, passes = 3, budgeted = false, onText }: any) {
     let messages = [...history, { role: 'user', content: prompt }];
     let text = '';
     // Passes in a row that said STATUS: CONTINUE and called no tool.
     let idle = 0;
     if (this.cutShort) delete this.cutShort[agent];
     for (let pass = 0; pass < passes; pass++) {
-      const r = await this.call({ agent, system, messages, tools, max_tokens });
+      // After a pass that only said it would continue, the next must call a tool where the provider can require one.
+      const r = await this.call({ agent, system, messages, tools, max_tokens, onText, ...(idle && { tool_choice: 'required' }) });
       text = r.text || '';
       const clean = text.replace(/\n?STATUS:\s*(DONE|CONTINUE)\s*$/i, '').trim();
       if (clean) this.emit({ type: 'text', agent, text: clean });
@@ -254,7 +298,7 @@ export const loopMethods = {
         }
       }
       if (r.exhausted && !said && (finished || pass === passes - 1 || this.budgetHit))
-        return this.wrapUp(agent, system, prompt, clean);
+        return this.wrapUp(agent, system, prompt, clean, onText);
       if (said === 'done' || (!said && !r.exhausted && (!open || !worked)) || pass === passes - 1 || this.budgetHit)
         return clean || text;
       const handoff = this.handoff(agent, clean) + (idle ? `\n${IDLE_NOTE}` : '');

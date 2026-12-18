@@ -24,12 +24,13 @@ export function coreTools(self: Engine, numbered: boolean): ToolSpec[] {
     run: async ({ path }: any) => {
       const pre = normPath(path || '');
       const f = ws.list().filter((x) => !pre || x.path === pre || x.path.startsWith(pre + '/'));
-      return f.length
+      const output = f.length
         ? f
             .slice(0, 500)
             .map((x) => `${x.path}  ${x.size}b`)
             .join('\n') + (f.length > 500 ? `\n… ${f.length - 500} more` : '')
         : 'No files' + (pre ? ' under ' + pre : '');
+      return { output, meta: { path: pre, files: f.length } };
     },
   });
   const readFile = defineTool({
@@ -51,7 +52,8 @@ export function coreTools(self: Engine, numbered: boolean): ToolSpec[] {
       const a = Math.max(1, offset || 1);
       const b = Math.min(lines.length, a - 1 + (limit || 1500));
       const body = numbered ? numberLines(lines.slice(a - 1, b), a) : lines.slice(a - 1, b).join('\n');
-      return b < lines.length || a > 1 ? `${body}\n\n[lines ${a}-${b} of ${lines.length}]` : body;
+      const output = b < lines.length || a > 1 ? `${body}\n\n[lines ${a}-${b} of ${lines.length}]` : body;
+      return { output, meta: { path: normPath(path), lines: [a, b], total: lines.length } };
     },
   });
   const search = defineTool({
@@ -92,10 +94,10 @@ export function coreTools(self: Engine, numbered: boolean): ToolSpec[] {
         });
         if (out.length >= 120) break;
       }
-      return (
+      const output =
         (out.join('\n') || 'No matches') +
-        (files.length > limit ? `\n[searched ${scanned} of ${files.length} files]` : '')
-      );
+        (files.length > limit ? `\n[searched ${scanned} of ${files.length} files]` : '');
+      return { output, meta: { pattern, path: pre, matches: out.length, searched: scanned } };
     },
   });
   const todos = defineTool({
@@ -123,7 +125,7 @@ export function coreTools(self: Engine, numbered: boolean): ToolSpec[] {
       self.todos[agent] = (todos || []).slice(0, 30);
       self.emit({ type: 'todos', agent, todos: self.todos[agent] });
       const open = self.todos[agent].filter((t: any) => t.status !== 'completed').length;
-      return `Todos updated · ${open} open`;
+      return { output: `Todos updated · ${open} open`, meta: { open, total: self.todos[agent].length } };
     },
   });
   return [listFiles, readFile, search, todos];

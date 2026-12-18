@@ -1,6 +1,6 @@
 import { parseJSON } from '../../../harness/src/json';
 import { argsError } from '../../../harness/src/tools/validate';
-import type { ImageReply, ToolImage } from '../../../protocol/src/domain';
+import type { ImageReply, ToolImage, ToolChoice } from '../../../protocol/src/domain';
 
 /** A provider can repeat a call within one response. Collapse both the
  * assistant transcript and the dispatch list before running any side effects.
@@ -25,6 +25,22 @@ export function uniqueToolCalls<T>(blocks: T[], identity: (block: T) => unknown)
 
 /** Read-only calls from one response that may run at the same time. */
 export const PARALLEL_READS = 4;
+
+/**
+ * The tool choice to send with the next request of a completion (CompleteRequest.tool_choice), or undefined to send
+ * none (auto). A choice holds until a reply has called a tool; 'none' holds throughout. A named tool that is not
+ * offered is not sent.
+ */
+export function nextToolChoice(choice: ToolChoice | undefined, called: boolean, names: string[]): Exclude<ToolChoice, 'auto'> | undefined {
+  if (!choice || choice === 'auto' || !names.length) return undefined;
+  if (choice === 'none') return 'none';
+  if (called) return undefined;
+  if (typeof choice === 'object') return names.includes(choice.name) ? { name: choice.name } : undefined;
+  return choice === 'required' ? 'required' : undefined;
+}
+
+/** Servers that refuse a tool_choice say so in the error text. */
+export const CHOICE_REFUSED = /tool_choice|tool choice/i;
 /** The valid-name list in an unknown-tool error stops here; MCP servers can add many tools. */
 const MAX_LISTED_TOOLS = 80;
 

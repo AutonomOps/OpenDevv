@@ -3,6 +3,7 @@ import test from 'node:test'
 import { Engine } from '../packages/harness/src/Engine'
 import { SUBAGENT_CALLS } from '../packages/harness/src/tools/subagent'
 import { Workspace } from '../packages/workspaces/src/Workspace'
+import { ProviderError } from '../packages/protocol/src/errors'
 
 type Reply = { text: string; exhausted?: boolean }
 
@@ -56,7 +57,7 @@ test('the report goes back to the caller, and the calls run in the subagent\'s o
   const inner = tools.filter(e => e.agent === 'Subagent 1')
   assert.ok(inner.length === 4 && inner.every(e => e.parent === 'builder' && e.via === start.id), 'linked to the call that started them')
   assert.deepEqual(inner.filter(e => e.state === 'running').map(e => [e.name, e.batch]), [['read_file', 'r1'], ['list_files', 'r2']])
-  assert.deepEqual(tools.at(-1).meta, { agent: 'Subagent 1', calls: 2 })
+  assert.deepEqual(tools.at(-1).meta, { bytes: 60, agent: 'Subagent 1', calls: 2 })
   assert.deepEqual(events.filter(e => e.type === 'thinking' && e.agent === 'Subagent 1').map(e => e.on), [true, false])
   assert.equal(engine.calls['Subagent 1'].tools, 2)
 })
@@ -124,4 +125,17 @@ test('calls past the subagent\'s limit are refused before they count toward the 
   assert.notEqual(engine.budgetHit, true)
   const read = engine.tools().find((t: any) => t.name === 'read_file')!
   assert.equal(await engine.runTool('builder', read, { path: 'a.txt' }), 'alpha')
+})
+
+// A subagent's model call that the API fails after it read is sent again; the read it discarded does not count toward
+// the subagent's own call limit.
+test('a retried subagent call gives back the calls it discarded', async () => {
+  const { engine, events, delegate } = await setup(async (req, n) => {
+    assert.equal(await use(req, 'read_file', { path: 'a.txt' }), 'alpha')
+    if (n < 3) throw new ProviderError(503, 'Server busy')
+    return { text: 'alpha is in a.txt.' }
+  })
+  engine.sleep = async () => {}
+  assert.equal(await delegate('Where is alpha?'), 'Subagent 1 reported after 1 tool call:\nalpha is in a.txt.')
+  assert.equal(events.filter((e) => e.type === 'tool').at(-1).meta.calls, 1)
 })

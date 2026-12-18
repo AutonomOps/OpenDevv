@@ -29,7 +29,7 @@ import type {
   Settings,
 } from '../../protocol/src/domain';
 import { mixin } from '../../runtime/src/shared/mixin';
-import { loopMethods, type CallState, type LoopMethods } from './loop';
+import { loopMethods, type CallState, type LoopMethods, type Undo } from './loop';
 import type { RepeatGuard } from './tools/validate';
 import { toolbeltMethods, type ToolbeltMethods } from './toolbelt';
 import { planMethods, type PlanMethods } from './strategies/plan';
@@ -68,12 +68,15 @@ export class Engine {
   declare live?: Set<CallState>;
   /** Repeated identical tool calls in this run (tools/validate.ts RepeatGuard, used by runTool). */
   declare repeats?: RepeatGuard;
-  /** Subagents started in this run (tools/subagent.ts), by name: the agent that started each one and the call id. */
-  declare subagents?: Record<string, { parent: string; call: string }>;
+  /** Subagents started in this run (tools/subagent.ts), by name: the agent that started each one, the call id, and
+   * where that call's attempt keeps what the subagent counted (loop.ts Undo). */
+  declare subagents?: Record<string, { parent: string; call: string; undo?: Undo }>;
   declare _fallbackNoted: boolean;
   declare budgetHit: boolean;
   /** Tool calls the step budget let through in this run (toolbelt.ts runTool); the calls it refused are not counted. */
   declare steps?: number;
+  /** Steps given back by retried model calls in this run (loop.ts call()), at most the step budget. */
+  declare refunded?: number;
   /** Steps of the budget held back for a phase still to come, such as the Harness evaluator's checks: the agents working
    * now are refused that many steps before the budget ends (strategies/harness.ts). */
   declare held?: number;

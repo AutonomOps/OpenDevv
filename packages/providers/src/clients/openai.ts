@@ -23,8 +23,8 @@ import { xfetch } from '../../../workspaces/src/net';
 import { parseJSON } from '../../../harness/src/json';
 import { ProviderError } from '../../../protocol/src/errors';
 import {
-  IMAGE_NOT_SENT, IMAGES_FOLLOW, batchId, dropImages, isImageReply, replyGuide, replyImages, replyText, runToolCalls, stripThinking,
-  toolArguments, toolErrorText, unknownToolText, uniqueToolCalls, withGuide,
+  CHOICE_REFUSED, IMAGE_NOT_SENT, IMAGES_FOLLOW, batchId, dropImages, isImageReply, nextToolChoice, replyGuide, replyImages,
+  replyText, runToolCalls, stripThinking, toolArguments, toolErrorText, unknownToolText, uniqueToolCalls, withGuide,
 } from './toolCalls';
 import { PROVIDERS, fetchHints, isLocalBase, normalizeBase, providerById, validEndpoint } from '../providers';
 import { pauseForRateLimit, quotaError, quotaReason } from './rateLimit';
@@ -231,7 +231,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
     kind,
     model,
     maxCalls: maxSteps,
-    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, onUsage, resultBudget, signal }: any) {
+    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, onUsage, resultBudget, signal, tool_choice }: any) {
       if (!apiKey && !keyOptional) throw new Error(`No ${label} API key set. Open Connect a model and paste your key.`);
       if (!opts.transport && (!provider || provider.api !== 'openai' || !validEndpoint(provider, root))) {
         throw new Error(`Check the server URL for ${label} in Connect a model.`);
@@ -259,6 +259,9 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
         headers['HTTP-Referer'] = location.origin;
         headers['X-Title'] = 'OpenDevv';
       }
+      // tool_choice holds until a reply calls a tool; a server that refuses it gets the step again without it.
+      let called = false;
+      let choosing = true;
       for (let step = 0; step < maxSteps; step++) {
         const json = list.length > 0 && toolMode === 'json';
         const sent = json ? [{ role: 'system', content: `${system}\n\n${jsonToolPrompt(list, opts.lean)}` }, ...msgs.slice(1)] : msgs;
@@ -266,6 +269,8 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
         const body: Record<string, any> = { model, messages: stubOldResults(sent, resultBudget, start, readOnly, imageChars), [tokenParam]: cap };
         if (temperature !== undefined) body.temperature = temperature;
         if (fns.length && !json) body.tools = fns;
+        const choice = choosing && body.tools ? nextToolChoice(tool_choice, called, names) : undefined;
+        if (choice) body.tool_choice = typeof choice === 'object' ? { type: 'function', function: { name: choice.name } } : choice;
         let r: any;
         try {
           r = opts.transport
@@ -319,6 +324,13 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
             step--;
             continue;
           }
+          // The server does not take tool_choice: send the step again without it, before giving up native tools.
+          if (canNegotiate && body.tool_choice && CHOICE_REFUSED.test(t)) {
+            choosing = false;
+            retries++;
+            step--;
+            continue;
+          }
           // The server does not take native tools: retry this step in JSON tool mode.
           if (canNegotiate && fns.length && !json && TOOL_REJECTED.test(t)) {
             toolMode = 'json';
@@ -366,6 +378,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
         }
         const calls = uniqueToolCalls(msg.tool_calls || [], (call: any) => call.id);
         if (!calls.length) return { text, usage };
+        called = true;
         msgs.push({ role: 'assistant', content: content || null, tool_calls: calls, ...(keepReasoning && msg.reasoning_content ? { reasoning_content: msg.reasoning_content } : {}) });
         const batch = batchId();
         const find = (c: any) => list.find((x: any) => x.name === (c.function && c.function.name));

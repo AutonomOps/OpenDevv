@@ -32,6 +32,7 @@ export function writeTools({ self, guard }: ToolContext): ToolSpec[] {
       return {
         output: `${before == null ? 'Created' : 'Wrote'} ${p} (${content.split('\n').length} lines, +${st.add} −${st.del})`,
         diff: { path: p, before, after: content },
+        meta: { path: p, created: before == null, add: st.add, del: st.del },
       };
     },
   });
@@ -68,7 +69,11 @@ export function writeTools({ self, guard }: ToolContext): ToolSpec[] {
       self.checkAbort();
       await ws.write(p, after);
       const st = diffStats(before, after);
-      return { output: `Edited ${p} (+${st.add} −${st.del})`, diff: { path: p, before, after } };
+      return {
+        output: `Edited ${p} (+${st.add} −${st.del})`,
+        diff: { path: p, before, after },
+        meta: { path: p, replaced: replace_all ? count : 1, add: st.add, del: st.del },
+      };
     },
   });
   const deleteFile = defineTool({
@@ -83,7 +88,7 @@ export function writeTools({ self, guard }: ToolContext): ToolSpec[] {
       await self.gate(agent, { tool: 'delete_file', path: p, before, after: null });
       self.checkAbort();
       await ws.remove(p);
-      return { output: `Deleted ${p}`, diff: { path: p, before, after: null } };
+      return { output: `Deleted ${p}`, diff: { path: p, before, after: null }, meta: { path: p } };
     },
   });
   return [writeFile, editFile, deleteFile];

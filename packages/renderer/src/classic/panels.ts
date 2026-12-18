@@ -62,7 +62,7 @@ export function lanesView(r?: any) {
         key: i,
         left: pct(t.at) + '%',
         color:
-          t.state === 'error'
+          t.state === 'failed' || t.state === 'error'
             ? 'var(--crit)'
             : t.state === 'rejected'
               ? 'var(--idle)'

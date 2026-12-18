@@ -10,6 +10,7 @@
  * by side.
  */
 import type { Engine } from '../Engine';
+import type { Undo } from '../loop';
 import type { ToolSpec } from '../registry';
 import { stripThinking } from '../../../providers/src/clients/toolCalls';
 
@@ -39,6 +40,8 @@ function subagentTools(self: Engine) {
       refuse: () => (used >= SUBAGENT_CALLS ? spent : ''),
       run: (input: any, agent?: any, call?: any) => {
         if (++used > SUBAGENT_CALLS) throw new Error(spent);
+        // A retried model call gives the calls it discards back (call.undo, loop.ts).
+        call?.undo?.(() => used--);
         return t.run(input, agent, call);
       },
     }));
@@ -59,14 +62,15 @@ export function subagentTool(self: Engine): ToolSpec {
       },
       required: ['task'],
     },
-    run: async ({ task }: any, agent?: any, call?: { id: string }) => {
+    run: async ({ task }: any, agent?: any, call?: { id: string; undo?: Undo }) => {
       const text = String(task ?? '').trim().slice(0, MAX_TASK);
       if (!text) throw new Error('Provide the task for the subagent.');
       const subs = (self.subagents ||= {});
       if (subs[agent]) throw new Error('A subagent cannot start another subagent. Do the work with your own tools.');
       const caller = String(agent || 'agent');
       const name = 'Subagent ' + (Object.keys(subs).length + 1);
-      subs[name] = { parent: caller, call: call?.id || '' };
+      // What the subagent's calls count goes to the caller's attempt, given back if that attempt is retried (loop.ts).
+      subs[name] = { parent: caller, call: call?.id || '', ...(call?.undo && { undo: call.undo }) };
       const system = self.sys(role(caller));
       const { tools, used } = subagentTools(self);
       const r = await self.call({ agent: name, system, messages: [{ role: 'user', content: text }], tools, max_tokens: 6000 });

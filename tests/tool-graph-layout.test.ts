@@ -116,7 +116,8 @@ test('tool icons and facts come from the call', () => {
   assert.deepEqual([mcp.server, mcp.tool], ['github', 'create_issue'])
   const meta = toolFacts(call('t', 'run_command', { meta: { exit: 0 }, output: 'exit 3' }))
   assert.equal(meta.exit, 0, 'structured meta wins over parsed output')
-  assert.equal(toolFacts(call('e', 'read_file', { state: 'error' })).state, 'failed')
+  // 'error' is how sessions saved before the rename mark a failed call.
+  for (const state of ['failed', 'error']) assert.equal(toolFacts(call('e', 'read_file', { state })).state, 'failed')
 })
 
 const lanesOf = (gm: any) => [...new Set(gm.nodes.filter((n: any) => n.kind === 'tool' || n.kind === 'lane').map((n: any) => n.x))]
@@ -150,7 +151,7 @@ test('swarm workers become lanes between the lead and the integrator', () => {
   const blocks = [
     { type: 'packages', packages: [{ id: 'A', title: 'Auth form', state: 'done' }, { id: 'B', title: 'Styles', state: 'failed' }] },
     call('w1', 'read_file', { agent: 'worker:A' }),
-    call('w2', 'edit_file', { agent: 'worker:B', state: 'error' }),
+    call('w2', 'edit_file', { agent: 'worker:B', state: 'failed' }),
     call('w3', 'edit_file', { agent: 'worker:A' }),
   ]
   const gm: any = graphModel(st(), session(blocks, graph, 'swarm'), { tools: true })

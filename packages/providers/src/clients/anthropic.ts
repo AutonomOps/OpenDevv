@@ -8,7 +8,10 @@ import type { ModelClient, ToolImage } from '../../../protocol/src/domain';
 import { xfetch } from '../../../workspaces/src/net';
 import { ProviderError } from '../../../protocol/src/errors';
 import { pauseForRateLimit, quotaError, quotaReason } from './rateLimit';
-import { batchId, dropImages, isImageReply, replyText, runToolCalls, unknownToolText, uniqueToolCalls, withGuide } from './toolCalls';
+import {
+  CHOICE_REFUSED, batchId, dropImages, isImageReply, nextToolChoice, replyText, runToolCalls, unknownToolText, uniqueToolCalls,
+  withGuide,
+} from './toolCalls';
 import { readOnlyTools, stubOldResults } from './stubs';
 
 const imageBlock = (i: ToolImage) => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.data } });
@@ -20,7 +23,7 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14, opts: 
     kind: 'anthropic',
     model,
     maxCalls: maxSteps,
-    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, onUsage, resultBudget, signal }: any) {
+    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, onUsage, resultBudget, signal, tool_choice }: any) {
       if (!apiKey) throw new Error('No Anthropic API key set. Open Settings → Model.');
       const msgs = messages.slice();
       // Stubs of old results offer to run a tool again only when it just reads (stubs.ts).
@@ -29,11 +32,17 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14, opts: 
       let text = '';
       // Rate-limit pauses for the current step (clients/rateLimit.ts); a step that gets an answer starts again from zero.
       let waits = 0;
+      // tool_choice holds until a reply calls a tool; a refusal of it sends the step again without it.
+      let called = false;
+      let choosing = true;
       for (let step = 0; step < maxSteps; step++) {
         // msgs keeps every result whole; the oldest past the budget go as stubs in this request.
         const body: Record<string, any> = { model, max_tokens: max_tokens || 4096, system, messages: stubOldResults(msgs, resultBudget, messages.length, readOnly) };
         if (tools && tools.length)
           body.tools = tools.map(({ name, description, input_schema }: any) => ({ name, description, input_schema }));
+        const choice = choosing ? nextToolChoice(tool_choice, called, (tools || []).map((t: any) => t.name)) : undefined;
+        if (choice)
+          body.tool_choice = choice === 'required' ? { type: 'any' } : choice === 'none' ? { type: 'none' } : { type: 'tool', name: choice.name };
         const r = await xfetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           redirect: 'error',
@@ -61,6 +70,11 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14, opts: 
             step--;
             continue;
           }
+          if (r.status === 400 && body.tool_choice && CHOICE_REFUSED.test(t)) {
+            choosing = false;
+            step--;
+            continue;
+          }
           // A 429 after this step's pauses: the engine does not wait on top. Any other failure keeps its retries.
           throw new ProviderError(r.status, `Anthropic API ${r.status}: ${t.slice(0, 240)}`, { retried: r.status === 429 && waits > 0 });
         }
@@ -84,6 +98,7 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14, opts: 
         }
         const content = uniqueToolCalls(j.content, (c: any) => c.type === 'tool_use' ? c.id : undefined);
         const uses = content.filter((c: any) => c.type === 'tool_use');
+        if (uses.length) called = true;
         if (j.stop_reason !== 'tool_use' || !uses.length)
           return { text, usage, lastInput: j.usage && j.usage.input_tokens };
         msgs.push({ role: 'assistant', content });

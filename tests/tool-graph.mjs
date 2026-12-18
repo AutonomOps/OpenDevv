@@ -54,7 +54,7 @@ async function exercise(page) {
       call('c', 'search', { batch: 'k', input: { query: 'login' }, output: 'src/a.ts:3: login' }),
       call('d', 'edit_file', { meta: { approved: true, add: 4, del: 1 } }),
       call('e', 'run_command', { input: { command: 'npm test' }, output: 'exit 1\nfail: login form' }),
-      call('f', 'read_file', { state: 'error', output: 'ENOENT' }),
+      call('f', 'read_file', { state: 'failed', output: 'ENOENT' }),
     ])
     await node(page, 't1:tool:a').waitFor()
     const box = key => node(page, key).boundingBox()
@@ -139,7 +139,7 @@ async function exercise(page) {
     // swarm workers become lanes between the lead and the integrator
     await inject(page, [
       call('w1', 'read_file', { agent: 'worker:A' }),
-      call('w2', 'edit_file', { agent: 'worker:B', state: 'error', output: 'conflict' }),
+      call('w2', 'edit_file', { agent: 'worker:B', state: 'failed', output: 'conflict' }),
       call('w3', 'edit_file', { agent: 'worker:A' }),
     ], swarmGraph, 'swarm')
     await node(page, 't1:lane:worker:A').waitFor()

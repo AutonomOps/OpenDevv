@@ -9,7 +9,7 @@ import { normPath } from '../../workspaces/src/paths';
 import { nativeProject } from '../../workspaces/src/sources';
 import type { Engine } from './Engine';
 import type { ApprovalAnswer } from '../../protocol/src/domain';
-import type { CallState } from './loop';
+import type { CallState, Undo } from './loop';
 import { checkInput, coerceInput, RepeatGuard } from './tools/validate';
 import { ToolRegistry } from './registry';
 import { hostTools, workspaceTools } from './tools';
@@ -24,6 +24,7 @@ import { askUserTool } from './tools/ask';
 import { subagentTool } from './tools/subagent';
 import { webTools } from './tools/web';
 import { fitTools, lineNumbers, type ToolPhase } from './context/profile';
+import { byteLength, inputFacts } from './tools/meta';
 import { unmarked } from '../../providers/src/clients/toolCalls';
 
 /** Engine methods in this group; mixed into Engine.prototype by Engine.ts. */
@@ -38,12 +39,30 @@ export const toolbeltMethods = {
     const id = 't' + ++this.toolCount + '_' + Math.random().toString(36).slice(2, 6);
     const t0 = Date.now();
     this.usage.tools++;
-    if (at.call) at.call.tools++;
+    const call = at.call;
+    if (call) {
+      call.tools++;
+      if (tool?.readOnly !== true) call.writes++;
+    }
+    // A retried model call discards this call and gives back what it counted: its step, a budget refusal, its
+    // repeat-guard count and the limits of capped tools, which add their own through `undo` (loop.ts call()).
+    const keep: Undo | undefined =
+      call &&
+      ((put, steps = 0) => {
+        call.undo.push(put);
+        call.steps += steps;
+      });
     // Only the calls the budget lets through count as steps, so refused ones cannot use up steps held back for a later
     // phase: the Harness keeps its evaluator's checks and its receipt's write out of the generator's reach.
     const budget = this.s.stepBudget || 80;
     const held = this.held || 0;
     if ((this.steps || 0) >= budget - held) {
+      const hit = this.budgetHit;
+      const noted = this.budgetNoted;
+      keep?.(() => {
+        this.budgetHit = hit;
+        this.budgetNoted = noted;
+      });
       this.budgetHit = true;
       // One notice for each limit reached: a model that calls again after the refusal does not repeat it, and a phase's
       // share ending (the Harness generator's) is not reported as the whole budget.
@@ -58,6 +77,7 @@ export const toolbeltMethods = {
       throw new Error('Step budget exhausted. Stop calling tools and write your final summary now.');
     }
     this.steps = (this.steps || 0) + 1;
+    keep?.(() => (this.steps = Math.max(0, (this.steps || 0) - 1)), 1);
     // The call's place in the execution graph: its model response (one batch per call when the client reports none),
     // its position in that response and the agent that made it. A subagent's calls hang under the call that started it.
     const sub = this.subagents?.[agent];
@@ -67,13 +87,14 @@ export const toolbeltMethods = {
     // Near misses such as "5" for a number are repaired first, so they neither fail the check nor count as new calls.
     const ready: any = coerceInput(tool.input_schema, input);
     const key = JSON.stringify([agent, tool.name, ready, this.ws?.revision]);
+    keep?.(repeats.keep(key));
     try {
       // Refused calls go back to the model through the usual error path: a loop first, then input that does not fit.
       const looping = repeats.before(key, tool.name);
       if (looping) throw Object.assign(new Error(looping), { looping: true });
       const invalid = checkInput(tool.input_schema, ready);
       if (invalid) throw new Error(invalid);
-      const res = await tool.run(ready, agent, { id });
+      const res = await tool.run(ready, agent, { id, ...(keep && { undo: keep }) });
       this.checkAbort();
       const out =
         res && typeof res === 'object' && 'output' in res
@@ -98,7 +119,8 @@ export const toolbeltMethods = {
         // The repeat note is for the model; the card shows the tool's own output, which check_preview's parses as JSON.
         output: String(out.output).slice(0, 4000),
         diff: out.diff,
-        meta: out.meta,
+        // The call's own facts (path, command, URL, pattern) and the size of its output; the tool's meta wins.
+        meta: { ...inputFacts(input), bytes: byteLength(String(out.output)), ...out.meta },
         ms: Date.now() - t0,
         ...place,
       });
@@ -121,8 +143,9 @@ export const toolbeltMethods = {
         agent,
         name: tool.name,
         input,
-        state: e.rejected ? 'rejected' : 'error',
+        state: e.rejected ? 'rejected' : 'failed',
         output: String(e.message || e),
+        meta: { ...inputFacts(input), ...(e?.meta && typeof e.meta === 'object' ? e.meta : {}) },
         ms: Date.now() - t0,
         ...place,
       });

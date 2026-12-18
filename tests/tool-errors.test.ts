@@ -175,7 +175,7 @@ test('runTool checks input against the schema before running and still emits the
   await assert.rejects(engine.runTool('builder', tool, { path: 7 }), { message: expected })
   await assert.rejects(engine.runTool('builder', tool, {}), { message: /^Error \[E_ARGS\]: path is required\./ })
   assert.equal(runs, 0)
-  assert.deepEqual(toolEvents().map(e => e.state), ['running', 'error', 'running', 'error'])
+  assert.deepEqual(toolEvents().map(e => e.state), ['running', 'failed', 'running', 'failed'])
   assert.equal(toolEvents()[1].output, expected)
   const todos = engine.tools('read').find(x => x.name === 'update_todos')
   await assert.rejects(engine.runTool('builder', todos, { todos: [{ content: 'Ship', status: 'done' }] }), /todos\[0\]\.status must be one of/)
@@ -190,7 +190,7 @@ test('tool events carry batch, position, parent agent and result meta', async ()
   await engine.runTool('builder', tool, { second: true })
   const [running, done, alone] = toolEvents()
   assert.deepEqual([running.batch, running.seq, running.parent], ['b7', 2, 'worker:a'])
-  assert.deepEqual([done.state, done.batch, done.seq, done.parent, done.meta], ['done', 'b7', 2, 'worker:a', { exit: 0 }])
+  assert.deepEqual([done.state, done.batch, done.seq, done.parent, done.meta], ['done', 'b7', 2, 'worker:a', { bytes: 6, exit: 0 }])
   // A call that no client placed is a batch of its own.
   assert.deepEqual([alone.batch, alone.seq, alone.parent], [alone.id, 0, 'builder'])
 })
@@ -204,7 +204,7 @@ test('identical calls with the same result get a nudge at three and are refused 
   assert.deepEqual(out.map(o => o.includes('[Repeated call')), [false, false, true, true])
   await assert.rejects(engine.runTool('builder', tool, { path: '' }), { message: /^Error \[E_LOOP\]: list_files was called 5 times/ })
   assert.equal(runs, 4)
-  assert.equal(toolEvents().at(-1).state, 'error')
+  assert.equal(toolEvents().at(-1).state, 'failed')
   // Another agent, other arguments or a workspace change are not repeats.
   assert.equal(await engine.runTool('reviewer', tool, { path: '' }), 'a.txt')
   assert.equal(await engine.runTool('builder', tool, { path: 'src' }), 'a.txt')
@@ -267,9 +267,11 @@ test('overlapping model calls keep their own reads, evidence and retry decision'
   assert.equal(engine.live!.size, 0)
 })
 
-test('a call that dispatched a tool is never replayed, even beside another call', async () => {
+// Calls that only read can be replayed (tests/loop-retry.test.ts); one that may have changed a file cannot.
+test('a call that dispatched a write is never replayed, even beside another call', async () => {
   const { engine } = await engineWith({ 'a.txt': 'alpha' })
-  const read = engine.tools('read').find(x => x.name === 'read_file')
+  engine.mode = 'auto'
+  const write = engine.tools('write').find(x => x.name === 'write_file')
   engine.sleep = async () => assert.fail('must not restart the tool loop')
   let release: () => void
   const held = new Promise<void>(r => { release = r })
@@ -279,7 +281,7 @@ test('a call that dispatched a tool is never replayed, even beside another call'
     async complete({ system, onTool }: any) {
       if (system === 'other') { await held; return { text: 'ok', usage: null } }
       attempts++
-      await onTool(read, { path: 'a.txt' })
+      await onTool(write, { path: 'a.txt', content: 'beta' })
       release()
       throw new ProviderError(503, 'overloaded')
     },

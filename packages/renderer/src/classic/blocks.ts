@@ -112,7 +112,8 @@ export function blockView(st?: any, s?: any, b?: any) {
         onToggle: toggle,
         running: b.state === 'running',
         ok: b.state === 'done',
-        failed: b.state === 'error',
+        // 'error' is the name sessions saved before the rename use for a failed call.
+        failed: b.state === 'failed' || b.state === 'error',
         rejected: b.state === 'rejected',
         stateColor:
           b.state === 'running'
@@ -127,7 +128,7 @@ export function blockView(st?: any, s?: any, b?: any) {
         hasStats: !!stats,
         add: stats ? '+' + stats.add : '',
         del: stats ? '−' + stats.del : '',
-        hasNote: errs != null || b.state === 'error' || b.state === 'rejected',
+        hasNote: errs != null || b.state === 'failed' || b.state === 'error' || b.state === 'rejected',
         note:
           errs != null
             ? errs

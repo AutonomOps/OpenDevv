@@ -88,7 +88,7 @@ test('git_log reports a host refusal as a failed call', async t => {
     async gitLog() { throw new Error('The project folder is not the top of a Git repository.') },
   })
   await assert.rejects(run('git_log'), /not the top of a Git repository/)
-  assert.equal(events.at(-1).state, 'error')
+  assert.equal(events.at(-1).state, 'failed')
 })
 
 // A 1×1 transparent PNG.
@@ -110,7 +110,7 @@ test('view_image reads the image through the host and hands it to the client bes
   assert.deepEqual(calls, [['grant/project', 'shots/login.png']])
   const done = events.at(-1)
   assert.equal(done.output, out.text, 'the card keeps the text, never the bytes')
-  assert.deepEqual(done.meta, { mime: 'image/png', bytes: 70 })
+  assert.deepEqual(done.meta, { path: 'shots/login.png', mime: 'image/png', bytes: 70 })
 })
 
 test('view_image says where it cannot run and refuses what is not an image', async t => {
@@ -130,7 +130,7 @@ test('view_image says where it cannot run and refuses what is not an image', asy
   await assert.rejects(html.run('view_image', { path: 'a.png' }), /something other than/)
   const refused = await nativeEngine({ async readImage() { throw new Error('Images up to 3.5 MiB can be viewed. Make a smaller copy first.') } })
   await assert.rejects(refused.run('view_image', { path: 'huge.png' }), /Images up to 3\.5 MiB/)
-  assert.equal(refused.events.at(-1).state, 'error')
+  assert.equal(refused.events.at(-1).state, 'failed')
 })
 
 test('an image the agent views reaches the model as an image part, and the session keeps only text', async t => {

@@ -38,11 +38,18 @@ export function mcpTools(self: Engine, access: string): ToolSpec[] {
           try {
             // The server's images go beside its text (mcp/client.ts toolReply); the model client sends what it can.
             const reply = await (srv.client as McpClient).reply(t.name, input, { signal: self.signal });
-            return { output: wrapUntrusted(srv.name, t.name, reply.text), images: reply.images };
+            return {
+              output: wrapUntrusted(srv.name, t.name, reply.text),
+              images: reply.images,
+              meta: { server: srv.name, tool: t.name },
+            };
           } catch (e) {
             // A tool error carries the server's own text, so the model sees it marked the same way.
             if (!e?.toolError) throw e;
-            throw Object.assign(new Error(wrapUntrusted(srv.name, t.name, e.message)), { toolError: true });
+            throw Object.assign(new Error(wrapUntrusted(srv.name, t.name, e.message)), {
+              toolError: true,
+              meta: { server: srv.name, tool: t.name },
+            });
           }
         },
       }));

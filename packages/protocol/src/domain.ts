@@ -117,6 +117,10 @@ export interface ImageReply {
   images: ToolImage[];
 }
 
+/** Whether the model may ('auto', the default), must ('required'), must not ('none') call a tool, or must call the
+ * named one. */
+export type ToolChoice = 'auto' | 'required' | 'none' | { name: string };
+
 /** Request accepted by every model client. */
 export interface CompleteRequest {
   system: string;
@@ -129,6 +133,10 @@ export interface CompleteRequest {
   onTool?: (tool: Tool, input: Record<string, unknown>, at?: { batch: string; seq: number }) => Promise<string | ImageReply | object>;
   /** Receives intermediate assistant text, so the stream shows thoughts between tool calls. */
   onText?: (text: string) => void;
+  /** Holds for the requests until a reply calls a tool, then the model chooses again ('none' holds throughout), so a
+   * forced call cannot repeat forever. Sent where the API takes it (Chat Completions, Messages, Responses); a server
+   * that refuses it gets the request again without it. Other clients ignore it. */
+  tool_choice?: ToolChoice;
   /** Told before a client pauses and resends a step the server refused as rate limited or busy. */
   onWait?: (seconds: number, reason: string) => void;
   /** Told the tokens of the requests answered so far in this call, after each one, so that when a later request fails
@@ -168,8 +176,9 @@ export type EngineEvent = { at?: number; [k: string]: any } & (
       agent: string;
       name: string;
       input: Record<string, unknown>;
-      /** The engine emits 'error' for a failed call; 'failed' marks calls a stopped or failed run left running. */
-      state: 'running' | 'done' | 'error' | 'failed' | 'rejected';
+      /** 'failed' marks a call that threw and a call a stopped or failed run left running. Sessions saved before the
+       * engine said 'failed' hold 'error' for a call that threw (renderer toolFacts.ts toolFailed reads both). */
+      state: 'running' | 'done' | 'failed' | 'rejected';
       output?: string;
       ms?: number;
       diff?: { path: string; before: string | null; after: string | null };
@@ -182,7 +191,10 @@ export type EngineEvent = { at?: number; [k: string]: any } & (
       parent?: string;
       /** For a subagent's call: the id of the subagent call that started it. */
       via?: string;
-      /** Structured facts a tool returns beside its text (`{ output, diff, meta }`), for tool rows and graph labels. */
+      /** Structured facts for tool rows and graph labels: what the call names (path, command, url, pattern, entry), the
+       * size of its output (bytes), and what the tool returns beside its text (`{ output, diff, meta }`), such as exit
+       * for run_command, lines and total for read_file, matches for grep and search, add and del for edits, server
+       * and tool for MCP. The tool's own facts win. */
       meta?: Record<string, unknown>;
     }
   | { type: 'todos'; agent: string; todos: { content: string; status: 'pending' | 'in_progress' | 'completed' }[] }

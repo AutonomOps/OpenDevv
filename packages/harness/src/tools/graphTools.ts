@@ -44,6 +44,11 @@ export function addGraphTools(reg: ToolRegistry, self: Engine, access: string, {
         return { output: renameText(plan, r) };
       },
     }));
-  // code graph hook: plain-text searches also get the graph's answer for the same words
-  reg.wrap('search', (plain) => async (a: any) => (await plain(a)) + graphSearchHint(graph, String((a && a.pattern) || '')));
+  // code graph hook: plain-text searches also get the graph's answer for the same words. search answers
+  // { output, meta }: the hint joins the output, and the meta stays as the tool reported it.
+  reg.wrap('search', (plain) => async (a: any, agent?: any, call?: any) => {
+    const hint = graphSearchHint(graph, String((a && a.pattern) || ''));
+    const result = await plain(a, agent, call);
+    return typeof result === 'string' ? result + hint : { ...result, output: result.output + hint };
+  });
 }

@@ -241,6 +241,14 @@ export class RepeatGuard {
     return `Error [E_LOOP]: ${name} was called ${entry.n + 1} times with these exact arguments and kept returning the same result, so this call did not run. Change your approach: use the results you already have, try other arguments or another tool, or finish with a summary.`;
   }
 
+  /** Returns a function that puts the count for `key` back as it is now: a retried model call discards the calls
+   * made since, and the model makes them again as new ones (loop.ts). */
+  keep(key: string): () => void {
+    const id = fingerprint(key);
+    const entry = this.seen.get(id);
+    return () => (entry ? this.seen.set(id, entry) : this.seen.delete(id));
+  }
+
   /** After a call: records its result (output or error text) and returns the nudge to append, or ''. */
   after(key: string, result: string): string {
     const id = fingerprint(key);
@@ -267,9 +275,11 @@ export function capTools<T extends { run: (input: any, agent?: any, call?: any) 
   return tools.map((tool) => ({
     ...tool,
     refuse: () => (calls >= max ? limit : tool.refuse?.() || ''),
-    // The call (its event id) goes through: a subagent the evaluator starts hangs its calls under it.
+    // The call (its event id) goes through: a subagent the evaluator starts hangs its calls under it. A retried model
+    // call gives the calls it discards back (call.undo, loop.ts).
     run: async (input: any, agent?: any, call?: any) => {
       if (++calls > max) throw new Error(limit);
+      call?.undo?.(() => calls--);
       return tool.run(input, agent, call);
     },
   }));

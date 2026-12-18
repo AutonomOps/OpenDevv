@@ -178,7 +178,8 @@ export function grepTool({ self }: ToolContext): ToolSpec {
       const body = shown
         ? `${lines.join('\n')}\n[${shown} match${shown === 1 ? '' : 'es'} in ${files} file${files === 1 ? '' : 's'}; ${facts.join('; ')}]`
         : `No matches for ${JSON.stringify(pattern)}. [${facts.join('; ')}]`;
-      return note ? `${note}\n${body}` : body;
+      const output = note ? `${note}\n${body}` : body;
+      return { output, meta: { pattern, matches: shown, files, searched: scanned } };
     },
   };
 }

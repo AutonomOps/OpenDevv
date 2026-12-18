@@ -71,7 +71,7 @@ export function toolIcon(name?: any, background?: boolean) {
   return 'u-tool-call';
 }
 
-/** Tool blocks say 'error' (toolbelt) or 'failed' (protocol); both read as a failed call. */
+/** A failed call: 'failed' (protocol); sessions saved before the engine said 'failed' hold 'error'. */
 export const toolFailed = (state?: any) => state === 'error' || state === 'failed';
 
 /** One display state for a tool call: running, done, failed or rejected. */
