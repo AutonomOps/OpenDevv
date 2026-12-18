@@ -573,23 +573,47 @@ export class PreviewHost {
     this.turn = result.then(settled, settled);
     return result;
   }
-  /** Sends one script to the page; settles with its reply, or fails after `timeout`. */
+  /**
+   * Sends one script to the page; settles with its reply, or fails after `timeout`, or within a second of the frame
+   * going away (removed from the page, another frame in its place, its page replaced). The timer used to post an abort
+   * to the frame before failing the script, and a removed frame has no window: the post threw, the script never failed
+   * and the agent's run_in_preview waited for as long as the run lasted.
+   */
   private send(f: any, ticket: string, script: string, timeout: number) {
     // A script that waited for its turn runs only in the page it was sent to.
     if (ticket !== this.activeTicket || this.getFrame() !== f) return Promise.reject(new Error('Preview was replaced'));
     const id = Math.random().toString(36).slice(2);
     return new Promise((res, rej) => {
-      const t = setTimeout(() => {
-        this.pending.delete(id);
-        // The page stops answering dialogs for a script that never settled (BRIDGE).
-        if (ticket === this.activeTicket) f.contentWindow.postMessage({ __opendevvAbort: 1, id, ticket }, '*');
-        rej(new Error('Preview script timed out after ' + timeout / 1000 + 's'));
-      }, timeout);
-      this.pending.set(id, (d: any) => {
+      let watch: ReturnType<typeof setTimeout> | undefined;
+      const finish = (settle: () => void) => {
         clearTimeout(t);
-        d.ok ? res(d.result) : rej(new Error(d.result));
-      });
-      f.contentWindow.postMessage({ __opendevvEval: 1, id, ticket, script, timeout }, '*');
+        clearTimeout(watch);
+        this.pending.delete(id);
+        settle();
+      };
+      const gone = () => new Error('The preview frame went away while the script ran. Run check_preview again.');
+      const t = setTimeout(() => finish(() => {
+        // The page stops answering dialogs for a script that never settled (BRIDGE).
+        try {
+          if (ticket === this.activeTicket) f.contentWindow?.postMessage({ __opendevvAbort: 1, id, ticket }, '*');
+        } catch {
+          /* the frame is gone: nothing to tell */
+        }
+        rej(new Error('Preview script timed out after ' + timeout / 1000 + 's'));
+      }), timeout);
+      // A frame that goes away without a reset (reset() fails every pending script) never answers: fail within a second.
+      const check = () => {
+        if (this.getFrame() !== f || !f.contentWindow) finish(() => rej(gone()));
+        else watch = setTimeout(check, 1000);
+      };
+      this.pending.set(id, (d: any) => finish(() => (d.ok ? res(d.result) : rej(new Error(d.result)))));
+      try {
+        f.contentWindow.postMessage({ __opendevvEval: 1, id, ticket, script, timeout }, '*');
+      } catch {
+        finish(() => rej(gone()));
+        return;
+      }
+      watch = setTimeout(check, 1000);
     });
   }
 }

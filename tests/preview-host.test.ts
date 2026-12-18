@@ -227,3 +227,43 @@ test('the preview frame allows scripts and form handlers but not its own origin'
   assert.equal((await loading).ok, true)
   assert.deepEqual(attributes, [['sandbox', 'allow-scripts allow-forms']])
 })
+
+/** Whether `p` settled after the pending callbacks ran, and how. */
+async function outcome(p: Promise<unknown>) {
+  let seen: unknown = 'pending';
+  p.then((value) => (seen = { value }), (error: Error) => (seen = { error: error.message }));
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  return seen;
+}
+
+test('a script whose frame goes away fails within a second, and a long script in a live frame still answers', async t => {
+  const { host, frame, sent, message, complete } = sandbox(t);
+  const loading = host.load('page');
+  message('preview-host');
+  await complete();
+  assert.equal((await loading).ok, true);
+
+  // A long script in a frame that stays: it answers after 40 s and keeps its result.
+  const long = host.evaluate('return 1', 60_000);
+  const sentEval = sent.at(-1) as { id: string; ticket: string };
+  t.mock.timers.tick(40_000);
+  assert.equal(await outcome(long), 'pending');
+  host._onMsg({ origin: 'null', source: frame.contentWindow, data: { __opendevv: 1, ticket: sentEval.ticket, kind: 'eval', id: sentEval.id, ok: true, result: '1' } });
+  assert.deepEqual(await outcome(long), { value: '1' });
+
+  // The frame is removed from the page while a script runs: no reply ever comes, and it has no window to post to.
+  const stuck = host.evaluate('return 2', 15_000);
+  (frame as { contentWindow: unknown }).contentWindow = null;
+  try {
+    t.mock.timers.tick(1_000);
+  } catch {
+    /* before the fix: nothing ticks here; at 15 s the abort post threw in the timer and the script never failed */
+  }
+  assert.deepEqual(await outcome(stuck), { error: 'The preview frame went away while the script ran. Run check_preview again.' });
+  try {
+    t.mock.timers.tick(15_000);
+  } catch {
+    /* see above */
+  }
+  assert.notEqual(await outcome(stuck), 'pending');
+});
