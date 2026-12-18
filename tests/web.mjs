@@ -153,7 +153,7 @@ try {
   await dialog.waitFor({ state: 'detached' })
   assert.ok(await opener.evaluate(el => document.activeElement === el))
   await mkdir('test-results/web', { recursive: true })
-  const viewports = [[1440, 900], [1024, 900], [924, 540], [909, 540], [909, 525], [768, 900], [390, 760], [320, 760]]
+  const viewports = [[2560, 1440], [1440, 900], [1024, 900], [924, 540], [909, 540], [909, 525], [768, 900], [390, 760], [320, 760]]
   for (const [width, height] of viewports) {
     await page.setViewportSize({ width, height })
     const composer = page.locator('textarea:visible').first()
@@ -170,6 +170,24 @@ try {
     await composer.blur()
     await page.evaluate(() => document.querySelector('h2')?.scrollIntoView({ block: 'nearest' }))
     await page.screenshot({ path: 'test-results/web/home-' + width + 'x' + height + '.png', animations: 'disabled' })
+    if (width >= 2560) {
+      // The widest window keeps the labeled sidebar, and AI Coding lays the workbench out in flow.
+      const root = page.locator('[data-screen-label="OpenDevv app"]')
+      assert.deepEqual([await root.getAttribute('data-rail'), await root.getAttribute('data-layout')], ['sidebar', 'overlay'])
+      await nav('AI Coding')
+      await visible('Execution graph')
+      await page.waitForFunction(() => document.querySelector('[data-screen-label="OpenDevv app"]').getAttribute('data-layout') === 'split')
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+      // the capsule is placed after paint: let it reach the current item before the screenshot
+      await page.waitForFunction(() => {
+        const bar = document.querySelector('[data-screen-label="OpenDevv app"] > nav')
+        const on = bar.querySelector('[aria-current="page"]')
+        return on && bar.style.getPropertyValue('--cap-y') === on.offsetTop + 'px'
+      })
+      await page.screenshot({ path: 'test-results/web/code-' + width + 'x' + height + '.png', animations: 'disabled' })
+      await nav('Home')
+      await visible(/What should we build/)
+    }
     const rail = page.locator('[data-screen-label="OpenDevv app"] > nav')
     const launcher = page.getByRole('button', { name: 'Games', exact: true })
     if (width <= 1080) {
