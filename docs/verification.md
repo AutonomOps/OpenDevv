@@ -35,6 +35,12 @@ Use Google Chrome for the tour's [H.264 playback checks](https://playwright.dev/
 
 Run `pnpm test:scenario` against the same server to rehearse the release search and sign-in changes with simulated services. The gallery suite also exercises ten standalone tools without replacing the published images. Run `pnpm verify:tour` with FFmpeg and FFprobe to audit the delivered media independently of Chrome.
 
+## Graph build-up frame times
+
+`pnpm bench:buildup` opens a repository of 10,000 generated modules with the graph off, turns the graph on and records every animation frame while the first index is drawn. Over 4,000 files the indexer picks files breadth-first, so it indexes 4,000 and skips the rest. Each read waits 8 ms, as on a real disk, because an index that ends within half a second never shows the build-up. The run fails when the 95th percentile of the frame intervals is over the budget. The budget is two frames at 60 Hz (33.3 ms): a frame may slip once, but 95% of frames must arrive within that time.
+
+The report gives the 50th, 95th and 99th percentiles and the longest interval. It also counts the frames over the budget and the long tasks, and gives the index time. It is printed and written to `test-results/graph-buildup-frames.json`. Pass `desktop` to measure the Electron app instead of Chrome. `--files`, `--budget`, `--delay` and `--json` change the defaults. Keep the web server running on port 3001 for the web run, or point `OPENDEVV_BASE` at another one.
+
 ## Desktop checks
 
 On Apple silicon, run these commands from the repository root.

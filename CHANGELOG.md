@@ -1,0 +1,16 @@
+# Changelog
+
+Changes that affect how OpenDevv behaves for its users. Development history is in the Git log.
+
+## Unreleased
+
+### The code graph is on by default
+
+OpenDevv now indexes the open repository into its code graph as soon as you open it. Before this release, indexing waited until you turned on **Graph for repo** in Settings or chose **Index this repository** in Ask Code.
+
+- **First index on screen.** On AI Coding, the first index of a repository is drawn as it happens: the folders, then files and symbols as they are read, with counters, the time left and **Cancel**. When the graph is ready, **Close** returns to AI Coding, **Ask** opens the Ask Code chat beside the graph and **Explore** opens the graph itself. Repositories with fewer than 100 files skip this view. So do indexes that finish within half a second, and indexes read mostly from the cache.
+- **Large repositories.** Over 4,000 files, OpenDevv picks files breadth-first across the top-level folders and reports how many it skipped.
+- **Header icon.** The graph icon on AI Coding is always shown and reports the graph's state. When the graph is off, the icon turns indexing back on.
+- **Turning it off.** Switch off **Graph for repo** under Settings → OpenDevv-Graph. Indexing still runs locally. Model requests can include the code the graph selects, as before.
+
+`pnpm bench:buildup` indexes a 10,000-file repository and checks that the build-up keeps to its frame budget. See [Verify a change](docs/verification.md#graph-build-up-frame-times).
