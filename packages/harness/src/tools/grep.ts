@@ -11,6 +11,7 @@ import { compileGlob, filesUnder, relTo } from './glob';
 import type { ToolContext } from './index';
 import type { ToolSpec } from '../registry';
 import { clampInt } from './tree';
+import { ripgrepShortlist } from './ripgrep';
 
 const PARALLEL = 8;
 const MAX_BYTES = 200 * 1024;
@@ -138,11 +139,13 @@ export function grepTool({ self }: ToolContext): ToolSpec {
       );
       if (!all.length) return `No files${pre ? ' under ' + pre : ''}${nameRe ? ' match ' + input.glob : ''}.`;
       const small = all.filter((f) => f.size <= MAX_BYTES);
-      const limit = ws.kind === 'github' ? MAX_FILES.github : MAX_FILES.other;
+      // With the host's ripgrep only the files it names are read, so every file can be searched (tools/ripgrep.ts).
+      const shortlist = await ripgrepShortlist(self, re, pre, !named);
+      const limit = shortlist ? small.length : ws.kind === 'github' ? MAX_FILES.github : MAX_FILES.other;
       let found = 0;
       let scanned = 0;
       const results = await pool(
-        small.slice(0, limit),
+        shortlist ? small.filter((f) => shortlist.has(f.path)) : small.slice(0, limit),
         PARALLEL,
         async (f) => {
           self.checkAbort();
@@ -171,7 +174,9 @@ export function grepTool({ self }: ToolContext): ToolSpec {
         for (const block of take) lines.push(...block);
         shown += take.length;
       }
-      const facts = [`searched ${scanned} of ${all.length} file${all.length === 1 ? '' : 's'}`];
+      // ripgrep looked at every file it was given; the files it did not name hold no match.
+      const searched = shortlist ? small.length : scanned;
+      const facts = [`searched ${searched} of ${all.length} file${all.length === 1 ? '' : 's'}${shortlist ? ' with ripgrep' : ''}`];
       if (all.length > small.length) facts.push(`skipped ${all.length - small.length} over 200 KB`);
       if (small.length > limit) facts.push(`stopped at ${limit} files; narrow with path or glob`);
       if (shown >= cap) facts.push(`stopped at ${cap} matches; narrow the pattern or raise max_matches`);
@@ -179,7 +184,7 @@ export function grepTool({ self }: ToolContext): ToolSpec {
         ? `${lines.join('\n')}\n[${shown} match${shown === 1 ? '' : 'es'} in ${files} file${files === 1 ? '' : 's'}; ${facts.join('; ')}]`
         : `No matches for ${JSON.stringify(pattern)}. [${facts.join('; ')}]`;
       const output = note ? `${note}\n${body}` : body;
-      return { output, meta: { pattern, matches: shown, files, searched: scanned } };
+      return { output, meta: { pattern, matches: shown, files, searched, ...(shortlist && { ripgrep: true }) } };
     },
   };
 }

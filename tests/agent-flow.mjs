@@ -376,10 +376,195 @@ async function verifyLoop(browser, strategy) {
   }
 }
 
+// A project on a desktop-style host (a fake window.opendevvNative): files in memory, a check command that fails until
+// math.js is fixed, and a dev server that runs as a background job. The model reads three files in one response (they
+// run side by side), runs the failing check, fixes it, runs it again, then starts the server, reads it and stops it.
+const toolPrompt = 'Run sh check.sh, fix what fails, then start the dev server and read its first output.'
+const toolFiles = {
+  'src/math.js': 'export const add = (a, b) => a - b\n',
+  'test/math.test.js': "import assert from 'node:assert'\nimport { add } from '../src/math.js'\nassert.equal(add(1, 2), 3)\n",
+  'check.sh': 'node test/math.test.js\n',
+}
+const toolReads = Object.keys(toolFiles)
+const serverLine = 'Listening on http://127.0.0.1:5173'
+
+function toolCompletion({ messages, tools }, steps) {
+  const system = messages[0].content
+  const names = tools?.map(tool => tool.function.name) ?? []
+  function call(...calls) {
+    for (const [name] of calls) assert.ok(names.includes(name), 'Agent lacks tool ' + name)
+    steps.push(calls.map(([name]) => name).join(' + '))
+    return { content: null, tool_calls: calls.map(([name, args], i) => (
+      { id: `${name}-${steps.length}-${i}`, type: 'function', function: { name, arguments: JSON.stringify(args) } })) }
+  }
+  const asking = messages.findLastIndex(m => m.role === 'assistant' && m.tool_calls)
+  const results = asking < 0 ? [] : messages.slice(asking + 1)
+  if (results.length && results.every(m => m.role === 'tool')) {
+    // Every call gets one reply, in the order the calls were made.
+    const calls = messages[asking].tool_calls
+    assert.deepEqual(results.map(m => m.tool_call_id), calls.map(c => c.id))
+    const args = JSON.parse(calls[0].function.arguments)
+    const [reply] = results.map(m => m.content)
+    switch (calls[0].function.name) {
+      case 'read_file':
+        assert.deepEqual(results.map(m => m.content), toolReads.map(path => toolFiles[path]))
+        return call(['run_command', { command: 'sh check.sh' }])
+      case 'run_command':
+        if (args.background) {
+          const id = /^Started (\S+) in the background/.exec(reply)?.[1]
+          assert.ok(id, reply)
+          return call(['job_read', { id }])
+        }
+        if (/^exit 1\n/.test(reply)) {
+          assert.match(reply, /AssertionError/)
+          return call(['edit_file', { path: 'src/math.js', old_string: 'a - b', new_string: 'a + b' }])
+        }
+        assert.match(reply, /^exit 0\nmath ok/)
+        return call(['run_command', { command: 'npm run dev', background: true }])
+      case 'edit_file':
+        assert.match(reply, /^Edited src\/math\.js /)
+        return call(['run_command', { command: 'sh check.sh' }])
+      case 'job_read':
+        assert.match(reply, new RegExp(serverLine.replace(/[.:/]/g, '\\$&')))
+        return call(['job_kill', { id: args.id }])
+      case 'job_kill':
+        steps.push('finish')
+        return { content: 'The check passes and the dev server started.\nSTATUS: DONE' }
+      default: assert.fail('Unexpected tool result for ' + calls[0].function.name)
+    }
+  }
+  const last = messages.at(-1)
+  assert.equal(last.role, 'user')
+  if (system.includes('prompt enhancer')) {
+    steps.push('enhance')
+    return json({ title: 'Fix the check', enhanced: toolPrompt })
+  }
+  assert.ok(last.content.includes(toolPrompt))
+  return call(...toolReads.map(path => ['read_file', { path }]))
+}
+
+/** Runs in the page: the host the desktop app or the companion would provide, with every call recorded. */
+function installHost({ files, serverLine }) {
+  const fs = new Map(Object.entries(files))
+  const state = { runs: [], active: 0, most: 0, killed: [] }
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+  const bridge = {
+    isElectron: false, platform: 'darwin',
+    async pickFolder() { return 'grant/tools' },
+    async projectId() { return 'native:' + 'c'.repeat(64) },
+    async scan() { return [...fs].map(([path, text]) => ({ path, size: text.length })) },
+    async readFile(_root, path) {
+      state.most = Math.max(state.most, ++state.active)
+      await pause(60)
+      state.active--
+      if (!fs.has(path)) throw new Error('ENOENT: ' + path)
+      return fs.get(path)
+    },
+    async writeFile(_root, path, text) { fs.set(path, text); return true },
+    async deleteFile(_root, path) { fs.delete(path); return true },
+    async exec(_root, command) {
+      state.runs.push(command)
+      return fs.get('src/math.js').includes('a + b')
+        ? { code: 0, stdout: 'math ok\n', stderr: '' }
+        : { code: 1, stdout: '', stderr: 'AssertionError: 3 == -1\n' }
+    },
+    async jobStart(_root, command) {
+      state.runs.push(command + ' &')
+      return { id: 'job-1', command, running: true, killed: false, code: null, signal: null, bytes: 0, started: 1, ended: null }
+    },
+    async jobRead(id, offset = 0) {
+      const killed = state.killed.includes(id)
+      const output = serverLine + '\n'
+      return { id, command: 'npm run dev', running: !killed, killed, code: null, signal: null, bytes: output.length,
+        started: 1, ended: null, offset, next: output.length, omitted: 0, output: output.slice(offset) }
+    },
+    async jobKill(id) { state.killed.push(id); return true },
+    async jobList() { return [] },
+    async cancel() { return true },
+    opendevv: { load: async () => null, save: async () => true, secret: { set: async () => true, get: async () => '' } },
+    runtime: { detect: async () => ({ 'claude-code': false, codex: false }), run: async () => ({ ok: false, error: 'No runtime' }) },
+  }
+  window.opendevvNative = bridge
+  window.__opendevv.native = bridge
+  window.__toolHost = { state, files: () => Object.fromEntries(fs) }
+}
+
+async function toolFlow(browser) {
+  const page = await browser.newPage({ viewport: { width: 1500, height: 970 }, serviceWorkers: 'block' })
+  page.setDefaultTimeout(process.env.CI ? 30_000 : 10_000)
+  const steps = []
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', line => { if (line.type() === 'error') errors.push(line.text()) })
+  await page.context().route('**/*', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.origin === origin && request.method() === 'GET') return route.continue()
+    try {
+      assert.equal(url.href, endpoint)
+      assert.ok(request.headers().authorization === 'Bearer ' + key, 'Unexpected provider credential')
+      const message = { role: 'assistant', ...toolCompletion(request.postDataJSON(), steps) }
+      return route.fulfill({ json: { choices: [{ message }], usage: { prompt_tokens: 32, completion_tokens: 16 } } })
+    } catch (error) {
+      errors.push(error.message)
+      return route.fulfill({ status: 400, body: 'Unexpected request in offline test' })
+    }
+  })
+  const button = name => page.getByRole('button', { name, exact: true })
+  const host = () => page.evaluate(() => window.__toolHost.state)
+  try {
+    await page.goto(origin)
+    await page.waitForFunction(() => window.__opendevv?.ready)
+    await connect(page)
+    await page.evaluate(installHost, { files: toolFiles, serverLine })
+    await page.evaluate(() => window.__opendevv.openLocal())
+    await page.waitForFunction(() => window.__opendevv.ws?.list().some(file => file.path === 'check.sh'))
+    await button('Auto').click()
+    await button('Solo').click()
+    await page.getByPlaceholder('Describe a task').fill(toolPrompt)
+    await page.getByTitle('Send (Enter)').click()
+    // Auto mode still asks before every command (the failing check, the passing one and the background server), and a
+    // command is approved by holding the button for a second.
+    for (let n = 1; n <= 3; n++) {
+      const hold = page.getByText('Hold to approve', { exact: true }).first()
+      await hold.waitFor({ timeout: 45_000 })
+      await hold.hover()
+      await page.mouse.down()
+      await page.waitForTimeout(1500)
+      await page.mouse.up()
+      await page.waitForFunction(count => window.__toolHost.state.runs.length >= count, n)
+    }
+    await page.waitForFunction(() => !window.__opendevv.running, null, { timeout: 45_000 })
+    assert.deepEqual(steps, ['enhance', 'read_file + read_file + read_file', 'run_command', 'edit_file', 'run_command', 'run_command', 'job_read', 'job_kill', 'finish'])
+    const state = await host()
+    assert.ok(state.most >= 2, 'the three reads overlap, got at most ' + state.most + ' at once')
+    assert.deepEqual(state.runs, ['sh check.sh', 'sh check.sh', 'npm run dev &'])
+    // The agent stops the server with job_kill; the end of the run stops every job the run started, that one again.
+    assert.deepEqual([...new Set(state.killed)], ['job-1'])
+    assert.equal((await page.evaluate(() => window.__toolHost.files()))['src/math.js'], 'export const add = (a, b) => a + b\n')
+    const blocks = await page.evaluate(() => window.__opendevv.session.blocks.filter(b => b.type === 'tool')
+      .map(b => ({ name: b.name, state: b.state, batch: b.batch, exit: b.meta?.exit, command: b.meta?.command })))
+    const reads = blocks.filter(b => b.name === 'read_file')
+    assert.equal(reads.length, 3)
+    assert.equal(new Set(reads.map(b => b.batch)).size, 1, 'the reads came from one response')
+    const commands = blocks.filter(b => b.name === 'run_command').map(b => [b.state, b.command, b.exit])
+    assert.deepEqual(commands, [['done', 'sh check.sh', 1], ['done', 'sh check.sh', 0], ['done', 'npm run dev', undefined]])
+    assert.ok(blocks.every(b => b.state === 'done'), JSON.stringify(blocks))
+    assert.deepEqual(errors, [])
+    console.info('PASS Solo tools ·', steps.join(' → '))
+  } catch (error) {
+    console.error('Solo tools', steps, errors, await page.locator('body').innerText())
+    throw error
+  } finally {
+    await page.context().close()
+  }
+}
+
 const browser = await chromium.launch({ channel: process.env.OPENDEVV_CHROMIUM ? undefined : 'chrome' })
 try {
   for (const strategy of ['Solo', 'Harness']) await exercise(browser, strategy)
   for (const strategy of ['Solo', 'Lite']) await verifyLoop(browser, strategy)
+  await toolFlow(browser)
 } finally {
   await browser.close()
 }

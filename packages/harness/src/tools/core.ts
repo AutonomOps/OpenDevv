@@ -5,9 +5,10 @@
  * the agent's todo list. They need nothing beyond the Workspace interface, so they work in every host.
  */
 import type { Engine } from '../Engine';
-import { normPath } from '../../../workspaces/src/paths';
+import { SKIP_DIRS, normPath, skippedDir } from '../../../workspaces/src/paths';
 import { defineTool, type ToolSpec } from '../registry';
 import { numberLines } from './edits';
+import { ripgrepShortlist } from './ripgrep';
 
 /** @param numbered opt-in line numbers ("  12│text") that let a model address lines and hunks exactly */
 export function coreTools(self: Engine, numbered: boolean): ToolSpec[] {
@@ -79,9 +80,15 @@ export function coreTools(self: Engine, numbered: boolean): ToolSpec[] {
       let scanned = 0;
       // The path is a folder boundary: "src" searches src/ but not src2/.
       const files = ws.list().filter((x) => (!pre || x.path === pre || x.path.startsWith(pre + '/')) && x.size < 200000);
-      const limit = ws.kind === 'github' ? 60 : 400;
+      // With the host's ripgrep only the files it names are read, so every file can be searched (tools/ripgrep.ts).
+      // rg leaves dependency and build folders out unless the path names one; a file the workspace lists in one
+      // (written during the run) is read anyway.
+      const named = pre.split('/').some((s) => SKIP_DIRS.has(s));
+      const shortlist = await ripgrepShortlist(self, re, pre, !named);
+      const limit = shortlist ? files.length : ws.kind === 'github' ? 60 : 400;
       for (const f of files.slice(0, limit)) {
         if (re.test(f.path)) out.push(`${f.path}: (path match)`);
+        if (shortlist && !shortlist.has(f.path) && (named || !skippedDir(f.path))) continue;
         let t;
         try {
           t = await ws.read(f.path);
@@ -90,14 +97,16 @@ export function coreTools(self: Engine, numbered: boolean): ToolSpec[] {
         }
         scanned++;
         t.split('\n').forEach((l: any, i: any) => {
-          if (out.length < 120 && re.test(l)) out.push(`${f.path}:${i + 1}: ${l.trim().slice(0, 160)}`);
+          // A line is read without the CR of a CRLF ending, as grep and rg (--crlf) read it: "a;\r" matches ;$.
+          const line = l.endsWith('\r') ? l.slice(0, -1) : l;
+          if (out.length < 120 && re.test(line)) out.push(`${f.path}:${i + 1}: ${line.trim().slice(0, 160)}`);
         });
         if (out.length >= 120) break;
       }
       const output =
         (out.join('\n') || 'No matches') +
         (files.length > limit ? `\n[searched ${scanned} of ${files.length} files]` : '');
-      return { output, meta: { pattern, path: pre, matches: out.length, searched: scanned } };
+      return { output, meta: { pattern, path: pre, matches: out.length, searched: scanned, ...(shortlist && { ripgrep: true }) } };
     },
   });
   const todos = defineTool({

@@ -405,6 +405,12 @@ export interface NativeBridge {
   writeFile(root: string, rel: string, text: string): Promise<true>;
   deleteFile(root: string, rel: string): Promise<true>;
   exec(root: string, command: string, requestId?: string): Promise<{ code: number; stdout: string; stderr: string }>;
+  /** Files of the project that may match `pattern`, found with ripgrep (runtime/host/search.mjs); null when the host
+   * has no rg or rg cannot read the pattern. Absent from hosts older than it. */
+  grepFiles?(
+    root: string,
+    options: { pattern: string; under?: string; ignoreCase?: boolean; skip?: string[] },
+  ): Promise<string[] | null>;
   cancel?(requestId: string): Promise<boolean>;
   fetch(
     url: string,

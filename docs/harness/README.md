@@ -96,9 +96,9 @@ A rate limit (HTTP 429) that says how long to wait is handled in the model clien
 | --- | --- | --- | --- |
 | `list_files` | yes | always | Workspace paths with sizes, up to 500, optionally under a folder. |
 | `read_file` | yes | always | 1,500 lines by default, from any `offset`. Lines are numbered (`  12│text`) under the small-model profile or with `readLineNumbers`. |
-| `search` | yes | always | Case-insensitive regular expression over up to 400 files (60 on GitHub), skipping files of 200,000 bytes or more; up to 120 matches. |
+| `search` | yes | always | Case-insensitive regular expression over up to 400 files (60 on GitHub), or every file with the host's ripgrep (see below), skipping files of 200,000 bytes or more; up to 120 matches. |
 | `glob` | yes | always | `**`, `*`, `?`, `[]` and `{a,b}`, up to 500 paths. With no exact-case match it retries ignoring case and says so. Skips dependency and build folders unless the pattern names one. |
-| `grep` | yes | always | Regular expression or literal text with 0 to 10 context lines and the flags `i`, `m`, `s` and `u`; up to 2,000 files and 100 matches (500 at most). An invalid expression is searched as literal text. Nested repetition such as `(a+)+` is refused. |
+| `grep` | yes | always | Regular expression or literal text with 0 to 10 context lines and the flags `i`, `m`, `s` and `u`; up to 2,000 files (every file with the host's ripgrep) and 100 matches (500 at most). An invalid expression is searched as literal text. Nested repetition such as `(a+)+` is refused. |
 | `tree` | yes | always | Folder outline: depth 3 (up to 12), 200 entries (up to 1,000). |
 | `git_status`, `git_diff` | yes | always | This session's changes, read from the workspace, so they work in every host. `git_diff` returns at most 40,000 characters. |
 | `git_log` | yes | desktop, companion | History: `count` 1 to 50 (default 20), `skip` to page back, an optional `path`. The host runs git with fixed arguments and no shell. |
@@ -115,6 +115,8 @@ A rate limit (HTTP 429) that says how long to wait is handled in the model clien
 | `run_command` | no | write access, desktop or companion | A shell command in the project folder (see Shell commands). |
 | `job_read`, `job_kill` | `job_read` only | write access, desktop or companion | Read or stop a background command this run started. |
 | `web_fetch` | no | write access | A web page as text (see Web fetch). |
+
+**ripgrep.** On a desktop or companion project whose host finds `rg` on its PATH, `search` and `grep` first ask it which files may match (`runtime/host/search.mjs`, through `tools/ripgrep.ts`) and read only those, so the file limits above do not apply. The lines are still matched in JavaScript, so the output does not change. rg runs with `--crlf`, so `$` matches before a CRLF ending as it does in the tools, which read a line without its CR. It leaves out `.git` and, unless the path or file filter names one, the dependency and build folders; a file the workspace lists there, written during the run, is read anyway. Files holding a character past U+FFFF, which JavaScript counts as two, are always read. A pattern that rg reads differently from JavaScript searches without it: an escaped letter or digit other than `\t`, `\n`, `\r`, `\f`, `\v`, `\xHH` and `\uHHHH` (`\b`, `\w`, `\d` and `\s` are Unicode-aware in rg, and `\p` or `\A` mean something only there), `\<` and `\>`, set syntax in a class such as `[[:alpha:]]` or `[a&&b]`, `[]` and `[^]`, a pattern that matches an empty line, and grep with the `m` or `s` flag: with `m`, `^` and `$` also match at a CR, U+2028 or U+2029 inside a line, and with `s` a dot matches them, while rg breaks lines only at `\n`. So does any pattern when `rg` is missing or fails.
 
 The evaluator gets the read-only tools and the preview tools. It cannot edit files or run commands. MCP server tools are added as `mcp__<server>__<tool>`. Agents without write access see only the read-only ones, and results are marked as untrusted text.
 

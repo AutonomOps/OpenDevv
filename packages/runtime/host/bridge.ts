@@ -26,6 +26,8 @@ export type JobOutput = JobInfo & { offset: number; next: number; omitted: numbe
 /** An image file's bytes in base64, typed by its leading bytes. Files over 3.5 MiB are refused. */
 export type ImageFile = { mime: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'; data: string; bytes: number }
 export type GitLogOptions = { count?: number; skip?: number; path?: string }
+/** A ripgrep shortlist (host/search.mjs): `under` is a folder of the project, `skip` folder names to leave out. */
+export type GrepFilesOptions = { pattern: string; under?: string; ignoreCase?: boolean; skip?: string[] }
 /** Newest commits first, at most 100 per page. `more` says whether older ones remain. */
 export type GitLog = { commits: { hash: string; date: string; author: string; subject: string }[]; more: boolean }
 export type NetworkOptions = {
@@ -64,6 +66,8 @@ export interface Operations {
   jobKill(id: string): boolean
   jobList(): JobInfo[]
   gitLog(root: string, options?: GitLogOptions): GitLog
+  /** Files that may match `pattern`, found with ripgrep; null when rg is missing or cannot read the pattern. */
+  grepFiles(root: string, options: GrepFilesOptions): string[] | null
   fetch(url: string, options?: NetworkOptions): NetworkReply
   openStream(url: string, options: NetworkOptions & { requestId: string }): Omit<NetworkReply, 'body'> & { hasBody: boolean }
   readStream(requestId: string): Uint8Array | null
@@ -116,6 +120,7 @@ export function createBridge(invoke: Invoke, platform: string, isElectron: boole
     jobKill: bind('jobKill'),
     jobList: bind('jobList'),
     gitLog: bind('gitLog'),
+    grepFiles: bind('grepFiles'),
     fetch: bind('fetch'),
     ...(isElectron && { openStream: bind('openStream'), readStream: bind('readStream') }),
     cancel: bind('cancel'),

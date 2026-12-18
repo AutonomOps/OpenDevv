@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { workspaceFiles } from './files.mjs'
 import { gateway } from './gateway.mjs'
 import { gitLog } from './git.mjs'
+import { grepFiles } from './search.mjs'
 import { mcpProcesses } from './mcp.mjs'
 import { oauthCallbacks } from './oauth.mjs'
 import { detect, execute, runRuntime, shellJobs } from './processes.mjs'
@@ -122,6 +123,7 @@ export function createHost({ pickFolder, confirm, vault, transport, streaming = 
     jobKill: shell.kill,
     jobList: shell.list,
     gitLog: (root, options) => job(undefined, s => gitLog(files, root, options, s)),
+    grepFiles: (root, options) => job(undefined, s => grepFiles(files, root, options, s)),
     run: (kind, options) => job(options?.requestId, s => runRuntime(files, approve, kind, options, s)),
     fetch: (url, options = {}) => job(options.requestId, s => request(url, options, s)),
     ...(streaming && { openStream, readStream }),
