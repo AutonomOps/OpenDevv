@@ -13,6 +13,7 @@ These checks cover OpenDevv's own repository. The verify stage, which checks an 
 | Gallery and games | Ubuntu 24.04, Node 22 | Graph guide, design library, 3D export and interactive games |
 | Electron smoke and packaging | macOS 15, Apple silicon, Node 24 | The source app and unpacked desktop bundle both launch and pass the same workspace checks |
 | npx launcher | Ubuntu 24.04, Node 22 | The packed `@autonomops/opendevv` tarball installs with `npx` in a clean cache and serves every template route |
+| npx launcher on macOS | macOS 15, Apple silicon, Node 22 | The same tarball opens the desktop app with `npx` and no options, using a fresh profile, and the app and launcher quit cleanly on TERM |
 
 ## Browser and release checks
 

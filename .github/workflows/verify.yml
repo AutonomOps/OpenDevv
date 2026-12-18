@@ -122,9 +122,18 @@ jobs:
           node tests/desktop-lifecycle.mjs "$executable"
 
   launcher:
-    name: npx launcher
-    runs-on: ubuntu-24.04
+    # The Linux run keeps the check name "npx launcher".
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: npx launcher
+            runner: ubuntu-24.04
+          - name: npx launcher on macOS
+            runner: macos-15
     defaults:
       run:
         shell: bash
@@ -148,6 +157,7 @@ jobs:
           npm pack --json --pack-destination "$RUNNER_TEMP/pack" > ../../test-results/pack.json
           node verify-pack.mjs ../../test-results/pack.json
       - name: Install the tarball with npx and serve every route
+        if: runner.os == 'Linux'
         env:
           npm_config_cache: ${{ runner.temp }}/npm-cache
         run: |
@@ -196,4 +206,54 @@ jobs:
             sleep 1
           done
           echo 'OpenDevv kept serving on port 3001 after npx stopped.' >&2
+          exit 1
+      - name: Open the desktop app from the tarball and stop it with TERM
+        if: runner.os == 'macOS'
+        env:
+          npm_config_cache: ${{ runner.temp }}/npm-cache
+        run: |
+          version=$(node -p 'require("./apps/cli/package.json").version')
+          cd "$RUNNER_TEMP/pack"
+          tarball=./autonomops-opendevv-$version.tgz
+          # Electron on macOS finds the home folder through CFFIXED_USER_HOME,
+          # not HOME. An empty one gives the app a fresh profile to inspect.
+          export CFFIXED_USER_HOME="$RUNNER_TEMP/home"
+          mkdir -p "$CFFIXED_USER_HOME"
+          profile="$CFFIXED_USER_HOME/Library/Application Support/OpenDevv"
+          # Without options the launcher opens the desktop app. The first launch
+          # downloads Electron into the npx install. Own the launcher PID.
+          npx --yes "$tarball" &
+          launcher=$!
+          trap 'kill "$launcher" 2>/dev/null || true' EXIT
+          # Allow 180 s for npx, the download and the window. The page creates
+          # its local storage once it runs. Fail at once if npx exits.
+          for _ in $(seq 180); do
+            kill -0 "$launcher"
+            if test -d "$profile/Local Storage"; then break; fi
+            sleep 1
+          done
+          test -d "$profile/Local Storage"
+          pgrep -f -- --opendevv-launcher > /dev/null
+          # npm passes TERM to the launcher, which forwards it to Electron.
+          # Electron closes the window and quits, and the launcher follows.
+          kill -TERM "$launcher"
+          for _ in $(seq 30); do
+            kill -0 "$launcher" 2>/dev/null || break
+            sleep 1
+          done
+          if kill -0 "$launcher" 2>/dev/null; then
+            echo 'The launcher kept running 30 s after TERM.' >&2
+            exit 1
+          fi
+          wait "$launcher" || test $? -eq 143
+          # A clean quit saves the window size and releases the profile lock.
+          test -f "$profile/size.json"
+          test ! -L "$profile/SingletonLock"
+          # No process from the npx install, Electron's helpers included, remains.
+          for _ in $(seq 10); do
+            pgrep -f -- "$npm_config_cache/_npx" > /dev/null || exit 0
+            sleep 1
+          done
+          pgrep -fl -- "$npm_config_cache/_npx" >&2
+          echo 'OpenDevv kept running after the launcher stopped.' >&2
           exit 1

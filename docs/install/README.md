@@ -103,4 +103,4 @@ version=$(node -p 'require("./package.json").version')
 cd "${TMPDIR:-/tmp}" && npx --yes "./autonomops-opendevv-$version.tgz" --version
 ```
 
-The `npx launcher` job in the [Verify workflow](../../.github/workflows/verify.yml) runs the same steps in a clean npm cache, then serves the packed app and runs the route suite against it. Run the checks in [Verify a change](../verification.md) before a release. Publish from `apps/cli` with `npm publish --access public`. Publishing runs `prepack`, so the build and payload are always fresh.
+The `npx launcher` job in the [Verify workflow](../../.github/workflows/verify.yml) runs the same steps in a clean npm cache, then serves the packed app and runs the route suite against it. Its macOS run opens the desktop app from the same tarball instead, waits for the window's page to start, sends TERM and checks that the window closed normally and that no process from the npx install remains. Run the checks in [Verify a change](../verification.md) before a release. Publish from `apps/cli` with `npm publish --access public`. Publishing runs `prepack`, so the build and payload are always fresh.
