@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
+import { origin } from './origin.mjs'
 import { project, model, task, question, finding, failing, passing, isolate, checkFiles } from './overview/scenario.mjs'
 
 const draft = process.argv.includes('--draft')
@@ -93,13 +94,14 @@ try {
   await page.addInitScript(() => {
     if (window !== top) return
     // The full tool list keeps the scripted calls identical on every engine.
+    // The graph starts off, so its first index begins after the opening shot.
     localStorage.setItem('opendevv.settings', JSON.stringify({
-      memory: false, enhance: true, graph: true, graphOverlay: false, skills: true, workflow: false, smallModel: 'off',
+      memory: false, enhance: true, graph: false, graphOverlay: false, skills: true, workflow: false, smallModel: 'off',
     }))
     localStorage.setItem('opendevv.graph.skin', 'light')
     localStorage.setItem('opendevv.games.suggest', '0')
   })
-  await page.goto('http://127.0.0.1:3001')
+  await page.goto(origin)
   await page.waitForFunction(() => window.__opendevv?.ready)
   await page.locator('input[type=file]').setInputFiles(project)
   await page.waitForFunction(() => window.__opendevv.ws?.name === 'checkout')
@@ -111,6 +113,57 @@ try {
   await expectText(shipping, '$4.99')
   await shot('ready', shipping, 2600)
   await toggle.press('Enter')
+  // Keep the focus ring off the preview button in the next shot.
+  await toggle.blur()
+
+  // Turn the graph on. Its first index of the storefront runs on AI Coding,
+  // where the workspace shows it building up. The rehearsal releases the reads
+  // 24 files at a time, the size of each progress batch, and captures each one.
+  const building = page.getByRole('dialog', { name: 'Building the code graph', exact: true })
+  const stage = name => building.locator(`[data-graph-buildup="${name}"]`).waitFor()
+  let frames = 0
+  // The next batch waits for its reads, so each capture shows one batch. Its
+  // beads grow in over 420 ms first.
+  async function frame() {
+    if (draft) return
+    await pause(500)
+    await building.screenshot({ path: join(output, 'buildup-' + ++frames + '.png') })
+  }
+  await page.evaluate(() => {
+    const s = window.__opendevv
+    const read = s.ws.read
+    const gate = { open: 0, waiting: [] }
+    window.__tourRead = read
+    window.__tourAllow = count => {
+      gate.open += count
+      while (gate.open > 0 && gate.waiting.length) gate.open--, gate.waiting.shift()()
+    }
+    s.ws.read = async (path, options) => {
+      if (gate.open > 0) gate.open--
+      else await new Promise(resolve => gate.waiting.push(resolve))
+      return read.call(s.ws, path, options)
+    }
+    s.setE('graph', true)
+  })
+  const allow = count => page.evaluate(count => window.__tourAllow(count), count)
+  // The dialog opens on the outline of the folders, before any file is read.
+  await stage('build')
+  await frame()
+  for (const count of [24, 48, 72, 96]) {
+    await allow(24)
+    await page.waitForFunction(count => window.__opendevv.graphNow()?.progress?.done >= count, count)
+    await frame()
+  }
+  // The last files complete the index. The beads move to the arranged graph.
+  await allow(Infinity)
+  await stage('done')
+  await page.evaluate(() => { window.__opendevv.ws.read = window.__tourRead })
+  positions.buildupBox = await building.boundingBox()
+  if (!draft) positions.buildupFrames = frames
+  const leave = building.getByRole('button', { name: 'Close and return to AI Coding', exact: true })
+  await shot('buildup', leave, 600)
+  await leave.click()
+  await building.waitFor({ state: 'detached' })
 
   await page.getByTitle('Model and provider').click()
   const route = name => page.getByText(name, { exact: true }).first()

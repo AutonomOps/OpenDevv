@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { origin } from '../origin.mjs'
 
 export const project = join(import.meta.dirname, 'search')
 const original = Object.fromEntries(readdirSync(project).sort().map(path =>
@@ -112,7 +113,7 @@ export async function isolate(page, audit) {
     const request = route.request()
     const url = new URL(request.url())
     try {
-      if (url.origin === 'http://127.0.0.1:3001' && request.method() === 'GET') return route.continue()
+      if (url.origin === origin && request.method() === 'GET') return route.continue()
       assert.equal(url.href, 'http://localhost:11434/v1/chat/completions')
       assert.equal(request.method(), 'POST')
       const body = request.postDataJSON()

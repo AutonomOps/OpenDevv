@@ -6,6 +6,9 @@ const run = [770, 560, 1.3]
 const inspector = [645, 612]
 const scenes = [
   [0, 'ready', 'Code with\nagents.', 'Northline checkout', [1060, 560, 1.4], [930, 373]],
+  // The captured batches of the first index cover the dialog, then the finished
+  // graph shows. The pointer rests on the file count, clear of Cancel.
+  [2.5, 'buildup', 'Map the\ncode.', '107 files · 99 symbols', [804, 470, 1.08], 'ready', null, [356, 180]],
   [5, 'model', 'Choose a\nmodel.', 'Connect a provider', [720, 450, 1], [739, 345], 'model'],
   [7.5, 'hosted', 'Run it\nlocally.', 'Your own machine', [570, 417, 1.24], 'model', 'hosted'],
   [9.5, 'config', 'Run it\nlocally.', 'Ollama · qwen3:8b', [1080, 430, 1.85], [987, 387], 'config'],

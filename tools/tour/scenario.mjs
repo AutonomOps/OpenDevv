@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
+import { origin } from './origin.mjs'
 
 export const project = join(import.meta.dirname, 'sign-in')
 const original = Object.fromEntries(readdirSync(project).sort().map(path =>
@@ -103,7 +104,7 @@ export async function isolate(page, audit) {
     const req = route.request()
     const url = new URL(req.url())
     try {
-      if (url.origin === 'http://127.0.0.1:3001' && req.method() === 'GET') return route.continue()
+      if (url.origin === origin && req.method() === 'GET') return route.continue()
       if (url.href === 'https://api.openai.com/v1/chat/completions') {
         const body = req.postDataJSON()
         assert.equal(body.model, model)

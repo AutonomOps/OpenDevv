@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright'
+import { origin } from './origin.mjs'
 import { project, model, task, question, finding, pull, isolate, verifyEdit } from './scenario.mjs'
 
 const draft = process.argv.includes('--draft')
@@ -68,7 +69,7 @@ try {
     }))
     localStorage.setItem('opendevv.graph.skin', 'light')
   })
-  await page.goto('http://127.0.0.1:3001')
+  await page.goto(origin)
   await page.waitForFunction(() => window.__opendevv?.ready)
   await page.locator('input[type=file]').setInputFiles(project)
   await page.waitForFunction(() => window.__opendevv.ws?.name === 'sign-in')

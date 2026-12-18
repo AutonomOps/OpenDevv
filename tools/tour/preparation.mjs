@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
+import { origin } from './origin.mjs'
 import { project, model, task, isolate, checkFiles } from './intro/scenario.mjs'
 
 const publish = !process.argv.includes('--check')
@@ -63,7 +64,7 @@ try {
       }],
     }))
   }, model)
-  await page.goto('http://127.0.0.1:3001')
+  await page.goto(origin)
   await page.waitForFunction(() => window.__opendevv?.ready)
   await page.locator('input[type=file]').setInputFiles(project)
   await page.waitForFunction(() => window.__opendevv.ws?.name === 'search')

@@ -3,12 +3,18 @@
 // interactive session. The scripted run fails a test first, fixes the code
 // and passes, and the rehearsal asserts both states.
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { origin } from '../origin.mjs'
+import { writeStorefront } from './storefront.mjs'
 
-export const project = join(import.meta.dirname, 'checkout')
-const original = Object.fromEntries(readdirSync(project).sort().map(path =>
-  [path, readFileSync(join(project, path), 'utf8')]))
+// The checkout files sit inside a larger storefront, written under the
+// ignored .opendevv folder, so the first index shows the graph building up.
+export const project = writeStorefront(join(import.meta.dirname, 'checkout'),
+  join(import.meta.dirname, '../../../.opendevv/tour/overview-sample'))
+const original = Object.fromEntries(readdirSync(project, { recursive: true }).sort()
+  .filter(path => statSync(join(project, path)).isFile())
+  .map(path => [path, readFileSync(join(project, path), 'utf8')]))
 const file = 'cart.js'
 const tests = 'cart.test.js'
 const oldLine = '  return subtotal > FREE_SHIPPING ? 0 : 499'
@@ -136,7 +142,7 @@ export async function isolate(page, audit) {
     const request = route.request()
     const url = new URL(request.url())
     try {
-      if (url.origin === 'http://127.0.0.1:3001' && request.method() === 'GET') return route.continue()
+      if (url.origin === origin && request.method() === 'GET') return route.continue()
       assert.equal(url.href, 'http://localhost:11434/v1/chat/completions')
       assert.equal(request.method(), 'POST')
       const body = request.postDataJSON()

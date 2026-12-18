@@ -1,12 +1,13 @@
 // Capture populated views using the same standalone tools as the workspace.
-// Run after pnpm build, with the OpenDevv server on port 3001. Add --check
-// to exercise the interactions in CI without replacing the published PNGs.
+// Run after pnpm build, with the OpenDevv server on port 3001 or at
+// OPENDEVV_BASE. Add --check to exercise the interactions in CI without
+// replacing the published PNGs.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
+import { origin as base } from './origin.mjs'
 
-const base = 'http://127.0.0.1:3001'
 const folder = join(import.meta.dirname, '../../docs/tour/features')
 const capture = !process.argv.includes('--check')
 const button = (page, name) => page.getByRole('button', { name, exact: true })

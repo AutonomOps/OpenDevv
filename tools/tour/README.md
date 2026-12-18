@@ -19,7 +19,9 @@ and test every timestamp. Linking directly to raw MP4s can trigger a download.
 
 Install the root dependencies with `pnpm install --frozen-lockfile`. Use a
 local Chrome installation and run `pnpm web` on port 3001. Reuse an existing
-server after `pnpm build` if one is already running.
+server after `pnpm build` if one is already running. To drive another server
+of the same build, set `OPENDEVV_BASE`, for example to `http://127.0.0.1:3181/`.
+The rehearsals, captures and `pnpm test:tour` all read it.
 
 From the repository root, run the following commands with the server active.
 Use FFmpeg with libx264, FFprobe and the libwebp tool `img2webp`.
@@ -98,4 +100,10 @@ sign-in film keeps its original names; [catalog.mjs](catalog.mjs) maps them.
 `node tools/tour/render.mjs overview --proof`. A film is a draft until
 `index.html` links it: the player and `pnpm verify:tour` cover linked films only.
 In the [overview](overview.mjs), the run fails a cart test, fixes one line
-and passes, and the rehearsal checks both states in the preview.
+and passes, and the rehearsal checks both states in the preview. Its checkout
+files sit inside a storefront of about 100 small modules that
+[storefront.mjs](overview/storefront.mjs) writes under `.opendevv/tour`, so
+turning the graph on shows the first index building up. The rehearsal lets
+the index read 24 files at a time, the size of its progress batches, and
+captures the dialog before the first batch and after each one. The renderer
+plays those captures in order, as it does the typing states.

@@ -30,6 +30,23 @@ for (const shot of shots) {
   const png = await readFile(path)
   if (png.readUInt32BE(16) !== 5760 || png.readUInt32BE(20) !== 3600) throw Error('Capture again at scale 4 for ' + shot.image)
   sources.set(shot.image, path)
+  // A rehearsal can also record states of one element, such as the code graph
+  // building up. Like the typing states, they cover the recorded box in order,
+  // then the full capture shows.
+  const count = targets[shot.image + 'Frames']
+  if (count !== undefined) {
+    const box = targets[shot.image + 'Box']
+    if (!box || !(count > 0)) throw Error('Capture the frames again for ' + shot.image)
+    typing[shot.image] = []
+    for (let i = 1; i <= count; i++) {
+      const name = shot.image + '-' + i + '.png'
+      const frame = await readFile(join(raw, name))
+      if (Math.abs(frame.readUInt32BE(16) - box.width * 4) > 4) throw Error('Capture again at scale 4 for ' + name)
+      sources.set(name, join(raw, name))
+      typing[shot.image].push(name)
+    }
+    continue
+  }
   const text = prompts[shot.image]
   if (text === undefined) continue
   const captured = targets[shot.image + 'Text']

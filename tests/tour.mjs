@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { films as catalog, published, fallback, sources } from '../tools/tour/catalog.mjs'
 
-const base = 'http://127.0.0.1:3001/tour'
+const base = new URL('tour', process.env.OPENDEVV_BASE || 'http://127.0.0.1:3001/').href
 const offline = new URL('../docs/tour/index.html', import.meta.url).href
 // Expectations for every film the player links, from the shared catalog. The
 // last two steps and two steps in the middle exercise step navigation.

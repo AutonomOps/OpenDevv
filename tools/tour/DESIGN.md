@@ -18,12 +18,13 @@ diff, inspector or answer with editorial text.
 
 ## OpenDevv in 50 seconds
 
-Open on the checkout preview that charges shipping at exactly $50. Connect a
-local model, then show the preparation inspectors in the same position as
-the introduction. Let two reads and a search fan out as lanes and join. Hold
-on the failed test run, the one-line fix and the passing run. Ask the code
-graph who uses the rule, then end on the review finding. Make no cost,
-quality or benchmark claims.
+Open on the checkout preview that charges shipping at exactly $50, then let
+the code graph build up while its first index reads the storefront around
+the checkout. Connect a local model, then show the preparation inspectors in
+the same position as the introduction. Let two reads and a search fan out as
+lanes and join. Hold on the failed test run, the one-line fix and the passing
+run. Ask the code graph who uses the rule, then end on the review finding.
+Make no cost, quality or benchmark claims.
 
 ## Frame
 
@@ -45,8 +46,9 @@ In the investigation, the harness occupies the first 20 seconds. Give the reposi
 Ask Code the next ten. Finish with ten seconds of review and retry.
 Drive the camera and pointer from the frame index at 60 fps. A short
 crossfade connects each decision to its result. The captured textarea
-states supply the typing sequence. Use the same clock for narration,
-transcript, inspection buttons and chapter keyframes.
+states supply the typing sequence, and the captured build-up batches show
+the graph growing. Use the same clock for narration, transcript, inspection
+buttons and chapter keyframes.
 
 Before publishing, inspect the proofs and encoded film for missing tiles,
 clipped controls, cursor alignment and readable type. Check the retry trace

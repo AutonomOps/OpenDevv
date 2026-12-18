@@ -66,7 +66,7 @@ window.tourFilms = {
   },
   overview: {
     title: 'OpenDevv in 50 seconds',
-    summary: 'Connect a local model, follow tool calls through the execution graph, watch a failing test pass after a one-line fix, then ask the code graph and review the change.',
+    summary: 'See the code graph build, connect a local model, follow tool calls through the execution graph, watch a failing test pass after a one-line fix, then ask the code graph and review the change.',
     duration: 50,
     src: 'overview.mp4',
     preview: 'overview.webp',
@@ -81,7 +81,8 @@ window.tourFilms = {
       { start: 42.5, label: 'Review' },
     ],
     steps: [
-      { from: 0, pause: 4, label: 'Open the workspace' },
+      { from: 0, pause: 2, label: 'Open the workspace' },
+      { from: 2.5, pause: 4.5, label: 'Watch the code graph build' },
       { from: 5, pause: 7, label: 'Choose a model' },
       { from: 9.5, pause: 11.5, label: 'Connect a local model' },
       { from: 12.5, pause: 14.5, label: 'Describe the change' },
