@@ -19,7 +19,7 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14, opts: 
     kind: 'anthropic',
     model,
     maxCalls: maxSteps,
-    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, signal }: any) {
+    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, onUsage, signal }: any) {
       if (!apiKey) throw new Error('No Anthropic API key set. Open Settings → Model.');
       const msgs = messages.slice();
       let usage: { in: number; out: number } | null = { in: 0, out: 0 };
@@ -68,6 +68,7 @@ export function anthropicClient(apiKey?: any, model?: any, maxSteps = 14, opts: 
           usage.in += input;
           usage.out += output;
         } else usage = null;
+        onUsage?.(usage && { ...usage });
         const said = j.content
           .filter((c: any) => c.type === 'text')
           .map((c: any) => c.text)

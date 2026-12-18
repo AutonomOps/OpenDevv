@@ -131,6 +131,10 @@ export interface CompleteRequest {
   onText?: (text: string) => void;
   /** Told before a client pauses and resends a step the server refused as rate limited or busy. */
   onWait?: (seconds: number, reason: string) => void;
+  /** Told the tokens of the requests answered so far in this call, after each one, so that when a later request fails
+   * or the run stops, the caller still counts the requests that were billed. Null once an answer reported no usage:
+   * a partial count would understate the call. */
+  onUsage?: (usage: Usage | null) => void;
   signal?: AbortSignal;
 }
 

@@ -340,3 +340,17 @@ test('ask() shows the client pauses and adds no wait of its own on top', async t
   assert.deepEqual(said, [])
   assert.equal(once.length, 1)
 })
+
+// The engine counts these when a later request of the same call fails (tests/gemini-rate-limit.test.ts).
+test('Anthropic and Responses report the usage of each answered request as it comes', async t => {
+  for (const [route, answer] of [
+    [{ provider: 'anthropic', model: 'claude-haiku-4-5', apiKey: 'fixture' }, () => Response.json(anthropicReply)],
+    [{ provider: 'openai', model: 'sample', apiKey: 'fixture', openaiResponses: true }, reply(200, responsesReply)],
+  ] as const) {
+    serve(t, answer)
+    const told: unknown[] = []
+    await makeClient(route).complete({ ...request, onUsage: (u: unknown) => told.push(u) })
+    assert.deepEqual(told, [{ in: 3, out: 1 }])
+    ;(globalThis.fetch as any).mock.restore()
+  }
+})

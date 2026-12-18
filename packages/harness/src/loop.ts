@@ -8,7 +8,7 @@ import { parseJSON } from './json';
 import { est, priceFor } from './models';
 import type { Engine } from './Engine';
 import { failureKind } from '../../protocol/src/errors';
-import type { StoppedError } from '../../protocol/src/domain';
+import type { StoppedError, Usage } from '../../protocol/src/domain';
 import { stripThinking } from '../../providers/src/clients/toolCalls';
 
 /** Bookkeeping for one model-call attempt. Every attempt owns one, so swarm workers calling the model side by side
@@ -62,6 +62,10 @@ export const loopMethods = {
       (this.calls ||= {})[agent] = state;
       this.emit({ type: 'context', agent, parts });
       this.emit({ type: 'thinking', agent, on: true });
+      // The tokens of the requests this call got answers for, as the client reports them after each one. A call that
+      // returns counts its whole usage below; one that fails or is stopped after answered requests counts these in the
+      // catch, as those requests were billed. A live run that hit its daily quota after 11 answered requests showed $0.
+      let answered = null as Usage | null;
       try {
         const r = await this.client.complete({
           system,
@@ -72,6 +76,7 @@ export const loopMethods = {
           onTool: (t?, input?, at?) => this.runTool(agent, t, input, { ...at, call: state }),
           onText: (t?) => this.emit({ type: 'text', agent, text: t, interim: true }),
           onWait: (seconds?, reason?) => this.emit({ type: 'wait', agent, seconds, reason }),
+          onUsage: (u: Usage | null) => (answered = u),
         });
         this.emit({ type: 'thinking', agent, on: false });
         if (this.client.fallbackFrom && !this._fallbackNoted) {
@@ -109,6 +114,14 @@ export const loopMethods = {
         return r;
       } catch (e) {
         this.emit({ type: 'thinking', agent, on: false });
+        if (answered && (answered.in || answered.out)) {
+          const price = priceFor(this.client.model, this.client.kind);
+          this.usage.in += answered.in;
+          this.usage.out += answered.out;
+          if (price) this.usage.cost += (answered.in * price[0] + answered.out * price[1]) / 1e6;
+          else this.usage.unpriced = true;
+          this.emit({ type: 'usage', ...this.usage });
+        }
         const kind = failureKind(e);
         if (this.signal.aborted || kind === 'cancelled') {
           const err: StoppedError = new Error('Run stopped by user');

@@ -230,7 +230,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
     kind,
     model,
     maxCalls: maxSteps,
-    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, signal }: any) {
+    async complete({ system, messages, tools, max_tokens, onTool, onText, onWait, onUsage, signal }: any) {
       if (!apiKey && !keyOptional) throw new Error(`No ${label} API key set. Open Connect a model and paste your key.`);
       if (!opts.transport && (!provider || provider.api !== 'openai' || !validEndpoint(provider, root))) {
         throw new Error(`Check the server URL for ${label} in Connect a model.`);
@@ -329,6 +329,7 @@ export function openaiClient(kind?: any, base?: any, apiKey?: any, model?: any, 
           usage.in += input;
           usage.out += output;
         } else usage = null;
+        onUsage?.(usage && { ...usage });
         const content = typeof msg.content === 'string' ? msg.content : flat(msg.content);
         if (json) {
           const call = readToolReply(content, list);

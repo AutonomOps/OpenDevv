@@ -12,6 +12,8 @@ import { readFileSync } from 'node:fs'
 import { openaiClient } from '../packages/providers/src/clients/openai'
 import { retryAfterSeconds } from '../packages/providers/src/clients/rateLimit'
 import { ProviderError, failureKind } from '../packages/protocol/src/errors'
+import { loopMethods } from '../packages/harness/src/loop'
+import { priceFor } from '../packages/harness/src/models'
 
 const fixture = (name: string) => readFileSync(new URL('./fixtures/gemini/' + name, import.meta.url), 'utf8')
 const toolCall = fixture('tool-call.json')
@@ -93,4 +95,27 @@ test('a Gemini daily limit or a quota of 0 fails at once, though the 429 still c
     assert.equal(error.message, `The Google Gemini API quota is used up (${why}). Waiting will not help: check the plan, billing or spend limit for this key, or connect another model.`)
     assert.equal(bodies.length, 1)
   }
+})
+
+// A live Solo run hit the free tier's daily limit after 11 answered requests in one tool loop, and its spend read $0:
+// the client handed usage back only with a finished loop. It now reports usage after each answer, and the engine counts
+// what was answered when the loop fails.
+test('a daily limit after answered requests still counts their tokens and cost', async () => {
+  const bodies = replay([[200, toolCall], [429, spent({ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', quotaValue: '500' })]])
+  const usage: any[] = []
+  const engine: any = {
+    client: openaiClient('gemini', base, 'offline-test-only', 'gemini-3.1-flash-lite'),
+    agentsMd: '', toolCount: 0, signal: new AbortController().signal, usage: { in: 0, out: 0, cost: 0, calls: 0, tools: 0 },
+    checkAbort() {}, sleep: async () => {},
+    runTool: async () => JSON.stringify({ loaded: true, errors: [] }),
+    emit: (ev: any) => { if (ev.type === 'usage') usage.push(ev) },
+  }
+  const error = await loopMethods.call.call(engine, { agent: 'builder', ...prompt }).catch((e: any) => e)
+  assert.ok(error instanceof ProviderError && error.quota)
+  assert.equal(bodies.length, 2)
+  // The recorded tool-call answer: 6798 tokens in, 18 out, at gemini-3.1-flash-lite's price.
+  const price = priceFor('gemini-3.1-flash-lite', 'gemini')!
+  assert.deepEqual([engine.usage.in, engine.usage.out], [6798, 18])
+  assert.equal(engine.usage.cost, (6798 * price[0] + 18 * price[1]) / 1e6)
+  assert.deepEqual(usage, [{ type: 'usage', ...engine.usage }])
 })

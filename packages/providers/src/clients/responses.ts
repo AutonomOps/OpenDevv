@@ -150,7 +150,7 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
   const maxCalls = 14;
   return {
     kind: 'openai', model, maxCalls,
-    async complete({ system, messages, tools = [], max_tokens, onTool, onText, onWait, signal }) {
+    async complete({ system, messages, tools = [], max_tokens, onTool, onText, onWait, onUsage, signal }) {
       signal?.throwIfAborted();
       if (!apiKey?.trim()) throw new Error('Connect an OpenAI API key to use Responses.');
       if (!provider || !validEndpoint(provider, root)) throw new Error('Check the OpenAI endpoint.');
@@ -205,6 +205,7 @@ export function responsesClient(apiKey: string, model: string, base?: string, on
           usage.in += reply.usage.input_tokens;
           usage.out += reply.usage.output_tokens;
         } else usage = null;
+        onUsage?.(usage && { ...usage });
         const output = uniqueToolCalls(reply.output, item => item.type === 'function_call' ? item.call_id : undefined);
         // Validate the entire batch before any file can change.
         const pending = output.filter(item => item.type === 'function_call').map(item => {
