@@ -114,7 +114,9 @@ export function parsePy(path: string, src: string): LangFacts {
       f.routes.push({ method: method.toUpperCase(), path: r[3], line: h.i + 1, handler: h.name });
     }
   }
-  attribute(ranged, scanCalls(c, starts, defAt, PY_KW), f.fileCalls);
+  // Calls are read from a copy that keeps f-string fields as code, so `f"{retrieve()}"` calls retrieve. Definitions,
+  // blocks and imports keep reading `c`, where a whole string is blank and a field never passes for structure.
+  attribute(ranged, scanCalls(blankPy(src, { fields: true }), starts, defAt, PY_KW), f.fileCalls);
   // imports (parenthesised lists may span lines)
   for (let i = 0; i < cl.length; i++) {
     const t = cl[i];

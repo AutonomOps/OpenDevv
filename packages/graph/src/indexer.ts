@@ -30,8 +30,8 @@ export interface WorkspaceLike {
 
 export const MAX_FILES = 4000;
 export const MAX_BYTES = 400 * 1024;
-// Version 5 keeps concatenated URL parameters in request facts.
-const CACHE_V = 5;
+// Version 6 adds the Python calls made inside f-string fields.
+const CACHE_V = 6;
 // Larger parse caches are written in parts of this many files, so no single write clones every file's facts.
 const CACHE_PART = 400;
 const cachePart = (repoId: string, i: number): string => `graph:${repoId}:${i}`;

@@ -14,3 +14,7 @@ OpenDevv now indexes the open repository into its code graph as soon as you open
 - **Turning it off.** Switch off **Graph for repo** under Settings → OpenDevv-Graph. Indexing still runs locally. Model requests can include the code the graph selects, as before.
 
 `pnpm bench:buildup` indexes a 10,000-file repository and checks that the build-up keeps to its frame budget. See [Verify a change](docs/verification.md#graph-build-up-frame-times).
+
+### Fixes
+
+- **Python calls inside f-strings.** The code graph now records a call made inside an f-string or t-string replacement field, such as `retrieve()` in `f"Result: {retrieve()}"`, so the function shows up among the callers. A plain string with the same text still adds no call ([#3](https://github.com/AutonomOps/OpenDevv/issues/3)).

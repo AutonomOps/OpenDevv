@@ -135,13 +135,143 @@ export function blankC(src: string, o: BlankOpts = {}): string {
   return out.join('');
 }
 
-/** Blanks comments and string contents in Python (including triple-quoted strings). */
-export function blankPy(src: string): string {
+/** String prefixes whose replacement fields Python evaluates: f-strings and t-strings, raw or not, in any case. */
+const FIELD_PREFIX = /^(?:[ft]r?|r[ft])$/i;
+
+/** CPython's limit on nested f-strings (MAXFSTRINGLEVEL). A deeper string is blanked whole, which bounds recursion. */
+const MAX_FIELD_NESTING = 150;
+
+/**
+ * Blanks comments and string contents in Python (including triple-quoted strings). With `fields`, the code inside the
+ * replacement fields of f-strings and t-strings stays: in `f"Result: {retrieve()}"` only the text and braces are
+ * blanked, so the call is found like any other. A plain string with the same text is still blanked whole.
+ */
+export function blankPy(src: string, o: { fields?: boolean } = {}): string {
   const out = src.split('');
   const n = src.length;
   const blank = (a: number, b: number): void => {
     for (let k = a; k < b && k < n; k++) if (out[k] !== '\n') out[k] = ' ';
   };
+  // The four helpers below call each other (a field can hold a string, which can hold a field), so they are function
+  // declarations: hoisted, and only called from the loop after them.
+  let level = 0; // f-strings open around the current position
+
+  /** The string literal whose opening quote is at `i`: blanks its contents and returns the index after it. */
+  function literal(i: number): number {
+    const c = src[i];
+    if (o.fields && level < MAX_FIELD_NESTING) {
+      // The prefix is the whole word right before the quote, so `elif"…"` is a plain string, not an f-string. A word of
+      // three letters or more is never a prefix, so the look-back stops there.
+      let p = i;
+      while (p > 0 && i - p < 3 && /\w/.test(src[p - 1])) p--;
+      const prefix = src.slice(p, i);
+      if (FIELD_PREFIX.test(prefix)) return fString(i, /r/i.test(prefix));
+    }
+    if (src.startsWith(c + c + c, i)) {
+      const e = src.indexOf(c + c + c, i + 3);
+      const j = e < 0 ? n : e;
+      blank(i + 3, j);
+      return j + 3;
+    }
+    let j = i + 1;
+    while (j < n && src[j] !== c && src[j] !== '\n') {
+      if (src[j] === '\\') j++;
+      j++;
+    }
+    blank(i + 1, j);
+    return j + 1;
+  }
+
+  /**
+   * An f-string or t-string whose opening quote is at `i`: blanks its text, keeps each replacement field's braces and
+   * code, and returns the index after the closing quote. The braces stay so that code from two fields never runs
+   * together: blanked, `f"{a}{(b)}"` would read as a call to `a`. `{{` is a literal brace, and outside a raw string
+   * `\N{…}` names a character instead of opening a field.
+   */
+  function fString(i: number, raw: boolean): number {
+    const q = src.startsWith(src[i].repeat(3), i) ? src[i].repeat(3) : src[i];
+    const single = q.length === 1;
+    level++;
+    let text = i + q.length; // where the text not blanked yet starts
+    let j = text;
+    while (j < n && !src.startsWith(q, j)) {
+      const ch = src[j];
+      if (ch === '\n' && single) break; // unterminated single-line string: stop at the line end
+      if (ch === '\\') {
+        // A character name ends on its own line; a malformed one does not reach into later code.
+        const close = !raw && src.startsWith('N{', j + 1) ? src.indexOf('}', j + 3) : -1;
+        const named = close >= 0 && !src.slice(j, close).includes('\n') ? close : -1;
+        // A backslash before `{` is literal and the brace still opens a field (Python 3.12+).
+        j = named >= 0 ? named + 1 : j + (src[j + 1] === '{' ? 1 : 2);
+      } else if (ch === '{' && src[j + 1] === '{') j += 2;
+      else if (ch === '{') {
+        blank(text, j);
+        j = field(j + 1, single);
+        if (src[j] !== '}') {
+          text = j; // the field never closed: the string ends here, and the code the field ran over stays code
+          break;
+        }
+        j++;
+        text = j;
+      } else j++;
+    }
+    blank(text, j);
+    level--;
+    return j + q.length;
+  }
+
+  /**
+   * The code of a replacement field from `j` to its closing brace, whose index is returned (or where it stopped when it
+   * never closes). Strings and comments in it are blanked like any others. After a top-level `:` comes the format
+   * spec, which is text.
+   */
+  function field(j: number, single: boolean): number {
+    let depth = 0;
+    while (j < n) {
+      const ch = src[j];
+      if (ch === '"' || ch === "'") j = literal(j);
+      else if (ch === '#') {
+        // A comment in a multi-line field (Python 3.12+).
+        const e = src.indexOf('\n', j);
+        const k = e < 0 ? n : e;
+        blank(j, k);
+        j = k;
+      } else if (ch === '(' || ch === '[' || ch === '{') {
+        depth++;
+        j++;
+      } else if ((ch === ')' || ch === ']' || ch === '}') && depth) {
+        depth--;
+        j++;
+      } else if (ch === '\n' && single && !depth) return j; // a half-typed field: the string ends at the line end
+      else if (ch === '}') return j;
+      else if (ch === ':' && !depth) return formatSpec(j, single);
+      else j++;
+    }
+    return n;
+  }
+
+  /**
+   * A format spec from its colon at `j` to the field's closing brace, whose index is returned. It is text, apart from
+   * nested fields such as the width in `{value:>{width()}}`. In a single-line string it cannot pass the line end.
+   */
+  function formatSpec(j: number, single: boolean): number {
+    let text = j;
+    while (j < n && src[j] !== '}' && !(single && src[j] === '\n')) {
+      if (src[j] === '{') {
+        blank(text, j);
+        j = field(j + 1, single);
+        if (src[j] !== '}') {
+          text = j; // the nested field never closed; the code it ran over stays code
+          break;
+        }
+        text = j + 1;
+      }
+      j++;
+    }
+    blank(text, j);
+    return j;
+  }
+
   let i = 0;
   while (i < n) {
     const c = src[i];
@@ -153,20 +283,7 @@ export function blankPy(src: string): string {
       continue;
     }
     if (c === '"' || c === "'") {
-      if (src.startsWith(c + c + c, i)) {
-        const e = src.indexOf(c + c + c, i + 3);
-        const j = e < 0 ? n : e;
-        blank(i + 3, j);
-        i = j + 3;
-        continue;
-      }
-      let j = i + 1;
-      while (j < n && src[j] !== c && src[j] !== '\n') {
-        if (src[j] === '\\') j++;
-        j++;
-      }
-      blank(i + 1, j);
-      i = j + 1;
+      i = literal(i);
       continue;
     }
     i++;

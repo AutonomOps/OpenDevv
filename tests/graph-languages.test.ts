@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { CodeGraph } from '../packages/graph/src/indexer'
 import { INDEXABLE, langOf, LOCKFILE, parseFile } from '../packages/graph/src/parse'
 import type { FileFacts, Lang } from '../packages/graph/src/types'
+import { setKvBackend } from '../packages/workspaces/src/kv'
 
 type Example = [extension: string, language: Lang, behavior: string, source: string, check?: (facts: FileFacts) => void]
 
@@ -126,6 +128,89 @@ test('Python multiline annotations leave the docstring, route and body in the sa
   assert.deepEqual([fn.line, fn.end, fn.doc], [2, 6, 'Return invoices.'])
   assert.deepEqual(fn.calls, [{ name: 'read', recv: 'repo', line: 6 }])
   assert.deepEqual(facts.routes, [{ method: 'GET', path: '/invoices', line: 2, handler: 'invoices' }])
+})
+
+// The reproduction from issue #3: Python runs the call in the f-string but not the one in the plain string.
+const FSTRING_DEMO = [
+  'def retrieve():',
+  '    return "Machine Learning"',
+  '',
+  'def normal_call():',
+  '    return retrieve()',
+  '',
+  'def fstring_call():',
+  '    return f"Result: {retrieve()}"',
+  '',
+  'def ordinary_string():',
+  '    return "Result: {retrieve()}"',
+  '',
+  'print(normal_call())',
+  'print(fstring_call())',
+  'print(ordinary_string())',
+].join('\n')
+
+test('Python calls inside f-string fields are calls, and the same text in a plain string is not', () => {
+  const facts = parseFile('fstring_demo.py', FSTRING_DEMO)
+  assert.deepEqual(symbol(facts, 'normal_call').calls, [{ name: 'retrieve', recv: '', line: 5 }])
+  assert.deepEqual(symbol(facts, 'fstring_call').calls, [{ name: 'retrieve', recv: '', line: 8 }])
+  assert.deepEqual(symbol(facts, 'ordinary_string').calls, [])
+})
+
+test('the code graph lists the f-string caller among the callers of a Python function', async t => {
+  const files: Record<string, string> = { 'fstring_demo.py': FSTRING_DEMO }
+  const graph = new CodeGraph('session', 'Session', 'local')
+  const ws = {
+    id: graph.repoId, name: graph.repoName, kind: graph.kind,
+    list: () => Object.entries(files).map(([path, text]) => ({ path, size: text.length })),
+    has: (path: string) => Object.hasOwn(files, path),
+    async read(path: string) { return files[path] },
+  }
+  const cache = new Map<string, unknown>()
+  setKvBackend({
+    async get(key) { return cache.get(key) },
+    async set(key, value) { cache.set(key, structuredClone(value)) },
+  })
+  t.after(() => setKvBackend(null))
+  await graph.index(ws)
+  const callers = graph.incoming('fstring_demo.py#retrieve', ['CALLS']).map(edge => edge.from).sort()
+  assert.deepEqual(callers, ['fstring_demo.py#fstring_call', 'fstring_demo.py#normal_call'])
+})
+
+test('Python replacement fields keep their code through prefixes, nesting, format specs and escapes', () => {
+  const source = String.raw`def edges(rows, width):
+    a = F"{len(rows)!r:>{pad(width)}}"
+    b = rf"\d+{escape(rows)}"
+    c = f"{{literal()}} {', '.join(names(rows))}"
+    d = f"\N{BULLET} {bullet()} # {hashed()}"
+    e = f'''
+{header(rows)}
+    '''
+    g = t"{template()}"
+    h = b"{not_called()}", u"{nor_this()}", 1 if"{nope()}" else 2
+    i = f"{f'{inner()}'}"
+    return finish()
+def after():
+    return later()`
+  const facts = parseFile('edges.py', source)
+  const edges = symbol(facts, 'edges')
+  const calls = edges.calls.map(call => call.recv + '.' + call.name + '@' + call.line)
+  assert.deepEqual(calls, ['.len@2', '.pad@2', '.escape@3', '?.join@4', '.names@4', '.bullet@5', '.hashed@5', '.header@7', '.template@9', '.inner@11', '.finish@12'])
+  // A field at column 0 inside a triple-quoted string does not end the function early.
+  assert.deepEqual([edges.line, edges.end], [1, 12])
+  assert.deepEqual(symbol(facts, 'after').calls, [{ name: 'later', recv: '', line: 14 }])
+  assert.deepEqual(facts.fileCalls, [])
+})
+
+test('Python f-string fields stay separate, and broken or deep ones never cost the calls after them', () => {
+  // Two fields side by side are not one call: `{a}{(b)}` does not call a.
+  const adjacent = parseFile('adjacent.py', 'def show(a, b, done, total):\n    return f"{a}{(b)} {a!r}{(b)} {done:{(total)}}"')
+  assert.deepEqual(symbol(adjacent, 'show').calls, [])
+  // A half-typed field ends at its line, and the functions after it keep their calls.
+  const typing = parseFile('typing.py', 'def a():\n    x = f"{name\n    return 1\ndef b():\n    return helper()\ndef c():\n    d = {"k": 1}\n    return other()')
+  assert.deepEqual(['b', 'c'].map(name => symbol(typing, name).calls.map(call => call.name)), [['helper'], ['other']])
+  // Nesting deeper than CPython allows is blanked instead of overflowing the stack.
+  const deep = parseFile('deep.py', 'def deep():\n    return ' + 'f"{'.repeat(5000) + '\ndef later():\n    return done()')
+  assert.deepEqual(symbol(deep, 'later').calls, [{ name: 'done', recv: '', line: 4 }])
 })
 
 test('Kotlin abstract declarations do not absorb the next method body', () => {
