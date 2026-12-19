@@ -100,6 +100,37 @@ try {
   // Indexing is on by default, so the repository indexes by itself and the opt-in button stays away.
   assert.equal(await page.getByText('Index this repository', { exact: true }).count(), 0)
   await visible(/3 files · \d+ symbols · \d+ relations/)
+  // Quick Look: the latest result offers the views this conversation has not shown yet; older results keep no row.
+  const quick = ['Graph at a glance', 'Subsystems by size', 'Key concepts (hubs)', 'Health scorecard']
+  const explore = page.getByRole('group', { name: 'Explore more' })
+  for (const [i, name] of quick.entries()) {
+    // The first comes from the empty chat, the others from the row. The last two use the keyboard: Enter on a chip,
+    // then Enter on the chip that focus moved to.
+    const chip = (i ? explore : page).getByRole('button', { name, exact: true })
+    if (i === 3) await page.keyboard.press('Enter')
+    else if (i === 2) await chip.press('Enter')
+    else await chip.click()
+    const rest = quick.slice(i + 1)
+    await page.waitForFunction(rest => {
+      const rows = [...document.querySelectorAll('[role="group"][aria-label="Explore more"]')]
+      const offered = rows.flatMap(row => [...row.querySelectorAll('button')].map(button => button.textContent))
+      return rows.length === Math.min(rest.length, 1) && offered.join('|') === rest.join('|')
+    }, rest)
+    // The thread holds one message per pick, and the row ends the last one: the result just shown.
+    if (rest.length) assert.ok(await explore.evaluate((row, count) => {
+      let thread = row.parentElement
+      while (thread && getComputedStyle(thread).overflowY !== 'auto') thread = thread.parentElement
+      return !!thread && thread.children.length === count && thread.lastElementChild.contains(row) && !row.nextElementSibling
+    }, i + 1), 'Explore more is not under the ' + name + ' result')
+    // After a keyboard pick, focus moves to the first chip left in the row, or to the composer once none remain.
+    if (i >= 2) await page.waitForFunction(next => {
+      const focused = document.activeElement
+      return next ? !!focused?.closest('[role="group"][aria-label="Explore more"]') && focused.textContent === next
+        : focused?.getAttribute('aria-label') === 'Question'
+    }, rest[0] || '')
+  }
+  await page.locator('[data-ask-chat]').getByRole('button', { name: 'New conversation' }).click()
+  await page.getByRole('button', { name: quick[0], exact: true }).waitFor()
   const graphStyle = async style => {
     await page.getByRole('button', { name: 'Switch to the ' + style + ' graph' }).click()
     const canvas = page.locator('[data-ask-skin="' + style + '"] [data-graph-skin="' + style + '"] canvas')

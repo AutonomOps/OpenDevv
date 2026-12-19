@@ -92,6 +92,12 @@
         </sc-if>
         <sc-if value="{{ m.isWidget }}">
           <div style="padding-left:40px"><x-import component-from-global-scope="OpenDevvAskAnswer" blocks="{{ m.blocks }}" on-cite="{{ m.onCite }}" known="{{ m.known }}" skin="{{ askAnswerSkin }}" hint-size="100%,120px"></x-import></div>
+          <sc-if value="{{ m.hasMore }}">
+            <div role="group" aria-label="Explore more" style="padding-left:40px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span style="font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--e-text-3);margin-right:4px">Explore more</span>
+              <sc-for list="{{ m.more }}" as="mq" hint-placeholder-count="3"><button onClick="{{ mq.onClick }}" style="height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--e-line);background:var(--e-chip);color:var(--e-text);font-size:12px;cursor:pointer">{{ mq.label }}</button></sc-for>
+            </div>
+          </sc-if>
         </sc-if>
       </div>
     </sc-for>

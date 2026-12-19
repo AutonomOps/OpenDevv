@@ -16,6 +16,7 @@ import type { NodeKind } from '../../../../graph/src/types';
 import type { CodeGraph } from '../../../../graph/src/indexer';
 import { graphSkin } from '../../../../graph/src/skin';
 import { testedSet } from '../../../../ask-code/src/widgets/kit';
+import { STARTERS, exploreMore } from './askcodeModel';
 
 /** Widgets offered under an answer ("See it as"), by what the question is about. */
 const RELATED: [RegExp, string[]][] = [
@@ -45,7 +46,6 @@ const compact = (n: number): [string, string] => (n >= 1e6 ? [(n / 1e6).toFixed(
 
 const KINDS: NodeKind[] = ['File', 'Class', 'Interface', 'Function', 'Method', 'Component', 'Hook', 'Route'];
 const TAG_COLORS: Record<string, [string, string]> = { EXTRACTED: ['var(--e-green-soft)', 'var(--e-green-ink)'], INFERRED: ['var(--e-blue-soft)', 'var(--e-blue-ink)'], AMBIGUOUS: ['#FEF3C7', '#92400E'] };
-const STARTERS = ['agent.graph-stats', 'arch.subsystems', 'arch.hubs', 'quality.health'];
 /** The values AskChat.dc.html reads. */
 const CHAT_KEYS = ['askAimBg', 'askAimCount', 'askAimItems', 'askAimLoading', 'askAnswerSkin', 'askAvatarBg', 'askAvatarRadius', 'askAvatarSh', 'askBusy', 'askConn', 'askConnShort', 'askCorrection', 'askEmpty', 'askGlossy', 'askHalfBg', 'askHalfOn', 'askIdle', 'askInput', 'askInputRef', 'askKpis', 'askLibBlurb', 'askLibCats', 'askLibFilter', 'askLibIsAim', 'askLibIsCode', 'askLibItems', 'askLibOpen', 'askLibTitle', 'askMsgs', 'askPresentOpacity', 'askRegular', 'askRepo', 'askScrollRef', 'askSendBg', 'askSendFg', 'askStarters', 'askSuggestions', 'askUserBg', 'askUserFg', 'askUserSh', 'askWideBg', 'askWideOn', 'askWidthOn', 'onAskAim', 'onAskAnalysis', 'onAskCancelCorrection', 'onAskCorrection', 'onAskHalf', 'onAskInput', 'onAskKey', 'onAskLib', 'onAskLibClose', 'onAskLibFilter', 'onAskNew', 'onAskPdf', 'onAskSend', 'onAskSlides', 'onAskStop', 'onAskSubmitCorrection', 'onAskWide'];
 
@@ -236,10 +236,39 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
   out.askInputRef = a.inputRef;
   out.askEmpty = a.msgs.length === 0;
   out.askSuggestions = ready ? suggestedQuestions(g!, 6).map((q, i) => ({ key: 'q' + i, label: q, onClick: () => a.send(q) })) : [];
-  out.askStarters = STARTERS.map((id) => {
+  /**
+   * A Quick Look pick removes the chip it came from. Once the thread renders without it, focus moves to the first chip
+   * of the new "Explore more" row, or to the composer when no view remains, unless focus went somewhere else meanwhile.
+   */
+  const refocus = (chip: HTMLElement) => {
+    let frames = 0;
+    const step = () => {
+      if (chip.isConnected) {
+        if (++frames < 60) requestAnimationFrame(step);
+        return;
+      }
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const next = a.scrollRef.current?.querySelector<HTMLElement>('[role="group"][aria-label="Explore more"] button');
+      (next || a.inputRef.current)?.focus({ preventScroll: true });
+    };
+    requestAnimationFrame(step);
+  };
+  /** A Quick Look chip: in the empty chat, and in "Explore more" under the latest Quick Look result. */
+  const starter = (id: string) => {
     const wdg = WIDGETS.find((x) => x.id === id)!;
-    return { key: id, label: wdg.name, onClick: () => a.pin(id) };
-  });
+    return {
+      key: id,
+      label: wdg.name,
+      onClick: (e?: { currentTarget?: unknown }) => {
+        const chip = e && e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
+        a.pin(id);
+        if (chip) refocus(chip);
+      },
+    };
+  };
+  out.askStarters = STARTERS.map(starter);
+  const more = exploreMore(a.msgs, a.busy).map(starter);
+  const lastMsg = a.msgs[a.msgs.length - 1];
   /** "See it as": three widgets that fit the question behind an answer. */
   const relatedFor = (m: any): { hasRelated: boolean; related: any[] } => {
     if (m.role !== 'assistant' || m.busy || m.error || !ready) return { hasRelated: false, related: [] };
@@ -288,6 +317,8 @@ export function askCodeSection(st: any, out: Record<string, any>): void {
       onCorrect: () => a.feedback(m.id, 'corrected'),
       isCorrecting: a.corrector === m.id,
       widgetName: m.role === 'widget' ? m.name || WIDGETS.find((x) => x.id === m.widgetId)?.name || 'Widget' : '',
+      hasMore: m === lastMsg && more.length > 0,
+      more: m === lastMsg ? more : [],
     };
   });
   out.askCorrection = a.correction;
