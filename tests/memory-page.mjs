@@ -38,7 +38,8 @@ const ready = async page => {
 }
 const open = async (width, height) => {
   const page = await browser.newPage({ viewport: { width, height } })
-  page.setDefaultTimeout(9000)
+  // CI runners vary in speed: on a slow one, loading the app in a new page or after a reload can take over 9 s.
+  page.setDefaultTimeout(process.env.CI ? 30_000 : 9000)
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/*', route => {
     const url = new URL(route.request().url())

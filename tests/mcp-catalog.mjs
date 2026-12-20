@@ -152,7 +152,8 @@ const open = async (width, height, theme = 'light', { desktop = false } = {}) =>
       return route.continue()
     },
     setup: async (page, app) => {
-      page.setDefaultTimeout(9000)
+      // CI runners vary in speed: on a slow one, loading the app in a new page or after a reload can take over 9 s.
+      page.setDefaultTimeout(process.env.CI ? 30_000 : 9000)
       page.on('pageerror', error => errors.push(error.message))
       if (app) {
         apps.set(page, app)
