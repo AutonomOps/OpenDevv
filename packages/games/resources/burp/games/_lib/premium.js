@@ -92,8 +92,12 @@ function nine(g, s, x, y, w, h, d, e) {
 K.marble = function (c) { var base = baseMarble(c); if (!plain(c) || !active()) return base; var u = durl('ball', c); return u ? 'url(' + u + ') center / 100% 100% no-repeat, ' + base : base; };
 K.gloss = function (c) { var base = baseGloss(c); if (!plain(c) || !active()) return base; var u = durl('face', c); return u ? 'url(' + u + ') center / 100% 100% no-repeat, ' + base : base; };
 
-// three.js starts loading a moment after the first game files arrive, so the pieces are ready when play starts
-if (flagOn()) setTimeout(function () { if (B.gloss3d) B.gloss3d.ready(function () {}); }, 900);
+// three.js starts loading a moment after the first game files arrive, so the pieces are ready when play starts. Not
+// where the page's 3D is decoration and WebGL runs in software: one renderer start holds the main thread for seconds
+// there, so three.js waits for the first game that draws with it. OpenDevv's loader decides that (BURP.warm3d, in
+// src/loader.ts, which installs it before any kit file runs and answers at once); without it the warm-up runs as it
+// always has.
+if (flagOn()) setTimeout(function () { if (!B.gloss3d) return; var warm = function () { B.gloss3d.ready(function () {}); }; if (typeof B.warm3d === 'function') B.warm3d(warm); else warm(); }, 900);
 
 // ── v10.2 gameplay hooks for the overhauled games (the play screen calls them; state in localStorage 'burp:hooks:v1') ──
 // Four loops that keep a casual game in the "one more go" zone, the same for every game so they are fair and tested:

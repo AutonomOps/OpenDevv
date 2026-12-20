@@ -15,7 +15,11 @@ import { fetchOriginalSkill, matchSkills } from '../../../../harness/src/context
 import { skillDocView } from '../skillDoc';
 import { extrasView } from '../extras';
 import * as H from '../../../../harness/src/context';
+import { BOT_GLYPH, OBJECT_GLYPH } from '../../../../runtime/src/shared/flat3d';
 import type { ViewCtx } from './ctx';
+
+/** The flat glyph a tile shows where WebGL cannot draw its asset: a robot's head, or a cube for a utility object. */
+const assetGlyph = (kind: string): string => (kind === 'robot' ? BOT_GLYPH : OBJECT_GLYPH);
 
 /** Favourite assets (ids), kept on this device; shown as the "Favourites" category. */
 const FAVS_KEY = 'opendevv.assets.favs';
@@ -96,6 +100,7 @@ export function assetsSection(ctx: ViewCtx): void {
     emotion: x.emotion,
     group: x.group || '',
     color: x.color || '#2F6BFF',
+    glyph: assetGlyph(x.kind),
     play: e.hover === x.id,
     onEnter: () => {
       e.hover = x.id;
@@ -140,6 +145,7 @@ export function assetsSection(ctx: ViewCtx): void {
       n: (ax.kind === 'robot' ? 'Robot R' : 'Asset U') + String(ax.n).padStart(3, '0'),
       group: ax.group || '',
       color: ax.color || '#2F6BFF',
+      glyph: assetGlyph(ax.kind),
       emotion: ax.emotion,
       use: ax.use,
       story: ax.story || '',

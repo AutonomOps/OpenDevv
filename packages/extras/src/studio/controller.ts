@@ -14,6 +14,7 @@ import { askStream } from '../stream';
 import { ProjectState } from '../project';
 import { sampleProject } from '../files';
 import { featureById } from '../registry';
+import { objectColor } from '../../../runtime/src/shared/flat3d';
 import { scanSignals, type Signal } from '../signals';
 import { ago, clearHistory, copyText, downloadText, isEmbedded, loadHistory, loadPrefs, pushHistory, saveHistory, savePrefs, sendToAICoding, type HistoryEntry } from '../state';
 import { sha256 } from '../compare/analysis';
@@ -602,6 +603,9 @@ export class StudioController {
       title: f.label,
       blurb: f.blurb,
       robot: f.robot,
+      // The robot's flat stand-in where the page cannot draw it (Mascot's children): this tool's icon in the robot's colour.
+      heroIcon: f.icon,
+      robotColor: objectColor(f.robot),
       prop: f.prop,
       isChat: chat,
       notChat: !chat,
@@ -644,11 +648,12 @@ export class StudioController {
       })),
       examples: cfg.examples.map((ex, i) => ({ key: i, label: ex.label, onClick: () => this.useExample(i) })),
       hasExamples: cfg.examples.length > 0 && !chat,
+      // robotColor (personas, persona): the colour of a persona's flat stand-in (BOT_GLYPH in the page) where its robot cannot be drawn.
       personas: (cfg.personas || []).map((p) => {
         const on = p.id === this.persona;
-        return { key: p.id, label: p.label, blurb: p.blurb, robot: p.robot, on, ring: on ? '0 0 0 2px var(--e-accent)' : 'none', bg: on ? 'var(--e-blue-soft)' : 'var(--e-card)', onClick: () => { this.persona = p.id; this.save(); this.changed(); } };
+        return { key: p.id, label: p.label, blurb: p.blurb, robot: p.robot, robotColor: objectColor(p.robot), on, ring: on ? '0 0 0 2px var(--e-accent)' : 'none', bg: on ? 'var(--e-blue-soft)' : 'var(--e-card)', onClick: () => { this.persona = p.id; this.save(); this.changed(); } };
       }),
-      persona: this.personaObj ? { label: this.personaObj.label, blurb: this.personaObj.blurb, robot: this.personaObj.robot } : { label: '', blurb: '', robot: 'bot-reasoner' },
+      persona: this.personaObj ? { label: this.personaObj.label, blurb: this.personaObj.blurb, robot: this.personaObj.robot, robotColor: objectColor(this.personaObj.robot) } : { label: '', blurb: '', robot: 'bot-reasoner', robotColor: objectColor('bot-reasoner') },
       starters: (this.personaObj?.starters || []).map((s, i) => ({ key: i, text: s, onClick: () => { this.input = s; this.changed(); } })),
       turns: turns.map((t, i) => ({ key: i, isUser: t.role === 'user', isBot: t.role === 'assistant', text: t.text })),
       hasTurns: turns.length > 0,

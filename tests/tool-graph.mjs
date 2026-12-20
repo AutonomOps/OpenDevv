@@ -72,9 +72,9 @@ async function exercise(page) {
     for (const text of ['3 parallel reads', 'approved', 'exit 1']) await page.getByText(text, { exact: true }).first().waitFor()
     assert.match(await styleOf(page, '[data-gnode="t1:tool:f"] [data-block]', 'boxShadow'), /var\(--e-red\)/)
     await page.getByText(/steps · 6 tool calls$/).waitFor()
-    // transcript rows draw each call's glossy tool object instead of an SVG icon
+    // transcript rows draw each call's glossy tool object (its SVG icon where WebGL runs in software)
     for (const [id, obj] of [['e', 't-shell'], ['c', 't-grep'], ['d', 't-edit']])
-      await page.locator(`[data-block="b_${id}"]:not([role]) canvas[data-obj="${obj}"]`).waitFor()
+      await page.locator(`[data-block="b_${id}"]:not([role]) [data-obj="${obj}"]`).waitFor()
     // hover cards: a command shows its command line, an edit its diffstat
     await node(page, 't1:tool:e').hover()
     await page.locator('[data-hover-cmd]').getByText('$ npm test', { exact: true }).waitFor()

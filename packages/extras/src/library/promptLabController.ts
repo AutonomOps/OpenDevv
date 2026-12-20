@@ -10,6 +10,8 @@
 import { askJSON, connectionLabel, enableTestMode, NotConnectedError } from '../ai';
 import { askStream } from '../stream';
 import { EXPERTS } from '../studio/create';
+import { featureById } from '../registry';
+import { objectColor } from '../../../runtime/src/shared/flat3d';
 import { copyText, downloadText, sendToAICoding, syncUrlTab } from '../state';
 import { ADDONS, FRAMEWORKS, compose } from './frameworks';
 import { PROMPT_CATEGORIES, exportPrompts, importPrompts, loadPrompts, removePrompt, savePrompts, upsertPrompt, type SavedPrompt } from './prompts';
@@ -165,13 +167,14 @@ export class PromptLabController {
     const sel = EXPERTS.find((x) => x.id === this.expert)!;
     return {
       netEdges: edges,
+      // robotColor (netExperts, selExpert): the colour of an expert's flat stand-in (BOT_GLYPH in the page) where its robot cannot be drawn.
       netExperts: byExpert.map(({ x }, i) => {
         const on = x.id === this.expert;
-        return { key: x.id, label: x.label, robot: x.robot, left: expertPos[i].left + '%', top: expertPos[i].top + '%', on, ring: on ? '0 0 0 3px var(--e-accent), 0 16px 30px -14px rgba(23,69,224,.7)' : x.id === focus ? '0 0 0 2px #8FB2FF' : 'var(--e-node-shadow)', onClick: () => { this.expert = x.id; this.changed(); }, onEnter: () => { this.hoverExpert = x.id; this.changed(); }, onLeave: () => { this.hoverExpert = null; this.changed(); } };
+        return { key: x.id, label: x.label, robot: x.robot, robotColor: objectColor(x.robot), left: expertPos[i].left + '%', top: expertPos[i].top + '%', on, ring: on ? '0 0 0 3px var(--e-accent), 0 16px 30px -14px rgba(23,69,224,.7)' : x.id === focus ? '0 0 0 2px #8FB2FF' : 'var(--e-node-shadow)', onClick: () => { this.expert = x.id; this.changed(); }, onEnter: () => { this.hoverExpert = x.id; this.changed(); }, onLeave: () => { this.hoverExpert = null; this.changed(); } };
       }),
       netDomains: domainPos.map((p) => ({ key: p.d, label: p.d, left: p.left + '%', top: p.top + '%', bg: 'var(--e-accent)', fg: '#fff', border: 'var(--e-accent)' })),
       netStats: `${EXPERTS.length} experts · ${all.size} domains · hover an expert to see what they cover`,
-      selExpert: { label: sel.label, blurb: sel.blurb, robot: sel.robot, chatUrl: `Extras - Experts Chat.dc.html?expert=${encodeURIComponent(sel.id)}`, starters: sel.starters.map((s, i) => ({ key: i, text: s, onSave: () => { this.prompts = upsertPrompt(this.prompts, { title: s, body: `${sel.system}\n\n${s}`, category: 'Product', tags: [sel.label.toLowerCase()], source: 'lab' }); this.toast('Saved to My Prompts'); } })) },
+      selExpert: { label: sel.label, blurb: sel.blurb, robot: sel.robot, robotColor: objectColor(sel.robot), chatUrl: `Extras - Experts Chat.dc.html?expert=${encodeURIComponent(sel.id)}`, starters: sel.starters.map((s, i) => ({ key: i, text: s, onSave: () => { this.prompts = upsertPrompt(this.prompts, { title: s, body: `${sel.system}\n\n${s}`, category: 'Product', tags: [sel.label.toLowerCase()], source: 'lab' }); this.toast('Saved to My Prompts'); } })) },
     };
   }
 
@@ -244,6 +247,9 @@ export class PromptLabController {
       ...this.networkView(),
       ...labPlusView(this, this.plus),
       // builder
+      // The band robot's flat stand-in where the page cannot draw it (Mascot's children): Prompt Lab's icon in its robot's colour.
+      heroIcon: featureById('promptlab')?.icon || '',
+      robotColor: objectColor('bot-prompt-enhancer'),
       fwCards: FRAMEWORKS.map((x) => { const on = x.id === fw.id; return { key: x.id, name: x.name, expansion: x.expansion, bestFor: x.bestFor, on, bg: on ? '#FFFFFF' : 'rgba(255,255,255,.09)', fg: on ? '#0A1224' : '#FFFFFF', border: on ? '#FFFFFF' : 'rgba(255,255,255,.2)', subFg: on ? '#455064' : 'rgba(255,255,255,.72)', shadow: on ? '0 16px 30px -16px rgba(0,0,0,.55)' : 'none', onClick: () => { this.fw = x.id; this.testOut = ''; this.changed(); } }; }),
       activeKey: fw.id,
       fwName: fw.name, fwExpansion: fw.expansion, fwBestFor: fw.bestFor,

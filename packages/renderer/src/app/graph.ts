@@ -4,7 +4,8 @@
  * The execution graph model: one lane per turn with the memory, enhance and skills steps followed by the agent nodes
  * of the chosen strategy, laid out to the canvas width, plus the per-node view values.
  */
-import { PREPARATION_STEPS, PROP, ROBOT, ROLE_SUB, STATE, truncate } from './constants';
+import { PAGES, PREPARATION_STEPS, PROP, ROBOT, ROLE_SUB, STATE, truncate } from './constants';
+import { I } from '../classic/icons';
 import { joinEdges, layoutTools, type Tail } from './graphLayout';
 import { toolNodeView } from './toolFacts';
 import { toolVersion } from '../store/events';
@@ -38,6 +39,43 @@ export const KIND_LABEL = {
 
 /** Graph glyph shared by the OpenDevv-Graph step chips and graph tool chips. */
 export const GRAPH_ICON = 'M6 7a2 2 0 1 0 0-.1M18 7a2 2 0 1 0 0-.1M12 19a2 2 0 1 0 0-.1M7.6 8.4l3.4 8.8M16.4 8.4 13 17.2M8 7h8';
+
+/** A page's icon in the main navigation (PAGES). */
+export const pageIcon = (id: string): string => PAGES.find((p) => p.id === id)?.icon || '';
+/**
+ * Flat glyphs for a node's robot (by node id, like ROBOT) and for its prop (by object id, like PROP): Mascot draws them
+ * in place of the 3D objects where WebGL cannot draw those (software WebGL, no WebGL). The skills and memory steps take
+ * their page's icon, the graph step the graph glyph; a node without its own glyph shows a person, an agent.
+ */
+const NODE_GLYPH: Record<string, string> = {
+  enhance: I.chat,
+  skills: pageIcon('skills'),
+  workflow: I.list,
+  memory: pageIcon('memory'),
+  graph: GRAPH_ICON,
+  impact: I.shield,
+  explore: I.search,
+  plan: I.map,
+  approval: I.person,
+  agent: I.code,
+  verify: I.check,
+  contract: I.file,
+  build: I.code,
+  qa: I.check,
+  ship: I.ship,
+  lead: I.users,
+  workers: I.layers,
+  integrate: I.branch,
+  start: I.bolt,
+  end: I.check,
+  done: I.check, // a run's last node: the graph draws it as the end pill, the harness strip as a step
+};
+const PROP_GLYPH: Record<string, string> = { 'u-wand': I.spark, 'u-skill-card': I.layers, 'u-memory-crystal': I.clock, 'u-radar': I.search, 'u-trace': I.pulse };
+/**
+ * The flat glyph of a step's robot, by node id: the same wherever the step shows its robot (its graph node, the hover
+ * card and inspector, the harness strip, the activity stream's preparation chips).
+ */
+export const nodeGlyph = (id: string): string => NODE_GLYPH[id] || I.person;
 
 export const agentNode = (agent?: any, strategy?: any) =>
   (({
@@ -454,6 +492,8 @@ export function nodeView(st?: any, n?: any) {
     obj: n.kind === 'pill' ? '' : (ROBOT as any)[n.id] || 'bot-worker',
     prop: (PROP as any)[n.id] || '',
     hasProp: !!(PROP as any)[n.id],
+    glyph: nodeGlyph(n.id),
+    propGlyph: PROP_GLYPH[(PROP as any)[n.id]] || '',
     mstate: S.m,
     mplay: hovered || (live && !processed),
     tileRing: ring,

@@ -111,7 +111,7 @@ test('"On in other workspaces" keeps the connection of a workspace that stays on
   // The drawer's switch: this workspace is pinned to its current state, then only the default changes.
   const e: any = { mcpOpen: { kind: 'server', id } }
   const out: any = {}
-  mcpDrawerSection({ st: app, e, out } as any, { native: false, wsId: 'ws_a', tileFor: () => 'u-mcp-plug' })
+  mcpDrawerSection({ st: app, e, out } as any, { native: false, wsId: 'ws_a', tileFor: () => 'u-mcp-plug', tileFace: () => ({ plug: true }) })
   out.md.everywhere.onClick()
   const record = app.mcp[0]
   assert.deepEqual([record.enabled, record.enabledIn], [false, { ws_a: true }])

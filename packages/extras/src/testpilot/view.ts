@@ -11,6 +11,7 @@ import { COMPARE_HANDOFF_KEY } from '../compare/controller';
 import { openTool } from '../state';
 import { connectionLabel, enableTestMode } from '../ai';
 import { featureById } from '../registry';
+import { objectColor } from '../../../runtime/src/shared/flat3d';
 import { ago } from '../state';
 import { fmtTokens } from '../tokens';
 import { AGENTS, FRAMEWORKS, OPTION_CHIPS, TEST_TYPES, frameworkById, testTypeById } from './catalog';
@@ -156,7 +157,8 @@ export function testPilotView(c: TestPilotController) {
     const active = running && c.activeAgent === ag.id;
     const state = active ? 'running' : on && doneAgents.has(ag.id) && !running ? 'done' : 'idle';
     return {
-      key: ag.id, robot: ag.robot, label: ag.label, blurb: ag.blurb, on, recommended: type.agents.includes(ag.id), play: active || c.hoverAgent === ag.id, state,
+      // robotColor: the colour of the specialist's flat stand-in (BOT_GLYPH in the page) where its robot cannot be drawn.
+      key: ag.id, robot: ag.robot, robotColor: objectColor(ag.robot), label: ag.label, blurb: ag.blurb, on, recommended: type.agents.includes(ag.id), play: active || c.hoverAgent === ag.id, state,
       bg: on ? 'var(--e-blue-soft)' : 'var(--e-card)', border: active ? 'var(--e-accent)' : on ? 'rgba(59,120,255,.45)' : 'var(--e-line)', fg: on ? 'var(--e-blue-ink)' : 'var(--e-text)', opacity: on ? '1' : '.72',
       onClick: () => c.toggleAgent(ag.id), onEnter: () => { c.hoverAgent = ag.id; c.changedNow(); }, onLeave: () => { if (c.hoverAgent === ag.id) { c.hoverAgent = ''; c.changedNow(); } },
     };
@@ -185,6 +187,8 @@ export function testPilotView(c: TestPilotController) {
 
   return {
     title: f ? f.label : 'TestPilot AI', blurb: f ? f.blurb : '', robot: f ? f.robot : 'bot-test-automator',
+    // The robot's flat stand-in where the page cannot draw it (Mascot's children): this tool's icon in the robot's colour.
+    heroIcon: f ? f.icon : '', robotColor: objectColor(f ? f.robot : 'bot-test-automator'),
     connLabel: conn || 'No model connected', connDot: conn ? 'var(--e-green)' : 'var(--e-amber)', hasFlash: !!c.flashText, flash: c.flashText,
     // band
     sources, fileInputRef: pv.fileInputRef, onFilesInput: pv.onFilesInput, pickBusy: pv.pickBusy, pickBusyText: pv.pickBusyText, hasPickError: pv.hasPickError, pickError: pv.pickError,
@@ -216,6 +220,8 @@ export function testPilotView(c: TestPilotController) {
     canGenerate: targets.length > 0 && !busy, cannotGenerate: !(targets.length > 0 && !busy), idle: !running, running, onGenerate: () => c.generate(), onStop: () => c.stop(), status: c.status,
     generateLabel: r && r.files.length ? 'Generate again' : 'Generate tests',
     // output
+    // The coverage robot of the empty output stands for no tool: its flat stand-in is BOT_GLYPH (in the page) in its colour.
+    coverageBotColor: objectColor('bot-coverage-bot'),
     hasRun: !!r, noRun: !r, progress: c.planned.length ? `${doneFiles} of ${c.planned.length} files` : '', progressW: `${c.planned.length ? Math.round((100 * Math.min(doneFiles, c.planned.length)) / c.planned.length) : 0}%`,
     tabs: (r ? r.files : []).map((x) => {
       const on = active && x.path === active.path;

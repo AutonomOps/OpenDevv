@@ -12,6 +12,8 @@ import { placeholders } from './prompts';
 import { usageStats } from './millionStore';
 import { PAGE, type MillionController } from './millionController';
 import { comparisonRoute, testPrompt } from './millionModels';
+import { featureById } from '../registry';
+import { objectColor } from '../../../runtime/src/shared/flat3d';
 
 /** UI strings (English). Keys are stable; a translation replaces the values. */
 export const MIL_STRINGS: Record<string, string> = {
@@ -98,6 +100,9 @@ export function millionView(c: MillionController) {
     liveCount: `${n(total)} prompts match`,
     newNote: `${n(TOTAL - TOTAL_V1)} new this round: four domain packs, 20 roles, 30 tasks, 10 stacks and 5 output formats. Numbers 1 to ${n(TOTAL_V1)} are unchanged.`,
     robot: robotFor(q.role),
+    // The band robot's flat stand-in where the page cannot draw it (Mascot's children): this tool's icon in that robot's colour.
+    heroIcon: featureById('prompts')?.icon || '',
+    robotColor: objectColor(robotFor(q.role)),
     roleTitle: q.role || 'Every role',
     roleSub: q.role ? `${n(nq.count)} prompts for this role with the current filters` : `${ALL_ROLES.length} roles × ${ALL_TASKS.length} tasks × ${ALL_STACKS.length} stacks × ${ALL_OUTPUTS.length} output formats`,
     activeKey: q.role || 'all',

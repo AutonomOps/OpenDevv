@@ -48,11 +48,41 @@ const run = (file: string) => runInThisContext(readFileSync('packages/visuals/as
 const X = win.X3G
 const texts = (c: any) => c.calls.filter((k: unknown[]) => k[0] === 'fillText').map((k: unknown[]) => k[1])
 
+test('X3G.softwareGL names the renderer before the engine starts, from one context it releases at once', () => {
+  const doc = (globalThis as any).document
+  const create = doc.createElement
+  const UNMASKED = 0x9246
+  let contexts = 0
+  let released = 0
+  doc.createElement = () => ({
+    getContext: () => {
+      contexts++
+      return {
+        getExtension: (name: string) =>
+          name === 'WEBGL_debug_renderer_info' ? { UNMASKED_RENDERER_WEBGL: UNMASKED }
+          : name === 'WEBGL_lose_context' ? { loseContext: () => { released++ } }
+          : null,
+        getParameter: (p: number) =>
+          p === UNMASKED ? 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)' : null,
+      }
+    },
+  })
+  try {
+    assert.equal(X.softwareGL(), true)
+    assert.equal(X.softwareGL(), true)
+    assert.deepEqual({ contexts, released }, { contexts: 1, released: 1 }, 'one probe, released at once, then remembered')
+    assert.equal(X.K, undefined, 'asking did not start the engine')
+  } finally {
+    doc.createElement = create
+  }
+})
+
 test('X3G.view starts the engine and returns null until it is ready, instead of throwing', async () => {
   assert.equal(X.K, undefined, 'nothing has started the engine yet')
   assert.equal(X.view('t-kill'), null)
   await X.ready
   assert.ok(X.K, 'the first view started the engine')
+  assert.equal(X.softwareGL(), false, 'once started, the engine\'s own reading answers')
   const v = X.view('t-kill')
   assert.ok(v && v.scene)
   v.dispose()

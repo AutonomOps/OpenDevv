@@ -5,7 +5,8 @@
  * call, the command it ran and a diffstat of what it changed.
  */
 import { ROBOT, ROLE_SUB, STATE, truncate, usd } from './constants';
-import { KIND_ROW, agentNode, fmtMs, toolKind } from './graph';
+import { I } from '../classic/icons';
+import { KIND_ROW, agentNode, fmtMs, nodeGlyph, toolKind } from './graph';
 import { noun } from './graphLayout';
 import { factChips, toolFacts, toolFailed } from './toolFacts';
 import { commandLine, diffSummary } from './toolDetail';
@@ -49,6 +50,8 @@ function toolInspector(st?: any, n?: any, close?: any, empty?: any) {
       has: true,
       hasObj: true,
       obj: n.kind === 'lane' ? 'bot-worker' : 'u-tool-call',
+      // flat stand-in where WebGL cannot draw the object: a worker is an agent (as its lane card), a fold its tool calls
+      glyph: n.kind === 'lane' ? I.person : I.bolt,
       mstate: S.m,
       title,
       sub: n.kind === 'lane' ? n.sub : 'Folded finished calls',
@@ -93,6 +96,7 @@ function toolInspector(st?: any, n?: any, close?: any, empty?: any) {
     has: true,
     hasObj: true,
     obj: f.icon,
+    glyph: f.glyph, // the call's transcript icon, as its graph node shows where WebGL cannot draw the glossy one
     mstate: S.m,
     title: (f.verb + ' ' + f.target).trim(),
     sub: f.detail,
@@ -317,6 +321,7 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
     sub: n.sub,
     role: (ROLE_SUB as any)[n.id] || n.sub || '',
     obj: (ROBOT as any)[n.id] || 'bot-worker',
+    glyph: nodeGlyph(n.id), // the step's flat glyph, as its graph node shows where WebGL cannot draw the robot
     mstate: S.m,
     stateLabel: S.label,
     stateFg: S.fg,

@@ -59,7 +59,7 @@
   <div style="display:flex;align-items:stretch">
     <div style="position:relative;width:124px;flex:none;display:grid;place-items:center">
       <div style="position:absolute;inset:22px 16px;border-radius:50%;background:radial-gradient(closest-side, rgba(59,120,255,.32), transparent);filter:blur(8px)"></div>
-      <div style="position:relative;width:112px;height:112px;animation:x-float 5s ease-in-out infinite"><x-import component-from-global-scope="OpenDevvMascot" state="{{ tpHero }}" obj="{{ robot }}" play="{{ true }}" fps="{{ 60 }}" hint-size="112px,112px" style="width:112px;height:112px;display:block"></x-import></div>
+      <div style="position:relative;width:112px;height:112px;animation:x-float 5s ease-in-out infinite"><x-import component-from-global-scope="OpenDevvMascot" state="{{ tpHero }}" obj="{{ robot }}" play="{{ true }}" fps="{{ 60 }}" hint-size="112px,112px" style="width:112px;height:112px;display:block"><svg width="45" height="45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:{{ robotColor }}"><path d="{{ heroIcon }}"></path></svg></x-import></div>
     </div>
     <section style="position:relative;flex:1;min-width:0;border-radius:26px;overflow:hidden;background:linear-gradient(118deg,#0A2A9E 0%,#1745E0 50%,#2E6BFF 100%);box-shadow:0 26px 60px -28px rgba(23,69,224,.75), inset 0 1px 0 rgba(255,255,255,.22);color:#fff;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
       <div style="position:absolute;inset:0;background-image:radial-gradient(circle, rgba(255,255,255,.12) 1px, transparent 1.3px);background-size:16px 16px;opacity:.4;pointer-events:none"></div>
@@ -169,7 +169,7 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px">
         <sc-for list="{{ agentTiles }}" as="ag" hint-placeholder-count="5"><button onClick="{{ ag.onClick }}" onMouseEnter="{{ ag.onEnter }}" onMouseLeave="{{ ag.onLeave }}" aria-pressed="{{ ag.on }}" style="position:relative;padding:8px 10px 10px;border-radius:16px;border:1.5px solid {{ ag.border }};background:{{ ag.bg }};color:{{ ag.fg }};cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;opacity:{{ ag.opacity }}">
           <sc-if value="{{ ag.recommended }}"><span style="position:absolute;top:7px;right:9px;font-size:9.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--e-accent)">Suggested</span></sc-if>
-          <div style="width:64px;height:64px"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ ag.robot }}" state="{{ ag.state }}" play="{{ ag.play }}" fps="{{ 30 }}" hint-size="64px,64px" style="width:64px;height:64px;display:block"></x-import></div>
+          <div style="width:64px;height:64px"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ ag.robot }}" state="{{ ag.state }}" play="{{ ag.play }}" fps="{{ 30 }}" hint-size="64px,64px" style="width:64px;height:64px;display:block"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:{{ ag.robotColor }}"><path d="M12 8V4H8 M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z M2 14h2 M20 14h2 M15 13v2 M9 13v2"></path></svg></x-import></div>
           <span style="font-size:12.5px;font-weight:650;line-height:1.25">{{ ag.label }}</span><span style="font-size:11px;color:var(--e-text-3);line-height:1.3">{{ ag.blurb }}</span>
         </button></sc-for>
       </div>
@@ -205,7 +205,7 @@
 
   <section id="tp-output" style="display:flex;flex-direction:column;gap:12px">
     <sc-if value="{{ noRun }}"><div style="border-radius:22px;border:1px dashed var(--e-line-2);padding:18px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
-      <div style="width:72px;height:72px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="bot-coverage-bot" fps="{{ 30 }}" hint-size="72px,72px" style="width:72px;height:72px;display:block"></x-import></div>
+      <div style="width:72px;height:72px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="bot-coverage-bot" fps="{{ 30 }}" hint-size="72px,72px" style="width:72px;height:72px;display:block"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:{{ coverageBotColor }}"><path d="M12 8V4H8 M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z M2 14h2 M20 14h2 M15 13v2 M9 13v2"></path></svg></x-import></div>
       <span style="flex:1;min-width:240px;font-size:13.5px;line-height:1.6;color:var(--e-text-2);text-wrap:pretty">The tests appear here file by file while they are written, with the specialist writing each one. Afterwards they are checked for assertions, error paths, edge cases and common smells, and you can refine them, save them into your project or hand them to AI Coding to run.</span>
     </div></sc-if>
     <sc-if value="{{ hasRun }}">

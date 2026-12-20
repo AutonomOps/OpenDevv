@@ -10,6 +10,8 @@
 import { fmtDur, fmtUsd, measureSavings } from '../../../../harness/src/context/savings';
 import { flatRate, providerById } from '../../../../providers/src/providers';
 import { countLabel } from '../../../../runtime/src/shared/count';
+import { objectColor } from '../../../../runtime/src/shared/flat3d';
+import { nodeGlyph } from '../graph';
 import type { ViewCtx } from './ctx';
 
 const ROBOT: [RegExp, string][] = [
@@ -46,6 +48,7 @@ export function harnessStripSection(ctx: ViewCtx & { rs?: any }): void {
       label: n.label,
       sub: n.sub || state,
       robot,
+      glyph: nodeGlyph(n.id), // drawn where WebGL cannot draw the robot: the step's glyph, as on its graph node
       play: state === 'running',
       still: state !== 'running',
       dot: t.dot,
@@ -86,6 +89,7 @@ export function harnessStripSection(ctx: ViewCtx & { rs?: any }): void {
       key: ref.id,
       label: ref.label,
       robot: ref.robot,
+      robotColor: objectColor(ref.robot), // the bot glyph drawn where WebGL cannot draw the robot takes its colour
       refCost: fmtUsd(refCost),
       costLine: delta === 0 ? 'same cost' : (delta > 0 ? '+' : '−') + fmtUsd(Math.abs(delta)),
       costFg: 'var(--e-text)',

@@ -101,7 +101,10 @@ function mapBurpName(name: string): string | null {
   return null;
 }
 
-/** Installs BURP.res before any Burp file runs (obj3d.js and gl.js read it while they load). */
+/**
+ * Installs BURP.res before any Burp file runs (obj3d.js and gl.js read it while they load), and BURP.warm3d, which
+ * premium.js asks before it warms up three.js (warm3d below).
+ */
 function installRes(): void {
   const B = burp();
   if (B.__opendevvRes) return;
@@ -110,6 +113,7 @@ function installRes(): void {
     const rel = mapBurpName(name);
     return rel ? res(rel) : null;
   };
+  B.warm3d = warm3d;
 }
 
 const loading: Record<string, Promise<void>> = {};
@@ -190,12 +194,77 @@ export function ensureGame(meta: GameMeta): Promise<void> {
   return p;
 }
 
+/** Renderer names of software WebGL: the same pattern as SOFT_GL in assets/3d/explainer-gl.js (keep them in step). */
+const SOFT_GL = /swiftshader|llvmpipe|software/i;
+/** The answer of the loader's own probe (softwareGL), null until it has asked. */
+let softProbe: boolean | null = null;
+
+/**
+ * Whether WebGL runs in software, answered at once. When the engine script is on the page the engine answers
+ * (X3G.softwareGL in assets/3d/explainer-gl.js, memoised there and shared with the mascot scheduler). Before that the
+ * loader asks the same question itself, the way the engine does: one throwaway WebGL context names its renderer and
+ * is released at once. That answer is kept until the engine runs (its own reading then costs no context), so a page
+ * makes one probe context either way, and no decision waits for the engine script.
+ */
+function softwareGL(): boolean {
+  const X = window.X3G;
+  if (X && typeof X.softwareGL === 'function' && (softProbe === null || X.K)) return !!X.softwareGL();
+  if (softProbe === null) {
+    softProbe = false;
+    try {
+      const gl = document.createElement('canvas').getContext('webgl');
+      const e = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      softProbe = SOFT_GL.test(String((gl && e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) || ''));
+      const lose = gl && gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+    } catch {
+      softProbe = false;
+    }
+  }
+  return softProbe;
+}
+
+/**
+ * Whether the games' 3D on this page is decoration that software WebGL cannot afford: the page is not about its 3D
+ * objects (Beat Boredom.dc.html marks itself <html data-3d="content">) and WebGL runs in software (softwareGL above).
+ * There the mascot scheduler draws no decorative icon, and starting a 3D renderer (the glossy engine, or the kit's
+ * piece renderer that premium.js warms up) holds the main thread for seconds. So no 3D is warmed up ahead: the icons
+ * are not loaded (iconsReady stays false and the launcher shows each game's glyph instead, iconsNeverDraw), the idle
+ * prefetch waits, a warm-up downloads the games but not Pacman's robots and engine, and premium.js (asking warm3d)
+ * leaves three.js to the first game that draws with it. The answer is immediate, also on a page without the engine
+ * script (the BeatBoredom components on their own), so with a GPU every load and start happens exactly as before; the
+ * one addition is the probe's throwaway context.
+ */
+function decorOnSoftwareGL(): boolean {
+  return document.documentElement.getAttribute('data-3d') !== 'content' && softwareGL();
+}
+
+/**
+ * premium.js's three.js warm-up asks here (BURP.warm3d) instead of making a check of its own, so the answer has one
+ * home: `warm` runs now, or never where the page's 3D is decoration on software WebGL. The answer is immediate, so with
+ * a GPU the warm-up starts at the moment it always has.
+ */
+function warm3d(warm: () => void): void {
+  if (!decorOnSoftwareGL()) warm();
+}
+
+/**
+ * Whether the 3D icons can never draw on this page: the engine failed to start (no WebGL), or the page's 3D is
+ * decoration on software WebGL, where the mascot scheduler draws none (decorOnSoftwareGL). False wherever the icons
+ * draw, also while they load, so the launcher shows the games' glyphs only where no icon will come.
+ */
+export function iconsNeverDraw(): boolean {
+  return !!window.X3G?.failed || decorOnSoftwareGL();
+}
+
 /**
  * Downloads games before they are opened, so they start the moment the play dialog has grown in. Called when the
  * user shows interest (the ring, the All games dialog, a card under the pointer, the AI Coding suggestion).
  */
 export function warmGames(list: GameMeta[]): void {
-  list.forEach((g) => ensureGame(g).catch(() => undefined));
+  // Pacman's download is the robots and the glossy engine, 3D only: there it waits for its play dialog.
+  const games = decorOnSoftwareGL() ? list.filter((g) => g.kind !== 'pacman') : list;
+  games.forEach((g) => ensureGame(g).catch(() => undefined));
 }
 
 /** Resolves when the X3G renderer (assets/3d/explainer-gl.js) is ready, or null when it cannot start. */
@@ -237,6 +306,7 @@ let iconsP: Promise<boolean> | null = null;
 
 /** Every 3D icon the cards and the launcher draw (gm-* game marks, glossy catalog objects, the Rope Rescue hero). */
 export function ensureIcons(): Promise<boolean> {
+  if (decorOnSoftwareGL()) return Promise.resolve(false);
   if (!iconsP) {
     iconsP = (async () => {
       installRes();
@@ -272,6 +342,7 @@ export function ensureFonts(): void {
 
 /** After the page settles: the icons (so the launcher opens with every icon drawn) and the game kit. */
 export function prefetch(): void {
+  if (decorOnSoftwareGL()) return;
   const go = () => {
     ensureIcons().catch(() => undefined);
     ensureCore().catch(() => undefined);

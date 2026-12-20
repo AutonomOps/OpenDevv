@@ -20,10 +20,12 @@
  * that is not animating costs one 2D blit, and a pass reads every canvas size before its first blit, so a frame of
  * hundreds of blits lays the page out once. At most LIVE_LIMIT records animate at once; older ones hold their rest
  * bitmap until a slot frees. Decorative scenes never compete with input: they are built only in idle time
- * (requestIdleCallback), never within QUIET_MS of a key, input, pointer or wheel event, and on software WebGL only in
- * idle periods of at least LONG_IDLE_MS, which leave a waiting frame alone, and only once
- * their canvas is on screen. Decorative loops hold their frame within QUIET_MS of input too once a frame of them
- * costs LOOP_SLOW_MS, and hold their still on software WebGL. A page whose 3D objects are its content
+ * (requestIdleCallback), never within QUIET_MS of a key, input, pointer or wheel event, and on software WebGL never:
+ * there one build holds the main thread for seconds, so a decorative page does not start the engine (X3G.softwareGL
+ * answers before it starts) and, as on a page without WebGL, each record reports onError once and its owner shows its
+ * fallback (Mascot's children). (An older engine without that probe does build there, each scene once its canvas is
+ * on screen, and its loops run at SOFT_FPS.) Decorative loops hold their frame within QUIET_MS of input too once a
+ * frame of them costs LOOP_SLOW_MS. A page whose 3D objects are its content
  * (<html data-3d="content">: the games, a gallery) builds up to BUILD_BUDGET scenes a frame within CONTENT_MS (the
  * first always), so its objects are ready as soon as they mount, and its loops run at SOFT_FPS on software WebGL.
  * Bitmaps are only baked once document fonts are ready (text decals), never while the WebGL context is lost, and are
@@ -31,7 +33,7 @@
  * report onError once and the loop stops instead of spinning.
  */
 import { accentOf, tintObject } from '../../../runtime/src/shared/tint3d';
-import { QUIET_MS, lastInput, idleQueued, startsBuild, requestIdle } from './idle';
+import { QUIET_MS, lastInput, idleQueued, requestIdle } from './idle';
 
 /** The renderer (assets/3d/explainer-gl.js) as far as the scheduler uses it. */
 interface X3GRenderer {
@@ -44,6 +46,8 @@ interface X3GRenderer {
   ready?: PromiseLike<unknown>;
   /** True when WebGL runs in software (SwiftShader, llvmpipe), where every new shader compiles on the CPU. */
   software?: boolean;
+  /** The same answer before the engine starts (one throwaway context names the renderer); absent in older engines. */
+  softwareGL?: () => boolean;
   SIZE?: number;
   defs: Record<string, { dur?: number }>;
   view(id: string, opts: ViewOptions): { d: unknown; dispose(): void };
@@ -117,7 +121,16 @@ export interface MascotProps {
   /** Recolour the asset's accent ('#rrggbb'); `base` is the accent it replaces (defaults to the asset's own). */
   tint?: string;
   base?: string;
+  /**
+   * Told once when the object will not be drawn: no WebGL, software WebGL on a decorative page, an unknown id or a
+   * failed build. For the first two Mascot itself shows its children, if it has any (see neverDrawn).
+   */
   onError?: (id: string, message: string) => void;
+  /**
+   * The fallback (an icon or glyph), shown in place of the canvas when the object can never be drawn on this page (no
+   * WebGL, or software WebGL on a decorative page); none keeps the empty canvas.
+   */
+  children?: unknown;
 }
 
 const records = new Set<MascotRecord>();
@@ -134,7 +147,7 @@ const BITMAP_LIMIT = 160;
  */
 const BUILD_BUDGET = 4;
 const CONTENT_MS = 50;
-/** Loop frames per second on software WebGL (content pages; decorative loops hold their still there). */
+/** Loop frames per second on software WebGL: content pages, and decorative ones under an engine without the probe. */
 export const SOFT_FPS = 8;
 /** An animation frame whose loop draws took this long competes with input: loops then hold within QUIET_MS of it. */
 export const LOOP_SLOW_MS = 8;
@@ -211,9 +224,9 @@ const contentPage = (): boolean =>
 
 /**
  * Whether a new scene may be built now. A content page takes one from the frame's budget. A decorative scene is built
- * only in idle time with no input for QUIET_MS: the first build of an idle period runs when startsBuild allows it (a
- * build cannot be split), later ones while its deadline lasts. On software WebGL a decorative scene also waits until it
- * is on screen.
+ * only in idle time with no input for QUIET_MS: the first build of an idle period always runs (a
+ * build cannot be split), later ones while its deadline lasts. On software WebGL under an engine without the softwareGL
+ * probe (a current engine builds no decorative scene there), a decorative scene also waits until it is on screen.
  */
 function mayBuild(r: MascotRecord, build: BuildBudget): boolean {
   if (contentPage()) {
@@ -226,11 +239,7 @@ function mayBuild(r: MascotRecord, build: BuildBudget): boolean {
     build.deferred = true; // the strict observer redraws it once it scrolls into view
     return false;
   }
-  if (
-    !build.idle ||
-    performance.now() - lastInput < QUIET_MS ||
-    (build.first ? !startsBuild(build.idle, !!(X && X.software)) : build.idle.timeRemaining() <= 0)
-  ) {
+  if (!build.idle || performance.now() - lastInput < QUIET_MS || (!build.first && build.idle.timeRemaining() <= 0)) {
     build.deferred = build.wantIdle = true;
     return false;
   }
@@ -316,13 +325,27 @@ function still(r: MascotRecord, X: X3GRenderer, build: BuildBudget): boolean {
   return true;
 }
 
-/** The engine could not start: tell the record's owner once (it shows its fallback), then forget the record. */
+/**
+ * The record will never be drawn (the engine could not start, or a decorative page runs on software WebGL): tell its
+ * owner once (it shows its fallback), then forget the record.
+ */
 function fail(r: MascotRecord, message: string): void {
-  records.delete(r);
+  detach(r); // released and unobserved: later intersections of its canvas start no pass
   if (r.failed) return;
   r.failed = true;
-  if (r.onError) r.onError(r.id, 'WebGL unavailable: ' + message);
+  if (r.onError) r.onError(r.id, message);
 }
+
+/** What a decorative page's records report on software WebGL. */
+export const SOFTWARE_GL = 'Software WebGL: decorative 3D is not drawn';
+/** What records report when the engine cannot start, followed by its reason (X3G.failed). */
+const NO_WEBGL = 'WebGL unavailable: ';
+/**
+ * Whether an onError message means the object can never be drawn on this page: the engine cannot start, or a
+ * decorative page runs on software WebGL. Mascot shows its fallback only then: an unknown id or a failed build keeps
+ * the empty canvas, as it does with a GPU.
+ */
+export const neverDrawn = (message: string): boolean => message === SOFTWARE_GL || message.startsWith(NO_WEBGL);
 
 /** Waits for a loading engine without spinning frames; redraws (or reports failure) once it settles. */
 function waitForEngine(X: X3GRenderer): void {
@@ -353,23 +376,31 @@ function pass(now: number, idle: IdleDeadline | null): void {
   const build: BuildBudget = { n: BUILD_BUDGET, until, idle, first: true, deferred: false, wantIdle: false };
   const content = contentPage();
   const soft = !!(X && X.software);
+  // On software WebGL a decorative page builds nothing and does not start the engine: each record tells its owner once
+  // and is forgotten, so the owners show their fallbacks and nothing spins.
+  if (X && !content && X.softwareGL && X.softwareGL()) {
+    records.forEach((r) => {
+      if (r.canvas.isConnected) fail(r, SOFTWARE_GL);
+    });
+    return;
+  }
   // Decorative loops whose frames cost real time hold their last frame while input is recent, like builds do. Cheap
   // ones (a GPU draws a loop frame in a millisecond or two) keep playing.
   const hold = !content && loopMs >= LOOP_SLOW_MS && performance.now() - lastInput < QUIET_MS;
   let loopSpent = -1;
   // The newest LIVE_LIMIT loops animate; older ones hold their rest bitmap until a slot frees. On software WebGL every
-  // loop frame is a CPU render and read-back, so decorative loops hold their still there and content loops slow down.
+  // loop frame is a CPU render and read-back, so content loops slow down there.
   const live = new Set(
     [...records]
       .filter((r) => (r.loop || r.settling) && r.visible && r.canvas.isConnected)
       .sort((a, b) => (b.liveSince || 0) - (a.liveSince || 0))
-      .slice(0, motion && (content || !soft) ? LIVE_LIMIT : 0),
+      .slice(0, motion ? LIVE_LIMIT : 0),
   );
   if (X && X.K && !X.lost) measure(X);
   records.forEach((r) => {
     if (!r.canvas.isConnected || !r.visible) return;
     if (!X || !X.K) {
-      if (X && X.failed) fail(r, X.failed); // the engine cannot start: no spinning, the owner shows its fallback
+      if (X && X.failed) fail(r, NO_WEBGL + X.failed); // the engine cannot start: no spinning
       else if (X && 'ready' in X) {
         // Reading X.ready starts the engine (three.js and its studio light, the longest build of all): a decorative
         // page starts it in idle time like any other build. Loading: redraw when it settles.

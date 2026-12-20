@@ -80,6 +80,7 @@ function callView(st: any, b: any, live: boolean) {
   return {
     key: b.id,
     obj: f.icon,
+    glyph: f.glyph,
     mstate: s.m,
     title,
     ring: RING[state] || 'none',

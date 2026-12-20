@@ -46,7 +46,7 @@
           <h1 style="margin:12px 0 0;font-size:clamp(40px,5vw,64px);line-height:1.02;letter-spacing:-.04em;font-weight:600">Follow a task from prompt to review</h1>
           <p style="margin:16px 0 0;max-width:720px;font-size:17px;line-height:1.6;color:#9AA1AE">See how OpenDevv chooses context, plans changes and reports checks. The examples use a local sandbox and sample model responses. No paid account was used.</p>
         </div>
-        <div style="width:220px;height:220px"><x-import component-from-global-scope="OpenDevvMascot" obj="bot-orchestrator" play="{{ true }}" hint-size="220px,220px" style="width:220px;height:220px;display:block"></x-import></div>
+        <div style="width:220px;height:220px"><x-import component-from-global-scope="OpenDevvMascot" obj="bot-orchestrator" play="{{ true }}" hint-size="220px,220px" style="width:220px;height:220px;display:block"><svg width="88" height="88" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:#8FB0FF"><path d="M12 8V4H8 M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z M2 14h2 M20 14h2 M15 13v2 M9 13v2"></path></svg></x-import></div>
       </div>
       <div class="tour-steps" style="position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:30px">
         <sc-for list="{{ steps }}" as="s"><div style="padding:16px;border-radius:16px;border:1px solid rgba(91,140,255,.35);background:rgba(10,16,36,.8)"><div style="font-family:'Geist Mono',monospace;font-size:12px;color:#5B8CFF">{{ s.n }}</div><div style="font-size:20px;font-weight:600;margin-top:6px">{{ s.t }}</div><div style="font-size:13px;line-height:1.5;color:#9AA1AE;margin-top:6px">{{ s.d }}</div></div></sc-for>
@@ -62,7 +62,7 @@
             <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
               <sc-for list="{{ f.points }}" as="p"><div style="display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;font-size:14.5px;line-height:1.55;color:#C8CEDA"><span style="width:22px;height:22px;border-radius:7px;background:rgba(47,107,255,.15);color:#8FB0FF;display:grid;place-items:center;font-family:'Geist Mono',monospace;font-size:11px">{{ p.n }}</span><span><b style="color:#F2F4F8;font-weight:600">{{ p.k }}</b> {{ p.v }}</span></div></sc-for>
             </div>
-            <div style="display:flex;align-items:center;gap:12px;margin-top:6px"><div style="width:72px;height:72px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ f.obj }}" play="{{ true }}" hint-size="72px,72px" style="width:72px;height:72px;display:block"></x-import></div><a href="{{ f.doc }}" style="font-size:13.5px">Read the guide →</a></div>
+            <div style="display:flex;align-items:center;gap:12px;margin-top:6px"><div style="width:72px;height:72px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="{{ f.obj }}" play="{{ true }}" hint-size="72px,72px" style="width:72px;height:72px;display:block"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:#8FB0FF"><path d="{{ f.icon }}"></path></svg></x-import></div><a href="{{ f.doc }}" style="font-size:13.5px">Read the guide →</a></div>
           </div>
           <figure style="margin:0;display:flex;flex-direction:column;gap:10px">
             <div style="border-radius:18px;padding:10px;background:linear-gradient(180deg,#1A2236,#0D111A);border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 80px -40px rgba(47,107,255,.45)"><img loading="lazy" width="1500" height="900" src="{{ f.shot }}" alt="{{ f.caption }}" style="display:block;width:100%;height:auto;border-radius:10px"></div>
@@ -106,6 +106,19 @@ class Component extends DCLogic {
       ['TESTS AND EVALUATION', 'See which checks actually ran', 'Open Tests to review preview checks and recorded test, lint or build commands. The example shows a read-only plan before any checks have run.', [['Counts', 'See passed and failed checks separately.'], ['Output', 'Expand a recorded check to inspect its output.'], ['Evaluation', 'Review scores and findings when a run includes an evaluator.']], 'assets/shots/09-app.jpg', 'Tests before implementation in the sample plan', 'bot-evaluator', 'docs/Agents.dc.html'],
       ['SETTINGS', 'Choose how the harness works', 'Switch layouts, change the model or decide which context steps run. Configure the evaluation threshold, round limit and step budget for your project.', [['Design', 'Choose the execution graph or the three-column layout.'], ['Harness steps', 'Configure prompt enhancement, skill selection and memory.'], ['Trial', 'Check availability on this installation before connecting.']], 'assets/shots/10-app.jpg', 'Settings for the model, layout and harness', 'u-model-dial', 'docs/Providers.dc.html'],
     ];
+    // The flat glyph of each feature (the app's own page, dock and tool icons), drawn where its 3D object cannot be.
+    const ICON = {
+      HOME: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+      'EXECUTION GRAPH': 'M6 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M18 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M12 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M7 7.5l4 8 M17 7.5l-4 8 M8 6h8',
+      'NODE INSPECTOR': 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+      PROVIDERS: 'm12 14 4-4 M3.34 19a10 10 0 1 1 17.32 0',
+      '3D LIBRARY': 'M12 2l9 5v10l-9 5-9-5V7zM12 22V12M21 7l-9 5-9-5',
+      SKILLS: 'M12 3l2.4 5.6L20 9.3l-4.4 3.9 1.3 5.8L12 16l-4.9 3 1.3-5.8L4 9.3l5.6-.7z',
+      MEMORY: 'M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6',
+      'FISHEYE DOCK': 'M12 3v18 M5 8h4 M7 6v4 M15 16h4',
+      'TESTS AND EVALUATION': 'M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3M7 15h10',
+      SETTINGS: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',
+    };
     // Every Extras tool, grouped as in the OpenDevv menu, with what it actually does today.
     const TAG = { Context: ['rgba(91,140,255,.16)', '#9DB8FF'], Create: ['rgba(167,139,250,.16)', '#C9B6FF'], Code: ['rgba(95,211,141,.14)', '#8FE3B0'] };
     const X = [
@@ -131,7 +144,7 @@ class Component extends DCLogic {
       extras,
       extrasCount: String(extras.length),
       steps: [['01', 'Ask', 'One line in the composer, in a sandbox, a folder or a repo.'], ['02', 'Enhance', 'Turn the request into a brief with acceptance checks.'], ['03', 'Context', 'Add relevant skills and project notes.'], ['04', 'Build', 'Planner, builder and workers edit files through tools.'], ['05', 'Verify', 'Read the checks and review the diff before sharing changes.']].map(([n, t, d]) => ({ key: n, n, t, d })),
-      features: F.map(([area, title, lead, points, shot, caption, obj, doc], i) => ({ key: i, area, title, lead, shot, caption, obj, doc, label: String(i + 1).padStart(2, '0') + ' ' + area, round: 'ROUND ' + (i + 1) + ' · ' + area, page: String(i + 2).padStart(2, '0'),
+      features: F.map(([area, title, lead, points, shot, caption, obj, doc], i) => ({ key: i, area, title, lead, shot, caption, obj, doc, icon: ICON[area], label: String(i + 1).padStart(2, '0') + ' ' + area, round: 'ROUND ' + (i + 1) + ' · ' + area, page: String(i + 2).padStart(2, '0'),
         points: points.map(([k, v], j) => ({ key: j, n: j + 1, k, v })) })),
     };
   }

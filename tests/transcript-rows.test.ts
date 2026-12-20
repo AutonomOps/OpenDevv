@@ -114,11 +114,14 @@ test('tool rows carry their glossy tool object, held still at its rest pose', ()
   toolRows({ ui: { expanded: {} } }, s, v, gm)
   assert.deepEqual(v[0], {}, 'the user row is untouched')
   assert.deepEqual(v.slice(1).map((r: any) => [r.obj, r.mstate]), [['t-shell', 'done'], ['t-grep', 'done'], ['t-read', 'failed'], ['t-edit', 'sleep']])
-  // the template draws that object in place of the SVG icon and never plays it
+  // the template draws that object in place of the SVG icon and never plays it; the icon stays only as the object's
+  // fallback (Mascot's children), shown where it is not drawn, such as on software WebGL
   const html = readFileSync('packages/renderer/src/pages/OpenDevv.dc.html', 'utf8')
   const row = html.slice(html.indexOf('<sc-if value="{{ b.isTool }}">'), html.indexOf('<sc-if value="{{ b.isApproval }}">'))
   assert.match(row, /component-from-global-scope="OpenDevvMascot" obj="\{\{ b\.obj \}\}" state="\{\{ b\.mstate \}\}" play="\{\{ false \}\}"/)
-  assert.doesNotMatch(row, /d="\{\{ b\.icon \}\}"/, 'no SVG icon left in the tool row')
+  const icons = row.match(/d="\{\{ b\.icon \}\}"/g) || []
+  assert.equal(icons.length, 1)
+  assert.match(row, /play="\{\{ false \}\}"[^>]*><svg [^>]*><path d="\{\{ b\.icon \}\}"><\/path><\/svg><\/x-import>/, 'the SVG icon is only the fallback')
 })
 
 /** Verbose rows for these blocks: the rows the section filled in, by block id. */

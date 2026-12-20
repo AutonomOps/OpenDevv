@@ -46,7 +46,7 @@
 <div data-screen-label="Workflows" onClick="{{ onCloseMenus }}" style="max-width:1440px;margin:0 auto;padding:14px 16px 64px;display:flex;flex-direction:column;gap:14px">
   <header style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
     <div style="min-width:0;flex:1 1 320px;display:flex;gap:14px;align-items:center">
-      <div style="width:76px;height:76px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="bot-integrator" state="{{ heroState }}" play="{{ heroPlay }}" hint-size="76px,76px" style="width:76px;height:76px;display:block"></x-import></div>
+      <div style="width:76px;height:76px;flex:none"><x-import component-from-global-scope="OpenDevvMascot" obj="bot-integrator" state="{{ heroState }}" play="{{ heroPlay }}" hint-size="76px,76px" style="width:76px;height:76px;display:block"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:{{ robotColor }}"><path d="{{ heroIcon }}"></path></svg></x-import></div>
       <div style="min-width:0"><sc-if value="{{ standalone }}"><div style="display:flex;gap:8px;font-size:12px;color:var(--e-text-3)"><a href="OpenDevv.dc.html" style="color:var(--e-text-2);text-decoration:none;font-weight:600">OpenDevv</a><span>/</span><span>Extras</span></div></sc-if><h1 style="margin:0;font-size:28px;font-weight:650;letter-spacing:-.03em">Workflows</h1><span style="font-size:13.5px;color:var(--e-text-3)">Saved recipes for Amplify Prompt: instructions, files, steps and reasoning style, applied in one click.</span></div>
     </div>
     <div style="display:flex;gap:22px;flex-wrap:wrap;align-items:flex-end">
@@ -237,6 +237,7 @@ class Component extends DCLogic {
       const X = window.OpenDevv && window.OpenDevv.extras;
       if (!X) { if (Date.now() - started > 20000) return; this._t = setTimeout(boot, 25); return; }
       const q = new URLSearchParams(location.search);
+      this.X = X;
       this.embedded = q.get('embed') === '1' || X.isEmbedded();
       this.untheme = X.syncTheme(() => this.forceUpdate());
       this.ctl = new X.WorkflowsController(() => this.setState((s) => ({ v: s.v + 1 })), React, this.embedded);
@@ -268,7 +269,8 @@ class Component extends DCLogic {
   componentWillUnmount() { clearTimeout(this._t); if (this.untheme) this.untheme(); document.removeEventListener('keydown', this._key); window.removeEventListener('resize', this._resize); }
   renderVals() {
     if (!this.ctl) return { ready: false, loading: true };
-    return { ...this.ctl.view(), picker: this.ctl.proj.view(), ready: true, loading: false, standalone: !this.embedded, stop: (e) => e.stopPropagation() };
+    return { ...this.ctl.view(), picker: this.ctl.proj.view(), ready: true, loading: false, standalone: !this.embedded, stop: (e) => e.stopPropagation(),
+      heroIcon: (this.X.featureById('workflows') || {}).icon || '', robotColor: this.X.objectColor('bot-integrator') };
   }
 }
 </script>

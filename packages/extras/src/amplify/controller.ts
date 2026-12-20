@@ -11,6 +11,7 @@ import { ProjectState } from '../project';
 import { HANDOFF } from '../workspace/registry';
 import { matchFiles } from '../workspace/workflows';
 import { featureById } from '../registry';
+import { objectColor } from '../../../runtime/src/shared/flat3d';
 import { copyText, downloadText, loadPrefs, savePrefs, sendToAICoding } from '../state';
 import { CONTEXT_BUDGETS, estimateTokens, fmtTokens } from '../tokens';
 import { buildPrompt, PROMPT_FORMATS, type PromptFormat } from './format';
@@ -305,6 +306,9 @@ export class AmplifyController {
       title: f.label,
       blurb: f.blurb,
       robot: f.robot,
+      // The robot's flat stand-in where the page cannot draw it (Mascot's children): this tool's icon in the robot's colour.
+      heroIcon: f.icon,
+      robotColor: objectColor(f.robot),
       prop: f.prop,
       instructions: this.instructions,
       onInstructions: this.onInstructions,

@@ -54,6 +54,7 @@ const engine = () => {
     c.width = c.clientWidth; c.height = c.clientHeight; X.poses.push([t, p]); return true
   }
   X.onReady = (cb: () => void) => cb()
+  X.softwareGL = () => !!X.software
   win.X3G = X
   return X
 }
@@ -292,23 +293,61 @@ test('decorative scenes are built only in idle time: the first of a period alway
   }
 })
 
-test('on software WebGL a short idle period, with a frame due, builds no decorative scene; a long one or a timed-out request does', () => {
+test('on software WebGL a decorative page builds nothing; each owner is told once and shows its fallback', () => {
   const X = engine()
   X.software = true
-  const rs = stills(0.95)
+  const told: string[] = []
+  const onError = (id: string, m: string) => told.push(id + ': ' + m)
+  const rs = [...stills(0.95), mount({ obj: 'b', play: true })]
+  rs.forEach((r) => S.update(r, { obj: 'b', still: r.still, play: r.loop, onError }))
   try {
-    frames()
-    const run = (didTimeout: boolean, ms: number) =>
-      idle.splice(0).forEach((fn) => fn({ didTimeout, timeRemaining: () => ms }))
-    run(false, 5)
-    assert.equal(X.built, 0, 'the gap before a due frame is left to the frame')
-    assert.equal(idle.length, 1, 'and the scenes ask for the next idle period')
-    run(true, 0)
-    assert.equal(X.built, 1, 'a request that timed out still starts one build')
-    flush()
-    assert.equal(X.built, 3, 'a long idle period builds the rest')
+    flush(3)
+    mock.timers.tick(S.QUIET_MS + 50)
+    flush(3)
+    assert.equal(X.built, 0, 'no decorative scene is built')
+    assert.equal(X.poses.length, 0, 'no still and no loop frame is drawn')
+    assert.deepEqual(told, Array(4).fill('b: ' + S.SOFTWARE_GL), 'every owner is told once')
+    assert.equal(S.debugState().records, 0, 'the records are forgotten')
+    assert.equal(queue.length + idle.length, 0, 'no frame or idle request is pending: nothing spins')
+    S.refreshAll()
+    flush(3)
+    assert.equal(X.built + told.length, 4, 'a redraw builds nothing and tells no one again')
   } finally {
     rs.forEach((r) => S.detach(r))
+  }
+})
+
+test('before the engine starts, its softwareGL() answer keeps a decorative page from starting it on software WebGL', async () => {
+  // An engine that has not started: reading X.ready starts it. softwareGL() is the engine's probe, answered here.
+  const unstarted = (soft: boolean) => {
+    pastInput()
+    const X: any = { defs: { a: { dur: 2 } }, starts: 0, asked: 0 }
+    Object.defineProperty(X, 'ready', { get: () => { X.starts++; return Promise.resolve() } })
+    X.softwareGL = () => { X.asked++; return soft }
+    win.X3G = X
+    return X
+  }
+  const quiet = () => { flush(2); mock.timers.tick(S.QUIET_MS + 50); flush(2) }
+  const X = unstarted(true)
+  const told: string[] = []
+  const r = mount({ obj: 'a', still: 0.2, onError: (_id: string, m: string) => told.push(m) })
+  try {
+    quiet()
+    assert.equal(X.starts, 0, 'software WebGL: the engine is not started')
+    assert.ok(X.asked > 0)
+    assert.deepEqual(told, [S.SOFTWARE_GL], 'the owner is told once, without the engine')
+    assert.equal(queue.length + idle.length, 0, 'nothing spins')
+  } finally {
+    S.detach(r)
+  }
+  const Y = unstarted(false)
+  const g = mount({ obj: 'a', still: 0.2 })
+  try {
+    quiet()
+    assert.ok(Y.starts > 0, 'with a GPU, idle time starts the engine')
+  } finally {
+    S.detach(g)
+    await Promise.resolve() // the engine settles: the scheduler stops waiting for it before the next test
   }
 })
 
@@ -324,9 +363,10 @@ test('with a GPU any idle period starts a decorative build, so a page with a loo
   }
 })
 
-test('on software WebGL a decorative scene waits until its canvas is on screen', () => {
+test('on software WebGL, with an engine that has no softwareGL probe, a decorative scene waits until its canvas is on screen', () => {
   const X = engine()
   X.software = true
+  delete X.softwareGL // without the probe the page does build on software WebGL, and the on-screen rule holds it
   const r = mount({ obj: 'a', still: 0.3 })
   try {
     r.onScreen = false
@@ -397,18 +437,17 @@ test('decorative loop frames that cost LOOP_SLOW_MS hold within QUIET_MS of inpu
   }
 })
 
-test('on software WebGL decorative loops hold their still, and content loops play at SOFT_FPS', () => {
+test('on software WebGL decorative loops draw nothing, and content loops play at SOFT_FPS', () => {
   const X = engine()
   X.software = true
   const r = mount({ obj: 'b', play: true }, canvas(46, 46))
+  let c: any
   try {
     flush(4)
-    assert.equal(r.held, true)
-    assert.deepEqual(X.poses, [[0, 0]], 'one rest still and no loop frame')
+    assert.deepEqual(X.poses, [], 'no rest still and no loop frame')
     const done = asContent()
     try {
-      X.poses.length = 0
-      S.refreshAll()
+      c = mount({ obj: 'b', play: true }, canvas(46, 46))
       flush(25) // one second of frames, 40 ms apart
       assert.ok(X.poses.length >= 5 && X.poses.length <= S.SOFT_FPS, X.poses.length + ' loop frames in one second')
     } finally {
@@ -416,6 +455,7 @@ test('on software WebGL decorative loops hold their still, and content loops pla
     }
   } finally {
     S.detach(r)
+    if (c) S.detach(c)
   }
 })
 

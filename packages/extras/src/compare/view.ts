@@ -8,6 +8,7 @@
  */
 import { connectionLabel, enableTestMode } from '../ai';
 import { featureById } from '../registry';
+import { objectColor } from '../../../runtime/src/shared/flat3d';
 import { familyOf, tokenColor } from '../syntax';
 import { AI_ACTIONS, type CompareController, type Mode, type StatusFilter } from './controller';
 import { fmtBytes, type FolderEntry } from './folders';
@@ -157,6 +158,9 @@ export function compareView(c: CompareController) {
     title: f ? f.label : 'File Compare',
     blurb: f ? f.blurb : '',
     robot: f ? f.robot : 'bot-diff-reader',
+    // The robot's flat stand-in where the page cannot draw it (Mascot's children): this tool's icon in the robot's colour.
+    heroIcon: f ? f.icon : '',
+    robotColor: objectColor(f ? f.robot : 'bot-diff-reader'),
     connLabel: conn || 'No model connected',
     connDot: conn ? 'var(--e-green)' : 'var(--e-amber)',
     modes: MODES.map((x) => ({ key: x.id, label: x.label, ...pill(c.mode === x.id), onClick: () => c.setMode(x.id) })),

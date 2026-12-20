@@ -85,7 +85,7 @@ export class Suggest {
     const g = this.pickGame(), w = this.width || 600;
     const cols = w >= 600 ? 6 : w >= 480 ? 5 : w >= 360 ? 4 : 3;
     return {
-      show, folded: this.folded, open: !this.folded, iconsReady: H.iconsReady,
+      show, folded: this.folded, open: !this.folded, iconsReady: H.iconsReady, iconsNever: H.iconsNever,
       pick: H.card(g), reason: this.reason(g), cols: `repeat(${cols}, minmax(0, 1fr))`,
       cards: GAMES.map((x) => H.card(x)),
       sizeRef: this.sizeRef,

@@ -5,7 +5,9 @@
  */
 import { buildView } from '../classic/buildView';
 import { DOCK, PAGES, PREPARATION_STEPS, PROP, ROBOT, STATE, truncate, WB_TABS } from './constants';
-import { cachedGraphModel, fmtMs, nodeView, toolKind } from './graph';
+import { GRAPH_ICON, cachedGraphModel, fmtMs, nodeGlyph, nodeView, pageIcon, toolKind } from './graph';
+import { I } from '../classic/icons';
+import { BOT_GLYPH, objectColor } from '../../../runtime/src/shared/flat3d';
 import { hoverCard, inspector } from './inspector';
 import { toolRows } from './toolFacts';
 import { MEMORY_KINDS } from '../../../harness/src/context/memory';
@@ -33,6 +35,20 @@ import { approvalCards } from './views/approvals';
 import { transcriptSection } from './views/transcript';
 import { agentLanesSection } from './views/agentLanes';
 import type { ViewCtx } from './views/ctx';
+
+/**
+ * Flat stand-ins for the page's fixed 3D objects, which Mascot draws where WebGL cannot draw them (shared/flat3d.ts):
+ * the OpenDevv-Graph radar takes the graph glyph, the library heroes their page's icon, the QA robot the bot glyph in
+ * its collection colour (read on every render, as the kit scripts that publish it may still be loading on the first).
+ */
+export const flatObjects = () => ({
+  graph: GRAPH_ICON,
+  skills: pageIcon('skills'),
+  memory: pageIcon('memory'),
+  mcp: pageIcon('mcp'),
+  bot: BOT_GLYPH,
+  qaColor: objectColor('bot-qa-engineer'),
+});
 
 export function buildOpenDevvView(st?: any) {
   const v = buildView(st);
@@ -77,6 +93,7 @@ export function buildOpenDevvView(st?: any) {
     // OpenDevv's mascot (home, empty graph, Extras hub): the Orchestrator unless the 3D Studio picked another asset
     // (the kit scripts may still be loading on the first render, so the id is checked by its shape, not against X3G.defs)
     appMascotObj: (() => { try { const id = localStorage.getItem('opendevv.mascot.app') || ''; return /^(bot|u|gx)-[a-z0-9-]+$/.test(id) ? id : 'bot-orchestrator'; } catch { return 'bot-orchestrator'; } })(),
+    flat: flatObjects(), // what the fixed 3D objects show where WebGL cannot draw them
     homeTall: window.innerHeight >= 700, // short windows: smaller mascot, no intro paragraph, so the hero fits above the pinned composer
     previewOpacity: 1,
     previewEvents: 'auto',
@@ -108,6 +125,8 @@ export function buildOpenDevvView(st?: any) {
       dBg: 'var(--e-blue-soft)',
       sub: `${turns.length} turn${turns.length === 1 ? '' : 's'} in this session`,
       obj: 'bot-orchestrator',
+      // each card's flat glyph, drawn in its delta chip's colour where WebGL cannot draw the card's object
+      glyph: BOT_GLYPH,
     },
     {
       key: 't',
@@ -120,6 +139,7 @@ export function buildOpenDevvView(st?: any) {
       dBg: 'var(--e-violet-soft)',
       sub: mcpN ? `${mcpN} MCP ${mcpN === 1 ? 'call' : 'calls'} in this session` : 'reads, edits, checks and commands',
       obj: 'u-tool-call',
+      glyph: I.bolt,
     },
     {
       key: 'f',
@@ -131,6 +151,7 @@ export function buildOpenDevvView(st?: any) {
       dBg: v.hasChanges ? 'var(--e-amber-soft)' : 'var(--e-green-soft)',
       sub: st.ws ? st.ws.name : '',
       obj: 'u-braces',
+      glyph: I.diff,
     },
     {
       key: 's',
@@ -142,6 +163,7 @@ export function buildOpenDevvView(st?: any) {
       dBg: 'var(--e-blue-soft)',
       sub: hasUsage ? (u.estimated ? 'Estimated' : 'Reported') + ' tokens · ' + (u.in + u.out).toLocaleString() : 'Completed runs',
       obj: 'u-token-coins',
+      glyph: 'M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', // a dollar sign (Lucide), as the landing page's coins
     },
   ];
   /* graph: one fixed fit-to-width layout scaled to the canvas; the canvas scrolls vertically, and sideways only when
@@ -366,6 +388,7 @@ export function buildOpenDevvView(st?: any) {
               state: S.label,
               running: x.state === 'running',
               obj: (PROP as any)[id],
+              glyph: nodeGlyph(id), // drawn where WebGL cannot draw the prop: the step's glyph, as on its graph node
               mstate: x.state === 'running' ? 'running' : 'idle',
             };
           }),

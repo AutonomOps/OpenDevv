@@ -80,3 +80,5 @@ export { Toast, toast } from './components/Toast';
 export { CodeEditor, Sections } from './components/CodeEditor';
 export { studioWhisper3 } from './studio/whisper3';
 export { projectModels, setProjectModel, currentProjectModel } from './projectModel';
+// Flat stand-ins for the robots where a page cannot draw them (Mascot's children): the bot glyph and an object's colour.
+export { BOT_GLYPH, objectColor } from '../../runtime/src/shared/flat3d';

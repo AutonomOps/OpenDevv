@@ -6,6 +6,8 @@
  */
 import { connectionLabel, enableTestMode } from '../ai';
 import { familyOf, highlight, tokenColor } from '../syntax';
+import { featureById } from '../registry';
+import { objectColor } from '../../../runtime/src/shared/flat3d';
 import type { Severity } from './diff';
 import type { ReviewController, Source, Tab, Touch } from './controller';
 
@@ -161,6 +163,9 @@ export function reviewView(c: ReviewController) {
     title: 'CodeHawk AI',
     blurb: 'Pull-request reviews with inline comments, suggestions and pre-merge checks',
     robot: 'bot-reviewer',
+    // The robot's flat stand-in where the page cannot draw it (Mascot's children): this tool's icon in the robot's colour.
+    heroIcon: featureById('codehawk')?.icon || '',
+    robotColor: objectColor('bot-reviewer'),
     connLabel: conn || 'No model connected', connDot: conn ? 'var(--e-green)' : 'var(--e-amber)',
     // Source pills sit on the blue band: light text when off, a white pill with deep-blue text when on.
     sources: SOURCES.map((s) => ({ key: s.id, label: s.label, bg: c.source === s.id ? '#FFFFFF' : 'transparent', fg: c.source === s.id ? '#0A2A9E' : 'rgba(255,255,255,.82)', onClick: () => { if (s.id === 'sample') c.loadSample(); else if (s.id === 'files') { if (!c.proj.project) c.proj.load('sample', true); c.useFiles(); } else if (s.id === 'pr') c.pickPr(); else { c.source = s.id; c.changedNow(); } } })),

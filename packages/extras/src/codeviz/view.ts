@@ -7,6 +7,7 @@
  */
 import { connectionLabel, enableTestMode } from '../ai';
 import { featureById } from '../registry';
+import { objectColor } from '../../../runtime/src/shared/flat3d';
 import { SUGGESTIONS, VIZ_TABS, type CodeVizController, type VizTab } from './controller';
 import { callEntries, groupColors, hotspots, LAYERS, layerOf, PALETTE } from './views';
 
@@ -43,6 +44,9 @@ export function vizView(c: CodeVizController) {
     title: f ? f.label : 'CodeViz AI',
     blurb: f ? f.blurb : '',
     robot: f ? f.robot : 'bot-researcher',
+    // The robot's flat stand-in where the page cannot draw it (Mascot's children): this tool's icon in the robot's colour.
+    heroIcon: f ? f.icon : '',
+    robotColor: objectColor(f ? f.robot : 'bot-researcher'),
     connLabel: conn || 'No model connected',
     connDot: conn ? 'var(--e-green)' : 'var(--e-amber)',
     projectName: p ? p.name : 'No project',

@@ -10,6 +10,8 @@
 import { STATE } from './constants';
 import { fmtMs, toolKind } from './graph';
 import { noun } from './graphLayout';
+import { toolGlyph } from '../classic/blocks';
+import { I } from '../classic/icons';
 
 /** The page's glossy engine registry (window.X3G), when there is one: tests and server renders have none. */
 const engineDefs = (): Record<string, unknown> | null => {
@@ -141,6 +143,8 @@ function targetOf(name: string, kind: string, input: any, meta: any) {
 
 export interface ToolFacts {
   icon: string;
+  /** The call's transcript-row icon (SVG path), the flat stand-in for its glossy object where WebGL cannot draw it. */
+  glyph: string;
   kind: string;
   verb: string;
   target: string;
@@ -245,7 +249,7 @@ export function toolFacts(b?: any): ToolFacts {
                   : state === 'running'
                     ? 'running'
                     : '';
-  return { icon: toolIcon(name, background), kind, verb, target, state, exit, range, matches, add, del, server, tool, ms: fmtMs(b.ms), detail };
+  return { icon: toolIcon(name, background), glyph: toolGlyph(name), kind, verb, target, state, exit, range, matches, add, del, server, tool, ms: fmtMs(b.ms), detail };
 }
 
 /** Small toned chips for a row or a card: exit code, line range, match count and the MCP server and tool. */
@@ -337,6 +341,7 @@ function toolNodeValues(st?: any, n?: any): any {
       title: n.title,
       sub: n.sub,
       obj: 'bot-worker',
+      glyph: I.person, // a worker's lane card: an agent, as the graph's agent nodes fall back to
       mstate: S.m,
       mplay: run || hovered,
       stateLabel: S.label,
@@ -368,6 +373,7 @@ function toolNodeValues(st?: any, n?: any): any {
     title: (f.verb + ' ' + f.target).trim(),
     sub: state === 'stopped' ? 'stopped' : f.detail || noun(f.kind, 1),
     obj: f.icon,
+    glyph: f.glyph,
     mstate: S.m,
     mplay: run || hovered,
     stateLabel: warn ? 'Exit ' + f.exit : S.label,

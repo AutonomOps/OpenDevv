@@ -11,6 +11,8 @@
   // A standalone (bundled) page carries three.js itself, as a blob URL in window.__resources (scripts/standalone-pages.js).
   const URL3 = (window.__resources && window.__resources.x3g_three) || '/vendor/three.js';
   const SIZE = 1024;
+  // Renderer names of software WebGL (SwiftShader, llvmpipe), where shaders compile and pictures draw on the CPU.
+  const SOFT_GL = /swiftshader|llvmpipe|software/i;
   let T = null, R = null, ENV = null, K = null;
   const subs = new Set();
   const LIVE = new Set(); // views that hold a scene, re-lit after a context restore
@@ -38,6 +40,23 @@
   X.start = start;
   Object.defineProperty(X, 'ready', { configurable: true, enumerable: true, get: start, set(v) { Object.defineProperty(X, 'ready', { value: v, writable: true, configurable: true, enumerable: true }); } });
   X.onReady = (fn) => { if (T && K) fn(); else { subs.add(fn); start(); } };
+  // Whether WebGL runs in software, answered without starting the engine: one throwaway context names the renderer
+  // and is released at once. There one build holds the main thread for seconds, so decorative work (the mascot
+  // scheduler's icons, the games' warm-up) leaves the engine unstarted. Once the engine runs, its own reading answers.
+  let softProbe = null;
+  X.softwareGL = () => {
+    if (K) return !!X.software;
+    if (softProbe === null) {
+      softProbe = false;
+      try {
+        const gl = document.createElement('canvas').getContext('webgl');
+        const e = gl && gl.getExtension('WEBGL_debug_renderer_info');
+        softProbe = SOFT_GL.test(String((e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) || ''));
+        const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+      } catch (e) { softProbe = false; }
+    }
+    return softProbe;
+  };
 
   function setup() {
     R = new T.WebGLRenderer({ antialias: true, alpha: true, premultipliedAlpha: true });
@@ -45,9 +64,9 @@
     R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.08; R.outputColorSpace = T.SRGBColorSpace;
     K = kit();
     studio();
-    // Software WebGL (SwiftShader, llvmpipe) compiles every shader on the CPU: the mascot scheduler defers its
-    // decorative stills that are not on screen yet.
-    try { const gl = R.getContext(), e = gl.getExtension && gl.getExtension('WEBGL_debug_renderer_info'); X.software = /swiftshader|llvmpipe|software/i.test(String((e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) || '')); } catch (e) { X.software = false; }
+    // Software WebGL compiles every shader on the CPU: decorative work leaves it alone (X.softwareGL above), and
+    // drawing buffers are fitted to the view (fitBuffer).
+    try { const gl = R.getContext(), e = gl.getExtension && gl.getExtension('WEBGL_debug_renderer_info'); X.software = SOFT_GL.test(String((e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) || '')); } catch (e) { X.software = false; }
     // Context loss (GPU reset, driver update, too many contexts on the page): canvases keep their last pixels while the
     // context is gone; on restore the studio environment (a GPU-only render target) is rebuilt, live views are re-lit
     // and every consumer is told to redraw ('x3g-restored'). Geometry and textures re-upload from their CPU copies.

@@ -7,6 +7,7 @@
  */
 import { connectionLabel, enableTestMode } from '../ai';
 import { featureById } from '../registry';
+import { objectColor } from '../../../runtime/src/shared/flat3d';
 import { ago } from '../state';
 import { DIAGRAM_TYPES } from './diagrams';
 import { DIALECTS, isSqlDialect, type Dialect, type DiagramDeck, type FlowIQController, type SchemaDeck } from './controller';
@@ -50,6 +51,9 @@ export function flowView(c: FlowIQController) {
     title: f ? f.label : 'Flow IQ',
     blurb: f ? f.blurb : '',
     robot: f ? f.robot : 'bot-system-designer',
+    // The robot's flat stand-in where the page cannot draw it (Mascot's children): this tool's icon in the robot's colour.
+    heroIcon: f ? f.icon : '',
+    robotColor: objectColor(f ? f.robot : 'bot-system-designer'),
     connLabel: conn || 'No model connected',
     connDot: conn ? 'var(--e-green)' : 'var(--e-amber)',
 

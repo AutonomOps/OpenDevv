@@ -10,6 +10,7 @@
  * no live WebGL views.
  */
 import { CATALOG_NOTICE, MCP_CATALOG, type McpCatalogEntry } from '../../../../harness/src/mcp/catalog';
+import { I } from '../../classic/icons';
 import {
   AUTH_LABEL,
   CATEGORY_COLOR,
@@ -39,6 +40,32 @@ export function tileFor(...keys: (string | undefined)[]): string {
     if (id) return id;
   }
   return 'u-mcp-plug';
+}
+
+/**
+ * The face of a server's glossy tile (tileFor), drawn flat in the tile's place where WebGL cannot draw it (software
+ * WebGL, no WebGL): the vendor mark on the white plate or the monogram in white on the category colour, as the tile's
+ * face shows them (assets/3d/opendevv-gl-mcp.js), and the MCP plug for a server the catalog has no tile for.
+ */
+export function tileFace(...keys: (string | undefined)[]) {
+  const w: any = typeof window !== 'undefined' ? window : {};
+  const tile = tileFor(...keys);
+  const row = (w.OPENDEVV_3D?.mcp || []).find((r: any) => r.id === tile);
+  const mark: string = (row && row.mark && w.OPENDEVV_LOGOS?.[row.mark]?.src) || '';
+  const letters: string = row && !mark ? row.monogram || '?' : ''; // the glossy face's '?' for a mark it cannot show
+  return {
+    plate: !!row,
+    plug: !row,
+    icon: I.plug,
+    hasMark: !!mark,
+    mark,
+    hasLetters: !!letters,
+    letters,
+    // Font size as a share of the plate's width (cqw: the plate is a size container), so three letters still fit.
+    size: letters.length > 2 ? '33cqw' : letters.length > 1 ? '40cqw' : '50cqw',
+    bg: mark ? '#fff' : (row && w.OPENDEVV_3D?.mcpCategories?.[row.cat]?.color) || 'var(--e-violet-ink)',
+    rim: mark ? 'inset 0 0 0 1px var(--e-line)' : 'none',
+  };
 }
 
 export function mcpCatalogSection(ctx: ViewCtx): void {
@@ -100,6 +127,7 @@ export function mcpCatalogSection(ctx: ViewCtx): void {
       publisher: entry.publisher,
       use: useLine(entry),
       tile: tileFor(entry.id, entry.name),
+      face: tileFace(entry.id, entry.name),
       color: CATEGORY_COLOR[entry.category],
       cat: categoryLabel(entry.category),
       transport: TRANSPORT_LABEL[entry.transport],
@@ -124,6 +152,7 @@ export function mcpCatalogSection(ctx: ViewCtx): void {
       key: r.id,
       name: r.name,
       tile: tileFor(r.catalogId, r.name),
+      face: tileFace(r.catalogId, r.name),
       status: state.label,
       color: state.color,
       tools: state.state === 'connected' ? `${state.tools} ${state.tools === 1 ? 'tool' : 'tools'}` : '',
@@ -151,5 +180,5 @@ export function mcpCatalogSection(ctx: ViewCtx): void {
   };
   out.mcpNotice = CATALOG_NOTICE;
 
-  mcpDrawerSection(ctx, { native, wsId, tileFor });
+  mcpDrawerSection(ctx, { native, wsId, tileFor, tileFace });
 }

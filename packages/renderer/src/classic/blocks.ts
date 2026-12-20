@@ -62,6 +62,10 @@ const TOOL = {
   run_command: [I.terminal, 'Ran'],
 };
 
+/** The SVG icon a transcript row draws for a call of this tool: MCP tools share the plug, other unknown ones the bolt. */
+export const toolGlyph = (name: string): string =>
+  name.startsWith('mcp__') ? I.plug : ((TOOL as any)[name] || [I.bolt])[0];
+
 export function blockView(st?: any, s?: any, b?: any) {
   const am = agentMeta(b.agent);
   const base = {

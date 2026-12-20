@@ -17,6 +17,7 @@ import type { OpenDevvStore } from './OpenDevvStore';
 import { nativeProject } from '../../../workspaces/src/sources';
 import { sha256 } from '../../../extras/src/compare/analysis';
 import { normPath, skipPath } from '../../../workspaces/src/paths';
+import { objectColor } from '../../../runtime/src/shared/flat3d';
 
 export interface ExtrasUi {
   feature: string | null;
@@ -303,6 +304,9 @@ export function extrasView(st: OpenDevvStore, out: Record<string, any>): void {
     label: f.label,
     blurb: f.blurb,
     robot: f.robot,
+    // where WebGL cannot draw the robot, the card shows the tool's menu icon in the robot's colour
+    icon: f.icon,
+    robotColor: objectColor(f.robot),
     group: (GROUPS.find((g) => g.id === f.group) || { label: '' }).label,
     delay: i * 35 + 'ms',
     onClick: () => openExtras(st, f.id),

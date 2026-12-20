@@ -71,7 +71,7 @@ function hostText(entry: McpCatalogEntry, native: boolean): string {
     : 'Signing in needs the desktop app or the paired companion.';
 }
 
-export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { native: boolean; wsId: string | null; tileFor: (...keys: (string | undefined)[]) => string }) {
+export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor, tileFace }: { native: boolean; wsId: string | null; tileFor: (...keys: (string | undefined)[]) => string; tileFace: (...keys: (string | undefined)[]) => unknown }) {
   const { st, e, out } = ctx;
   const open = e.mcpOpen;
   const record = open?.kind === 'server' ? (st.mcp || []).find((r: any) => r.id === open.id) : null;
@@ -99,6 +99,7 @@ export function mcpDrawerSection(ctx: ViewCtx, { native, wsId, tileFor }: { nati
     },
     name,
     tile: tileFor(entry?.id, name),
+    face: tileFace(entry?.id, name),
     color: entry ? CATEGORY_COLOR[entry.category] : 'var(--e-violet-ink)',
     cat: entry ? categoryLabel(entry.category) : 'Custom server',
     publisher: entry ? entry.publisher : record.transport === 'stdio' ? 'Local command' : hostOf(record.url || ''),

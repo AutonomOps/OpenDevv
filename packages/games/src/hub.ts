@@ -14,9 +14,9 @@
  *
  * view() returns flat values for the template (BeatBoredom.dc.html); handlers are stable functions.
  */
-import { GAMES, LEGACY, FILTERS, PACMAN_ID, game } from './catalog';
+import { GAMES, LEGACY, FILTERS, PACMAN_ID, GLYPHS, game } from './catalog';
 import { store } from './store';
-import { ensureIcons, prefetch, warmGames } from './loader';
+import { ensureIcons, iconsNeverDraw, prefetch, warmGames } from './loader';
 import { GameSession } from './stage';
 import { plan } from './pacman/story';
 import type { GameMeta, Rect } from './types';
@@ -46,6 +46,12 @@ export class Hub {
   hover = '';
   filter = 'all';
   iconsReady = false;
+  /**
+   * The 3D icons can never draw on this page (no WebGL, or software WebGL where the page's 3D is decoration:
+   * iconsNeverDraw in loader.ts), so the templates show each game's glyph in their place. Never true while the icons
+   * are only loading, and never with a GPU: there the templates render exactly as before.
+   */
+  iconsNever = false;
   hub: Layer | null = null;
   play: Layer | null = null;
   session: GameSession | null = null;
@@ -58,12 +64,19 @@ export class Hub {
   private pending = false;
   private warmed = false;
 
+  /** ensureIcons() answered: the icons are ready, or (iconsNever) they never will be and the glyphs show instead. */
+  private iconsLoaded = (ok: boolean): void => {
+    this.iconsNever = iconsNeverDraw();
+    this.iconsReady = !this.iconsNever && (ok || this.iconsReady);
+    this.emit();
+  };
+
   constructor() {
     store.on(() => this.emit());
     window.addEventListener('keydown', (e) => this.onKey(e), true);
     window.addEventListener('resize', () => { if (this.boxEl) this.session?.setBox(this.boxEl.clientWidth, this.boxEl.clientHeight); this.emit(); });
     prefetch();
-    ensureIcons().then((ok) => { this.iconsReady = ok || this.iconsReady; this.emit(); }).catch(() => undefined);
+    ensureIcons().then(this.iconsLoaded).catch(() => undefined);
   }
 
   subscribe(fn: () => void): () => void {
@@ -84,7 +97,7 @@ export class Hub {
     if (!this.orbit) {
       this.orbit = true;
       this.warm();
-      ensureIcons().then((ok) => { this.iconsReady = ok || this.iconsReady; this.emit(); }).catch(() => undefined);
+      ensureIcons().then(this.iconsLoaded).catch(() => undefined);
     } else this.openHub(rectOf(e && e.currentTarget) || this.fabRect());
     this.emit();
   };
@@ -268,7 +281,7 @@ export class Hub {
   card(g: GameMeta) {
     const r = store.rec(g.id), played = r.plays > 0;
     return {
-      id: g.id, name: g.name, short: g.short, how: g.how, icon: g.icon, a: g.hue[0], b: g.hue[1], minutes: g.minutes,
+      id: g.id, name: g.name, short: g.short, how: g.how, icon: g.icon, glyph: GLYPHS[g.id], a: g.hue[0], b: g.hue[1], minutes: g.minutes,
       level: 'Level ' + r.level, levelN: r.level, label: g.name + ', Level ' + r.level,
       stars: r.stars, starsText: '★ ' + r.stars, isNew: !played, played,
       play: this.hover === g.id, is3d: g.cat === '3d',
@@ -300,7 +313,7 @@ export class Hub {
     const S = this.session;
     const recent = store.recent().map((id) => game(id)).filter((g): g is GameMeta => !!g).slice(0, 5).map((g) => this.card(g));
     return {
-      on, small, iconsReady: this.iconsReady,
+      on, small, iconsReady: this.iconsReady, iconsNever: this.iconsNever,
       fab: { open, aria: open ? 'Open all games' : 'Games', gpOp: open ? '0' : '1', gpTf: open ? 'rotate(-90deg) scale(.6)' : 'none', gridOp: open ? '1' : '0', gridTf: open ? 'none' : 'rotate(90deg) scale(.6)', labelOp: open ? '1' : '0', labelTf: open ? 'none' : 'translateX(12px)' },
       onFab: this.fab, closeOrbit: this.closeOrbit, orbit: open,
       ringOp: open ? '1' : '0', ringTf: open ? 'scale(1) rotate(0deg)' : 'scale(.4) rotate(-40deg)',
