@@ -236,7 +236,7 @@ export async function run() {
         const blocks = full.ask.blocksFor({ role: 'widget', widgetId })
         return mount(AskAnswer, (render, host) => {
           render({ blocks })
-          return [blocks[0].t, host.querySelector('h3')?.textContent || '', host.textContent.includes('Nothing to show'), blocks[0].spec?.data.items[0] || null]
+          return [blocks[0].t, host.querySelector('h3')?.textContent || '', host.textContent === 'Nothing to show for this widget in this repository.', blocks[0].spec?.data.items[0] || null]
         })
       }, 'agent.graph-stats', 'agent.missing', ['card', 'profile in OpenDevv-Graph', false, { label: 'Files', value: '2' }], ['md', '', true, null]],
 

@@ -224,7 +224,7 @@ export class AskCode {
       if (m.spec) return [{ t: 'card', name: m.name || 'Visual', spec: m.spec }];
       const c = this.ctx(m.focus || []);
       const s = c && m.widgetId ? renderWidget(m.widgetId, c) : null;
-      return s ? [{ t: 'card', name: widgetById(m.widgetId!)?.name || 'Widget', spec: s, code: true }] : [{ t: 'md', text: g ? '_Nothing to show for this widget in this repository._' : '_Index the repository to draw this widget._' }];
+      return s ? [{ t: 'card', name: widgetById(m.widgetId!)?.name || 'Widget', spec: s, code: true }] : [{ t: 'md', text: g ? 'Nothing to show for this widget in this repository.' : '_Index the repository to draw this widget._' }];
     }
     const parsed = parseAnswer(m.text, (p) => !!g && (g.facts.has(p) || g.nodes.has(p)));
     const out: any[] = [];
