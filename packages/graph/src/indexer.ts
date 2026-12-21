@@ -30,8 +30,8 @@ export interface WorkspaceLike {
 
 export const MAX_FILES = 4000;
 export const MAX_BYTES = 400 * 1024;
-// Version 8 adds the Kotlin calls made inside string templates.
-const CACHE_V = 8;
+// Version 9 adds the functions of Kotlin companion objects.
+const CACHE_V = 9;
 // Larger parse caches are written in parts of this many files, so no single write clones every file's facts.
 const CACHE_PART = 400;
 const cachePart = (repoId: string, i: number): string => `graph:${repoId}:${i}`;

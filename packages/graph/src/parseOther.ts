@@ -219,6 +219,20 @@ export function parseGo(path: string, src: string): LangFacts {
 
 /* ═════════════════════════════════════ Java / Kotlin / Scala / C# ═════════════════════════════════════ */
 
+/** The `{` of an unnamed companion object, read from just after `object`, or -1 when it has no body. */
+function companionBody(c: string, from: number): number {
+  for (let i = from; i < c.length; i++) {
+    if (c[i] === '{') return i;
+    if (c[i] === '}' || c[i] === ';') return -1;
+    if (c[i] === '(') {
+      const close = matchClose(c, i); // the arguments of a supertype may hold a lambda
+      if (close < 0) return -1;
+      i = close;
+    } else if (c[i] === '\n' && !/[:,]\s*$/.test(c.slice(from, i)) && !/^\s*[{:,]/.test(c.slice(i, i + 200))) return -1;
+  }
+  return -1;
+}
+
 export function parseJvm(path: string, src: string): LangFacts {
   const f = emptyFacts();
   const kt = /\.(kt|kts)$/i.test(path);
@@ -242,7 +256,9 @@ export function parseJvm(path: string, src: string): LangFacts {
     ? /^\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|private|protected|internal|override|open|suspend|inline|operator|abstract|final|tailrec|infix)\s+)*fun\s+(?:<[^>]+>\s*)?(?:[\w.]+\.)?([A-Za-z_]\w*)\s*\(/
     : /^\s*(?:@[\w.]+(?:\([^)]*\))?\s*|\[[^\]]*\]\s*)*(?:(?:public|private|protected|internal|static|final|abstract|override|virtual|async|synchronized|native|sealed|partial|new|extern|unsafe|default|readonly)\s+)*(?:<[^>]+>\s+)?([\w.<>[\],?]+)\s+([A-Za-z_]\w*)\s*\(/;
   const classes: { name: string; open: number; end: number }[] = [];
-  for (const m of c.matchAll(/(^|[^\w.])(class|interface|enum|record|object|struct|trait)\s+([A-Za-z_]\w*)(?:\s*<[^{(]*?>)?([^{;]*)\{/g)) {
+  // A companion object without a name is not a type of its own, so the scan for types must not take the next word for one.
+  const types = kt ? c.replace(/\bcompanion\s+object\b(?![ \t]+[A-Za-z_])/g, (m) => ' '.repeat(m.length)) : c;
+  for (const m of types.matchAll(/(^|[^\w.])(class|interface|enum(?:\s+class)?|record|object|struct|trait)\s+([A-Za-z_]\w*)(?:\s*<[^{(]*?>)?([^{;]*)\{/g)) {
     if (m[2] === 'object' && !kt && !scala) continue;
     if (m[2] === 'trait' && !scala) continue;
     const at = (m.index ?? 0) + m[1].length;
@@ -273,6 +289,14 @@ export function parseJvm(path: string, src: string): LangFacts {
     ranged.push({ name: m[3], kind: m[2] === 'interface' || m[2] === 'trait' ? 'Interface' : 'Class', line: L(at), end: L(end), exported: !/\bprivate\b/.test(lineAt(c, starts[L(at) - 1])), ext, impl, sig: sigOf(lines, L(at)), doc: docAbove(lines, L(at)), calls: [], a: open, b: end });
     classes.push({ name: m[3], open, end });
   }
+  // Its functions are called on the class around it (`Order.create()`), so they belong to that class.
+  if (kt)
+    for (const m of c.matchAll(/\bcompanion\s+object\b(?=\s*[:{])/g)) {
+      const open = companionBody(c, m.index + m[0].length);
+      const end = open < 0 ? -1 : matchClose(c, open);
+      const outer = classes.filter((k) => k.open < m.index && m.index < k.end).sort((x, y) => y.open - x.open)[0];
+      if (end >= 0 && outer) classes.push({ name: outer.name, open, end });
+    }
   const addMethod = (owner: string, s: number, text: string, name: string): void => {
     const idx = text.search(new RegExp('\\b' + name + '(?:\\[[^\\]]+\\])?\\s*\\('));
     const nameAt = s + Math.max(0, idx);

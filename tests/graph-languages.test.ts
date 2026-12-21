@@ -295,6 +295,77 @@ test('a half-typed Kotlin template leaves the functions after it in place', () =
   assert.deepEqual(symbol(deep, 'later').calls.map(call => call.name), ['done'])
 })
 
+test('Kotlin companion object functions belong to the class around them', () => {
+  const facts = parseFile('order.kt', [
+    'class Order(val id: Int) {',
+    '  fun pay() { charge() }',
+    '  companion object {',
+    '    private val cache = open()',
+    '    @JvmStatic fun create(): Order { return build() }',
+    '    private fun build() = Order(next())',
+    '  }',
+    '  class Line {',
+    '    companion object : Maker<Line>({ setup() }),',
+    '      Closeable {',
+    '      fun blank() { fill() }',
+    '    }',
+    '  }',
+    '}',
+    'enum class Color(val code: Int) {',
+    '  RED(1);',
+    '  companion object {',
+    '    fun of(code: Int) = find(code)',
+    '  }',
+    '}',
+    'class Cart {',
+    '  companion object Factory {',
+    '    fun make() { stock() }',
+    '  }',
+    '}',
+  ].join('\n'))
+  assert.deepEqual(facts.symbols.map(s => s.name).sort(), [
+    'Cart', 'Color', 'Color.of', 'Factory', 'Factory.make', 'Order', 'Order.build', 'Order.create', 'Order.pay', 'Line', 'Line.blank',
+  ].sort())
+  const member = (name: string) => { const s = symbol(facts, name); return [s.owner, s.line, s.end, s.exported, s.calls.map(call => call.name)] }
+  assert.deepEqual(member('Order.create'), ['Order', 5, 5, true, ['build']])
+  assert.deepEqual(member('Order.build'), ['Order', 6, 6, false, ['Order', 'next']])
+  assert.deepEqual(member('Line.blank'), ['Line', 11, 11, true, ['fill']])
+  assert.deepEqual(member('Color.of'), ['Color', 18, 18, true, ['find']])
+  // Code of the companion outside its functions stays with the class.
+  assert.deepEqual(symbol(facts, 'Order').calls.map(call => call.name), ['open'])
+})
+
+test('a Kotlin companion object without a body does not take the next declaration', () => {
+  for (const header of ['companion object', 'companion object : Marker', 'companion object : Base({ a() })']) {
+    const facts = parseFile('bare.kt', `class Job {\n  ${header}\n\n  override fun run() {\n    work()\n  }\n}\nclass Next {\n  fun start() { step() }\n}`)
+    assert.deepEqual(facts.symbols.map(s => s.name).sort(), ['Job', 'Job.run', 'Next', 'Next.start'], header)
+    assert.deepEqual(symbol(facts, 'Job.run').calls.map(call => call.name), ['work'], header)
+  }
+  // A companion that is still being typed adds nothing and leaves the class before it alone.
+  for (const header of ['companion object {', 'companion object : Base(', 'companion object :'])
+    assert.deepEqual(symbol(parseFile('typing.kt', `class Done {\n  fun start() { step() }\n}\nclass Open {\n  ${header}`), 'Done.start').calls.map(call => call.name), ['step'], header)
+})
+
+test('the code graph links a call on a Kotlin class to its companion function in another file', async t => {
+  const files: Record<string, string> = {
+    'shop/Order.kt': 'package shop\n\nclass Order {\n  companion object {\n    fun create() = Order()\n  }\n}\n\nclass Basket {\n  companion object {\n    fun create() = Basket()\n  }\n}\n',
+    'app/Main.kt': 'package app\n\nimport shop.Order\n\nfun main() {\n  Order.create()\n}\n',
+  }
+  const graph = new CodeGraph('session', 'Session', 'local')
+  const ws = {
+    id: graph.repoId, name: graph.repoName, kind: graph.kind,
+    list: () => Object.entries(files).map(([path, text]) => ({ path, size: text.length })),
+    has: (path: string) => Object.hasOwn(files, path),
+    async read(path: string) { return files[path] },
+  }
+  setKvBackend({ async get() { return undefined }, async set() {} })
+  t.after(() => setKvBackend(null))
+  await graph.index(ws)
+  assert.deepEqual(graph.incoming('shop/Order.kt#Order.create', ['CALLS']).map(edge => edge.from), ['app/Main.kt#main'])
+  assert.deepEqual(graph.incoming('shop/Order.kt#Basket.create', ['CALLS']), [])
+  assert.equal(graph.nodes.get('shop/Order.kt#Order.create')?.owner, 'shop/Order.kt#Order')
+})
+
 test('Scala block expressions retain multiline call locations and wildcard imports', () => {
   const facts = parseFile('clock.scala', 'import app.time._\nobject Clock {\n  def read(): Time = {\n    fetch()\n  }\n}')
   assert.equal(facts.imports[0].spec, 'app.time.*')
