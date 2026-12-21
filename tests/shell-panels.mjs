@@ -271,10 +271,12 @@ try {
   })
   const lanes = page.locator('[data-agent-lanes]')
   await lanes.waitFor()
+  // A call's tool object is a 3D canvas, or on software WebGL (as on CI) the flat icon that replaces it. Both carry
+  // data-obj, so the two checks below count either.
   record('The Agents tab shows a lane per agent, the subagent under its parent', await lanes.locator('[data-agent-lane]').evaluateAll(rows =>
-    rows.map(r => [r.getAttribute('data-agent-lane'), r.style.paddingLeft, r.querySelectorAll('canvas[data-obj]').length])),
+    rows.map(r => [r.getAttribute('data-agent-lane'), r.style.paddingLeft, r.querySelectorAll('[data-obj]').length])),
   [['builder', '0px', 3], ['Subagent 1', '14px', 2]])
-  record('Lanes draw calls as glossy tool objects', await lanes.locator('[data-agent-lane="builder"] canvas[data-obj]').evaluateAll(cs =>
+  record('Lanes draw calls as glossy tool objects', await lanes.locator('[data-agent-lane="builder"] [data-obj]').evaluateAll(cs =>
     cs.map(c => c.getAttribute('data-obj'))), ['t-read', 't-subagent', 't-shell'])
   await lanes.locator('[data-agent-call="b_lane4"]').click()
   record('Clicking a call opens its row in the transcript', await page.evaluate(() => window.__opendevv.ui.expanded.b_lane4), true)

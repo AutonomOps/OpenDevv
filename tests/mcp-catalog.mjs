@@ -209,7 +209,8 @@ try {
 
   // Catalog: 50 cards, each with its own glossy tile held at rest.
   check('The catalog lists 50 servers', (await ids(page)).length, 50)
-  const tiles = await page.locator('[data-mcp-card] canvas[data-obj]').evaluateAll(list => list.map(c => c.getAttribute('data-obj')))
+  // A tile is a 3D canvas, or on software WebGL (as on CI) the flat face that replaces it. Both carry data-obj.
+  const tiles = await page.locator('[data-mcp-card] [data-obj]').evaluateAll(list => list.map(c => c.getAttribute('data-obj')))
   check('Every card shows its own MCP tile', [tiles.length, new Set(tiles).size, tiles.every(id => /^m-[a-z0-9-]+$/.test(id))], [50, 50, true])
   check('Tiles are loaded objects', await page.evaluate(list => list.filter(id => !window.X3G?.defs?.[id]), tiles), [])
   check('Marks belong to their owners', await page.getByText('Product names and logos belong to their owners.').count(), 1)

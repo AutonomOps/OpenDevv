@@ -122,11 +122,13 @@ async function exercise(page) {
     await page.getByRole('button', { name: 'Verbose tool calls', pressed: false }).waitFor()
     await vrow.locator('[data-tool-args]').waitFor({ state: 'detached' })
 
-    // keyed rows: inserting a call before a node keeps that node's 3D canvas mounted
+    // keyed rows: inserting a call before a node keeps that node's 3D object slot mounted. On software WebGL the slot's
+    // canvas gives way to a flat icon a frame after it mounts, so the slot is kept only once it is in its final form.
     await inject(page, [call('a1', 'read_file'), call('q1', 'run_command', { agent: 'evaluator', input: { command: 'npm test' }, output: 'exit 0' })])
-    const keep = page.locator('[data-gnode="t1:tool:q1"] canvas')
+    const keep = page.locator('[data-gnode="t1:tool:q1"] [data-obj]')
     await keep.waitFor()
-    await keep.evaluate(el => { window.__keptCanvas = el })
+    await page.waitForFunction(() => !window.X3G?.softwareGL?.() || !!document.querySelector('[data-gnode="t1:tool:q1"] [data-fallback]'))
+    await keep.evaluate(el => { window.__keptSlot = el })
     await page.evaluate(() => {
       const st = window.__opendevv
       const s = st.session
@@ -134,7 +136,7 @@ async function exercise(page) {
       st.onEvent(s, { type: 'tool', id: 'a2', agent: 'builder', name: 'read_file', input: { path: 'src/a2.ts' }, state: 'running', at: Date.now() })
     })
     await node(page, 't1:tool:a2').waitFor()
-    assert.ok(await page.evaluate(() => document.querySelector('[data-gnode="t1:tool:q1"] canvas') === window.__keptCanvas))
+    assert.ok(await page.evaluate(() => document.querySelector('[data-gnode="t1:tool:q1"] [data-obj]') === window.__keptSlot))
 
     // swarm workers become lanes between the lead and the integrator
     await inject(page, [
