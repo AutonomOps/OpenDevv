@@ -213,6 +213,45 @@ test('Python f-string fields stay separate, and broken or deep ones never cost t
   assert.deepEqual(symbol(deep, 'later').calls, [{ name: 'done', recv: '', line: 4 }])
 })
 
+test('Python functions and classes continue past strings and brackets that close at the start of a line', () => {
+  const facts = parseFile('report.py', `def report(db):
+    sql = """
+SELECT * FROM invoices
+"""
+    rows = db.run(
+        sql,
+)
+    total = rows.count() + \\
+rows.extra()
+    return save(total)
+class Store:
+    """Keeps rows.
+"""
+    def read(self):
+        return load()
+    def write(self): return dump({
+        'a': 1,
+}, tail())
+start()`)
+  const calls = (name: string) => symbol(facts, name).calls.map(call => call.name + '@' + call.line)
+  assert.deepEqual([symbol(facts, 'report').line, symbol(facts, 'report').end], [1, 10])
+  assert.deepEqual(calls('report'), ['run@5', 'count@8', 'extra@9', 'save@10'])
+  // The methods after the docstring stay in the class, and a one-line method keeps the rest of its statement.
+  assert.deepEqual([symbol(facts, 'Store').line, symbol(facts, 'Store').end], [11, 18])
+  assert.deepEqual([symbol(facts, 'Store.read').kind, calls('Store.read')], ['Method', ['load@15']])
+  assert.deepEqual([symbol(facts, 'Store.write').end, calls('Store.write')], [18, ['dump@16', 'tail@18']])
+  assert.deepEqual(facts.fileCalls.map(call => call.name), ['start'])
+})
+
+test('half-typed Python brackets and line continuations do not reach into the next function', () => {
+  for (const line of ['x = load(', 'x = {"k": [1,', 'x = load([1)', 'x = 1 + \\']) {
+    const facts = parseFile('typing.py', `def a():\n    ${line}\ndef b():\n    return helper(1)\nmain()`)
+    assert.deepEqual([symbol(facts, 'a').end, symbol(facts, 'b').line, symbol(facts, 'b').end], [2, 3, 4], line)
+    assert.deepEqual(symbol(facts, 'b').calls, [{ name: 'helper', recv: '', line: 4 }], line)
+    assert.deepEqual(facts.fileCalls.map(call => call.name), ['main'], line)
+  }
+})
+
 test('Kotlin abstract declarations do not absorb the next method body', () => {
   const facts = parseFile('api.kt', 'interface Api {\n  fun fetch(): Int\n  fun count(): Int { return load() }\n}')
   assert.deepEqual(symbol(facts, 'Api.count').calls, [{ name: 'load', recv: '', line: 3 }])

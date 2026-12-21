@@ -144,9 +144,10 @@ const MAX_FIELD_NESTING = 150;
 /**
  * Blanks comments and string contents in Python (including triple-quoted strings). With `fields`, the code inside the
  * replacement fields of f-strings and t-strings stays: in `f"Result: {retrieve()}"` only the text and braces are
- * blanked, so the call is found like any other. A plain string with the same text is still blanked whole.
+ * blanked, so the call is found like any other. A plain string with the same text is still blanked whole. `strings`
+ * collects the [start, end) offsets of every string literal, quotes included.
  */
-export function blankPy(src: string, o: { fields?: boolean } = {}): string {
+export function blankPy(src: string, o: { fields?: boolean; strings?: [number, number][] } = {}): string {
   const out = src.split('');
   const n = src.length;
   const blank = (a: number, b: number): void => {
@@ -283,12 +284,47 @@ export function blankPy(src: string, o: { fields?: boolean } = {}): string {
       continue;
     }
     if (c === '"' || c === "'") {
+      const from = i;
       i = literal(i);
+      o.strings?.push([from, Math.min(i, n)]);
       continue;
     }
     i++;
   }
   return out.join('');
+}
+
+/** A line that starts a Python definition. Neither keyword can appear inside an expression. */
+const PY_HEAD = /^\s*(?:async\s+)?(?:def|class)\s/;
+
+/**
+ * The lines of blanked Python that continue the statement above them: `out[i]` is true when line `i` (0-based) starts
+ * inside a string or a bracket pair, or follows a backslash. Their indentation says nothing about blocks. A bracket
+ * that never closes, as in half-typed code, continues nothing, and a definition always starts a statement of its own,
+ * so broken code cannot reach into the functions after it.
+ */
+export function continuedPy(lines: string[], starts: number[], strings: [number, number][]): boolean[] {
+  // +1 on the first continued line of a span and -1 after its last one; the running sum is the number of open spans.
+  const delta = new Array<number>(lines.length + 1).fill(0);
+  const span = (first: number, last: number): void => {
+    if (last <= first) return;
+    delta[first + 1]++;
+    delta[last + 1]--;
+  };
+  for (const [from, to] of strings) span(lineOf(starts, from) - 1, lineOf(starts, to - 1) - 1);
+  let open: { close: string; line: number }[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (PY_HEAD.test(lines[i])) open = []; // a bracket still open here was never closed
+    for (const ch of lines[i]) {
+      if (ch === '(') open.push({ close: ')', line: i });
+      else if (ch === '[') open.push({ close: ']', line: i });
+      else if (ch === '{') open.push({ close: '}', line: i });
+      else if (open.length && ch === open[open.length - 1].close) span(open.pop()!.line, i);
+    }
+    if (/\\\r?$/.test(lines[i]) && i + 1 < lines.length) span(i, i + 1);
+  }
+  let depth = 0;
+  return lines.map((line, i) => (depth += delta[i]) > 0 && !PY_HEAD.test(line));
 }
 
 /** Offsets where each line starts. */

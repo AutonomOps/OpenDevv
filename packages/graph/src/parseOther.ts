@@ -7,7 +7,7 @@
  */
 import type { CallFact, NodeKind } from './types';
 import { attribute, emptyFacts, normUrl, strip, type LangFacts, type Ranged } from './parseJs';
-import { blankC, blankPy, bodyOpen, docAbove, lineAt, lineOf, lineStarts, matchClose, sigOf, topLevelLines } from './scan';
+import { blankC, blankPy, bodyOpen, continuedPy, docAbove, lineAt, lineOf, lineStarts, matchClose, sigOf, topLevelLines } from './scan';
 
 const PY_KW = new Set('if elif else for while with def class return lambda not and or in is assert yield except raise del global nonlocal import from as print try finally pass await async super'.split(' '));
 export const C_KW = new Set('if for while switch catch return new throw else case do try finally sizeof typeof await yield func go defer select fn match impl where unsafe move ref as in synchronized using lock foreach base this super when'.split(' '));
@@ -39,10 +39,12 @@ export function scanCalls(c: string, starts: number[], defAt: Set<number>, kw: S
 
 export function parsePy(path: string, src: string): LangFacts {
   const f = emptyFacts();
-  const c = blankPy(src);
+  const strings: [number, number][] = [];
+  const c = blankPy(src, { strings });
   const cl = c.split('\n');
   const lines = src.split('\n');
   const starts = lineStarts(src);
+  const continued = continuedPy(cl, starts, strings);
   const indent = (s: string): number => s.length - s.trimStart().length;
   interface Head { i: number; ind: number; kind: 'def' | 'class'; name: string; bases: string; decos: string[]; colon: number; end: number }
   const heads: Head[] = [];
@@ -64,14 +66,18 @@ export function parsePy(path: string, src: string): LangFacts {
     for (let k = i - 1; k >= 0 && /^\s*@/.test(lines[k]); k--) decos.push(lines[k].trim());
     heads.push({ i, ind: m[1].length, kind: m[2] as 'def' | 'class', name: m[3], bases: m[4] || '', decos, colon, end: lineOf(starts, colon) - 1 });
   }
-  // a block ends before the next non-empty line indented at or above its header (after the header's own colon line)
+  // A block ends before the next statement indented at or above its header (after the header's own colon line). A line
+  // that continues a statement, such as the closing quotes of a dedented SQL string, belongs to it at any indentation.
   for (const h of heads) {
     const k = h.end;
-    if (lineAt(c, h.colon + 1).trim()) continue; // A one-line suite ends on its header line.
+    if (lineAt(c, h.colon + 1).trim()) {
+      while (continued[h.end + 1]) h.end++; // A one-line suite ends with the statement on its header line.
+      continue;
+    }
     let end = k;
     for (let j = k + 1; j < cl.length; j++) {
       if (!cl[j].trim()) continue;
-      if (indent(cl[j]) <= h.ind) break;
+      if (!continued[j] && indent(cl[j]) <= h.ind) break;
       end = j;
     }
     h.end = end;
