@@ -14,6 +14,7 @@ export const C_KW = new Set('if for while switch catch return new throw else cas
 // Arduino defines loop() as a normal function. Only Rust treats loop as a control keyword.
 const RUST_KW = new Set([...C_KW, 'loop']);
 const GO_KW = new Set([...C_KW, 'import']);
+const KT_KW = new Set([...C_KW, 'fun', 'suspend']);
 
 /** Collects `recv.name(` call sites from blanked text. `sep` splits receiver chains ('.' or '.' and '::'). */
 export function scanCalls(c: string, starts: number[], defAt: Set<number>, kw: Set<string>, rust = false): (CallFact & { at: number })[] {
@@ -234,13 +235,13 @@ function companionBody(c: string, from: number): number {
 }
 
 /** A line that ends like this goes on: an operator, an opening keyword, an annotation, or an infix call. */
-const KT_OPEN_END = /(?:[=,.*/%<:&|]|(?<!\+)\+|(?<!-)-|->|\b(?:else|in|is|as\??|by|return|throw|try|do)|(?<![\w@])@[\w.:]+|[\w)\]}"'`]\s+(?:to|and|or|xor|shl|shr|ushr|until|downTo|step))$/;
+const KT_OPEN_END = /(?:[=,.*/%<:&|]|(?<!\+)\+|(?<!-)-|->|(?<![\w.])(?:else|in|is|as\??|by|return|throw|try|do)|(?<![\w@])@[\w.:]+|[\w)\]}"'`]\s+(?:to|and|or|xor|shl|shr|ushr|until|downTo|step))$/;
 /** A line that starts like this belongs to the expression above it. */
 const KT_CARRIES_ON = /^(?:\?\.|\.|\?:|&&|\|\||>|(?:else|catch|finally|as)\b)/;
-/** Parentheses after these are followed by the rest of the expression, on the next line too. */
-const KT_HEAD = /(?:\b(?:if|when|while|catch)\s*|(?<![\w@])@[\w.:]+)$/;
+/** Parentheses after these are followed by the rest of the expression, on the next line too. `.catch(…)` is a plain call. */
+const KT_HEAD = /(?:(?<![\w.])(?:if|when|while|catch)\s*|(?<![\w@])@[\w.:]+)$/;
 /** A declaration, which no expression runs into. An anonymous `fun(` or `object :` is an expression. */
-const KT_DECL = /^(?:@[\w.:]+(?:\([^)]*\))?\s*)*(?:(?:public|private|protected|internal|override|open|suspend|inline|operator|abstract|final|tailrec|infix|external|actual|expect|data|sealed|enum|annotation|inner|value|lateinit|const|companion)\s+)*(?:fun\s+[\w<`]|va[lr]\s|class\s|interface\s|object\s+\w|typealias\s|import\s|package\s|constructor\b|init\s*\{)/;
+const KT_DECL = /^(?:@[\w.:]+(?:\((?:[^()]|\([^()]*\))*\))?\s*)*(?:(?:public|private|protected|internal|override|open|suspend|inline|operator|abstract|final|tailrec|infix|external|actual|expect|data|sealed|enum|annotation|inner|value|lateinit|const|companion)\s+)*(?:fun\s+[\w<`]|va[lr]\s|class\s|interface\s|object\s+\w|typealias\s|import\s|package\s|constructor\b|init\s*\{)/;
 
 /** End offset of the Kotlin expression body that starts at `from`. `strings` holds the contents of multi-line strings. */
 function ktExprEnd(c: string, from: number, strings: Map<number, number>): number {
@@ -253,7 +254,7 @@ function ktExprEnd(c: string, from: number, strings: Map<number, number>): numbe
     else if (ch === '\n') {
       const next = c.slice(i).search(/\S/);
       if (next < 0) return tail;
-      const after = c.slice(i + next, i + next + 300);
+      const after = c.slice(i + next, i + next + 1000);
       const goesOn = tail === from || tail === head + 1 || KT_OPEN_END.test(c.slice(Math.max(from, tail - 60), tail));
       if (KT_DECL.test(after) || !(goesOn || KT_CARRIES_ON.test(after))) return tail;
       i += next - 1;
@@ -268,6 +269,54 @@ function ktExprEnd(c: string, from: number, strings: Map<number, number>): numbe
   }
   return tail;
 }
+
+/** The start of a Kotlin function declaration, up to and including `fun`. */
+const KT_FUN = /^\s*(?:@[\w.:]+(?:\([^)]*\))?\s*)*(?:(?:public|private|protected|internal|override|open|suspend|inline|operator|abstract|final|tailrec|infix|external|actual|expect)\s+)*fun(?![\w`])/;
+
+/** The name and the `(` of a Kotlin function, read from just after `fun`. Type parameters and a receiver type, such as
+ *  `<T : Any> Map<String, T?>.` or `(() -> T).`, may come first. */
+function ktHeader(c: string, from: number): { at: number; to: number; paren: number; extension: boolean } | null {
+  let name: { at: number; to: number } | null = null;
+  let extension = false;
+  for (let i = from; i < c.length && i < from + 1000; ) {
+    const ch = c[i];
+    const word = /^[A-Za-z_]\w*/.exec(c.slice(i, i + 200));
+    if (word || ch === '`') {
+      if (name) return null; // two words in a row: `fun interface`, or a header still being typed
+      const at = word ? i : i + 1;
+      const to = word ? i + word[0].length : c.indexOf('`', at);
+      if (to <= at || c.slice(at, to).includes('\n')) return null;
+      name = { at, to };
+      i = word ? to : to + 1;
+    } else if (ch === '(') {
+      if (name) return { ...name, paren: i, extension };
+      const close = matchClose(c.slice(i, from + 1000), 0);
+      if (close < 0) return null;
+      i += close + 1;
+    } else if (ch === '<') {
+      let depth = 0;
+      for (; i < c.length && i < from + 1000; i++) {
+        if (/[{};]/.test(c[i])) return null;
+        if (c[i] === '<') depth++;
+        else if (c[i] === '>' && c[i - 1] !== '-' && --depth === 0) break;
+      }
+      i++;
+      name = null;
+    } else if (/[.?&]/.test(ch)) {
+      extension = true;
+      name = null;
+      i++;
+    } else if (/\s/.test(ch)) i++;
+    else return null;
+  }
+  return null;
+}
+
+/** Whether `text`, what stands between a Kotlin parameter list and a body, is only a return type and constraints. A line
+ *  that starts something else means the function has no body, as in an interface or an `expect` declaration. */
+const ktSignature = (text: string): boolean =>
+  /^\s*(?:$|:|where\b)/.test(text) &&
+  [...text.matchAll(/\n\s*(?=\S)/g)].every((m) => /[:,<(&.]\s*$|->\s*$/.test(text.slice(0, m.index)) || /^(?:[:,>)&.]|->|where\b)/.test(text.slice(m.index + m[0].length)));
 
 export function parseJvm(path: string, src: string): LangFacts {
   const f = emptyFacts();
@@ -289,7 +338,7 @@ export function parseJvm(path: string, src: string): LangFacts {
   const methodRe = scala
     ? /^\s*(?:(?:private|protected|override|final|implicit|inline)\s+)*def\s+([A-Za-z_]\w*)(?:\[[^\]]+\])?\s*\(/
     : kt
-    ? /^\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|private|protected|internal|override|open|suspend|inline|operator|abstract|final|tailrec|infix)\s+)*fun\s+(?:<[^>]+>\s*)?(?:[\w.]+\.)?([A-Za-z_]\w*)\s*\(/
+    ? KT_FUN
     : /^\s*(?:@[\w.]+(?:\([^)]*\))?\s*|\[[^\]]*\]\s*)*(?:(?:public|private|protected|internal|static|final|abstract|override|virtual|async|synchronized|native|sealed|partial|new|extern|unsafe|default|readonly)\s+)*(?:<[^>]+>\s+)?([\w.<>[\],?]+)\s+([A-Za-z_]\w*)\s*\(/;
   const classes: { name: string; open: number; end: number }[] = [];
   // A companion object without a name is not a type of its own, so the scan for types must not take the next word for one.
@@ -333,22 +382,22 @@ export function parseJvm(path: string, src: string): LangFacts {
       const outer = classes.filter((k) => k.open < m.index && m.index < k.end).sort((x, y) => y.open - x.open)[0];
       if (end >= 0 && outer) classes.push({ name: outer.name, open, end });
     }
-  const addMethod = (owner: string, s: number, text: string, name: string): void => {
-    const idx = text.search(new RegExp('\\b' + name + '(?:\\[[^\\]]+\\])?\\s*\\('));
-    const nameAt = s + Math.max(0, idx);
-    const paren = c.indexOf('(', nameAt);
+  const addMethod = (owner: string, s: number, text: string, name: string, head?: { at: number; paren: number }): void => {
+    const nameAt = head ? head.at : s + Math.max(0, text.search(new RegExp('\\b' + name + '(?:\\[[^\\]]+\\])?\\s*\\(')));
+    const paren = head ? head.paren : c.indexOf('(', nameAt);
     const close = matchClose(c, paren);
     if (close < 0) return;
     defAt.add(nameAt);
     let open = bodyOpen(c, close + 1);
     // A bodyless declaration must not borrow a later method's block or become a call.
     if (open >= 0 && (kt || scala) && /\b(?:fun|def)\s+|}/.test(c.slice(close + 1, open))) return;
+    if (open >= 0 && kt && !ktSignature(c.slice(close + 1, open))) return;
     let end = open < 0 ? -1 : matchClose(c, open);
     if (open < 0 && (kt || scala || cs)) {
       // Scope the expression marker to this signature, never to an assignment in the next method.
-      const tail = lineAt(c, close + 1);
-      const expression = (cs ? /^\s*=>/ : /^\s*(?::[^;={}]*)?=(?![=>])/).exec(tail);
-      if (expression) {
+      const tail = kt ? c.slice(close + 1, close + 401) : lineAt(c, close + 1);
+      const expression = (cs ? /^\s*=>/ : kt ? /^[^;={}]*=(?![=>])/ : /^\s*(?::[^;={}]*)?=(?![=>])/).exec(tail);
+      if (expression && (!kt || ktSignature(expression[0].slice(0, -1)))) {
         open = close + expression[0].length;
         const block = /^\s*\{/.exec(c.slice(open + 1, open + 401));
         if (kt) end = ktExprEnd(c, open + 1, multiline);
@@ -361,13 +410,31 @@ export function parseJvm(path: string, src: string): LangFacts {
     if (open < 0 || end < 0) return;
     ranged.push({ name: owner ? `${owner}.${name}` : name, kind: owner ? 'Method' : 'Function', line: L(s), end: L(end), exported: !/\bprivate\b/.test(text), owner: owner || undefined, sig: sigOf(lines, L(s)), doc: docAbove(lines, L(s)), calls: [], a: open, b: end });
   };
+  const plain = new Set<string>();
+  const extensions: Ranged[] = [];
+  // A name in backticks is taken from the source. `.` and `#` separate the parts of a symbol id, so they are replaced.
+  const addKotlin = (owner: string, s: number, text: string, from: number): void => {
+    const head = ktHeader(c, from);
+    if (!head) return;
+    const count = ranged.length;
+    addMethod(owner, s, text, src.slice(head.at, head.to).replace(/[.#]/g, '_'), head);
+    if (ranged.length === count) return;
+    const added = ranged[count];
+    if (head.extension) extensions.push(added);
+    else plain.add(added.name);
+    if (/\bactual\b/.test(c.slice(s, from))) added.variant = 'actual';
+  };
   for (const k of classes)
     for (const s of topLevelLines(c, k.open, k.end)) {
       const text = lineAt(c, s);
       const m = methodRe.exec(text);
       if (!m) continue;
-      const name = kt || scala ? m[1] : m[2];
-      if (!kt && !scala && /^(return|new|throw|else|case|await|yield|using|var|val)$/.test(m[1])) continue;
+      if (kt) {
+        addKotlin(k.name, s, text, s + m[0].length);
+        continue;
+      }
+      const name = scala ? m[1] : m[2];
+      if (!scala && /^(return|new|throw|else|case|await|yield|using|var|val)$/.test(m[1])) continue;
       if (C_KW.has(name)) continue;
       addMethod(k.name, s, text, name);
     }
@@ -376,9 +443,11 @@ export function parseJvm(path: string, src: string): LangFacts {
       if (classes.some((k) => s > k.open && s < k.end)) continue;
       const text = lineAt(c, s);
       const m = methodRe.exec(text);
-      if (m) addMethod('', s, text, m[1]);
+      if (m && kt) addKotlin('', s, text, s + m[0].length);
+      else if (m) addMethod('', s, text, m[1]);
     }
-  attribute(ranged, scanCalls(code, starts, defAt, C_KW), f.fileCalls);
+  for (const e of extensions) if (plain.has(e.name)) e.variant ??= 'extension';
+  attribute(ranged, scanCalls(code, starts, defAt, kt ? KT_KW : C_KW), f.fileCalls);
   const impRe = cs ? /^[ \t]*using\s+(?:static\s+)?([\w.]+)\s*;/gm : kt || scala ? /^[ \t]*import\s+(\w+(?:\.(?!_\b)\w+)*)(\.[*_])?/gm : /^[ \t]*import\s+(?:static\s+)?([\w.]+?)(\.\*)?\s*;/gm;
   for (const m of c.matchAll(impRe)) {
     const spec = m[1];

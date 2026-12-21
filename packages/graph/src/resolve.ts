@@ -69,6 +69,12 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
   const topByFile = new Map<string, Map<string, string>>();
   const memberByOwner = new Map<string, Map<string, string>>();
   const globalTop = new Map<string, string[]>();
+  const variants = new Set<string>();
+  // A variant stands in for its function only when the function itself is not a candidate, so it adds no doubt to a call.
+  const candidates = (ids: string[] = []): string[] => {
+    const main = variants.size ? ids.filter((id) => !variants.has(id)) : ids;
+    return main.length ? main : ids;
+  };
   const methodsByName = new Map<string, string[]>();
   const classByName = new Map<string, string[]>();
   const fileDefault = new Map<string, string>();
@@ -88,6 +94,7 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
       for (let k = 2; nodes.has(id); k++) id = `${path}#${s.name}~${k}`;
       nodes.set(id, { id, kind: s.kind, name: s.name, file: path, line: s.line, end: s.end, exported: s.exported, lang: ff.lang, sig: s.sig, doc: s.doc || undefined });
       symFacts.set(id, { s, file: path });
+      if (s.variant) variants.add(id);
       if (s.kind === 'Method' && s.owner) {
         const member = s.name.slice(s.name.lastIndexOf('.') + 1);
         const oid = ownerIds.get(s.owner) || top.get(s.owner) || '';
@@ -338,10 +345,10 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
   const byReceiver = (recv: string, name: string): Hit[] => {
     const r = recv.split('.').pop() || '';
     if (!r || r === 'this' || r === 'self') return [];
-    const cands = (methodsByName.get(name) || []).filter((id) => {
+    const cands = candidates((methodsByName.get(name) || []).filter((id) => {
       const o = nodes.get(nodes.get(id)!.owner || '');
       return !!o && abbrev(r, o.name);
-    });
+    }));
     if (cands.length === 1) return [[cands[0], 0.65, 'receiver-name']];
     if (cands.length > 1 && cands.length <= 3) return cands.map((id): Hit => [id, 0.4, 'ambiguous']);
     return [];
@@ -351,7 +358,9 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
     const head = recv.split('.')[0];
     if (!recv) {
       const same = topByFile.get(file)?.get(name);
-      if (same) return [[same, 0.95, 'same-file']];
+      // An `actual` function that calls its own name means a shared overload in another file, when there is one.
+      const shared = !!same && symFacts.get(same)!.s.variant === 'actual' && candidates(globalTop.get(name)).some((id) => !variants.has(id));
+      if (same && !shared) return [[same, 0.95, 'same-file']];
       const im = b?.names.get(name);
       if (im) {
         const t = lookupExport(im.file, im.name);
@@ -363,7 +372,7 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
           if (id) return [[id, 0.85, 'same-package']];
         }
       if (BUILTIN_FN.has(name)) return [];
-      const pool = isNew ? classByName.get(name) || [] : globalTop.get(name) || [];
+      const pool = isNew ? classByName.get(name) || [] : candidates(globalTop.get(name));
       if (pool.length === 1) return [[pool[0], 0.6, 'global-unique']];
       if (pool.length > 1 && pool.length <= 3) return pool.map((id): Hit => [id, 0.35, 'ambiguous']);
       return [];
@@ -385,7 +394,7 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
           }
         }
         // mixins: `this.notify()` inside an object of functions mixed into a class elsewhere
-        const cands = methodsByName.get(name) || [];
+        const cands = candidates(methodsByName.get(name));
         const near = cands.filter((id) => dirOf(nodes.get(id)!.file) === dirOf(file));
         const pick = near.length ? near : cands;
         if (pick.length === 1) return [[pick[0], near.length ? 0.7 : 0.55, 'this-mixin']];
@@ -395,7 +404,7 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
       const named = byReceiver(recv, name);
       if (named.length) return named;
       if (NOISE.has(name)) return [];
-      const cands = methodsByName.get(name) || [];
+      const cands = candidates(methodsByName.get(name));
       if (cands.length === 1) return [[cands[0], 0.5, 'member-guess']];
       if (cands.length === 2) return cands.map((id): Hit => [id, 0.3, 'ambiguous']);
       return [];
@@ -428,7 +437,7 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
     const named = byReceiver(recv, name);
     if (named.length) return named;
     if (NOISE.has(name)) return [];
-    const cands = methodsByName.get(name) || [];
+    const cands = candidates(methodsByName.get(name));
     if (cands.length === 1) return [[cands[0], 0.45, 'member-guess']];
     return [];
   };

@@ -407,6 +407,91 @@ test('a half-typed Kotlin expression body does not absorb the next function', ()
   }
 })
 
+test('Kotlin function headers are read in every form', () => {
+  const headers: [header: string, name: string][] = [
+    ['fun plain()', 'plain'],
+    ['fun String.ext()', 'ext'],
+    ['fun <T> of(value: T)', 'of'],
+    ['fun<T> tight(value: T)', 'tight'],
+    ['fun List<Order>.total()', 'total'],
+    ['fun Map<String, List<Int?>>.deep()', 'deep'],
+    ['fun String?.orBlank()', 'orBlank'],
+    ['fun <T : Comparable<T>, R> Flow<T>.sorted(by: (T) -> R)', 'sorted'],
+    ['fun <T> Flow<T & Any>.present()', 'present'],
+    ['fun <A : (Int) -> Unit> A.bound()', 'bound'],
+    ['fun (() -> Unit).later()', 'later'],
+    ['fun (suspend (Int) -> Unit)?.maybe()', 'maybe'],
+    ['fun Map.Entry<Int, Long>.score()', 'score'],
+    ['public actual fun now()', 'now'],
+    ['actual override suspend fun send()', 'send'],
+    ['@Test(timeout = 5) private inline fun <reified T> make()', 'make'],
+    ['@field:Rule fun rule()', 'rule'],
+    ['fun await()', 'await'],
+    ['fun `returns an empty list`()', 'returns an empty list'],
+    ["fun `doesn't { break } on class Foo (or \"text\")`()", "doesn't { break } on class Foo (or \"text\")"],
+    ['fun `rejects a.b#c`()', 'rejects a_b_c'],
+    ['fun Flow<Int>.`throw`()', 'throw'],
+    ['fun <T> wrapped(\n  value: T,\n): Map<\n  String,\n  T,\n> where T : Any', 'wrapped'],
+  ]
+  for (const [header, name] of headers)
+    for (const body of [' { work() }', ' = work()', '\n    = work()'])
+      for (const [before, after, owner] of [['', '', ''], ['class Shop {\n', '\n}', 'Shop.']]) {
+        const facts = parseFile('shop.kt', `${before}${header}${body}\nfun next() { other() }${after}`)
+        const names = facts.symbols.filter(s => s.kind !== 'Class').map(s => s.name)
+        assert.deepEqual(names, [owner + name, owner + 'next'], header + body)
+        assert.deepEqual(symbol(facts, owner + name).calls.map(call => call.name), ['work'], header + body)
+        assert.deepEqual(symbol(facts, owner + 'next').calls.map(call => call.name), ['other'], header + body)
+        const outside = [...facts.fileCalls, ...facts.symbols.filter(s => s.kind === 'Class').flatMap(s => s.calls)]
+        assert.deepEqual(outside.filter(call => call.name !== 'Test'), [], header + body)
+      }
+})
+
+test('a Kotlin function without a body takes nothing from the code after it', () => {
+  for (const header of ['expect fun now(): Long', 'external fun <T> js(code: T): T', 'fun List<Int>.sum(): Int', 'expect fun <T> T.id(): T where T : Any'])
+    for (const [next, name] of [['class Clock {\n  val start = tick()\n}', 'Clock'], ['@Suppress("X")\nobject Clock {\n  val start = tick()\n}', 'Clock']]) {
+      const facts = parseFile('clock.kt', `${header}\n\n${next}`)
+      assert.deepEqual(facts.symbols.map(s => s.name), [name], header)
+      assert.deepEqual(symbol(facts, name).calls.map(call => call.name), ['tick'], header)
+      assert.deepEqual(facts.fileCalls.filter(call => call.name !== 'Suppress'), [], header)
+    }
+  // Anything else that starts with fun, or is still being typed, is not a function either.
+  for (const source of ['fun interface Row {\n  fun read(): Int\n}', 'fun', 'fun <T', 'fun List<', 'fun `half a name', 'fun (', 'val f = fun(x: Int): Int { return x }'])
+    assert.deepEqual(parseFile('typing.kt', source).symbols.filter(s => /Method|Function/.test(s.kind)), [], source)
+})
+
+test('a call that ends a Kotlin expression body closes it, whatever the call is named', () => {
+  const next = '@Deprecated(\n  message = "old",\n  replaceWith = ReplaceWith("this")\n)\nfun next() { other() }'
+  for (const last of ['rows.catch(handler)', 'rows.`when`(handler)', 'rows.to', 'rows.step']) {
+    const facts = parseFile('flow.kt', `fun first() =\n  ${last}\n\n${next}`)
+    assert.deepEqual([symbol(facts, 'first').end, symbol(facts, 'next').calls.map(call => call.name)], [2, ['other']], last)
+  }
+})
+
+test('platform and extension versions of a Kotlin function leave its callers linked', async t => {
+  const actual = (name: string) => `actual fun ${name}(url: String) = ${name}(url, 1)\n`
+  const files: Record<string, string> = {
+    'common/Client.kt': 'fun connect(url: String, retries: Int) { open(url) }\nexpect fun connect(url: String): Unit\n',
+    ...Object.fromEntries(['jvm', 'js', 'ios', 'linux'].map(platform => [platform + '/Client.kt', actual('connect')])),
+    'common/Jobs.kt': 'fun joinAll(vararg jobs: Job) { wait(jobs) }\nfun List<Job>.joinAll() { wait(this) }\n',
+    'app/Main.kt': 'fun main() {\n  connect("a", 2)\n  joinAll(one, two)\n}\n',
+  }
+  const graph = new CodeGraph('session', 'Session', 'local')
+  const ws = {
+    id: graph.repoId, name: graph.repoName, kind: graph.kind,
+    list: () => Object.entries(files).map(([path, text]) => ({ path, size: text.length })),
+    has: (path: string) => Object.hasOwn(files, path),
+    async read(path: string) { return files[path] },
+  }
+  setKvBackend({ async get() { return undefined }, async set() {} })
+  t.after(() => setKvBackend(null))
+  await graph.index(ws)
+  const calls = graph.outgoing('app/Main.kt#main', ['CALLS']).map(edge => [edge.to, edge.confidence])
+  assert.deepEqual(calls, [['common/Client.kt#connect', 0.6], ['common/Jobs.kt#joinAll', 0.6]])
+  // Each platform version is listed, and its call goes to the shared function, not to itself.
+  for (const platform of ['jvm', 'js', 'ios', 'linux'])
+    assert.deepEqual(graph.outgoing(platform + '/Client.kt#connect', ['CALLS']).map(edge => edge.to), ['common/Client.kt#connect'])
+})
+
 test('Scala block expressions retain multiline call locations and wildcard imports', () => {
   const facts = parseFile('clock.scala', 'import app.time._\nobject Clock {\n  def read(): Time = {\n    fetch()\n  }\n}')
   assert.equal(facts.imports[0].spec, 'app.time.*')

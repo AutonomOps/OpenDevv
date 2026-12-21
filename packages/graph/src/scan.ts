@@ -15,7 +15,8 @@ export interface BlankOpts {
   regex?: boolean;
   /** Backtick strings are JS template literals: `${ … }` holes are code (nested templates included). */
   templates?: boolean;
-  /** Double-quoted strings are Kotlin's: `${ … }` holes are code, and triple quotes delimit multi-line raw strings. */
+  /** Double-quoted strings are Kotlin's: `${ … }` holes are code, and triple quotes delimit multi-line raw strings.
+   *  Backticks delimit a name. */
   kotlin?: boolean;
   /** With `kotlin`: collects the [start, end) offsets of the contents of each outermost string, holes included. */
   strings?: [number, number][];
@@ -84,6 +85,18 @@ export function blankC(src: string, o: BlankOpts = {}): string {
     if (o.backtick && c === '`') {
       i = templateText(i + 1, { quote: c, dollars: 1 });
       prev = '`';
+      continue;
+    }
+    if (o.kotlin && c === '`') {
+      // A name in backticks may hold spaces, quotes and brackets. It is kept as one word, so none of them reads as code.
+      const end = src.indexOf('`', i + 1);
+      const nl = src.indexOf('\n', i);
+      if (end > 0 && (nl < 0 || end < nl)) {
+        for (let k = i + 1; k < end; k++) if (!/\w/.test(src[k])) out[k] = '_';
+        i = end;
+      }
+      prev = c;
+      i++;
       continue;
     }
     if (o.kotlin && c === '"') {

@@ -96,6 +96,8 @@ export interface SymbolFact {
   exported: boolean;
   /** Enclosing class or object name for methods. */
   owner?: string;
+  /** Another version of a function: a Kotlin `actual` one, or an extension function next to a plain one of its name. */
+  variant?: 'actual' | 'extension';
   ext?: string[];
   impl?: string[];
   sig?: string;
