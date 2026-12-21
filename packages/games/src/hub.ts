@@ -38,8 +38,12 @@ const rectOf = (el: Element | null | undefined): Rect | null => {
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 };
 
-/** Positions of the ten originals around the button: 4 on the inner arc, 6 on the outer (degrees from the left, up). */
-const ARC = [[0, 8], [0, 34], [0, 60], [0, 86], [1, 4], [1, 20.4], [1, 36.8], [1, 53.2], [1, 69.6], [1, 86]];
+/**
+ * Positions of the ten originals around the button: 4 on the inner arc, 6 on the outer (degrees from the left, up).
+ * The inner arc starts at 18°, above the "All games" label that shows left of the open button (BeatBoredom.dc.html):
+ * lower, the label covered its first game, Tower Stacker. Its steps stay 26° apart, so it ends just past upright, at 96°.
+ */
+const ARC = [[0, 18], [0, 44], [0, 70], [0, 96], [1, 4], [1, 20.4], [1, 36.8], [1, 53.2], [1, 69.6], [1, 86]];
 
 export class Hub {
   orbit = false;

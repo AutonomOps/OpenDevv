@@ -42,6 +42,60 @@ try {
   // exercising the real pointer path, especially on software-only displays.
   await page.waitForFunction(() => window.OpenDevvGames?.hub().iconsReady)
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+
+  // The launcher's ring, at both of its sizes (the small one is below 560 px): each of the ten originals must be on
+  // screen and on top where it sits. The "All games" label beside the open launcher takes no clicks
+  // (pointer-events: none), so elementFromPoint alone would look through it. The check makes the launcher's other
+  // layers hit-testable for a moment, so it sees what paints over a game, not only what takes its clicks.
+  const launcher = page.locator('[data-bb-fab]')
+  await launcher.click()
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport)
+    // The hub re-renders the ring after the resize event: wait until every bubble has its pose for this size, then
+    // for the moves to end.
+    await page.waitForFunction(() => {
+      const hub = window.OpenDevvGames.hub(), layer = [...document.querySelector('[data-bb-fab]').parentElement.children]
+      const pose = document.createElement('i').style
+      return hub.orbit && hub.view().orbitItems.every(o => {
+        pose.transform = o.tf
+        return layer.find(el => el.ariaLabel === o.name)?.style.transform === pose.transform
+      }) && document.getAnimations().every(a => !(a instanceof CSSTransition) || a.playState === 'finished')
+    })
+    const hidden = await page.evaluate(() => {
+      const layer = [...document.querySelector('[data-bb-fab]').parentElement.children]
+      const passive = layer.filter(el => el.style.pointerEvents === 'none' && getComputedStyle(el).opacity !== '0')
+      const bubbles = window.OpenDevvGames.LEGACY.map(({ name }) => layer.find(el => el.ariaLabel === name))
+      passive.forEach(el => { el.style.pointerEvents = 'auto' })
+      try {
+        return window.OpenDevvGames.LEGACY.map(({ name }, i) => {
+          const bubble = bubbles[i]
+          if (!bubble) return name + ' is missing'
+          const box = bubble.getBoundingClientRect(), r = box.width / 2, x = box.left + r, y = box.top + r
+          if (box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) return name + ' is off screen'
+          // the centre and 8 points near the rim, at 0.85 of the radius. Neighbouring games overlap a little at their
+          // rims by design, so a hit on another game's bubble does not count.
+          const covers = [[0, 0], ...[0, 45, 90, 135, 180, 225, 270, 315].map(d => [0.85 * Math.cos(d * Math.PI / 180), 0.85 * Math.sin(d * Math.PI / 180)])]
+            .map(([dx, dy]) => document.elementFromPoint(x + dx * r, y + dy * r))
+            .filter(hit => !bubbles.some(b => b?.contains(hit)))
+          return covers.length ? name + ' is covered by ' + (covers[0]?.textContent.trim() || covers[0]?.tagName || 'nothing') : ''
+        }).filter(Boolean)
+      } finally {
+        passive.forEach(el => { el.style.pointerEvents = 'none' })
+      }
+    })
+    assert.deepEqual(hidden, [], 'A game in the launcher ring is hidden at ' + viewport.width + ' px')
+  }
+  // The second click on the launcher opens All games, which lists Tower Stacker in full view.
+  await launcher.click()
+  await shelf.waitFor()
+  const tower = shelf.getByRole('button', { name: 'Tower Stacker, Level 1', exact: true })
+  assert.ok(await tower.evaluate(card => {
+    const box = card.getBoundingClientRect()
+    return box.top >= 0 && box.bottom <= innerHeight && card.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+  }), 'All games does not show Tower Stacker')
+  await page.keyboard.press('Escape')
+  await shelf.waitFor({ state: 'detached' })
+
   await page.getByRole('button', { name: 'All games', exact: true }).click()
   await shelf.waitFor()
   if (!selected.length) {
