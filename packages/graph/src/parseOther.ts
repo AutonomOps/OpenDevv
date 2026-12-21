@@ -233,6 +233,42 @@ function companionBody(c: string, from: number): number {
   return -1;
 }
 
+/** A line that ends like this goes on: an operator, an opening keyword, an annotation, or an infix call. */
+const KT_OPEN_END = /(?:[=,.*/%<:&|]|(?<!\+)\+|(?<!-)-|->|\b(?:else|in|is|as\??|by|return|throw|try|do)|(?<![\w@])@[\w.:]+|[\w)\]}"'`]\s+(?:to|and|or|xor|shl|shr|ushr|until|downTo|step))$/;
+/** A line that starts like this belongs to the expression above it. */
+const KT_CARRIES_ON = /^(?:\?\.|\.|\?:|&&|\|\||>|(?:else|catch|finally|as)\b)/;
+/** Parentheses after these are followed by the rest of the expression, on the next line too. */
+const KT_HEAD = /(?:\b(?:if|when|while|catch)\s*|(?<![\w@])@[\w.:]+)$/;
+/** A declaration, which no expression runs into. An anonymous `fun(` or `object :` is an expression. */
+const KT_DECL = /^(?:@[\w.:]+(?:\([^)]*\))?\s*)*(?:(?:public|private|protected|internal|override|open|suspend|inline|operator|abstract|final|tailrec|infix|external|actual|expect|data|sealed|enum|annotation|inner|value|lateinit|const|companion)\s+)*(?:fun\s+[\w<`]|va[lr]\s|class\s|interface\s|object\s+\w|typealias\s|import\s|package\s|constructor\b|init\s*\{)/;
+
+/** End offset of the Kotlin expression body that starts at `from`. `strings` holds the contents of multi-line strings. */
+function ktExprEnd(c: string, from: number, strings: Map<number, number>): number {
+  let tail = from; // just past the last character of the expression so far
+  let head = -1; // the `)` of an `if (…)`, whose branch is still to come
+  for (let i = from; i < c.length; i++) {
+    const ch = c[i];
+    const text = strings.get(i);
+    if (text !== undefined && text > i) i = text - 1;
+    else if (ch === '\n') {
+      const next = c.slice(i).search(/\S/);
+      if (next < 0) return tail;
+      const after = c.slice(i + next, i + next + 300);
+      const goesOn = tail === from || tail === head + 1 || KT_OPEN_END.test(c.slice(Math.max(from, tail - 60), tail));
+      if (KT_DECL.test(after) || !(goesOn || KT_CARRIES_ON.test(after))) return tail;
+      i += next - 1;
+    } else if (ch === '(' || ch === '[' || ch === '{') {
+      const close = matchClose(c, i);
+      if (close < 0) return i + lineAt(c, i).length; // still being typed
+      if (ch === '(' && KT_HEAD.test(c.slice(Math.max(from, i - 60), i))) head = close;
+      i = close;
+      tail = close + 1;
+    } else if (ch === ')' || ch === ']' || ch === '}') return tail;
+    else if (ch !== ' ' && ch !== '\t' && ch !== '\r') tail = i + 1;
+  }
+  return tail;
+}
+
 export function parseJvm(path: string, src: string): LangFacts {
   const f = emptyFacts();
   const kt = /\.(kt|kts)$/i.test(path);
@@ -243,7 +279,7 @@ export function parseJvm(path: string, src: string): LangFacts {
   const strings: [number, number][] = [];
   const code = blankC(src, kt ? { kotlin: true, strings } : { backtick: false });
   const c = kt ? blankRanges(code, strings) : code;
-  const multiline = strings.filter(([a, b]) => src.slice(a, b).includes('\n'));
+  const multiline = new Map(strings.filter(([a, b]) => src.slice(a, b).includes('\n')));
   const starts = lineStarts(src);
   const lines = src.split('\n');
   const L = (o: number): number => lineOf(starts, o);
@@ -315,14 +351,11 @@ export function parseJvm(path: string, src: string): LangFacts {
       if (expression) {
         open = close + expression[0].length;
         const block = /^\s*\{/.exec(c.slice(open + 1, open + 401));
-        if (block) {
+        if (kt) end = ktExprEnd(c, open + 1, multiline);
+        else if (block) {
           open += block[0].length;
           end = matchClose(c, open);
-        } else {
-          end = close + 1 + tail.length;
-          // A string that runs past the line end belongs to the expression, with the rest of its last line.
-          for (const [a, b] of multiline) if (a <= end && end < b) end = b + lineAt(c, b).length;
-        }
+        } else end = close + 1 + tail.length;
       }
     }
     if (open < 0 || end < 0) return;

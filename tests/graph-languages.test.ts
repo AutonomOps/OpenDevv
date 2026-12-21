@@ -366,6 +366,47 @@ test('the code graph links a call on a Kotlin class to its companion function in
   assert.equal(graph.nodes.get('shop/Order.kt#Order.create')?.owner, 'shop/Order.kt#Order')
 })
 
+test('Kotlin expression bodies run to the end of the expression', () => {
+  // Each body follows "fun first() =". The number is the line it ends on, and the names are its calls.
+  const bodies: [body: string, end: number, calls: string[]][] = [
+    [' one()', 1, ['one']],
+    ['\n  one() + two()', 2, ['one', 'two']],
+    ['\n\n  // a note\n  one()', 4, ['one']],
+    [' run {\n  one()\n}', 3, ['one']],
+    [' rows\n  .map { one(it) }\n\n  // a note\n  .also { two(it) }', 5, ['one', 'two']],
+    [' one() +\n  two()', 2, ['one', 'two']],
+    [' one()\n  ?: two()', 2, ['one', 'two']],
+    [' one() to\n  two()', 2, ['one', 'two']],
+    [' if (ready)\n    one()\n  else\n    two()', 4, ['one', 'two']],
+    [' when (kind)\n  {\n    1 -> one()\n  }', 4, ['one']],
+    [' try { one() }\n  catch (e: Error) { two() }', 2, ['one', 'two']],
+    [' object : Rows,\n    Closeable {\n    val size = one()\n  }', 4, ['one']],
+    ['\n  @Suppress("X")\n  one()', 3, ['one']],
+    [' """\n  text {\n""".also {\n  one()\n}', 5, ['one']],
+    [' "text"', 1, []],
+    [' count++', 1, []],
+    [' rows as List<String>', 1, []],
+    [' if (ready) wait else step', 1, []],
+  ]
+  for (const [body, end, calls] of bodies)
+    for (const [before, after] of [['', ''], ['class Shop {\n', '\n}']]) {
+      const facts = parseFile('shop.kt', `${before}fun first() =${body}\n\n@Test fun second() = three()\nval third = four()${after}`)
+      const owner = before ? 'Shop.' : ''
+      const first = symbol(facts, owner + 'first')
+      assert.equal(first.end, end + (before ? 1 : 0), body)
+      assert.deepEqual(first.calls.map(call => call.name).filter(name => name !== 'Suppress'), calls, body)
+      assert.deepEqual(symbol(facts, owner + 'second').calls.map(call => call.name), ['three'], body)
+    }
+})
+
+test('a half-typed Kotlin expression body does not absorb the next function', () => {
+  for (const body of ['', ' one(', ' run {', ' one() +', ' if (ready)', ' one() ?:']) {
+    const facts = parseFile('typing.kt', `fun first() =${body}\n\nprivate fun second() = two()\nfun third() { three() }`)
+    assert.deepEqual(['first', 'second', 'third'].map(name => symbol(facts, name).end), [1, 3, 4], body)
+    assert.deepEqual(['second', 'third'].map(name => symbol(facts, name).calls.map(call => call.name)), [['two'], ['three']], body)
+  }
+})
+
 test('Scala block expressions retain multiline call locations and wildcard imports', () => {
   const facts = parseFile('clock.scala', 'import app.time._\nobject Clock {\n  def read(): Time = {\n    fetch()\n  }\n}')
   assert.equal(facts.imports[0].spec, 'app.time.*')
