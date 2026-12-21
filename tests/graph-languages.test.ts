@@ -492,6 +492,65 @@ test('platform and extension versions of a Kotlin function leave its callers lin
     assert.deepEqual(graph.outgoing(platform + '/Client.kt#connect', ['CALLS']).map(edge => edge.to), ['common/Client.kt#connect'])
 })
 
+test('a call without a receiver leads to the method of its own class', async t => {
+  const files: Record<string, string> = {
+    'java/Shop.java': 'class Shop extends Store {\n  int total = count();\n  void open() { check(); greet(); new Order(); }\n  void check() { }\n  int count() { return 1; }\n  void Order() { }\n}\n',
+    'java/Store.java': 'class Store {\n  void greet() { }\n}\n',
+    'java/Order.java': 'class Order {\n  void pay() { }\n}\n',
+    'kt/Cart.kt': 'class Cart : Basket() {\n  val total = count()\n  fun open() { check(); greet() }\n  fun check() { }\n  fun count() = 1\n}\n',
+    'kt/Basket.kt': 'open class Basket {\n  fun greet() { }\n}\n',
+    // A function outside the class does not win over the method.
+    'kt/checks.kt': 'fun check() { }\nfun greet() { }\n',
+    'cs/Desk.cs': 'class Desk : Table {\n  int total = Count();\n  void Open() { Check(); Greet(); }\n  void Check() { }\n  static int Count() { return 1; }\n}\n',
+    'cs/Table.cs': 'class Table {\n  protected void Greet() { }\n}\n',
+    'scala/Till.scala': 'class Till extends Drawer {\n  val total = count()\n  def open() { check(); greet() }\n  def check() { }\n  def count() = 1\n}\n',
+    'scala/Drawer.scala': 'class Drawer {\n  def greet() { }\n}\n',
+  }
+  const graph = new CodeGraph('session', 'Session', 'local')
+  const ws = {
+    id: graph.repoId, name: graph.repoName, kind: graph.kind,
+    list: () => Object.entries(files).map(([path, text]) => ({ path, size: text.length })),
+    has: (path: string) => Object.hasOwn(files, path),
+    async read(path: string) { return files[path] },
+  }
+  setKvBackend({ async get() { return undefined }, async set() {} })
+  t.after(() => setKvBackend(null))
+  await graph.index(ws)
+  const calls = (id: string) => graph.outgoing(id, ['CALLS']).map(edge => edge.to + ' ' + edge.confidence)
+  assert.deepEqual(calls('java/Shop.java#Shop.open'), ['java/Shop.java#Shop.check 0.9', 'java/Store.java#Store.greet 0.8', 'java/Order.java#Order 0.6'])
+  assert.deepEqual(calls('kt/Cart.kt#Cart.open'), ['kt/Cart.kt#Cart.check 0.9', 'kt/Basket.kt#Basket.greet 0.8'])
+  assert.deepEqual(calls('cs/Desk.cs#Desk.Open'), ['cs/Desk.cs#Desk.Check 0.9', 'cs/Table.cs#Table.Greet 0.8'])
+  assert.deepEqual(calls('scala/Till.scala#Till.open'), ['scala/Till.scala#Till.check 0.9', 'scala/Drawer.scala#Drawer.greet 0.8'])
+  // The first value of a field is worked out by the class itself.
+  for (const [owner, count] of [['java/Shop.java#Shop', 'count'], ['kt/Cart.kt#Cart', 'count'], ['cs/Desk.cs#Desk', 'Count'], ['scala/Till.scala#Till', 'count']])
+    assert.deepEqual(calls(owner), [`${owner}.${count} 0.9`])
+})
+
+test('a Kotlin method named like a function outside its class still leads to that function', async t => {
+  const files: Record<string, string> = {
+    'lib/headers.kt': 'package lib\n\nfun addHeader(rows: Rows, name: String) { rows.put(name) }\nfun parse(text: String) { read(text) }\n',
+    // Its own name, with other arguments, is the function next to the class.
+    'app/Reply.kt': 'package app\n\nclass Reply {\n  fun send(name: String) = send(rows, name)\n}\n\nfun send(rows: Rows, name: String) { rows.write(name) }\n',
+    // An imported name is the import, for the method of that name and for the others.
+    'app/Response.kt': 'package app\n\nimport lib.addHeader\nimport lib.parse\n\nclass Response {\n  fun addHeader(name: String) = addHeader(rows, name)\n  fun load() = parse("a")\n  fun parse() = load()\n}\n',
+  }
+  const graph = new CodeGraph('session', 'Session', 'local')
+  const ws = {
+    id: graph.repoId, name: graph.repoName, kind: graph.kind,
+    list: () => Object.entries(files).map(([path, text]) => ({ path, size: text.length })),
+    has: (path: string) => Object.hasOwn(files, path),
+    async read(path: string) { return files[path] },
+  }
+  setKvBackend({ async get() { return undefined }, async set() {} })
+  t.after(() => setKvBackend(null))
+  await graph.index(ws)
+  const calls = (id: string) => graph.outgoing(id, ['CALLS']).map(edge => edge.to)
+  assert.deepEqual(calls('app/Reply.kt#Reply.send'), ['app/Reply.kt#send'])
+  assert.deepEqual(calls('app/Response.kt#Response.addHeader'), ['lib/headers.kt#addHeader'])
+  assert.deepEqual(calls('app/Response.kt#Response.load'), ['lib/headers.kt#parse'])
+  assert.deepEqual(calls('app/Response.kt#Response.parse'), ['app/Response.kt#Response.load'])
+})
+
 test('Scala block expressions retain multiline call locations and wildcard imports', () => {
   const facts = parseFile('clock.scala', 'import app.time._\nobject Clock {\n  def read(): Time = {\n    fetch()\n  }\n}')
   assert.equal(facts.imports[0].spec, 'app.time.*')

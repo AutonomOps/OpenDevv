@@ -353,10 +353,31 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
     if (cands.length > 1 && cands.length <= 3) return cands.map((id): Hit => [id, 0.4, 'ambiguous']);
     return [];
   };
-  const resolveCall = (file: string, ownerId: string | undefined, name: string, recv: string, isNew?: boolean): Hit[] => {
+  /** The method `name` of the class `ownerId`: its own, else the nearest inherited one. */
+  const ownMember = (ownerId: string | undefined, name: string): Hit | null => {
+    if (!ownerId) return null;
+    const m = memberByOwner.get(ownerId)?.get(name);
+    if (m) return [m, 0.9, 'this-member'];
+    const seen = new Set<string>();
+    const stack = [...(parents.get(ownerId) || [])];
+    while (stack.length) {
+      const p = stack.shift() as string;
+      if (seen.has(p)) continue;
+      seen.add(p);
+      const m2 = memberByOwner.get(p)?.get(name);
+      if (m2) return [m2, 0.8, 'inherited'];
+      stack.push(...(parents.get(p) || []));
+    }
+    return null;
+  };
+  const resolveCall = (file: string, ownerId: string | undefined, name: string, recv: string, isNew?: boolean, from?: string): Hit[] => {
     const b = binds.get(file);
     const head = recv.split('.')[0];
     if (!recv) {
+      // Java, Kotlin, Scala and C# call a method of the class without a receiver: `check()` means `this.check()`. A method
+      // that calls its own name may hand over to a function outside the class, and a name the file imports means the import.
+      const own = ownerId && !isNew && /^(java|cs)$/.test(langOf(file)) ? ownMember(ownerId, name) : null;
+      if (own && own[0] !== from && !facts.get(file)!.imports.some((im) => im.names.some((n) => n.alias === name))) return [own];
       const same = topByFile.get(file)?.get(name);
       // An `actual` function that calls its own name means a shared overload in another file, when there is one.
       const shared = !!same && symFacts.get(same)!.s.variant === 'actual' && candidates(globalTop.get(name)).some((id) => !variants.has(id));
@@ -379,20 +400,8 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
     }
     if (head === 'this' || head === 'self' || head === 'cls') {
       if (recv === head) {
-        if (ownerId) {
-          const m = memberByOwner.get(ownerId)?.get(name);
-          if (m) return [[m, 0.9, 'this-member']];
-          const seen = new Set<string>();
-          const stack = [...(parents.get(ownerId) || [])];
-          while (stack.length) {
-            const p = stack.shift() as string;
-            if (seen.has(p)) continue;
-            seen.add(p);
-            const m2 = memberByOwner.get(p)?.get(name);
-            if (m2) return [[m2, 0.8, 'inherited']];
-            stack.push(...(parents.get(p) || []));
-          }
-        }
+        const own = ownMember(ownerId, name);
+        if (own) return [own];
         // mixins: `this.notify()` inside an object of functions mixed into a class elsewhere
         const cands = candidates(methodsByName.get(name));
         const near = cands.filter((id) => dirOf(nodes.get(id)!.file) === dirOf(file));
@@ -443,7 +452,7 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
   };
   const callEdges = (fromId: string, file: string, ownerId: string | undefined, calls: SymbolFact['calls']): void => {
     for (const cf of calls) {
-      const hits = resolveCall(file, ownerId, cf.name, cf.recv === '?' ? 'obj' : cf.recv, cf.isNew);
+      const hits = resolveCall(file, ownerId, cf.name, cf.recv === '?' ? 'obj' : cf.recv, cf.isNew, fromId);
       if (!hits.length) unresolved++;
       if (hits.length > 1) ambiguous++;
       for (const [to, conf, why] of hits) edge(fromId, to, 'CALLS', conf, cf.isNew ? 'new ' + why : why);
