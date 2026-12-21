@@ -258,6 +258,43 @@ test('Kotlin abstract declarations do not absorb the next method body', () => {
   assert.deepEqual(symbol(facts, 'Api').calls, [])
 })
 
+test('Kotlin calls inside string templates are calls, and the text around them is not', () => {
+  const facts = parseFile('report.kt', [
+    'class Report(val title: String = "none ${fallback()}") {',
+    '  fun line(): String {',
+    '    return "a ${first()} text() $name(x) \\${escaped()} ${rows["k"].map { pick(it) }} ${if (ok) "{" else "${nested()}"}"',
+    '  }',
+    '  fun sql() = """',
+    '    SELECT { count(id) "quoted()" \\${table()}',
+    '    WHERE ${filter("}")} """".also { log() }',
+    '  fun price() = $$"cost ${plain()} $$${amount()}"',
+    '  fun last() { done() }',
+    '}',
+    'fun outside() = render("}")',
+  ].join('\n'))
+  const calls = (name: string) => symbol(facts, name).calls.map(call => call.name + '@' + call.line)
+  assert.deepEqual(calls('Report.line'), ['first@3', 'pick@3', 'nested@3'])
+  // A raw string has no escapes, so the backslash is text and the template after it still runs.
+  assert.deepEqual([calls('Report.sql'), symbol(facts, 'Report.sql').end], [['table@6', 'filter@7', 'log@7'], 7])
+  // In a string that starts with $$, one dollar is text and two open a template.
+  assert.deepEqual(calls('Report.price'), ['amount@8'])
+  assert.deepEqual(calls('Report.last'), ['done@9'])
+  assert.deepEqual([symbol(facts, 'Report').line, symbol(facts, 'Report').end], [1, 10])
+  assert.deepEqual(calls('outside'), ['render@11'])
+  assert.deepEqual(facts.fileCalls.map(call => call.name), ['fallback'])
+})
+
+test('a half-typed Kotlin template leaves the functions after it in place', () => {
+  for (const line of ['val x = "a ${load(', 'val x = "a ${load("', 'val x = "a ${', 'val x = "a']) {
+    const facts = parseFile('typing.kt', `fun a() {\n  ${line}\n}\nfun b() { helper() }\nfun c() { other() }`)
+    assert.deepEqual(['a', 'b', 'c'].map(name => symbol(facts, name).end), [3, 4, 5], line)
+    assert.deepEqual(['b', 'c'].map(name => symbol(facts, name).calls.map(call => call.name)), [['helper'], ['other']], line)
+  }
+  // Open templates are kept on a list, so deep nesting cannot overflow the stack.
+  const deep = parseFile('deep.kt', 'fun deep() = ' + '"${'.repeat(20000) + '\nfun later() { done() }')
+  assert.deepEqual(symbol(deep, 'later').calls.map(call => call.name), ['done'])
+})
+
 test('Scala block expressions retain multiline call locations and wildcard imports', () => {
   const facts = parseFile('clock.scala', 'import app.time._\nobject Clock {\n  def read(): Time = {\n    fetch()\n  }\n}')
   assert.equal(facts.imports[0].spec, 'app.time.*')

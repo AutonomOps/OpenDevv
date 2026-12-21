@@ -7,7 +7,7 @@
  */
 import type { CallFact, NodeKind } from './types';
 import { attribute, emptyFacts, normUrl, strip, type LangFacts, type Ranged } from './parseJs';
-import { blankC, blankPy, bodyOpen, continuedPy, docAbove, lineAt, lineOf, lineStarts, matchClose, sigOf, topLevelLines } from './scan';
+import { blankC, blankPy, blankRanges, bodyOpen, continuedPy, docAbove, lineAt, lineOf, lineStarts, matchClose, sigOf, topLevelLines } from './scan';
 
 const PY_KW = new Set('if elif else for while with def class return lambda not and or in is assert yield except raise del global nonlocal import from as print try finally pass await async super'.split(' '));
 export const C_KW = new Set('if for while switch catch return new throw else case do try finally sizeof typeof await yield func go defer select fn match impl where unsafe move ref as in synchronized using lock foreach base this super when'.split(' '));
@@ -224,7 +224,12 @@ export function parseJvm(path: string, src: string): LangFacts {
   const kt = /\.(kt|kts)$/i.test(path);
   const scala = /\.scala$/i.test(path);
   const cs = /\.cs$/i.test(path);
-  const c = blankC(src, { backtick: false });
+  // Calls are read from a copy that keeps Kotlin's `${ … }` holes as code, so `"${load()}"` calls load. Definitions and
+  // blocks read `c`, where a whole string is blank and a hole's braces never pass for a body.
+  const strings: [number, number][] = [];
+  const code = blankC(src, kt ? { kotlin: true, strings } : { backtick: false });
+  const c = kt ? blankRanges(code, strings) : code;
+  const multiline = strings.filter(([a, b]) => src.slice(a, b).includes('\n'));
   const starts = lineStarts(src);
   const lines = src.split('\n');
   const L = (o: number): number => lineOf(starts, o);
@@ -289,7 +294,11 @@ export function parseJvm(path: string, src: string): LangFacts {
         if (block) {
           open += block[0].length;
           end = matchClose(c, open);
-        } else end = close + 1 + tail.length;
+        } else {
+          end = close + 1 + tail.length;
+          // A string that runs past the line end belongs to the expression, with the rest of its last line.
+          for (const [a, b] of multiline) if (a <= end && end < b) end = b + lineAt(c, b).length;
+        }
       }
     }
     if (open < 0 || end < 0) return;
@@ -312,7 +321,7 @@ export function parseJvm(path: string, src: string): LangFacts {
       const m = methodRe.exec(text);
       if (m) addMethod('', s, text, m[1]);
     }
-  attribute(ranged, scanCalls(c, starts, defAt, C_KW), f.fileCalls);
+  attribute(ranged, scanCalls(code, starts, defAt, C_KW), f.fileCalls);
   const impRe = cs ? /^[ \t]*using\s+(?:static\s+)?([\w.]+)\s*;/gm : kt || scala ? /^[ \t]*import\s+(\w+(?:\.(?!_\b)\w+)*)(\.[*_])?/gm : /^[ \t]*import\s+(?:static\s+)?([\w.]+?)(\.\*)?\s*;/gm;
   for (const m of c.matchAll(impRe)) {
     const spec = m[1];

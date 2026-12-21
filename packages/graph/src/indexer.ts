@@ -30,8 +30,8 @@ export interface WorkspaceLike {
 
 export const MAX_FILES = 4000;
 export const MAX_BYTES = 400 * 1024;
-// Version 7 keeps a Python function whole when a string or bracket in it closes at the start of a line.
-const CACHE_V = 7;
+// Version 8 adds the Kotlin calls made inside string templates.
+const CACHE_V = 8;
 // Larger parse caches are written in parts of this many files, so no single write clones every file's facts.
 const CACHE_PART = 400;
 const cachePart = (repoId: string, i: number): string => `graph:${repoId}:${i}`;

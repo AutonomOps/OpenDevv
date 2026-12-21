@@ -15,6 +15,10 @@ export interface BlankOpts {
   regex?: boolean;
   /** Backtick strings are JS template literals: `${ … }` holes are code (nested templates included). */
   templates?: boolean;
+  /** Double-quoted strings are Kotlin's: `${ … }` holes are code, and triple quotes delimit multi-line raw strings. */
+  kotlin?: boolean;
+  /** With `kotlin`: collects the [start, end) offsets of the contents of each outermost string, holes included. */
+  strings?: [number, number][];
 }
 
 /** Blanks comments, strings and (optionally) regex literals in C-family source: JS/TS, Go, Java, Kotlin, C#, Rust. */
@@ -25,30 +29,51 @@ export function blankC(src: string, o: BlankOpts = {}): string {
   const blank = (a: number, b: number): void => {
     for (let k = a; k < b && k < n; k++) if (out[k] !== '\n') out[k] = ' ';
   };
+  /** A string that can have holes: its closing quotes, and how many `$` open a hole (Kotlin's `$$"…"` takes two). */
+  interface Template { quote: string; dollars: number }
   // open `${ … }` holes of template literals, innermost last; each counts the braces opened inside it
-  const holes: number[] = [];
-  /** Template text from `from` to the closing backtick (returns the index after it) or to the next `${`. */
-  const templateText = (from: number): number => {
+  const holes: { braces: number; of: Template }[] = [];
+  let outer = 0; // where the contents of the outermost string start
+  /** Records an outermost string whose contents stop at `end`. One that never closed covers only its first line. */
+  const endString = (end: number, closed: boolean): void => {
+    if (holes.length || !o.strings) return;
+    const nl = closed ? -1 : src.indexOf('\n', outer);
+    o.strings.push([outer, nl < 0 ? end : Math.min(end, nl)]);
+  };
+  /** Template text from `from` to the closing quote (returns the index after it) or to the next `${`. */
+  const templateText = (from: number, of: Template): number => {
+    const { quote, dollars } = of;
     let j = from;
     while (j < n) {
       const ch = src[j];
-      if (ch === '\\') {
+      if (ch === '\\' && quote !== '"""') {
         j += 2;
         continue;
       }
-      if (ch === '`') {
+      if (ch === '\n' && quote === '"') break; // unterminated single-line string: stop at the line end
+      if (src.startsWith(quote, j)) {
+        if (quote === '"""') while (src[j + 3] === '"') j++; // extra quotes before the closing three are text
         blank(from, j);
-        return j + 1;
+        endString(j, true);
+        return j + quote.length;
       }
-      if (o.templates && ch === '$' && src[j + 1] === '{') {
-        blank(from, j);
-        holes.push(0);
-        return j + 2; // the `${` stays: its brace pairs with the hole's closing one
+      if (ch === '$' && (o.templates || o.kotlin)) {
+        let k = j;
+        while (src[k] === '$') k++;
+        if (src[k] === '{' && k - j >= dollars) {
+          blank(from, k - 1);
+          holes.push({ braces: 0, of });
+          return k + 1; // the `${` stays: its brace pairs with the hole's closing one
+        }
+        j = k;
+        continue;
       }
       j++;
     }
-    blank(from, n);
-    return n;
+    j = Math.min(j, n);
+    blank(from, j);
+    endString(j, false);
+    return j;
   };
   let prev = ''; // last significant character outside comments and strings: tells a regex from a division
   const closingTag = /\/(?:[A-Za-z][\w.:-]*)?\s*>/y;
@@ -57,18 +82,28 @@ export function blankC(src: string, o: BlankOpts = {}): string {
     const c = src[i];
     const d = src[i + 1];
     if (o.backtick && c === '`') {
-      i = templateText(i + 1);
+      i = templateText(i + 1, { quote: c, dollars: 1 });
       prev = '`';
       continue;
     }
+    if (o.kotlin && c === '"') {
+      const quote = src.startsWith('"""', i) ? '"""' : c;
+      let p = i;
+      while (src[p - 1] === '$') p--;
+      if (!holes.length) outer = i + quote.length;
+      i = templateText(i + quote.length, { quote, dollars: Math.max(1, i - p) });
+      prev = c;
+      continue;
+    }
     if (holes.length && (c === '{' || c === '}')) {
-      if (c === '{') holes[holes.length - 1]++;
-      else if (holes[holes.length - 1] === 0) {
+      const hole = holes[holes.length - 1];
+      if (c === '{') hole.braces++;
+      else if (hole.braces === 0) {
         holes.pop();
-        i = templateText(i + 1); // back inside the template text
+        i = templateText(i + 1, hole.of); // back inside the template text
         prev = '`';
         continue;
-      } else holes[holes.length - 1]--;
+      } else hole.braces--;
       prev = c;
       i++;
       continue;
@@ -132,7 +167,22 @@ export function blankC(src: string, o: BlankOpts = {}): string {
     if (c !== ' ' && c !== '\t' && c !== '\n' && c !== '\r') prev = c;
     i++;
   }
+  if (holes.length) {
+    holes.length = 0; // the source ends inside a hole
+    endString(n, false);
+  }
   return out.join('');
+}
+
+/** Blanks the given [start, end) ranges, which are in order and do not overlap. Newlines and lengths are kept. */
+export function blankRanges(text: string, ranges: [number, number][]): string {
+  let out = '';
+  let at = 0;
+  for (const [from, to] of ranges) {
+    out += text.slice(at, from) + text.slice(from, to).replace(/[^\n]/g, ' ');
+    at = to;
+  }
+  return out + text.slice(at);
 }
 
 /** String prefixes whose replacement fields Python evaluates: f-strings and t-strings, raw or not, in any case. */

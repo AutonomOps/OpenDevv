@@ -233,7 +233,7 @@ test('large parse caches are written in parts, head last, and read back whole', 
   await new CodeGraph('parts', 'Parts', 'local').index(ws)
   await until(() => writes.includes('graph:parts'))
   assert.deepEqual(writes, ['graph:parts:0', 'graph:parts:1', 'graph:parts:2', 'graph:parts'])
-  assert.deepEqual(store.get('graph:parts'), { v: 7, parts: 3 })
+  assert.deepEqual(store.get('graph:parts'), { v: 8, parts: 3 })
   const again = new CodeGraph('parts', 'Parts', 'local')
   await again.index(ws)
   assert.equal(again.stats.cached, 950)
