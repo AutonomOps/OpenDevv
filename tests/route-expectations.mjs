@@ -43,7 +43,7 @@ function search(field, query, result) {
 // The 3D gallery: search works, and every object of the catalog renders. The catalog has 300 explainer objects, and
 // the tool and MCP packs add theirs when they load, so the group sizes show a pack that failed to load. The page
 // draws only the tiles near the view, so the check draws them all at rest and looks for the object in each picture.
-const GALLERY_GROUPS = { section: 100, structure: 100, idea: 100, tool: 20, mcp: 50 }
+const GALLERY_GROUPS = { section: 100, structure: 100, idea: 100, tool: 20, mcp: 51 }
 async function objectsGallery(page) {
   await search('Search objects', 'Rocket', 'Rocket')(page)
   await page.getByLabel('Search objects', { exact: true }).fill('')

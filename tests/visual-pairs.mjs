@@ -149,7 +149,7 @@ await exerciseHost(host, async page => {
       assert.equal(await field.inputValue(), 'https://example.invalid/unavailable')
       assert.ok(!matches(result.changed))
       await type('')
-      await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length === 50)
+      await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length === 51)
       result.recovered = await compare(page, expected, await capture())
       assert.equal(await field.inputValue(), '')
       assert.ok(matches(result.recovered), JSON.stringify(result))

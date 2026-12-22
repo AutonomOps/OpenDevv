@@ -25,7 +25,7 @@ trademarks or certify the redistribution rights of every external catalog.
 
 ## Vendor marks on MCP server tiles
 
-The MCP page and the 3D gallery draw a vendor mark on 19 of the 50 MCP server
+The MCP page and the 3D gallery draw a vendor mark on 20 of the 51 MCP server
 tiles (`packages/visuals/assets/3d/opendevv-gl-mcp.js`, marks from
 `packages/visuals/assets/logos/`). The other tiles show a monogram. The marks
 are trademarks of their owners and are shown only to identify each server. A
@@ -35,3 +35,4 @@ listing does not mean the owner endorses OpenDevv.
 | --- | --- | --- |
 | Cloudflare, Docker, Figma, GitHub, GitLab, Google Chrome, Hugging Face, Kubernetes, Linear, MongoDB, Notion, PostgreSQL, Redis, Sentry, Stripe, Supabase, Vercel | Simple Icons, https://github.com/simple-icons/simple-icons | CC0-1.0 |
 | Playwright, Slack | Devicon, https://github.com/devicons/devicon | MIT |
+| Health Vietnam | The publisher's site, https://healthvietnam.com/assets/images/favicons/favicon.svg | No separate licence stated; the publisher asked for the listing in issue #4 |

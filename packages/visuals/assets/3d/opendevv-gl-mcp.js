@@ -19,6 +19,7 @@ const CATS = {
   cloud: ['Cloud', 0x0EA5E9, 'hop'], deploy: ['Deploy', 0x334155, 'hop'], infra: ['Containers and IaC', 0x7C3AED, 'plug'], ci: ['CI/CD', 0xC026D3, 'hop'],
   observe: ['Observability', 0xDB2777, 'scan'], security: ['Security', 0x1E3A8A, 'scan'], work: ['Work and docs', 0x0D9488, 'glint'],
   browser: ['Browsers', 0x0891B2, 'plug'], docs: ['Docs and search', 0x9333EA, 'scan'], api: ['APIs', 0x4F46E5, 'glint'],
+  health: ['Health', 0x15803D, 'pulse'],
 };
 const EMO = { plug: 'lifts out and clicks back into its dock', glint: 'turns to the light and glints', hop: 'hops and lands back on its dock', scan: 'a scan line runs down the face', pulse: 'sends out a live pulse' };
 const ROWS = [
@@ -72,6 +73,7 @@ const ROWS = [
   ['tavily', 'Tavily', 'docs', null, '=T', 'Search and extract web pages'],
   ['stripe', 'Stripe', 'api', null, 'stripe', 'Payments, customers and products'],
   ['huggingface', 'Hugging Face', 'api', null, 'huggingface', 'Models, datasets and Spaces'],
+  ['health-vietnam', 'Health Vietnam', 'health', null, 'health-vietnam', 'Medical guides and clinical calculators'],
 ];
 
 /* ───────────── vendor marks: one Image per mark, shared by every view; late marks ask for a redraw ───────────── */
@@ -132,4 +134,4 @@ ST.catalog(ROWS.map(([slug, name, cat, , , use]) => ['m-' + slug, name, 'mcp', E
 })();
 
 /* Kit stamp: read by the 3D Studio's About panel (version per kit file). */
-(window.X3G = window.X3G || { defs: {}, order: [] }).kits = Object.assign(window.X3G.kits || {}, { mcp: { name: "MCP server tiles", file: "opendevv-gl-mcp.js", version: '1.0.0', date: '2026-12-17', count: 50, note: "One tile body for 50 MCP servers: vendor mark or monogram, five shared emotions" } });
+(window.X3G = window.X3G || { defs: {}, order: [] }).kits = Object.assign(window.X3G.kits || {}, { mcp: { name: "MCP server tiles", file: "opendevv-gl-mcp.js", version: '1.1.0', date: '2026-12-22', count: 51, note: "One tile body for 51 MCP servers: vendor mark or monogram, five shared emotions" } });

@@ -15,6 +15,10 @@ OpenDevv now indexes the open repository into its code graph as soon as you open
 
 `pnpm bench:buildup` indexes a 10,000-file repository and checks that the build-up keeps to its frame budget. See [Verify a change](docs/verification.md#graph-build-up-frame-times).
 
+### Health Vietnam in the MCP catalog
+
+The MCP page has a new **Health** category with its first server, **Health Vietnam**: medical guides, clinical calculators and a directory of healthcare facilities in Vietnam. It needs no sign-in and all of its tools are read-only. Its tools therefore run without an approval card, and what agents ask is sent to healthvietnam.com ([#4](https://github.com/AutonomOps/OpenDevv/issues/4)).
+
 ### Fixes
 
 - **Python calls inside f-strings.** The code graph now records a call made inside an f-string or t-string replacement field, such as `retrieve()` in `f"Result: {retrieve()}"`, so the function shows up among the callers. A plain string with the same text still adds no call ([#3](https://github.com/AutonomOps/OpenDevv/issues/3)).

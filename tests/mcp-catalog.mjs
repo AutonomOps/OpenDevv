@@ -207,11 +207,11 @@ try {
   await mkdir(shots, { recursive: true })
   const page = await open(1440, 900)
 
-  // Catalog: 50 cards, each with its own glossy tile held at rest.
-  check('The catalog lists 50 servers', (await ids(page)).length, 50)
+  // Catalog: 51 cards, each with its own glossy tile held at rest.
+  check('The catalog lists 51 servers', (await ids(page)).length, 51)
   // A tile is a 3D canvas, or on software WebGL (as on CI) the flat face that replaces it. Both carry data-obj.
   const tiles = await page.locator('[data-mcp-card] [data-obj]').evaluateAll(list => list.map(c => c.getAttribute('data-obj')))
-  check('Every card shows its own MCP tile', [tiles.length, new Set(tiles).size, tiles.every(id => /^m-[a-z0-9-]+$/.test(id))], [50, 50, true])
+  check('Every card shows its own MCP tile', [tiles.length, new Set(tiles).size, tiles.every(id => /^m-[a-z0-9-]+$/.test(id))], [51, 51, true])
   check('Tiles are loaded objects', await page.evaluate(list => list.filter(id => !window.X3G?.defs?.[id]), tiles), [])
   check('Marks belong to their owners', await page.getByText('Product names and logos belong to their owners.').count(), 1)
   await shot(page, 'catalog-light-1440')
@@ -227,19 +227,22 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length === 1)
   check('Search finds a server by name', await ids(page), ['sentry'])
   await search.fill('pull requests')
-  await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length < 50)
+  await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length < 51)
   check('Search finds a server by use', (await ids(page)).includes('github'), true)
   await page.getByRole('button', { name: 'Clear search' }).click()
   await page.getByRole('button', { name: /^Observability/ }).click()
   await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length === 5)
   check('A category chip filters the cards', (await ids(page)).includes('datadog'), true)
   check('The chosen chip is pressed', await page.getByRole('button', { name: /^Observability/ }).getAttribute('aria-pressed'), 'true')
+  await page.getByRole('button', { name: /^Health/ }).click()
+  await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length === 1)
+  check('The Health category holds Health Vietnam', await ids(page), ['health-vietnam'])
   await search.fill('sentry')
   await page.getByRole('button', { name: /^Databases/ }).click()
   await page.getByText('No catalog server matches this search.').waitFor()
   await page.getByRole('button', { name: 'Clear search' }).click()
   await page.getByRole('button', { name: /^All/ }).click()
-  await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length === 50)
+  await page.waitForFunction(() => document.querySelectorAll('[data-mcp-card]').length === 51)
 
   // A local server cannot connect from a browser tab. The desktop app starts local servers itself.
   await page.locator('[data-mcp-card="filesystem"] button').click()

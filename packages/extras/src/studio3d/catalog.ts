@@ -231,6 +231,7 @@ export function kitStamps(): KitStamp[] {
 }
 
 export const CHANGELOG: { date: string; title: string; items: string[] }[] = [
+  { date: '2026-12-22', title: 'Health Vietnam tile', items: ['MCP server tiles 1.1.0: a tile for Health Vietnam and a Health category, 51 tiles in all'] },
   { date: '2026-12-18', title: 'Robot framing', items: ['Robots 1.1.1: the four stamp robots keep their paper in the frame and the two broom robots their broom', 'The broom rests on the floor instead of sinking under it'] },
   { date: '2026-12-17', title: 'Tool icons and MCP tiles', items: ['20 tool objects (t-) for the tools an agent calls', '50 MCP server tiles (m-) on one tile body, with the vendor mark or a monogram', 'Shared stage helpers in opendevv-gl-stage.js'] },
   { date: '2026-12-14', title: '3D Studio', items: ['Studio page with orbit preview, clips, looks, poses and exports', 'X3G engine 1.1.0: exact-size renders, camera options, post-pose hook, renderer info', 'Robots 1.1.0: expression presets (opts.face)', 'Version stamps on every kit file'] },

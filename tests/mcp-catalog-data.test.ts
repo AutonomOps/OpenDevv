@@ -5,7 +5,7 @@ import {
   CATALOG_NOTICE, MCP_CATALOG, catalogById, catalogCategories, catalogPlaceholders, resolveCatalogEntry, type McpCatalogEntry,
 } from '../packages/harness/src/mcp/catalog'
 
-// The 50 servers of the approved plan, by category. A swap for an alternate changes this list on purpose.
+// The 51 servers of the approved plan, by category. A swap for an alternate changes this list on purpose.
 const PLAN: Record<string, string[]> = {
   reference: ['opendevv-graph', 'filesystem', 'git', 'memory', 'fetch', 'sequential-thinking'],
   'source-control': ['github', 'gitlab'],
@@ -20,7 +20,11 @@ const PLAN: Record<string, string[]> = {
   browsers: ['playwright', 'chrome-devtools'],
   search: ['context7', 'deepwiki', 'brave-search', 'exa', 'tavily'],
   apis: ['stripe', 'hugging-face'],
+  health: ['health-vietnam'],
 }
+
+// Entries checked after the first verification on 2026-12-17.
+const VERIFIED_LATER: Record<string, string> = { 'health-vietnam': '2026-12-22' }
 
 // Packages and endpoints their publishers deprecated, archived or retired. None may come back by accident.
 const RETIRED = [
@@ -42,8 +46,8 @@ function sample(entry: McpCatalogEntry) {
   return Object.fromEntries((entry.params ?? []).map(param => [param.name, param.default ?? kinds[param.kind ?? 'text']]))
 }
 
-test('the catalog holds the plan’s 50 servers in display order', () => {
-  assert.equal(MCP_CATALOG.length, 50)
+test('the catalog holds the plan’s 51 servers in display order', () => {
+  assert.equal(MCP_CATALOG.length, 51)
   const categories = catalogCategories()
   assert.deepEqual(categories.map(category => category.id), Object.keys(PLAN))
   for (const { id, label, count } of categories) {
@@ -69,7 +73,7 @@ test('ids and names are unique, stable slugs, and lookups find every entry', () 
 
 test('every entry records a primary source, the verification date and usable metadata', () => {
   for (const entry of MCP_CATALOG) {
-    assert.equal(entry.verifiedAt, '2026-12-17', entry.id)
+    assert.equal(entry.verifiedAt, VERIFIED_LATER[entry.id] ?? '2026-12-17', entry.id)
     assert.ok(isUrl(entry.source) && isUrl(entry.homepage), `${entry.id} links use HTTPS`)
     assert.ok(entry.publisher.trim() && entry.name.trim(), entry.id)
     assert.ok(entry.tags.length >= 2 && entry.tags.every(tag => tag === tag.toLowerCase() || /[A-Z]{2}/.test(tag)), entry.id)

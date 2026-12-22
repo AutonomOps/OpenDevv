@@ -18,7 +18,7 @@ import { OPS_SERVERS } from './catalog-ops';
 
 export type McpCategory =
   | 'reference' | 'source-control' | 'databases' | 'cloud' | 'deploy' | 'containers' | 'ci'
-  | 'observability' | 'security' | 'work' | 'browsers' | 'search' | 'apis';
+  | 'observability' | 'security' | 'work' | 'browsers' | 'search' | 'apis' | 'health';
 
 export type McpTransport = 'http' | 'stdio';
 
@@ -126,6 +126,7 @@ const CATEGORY_LABELS: Record<McpCategory, string> = {
   browsers: 'Browsers',
   search: 'Docs and search',
   apis: 'APIs',
+  health: 'Health',
 };
 const ORDER = Object.keys(CATEGORY_LABELS) as McpCategory[];
 
