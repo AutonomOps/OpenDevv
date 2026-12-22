@@ -37,10 +37,11 @@ test('search matches every word across name, publisher, tags and labels, names f
 
 test('category chips count what the query matches', () => {
   const chips = categoryChips('')
-  assert.equal(chips.length, 14)
-  assert.deepEqual(chips[0], { id: 'all', label: 'All', count: 50, color: '' })
+  assert.equal(chips.length, 15)
+  assert.deepEqual(chips[0], { id: 'all', label: 'All', count: 51, color: '' })
   assert.equal(chips.find(c => c.id === 'observability')?.count, 5)
-  assert.equal(chips.reduce((n, c) => n + (c.id === 'all' ? 0 : c.count), 0), 50)
+  assert.equal(chips.reduce((n, c) => n + (c.id === 'all' ? 0 : c.count), 0), 51)
+  assert.deepEqual(filterCatalog('', 'health').map(e => e.id), ['health-vietnam'])
   const sentry = categoryChips('sentry')
   assert.equal(sentry[0].count, 1)
   assert.equal(sentry.find(c => c.id === 'observability')?.count, 1)

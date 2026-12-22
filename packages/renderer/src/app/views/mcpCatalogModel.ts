@@ -39,6 +39,7 @@ export const CATEGORY_COLOR: Record<McpCategory, string> = {
   browsers: '#0891B2',
   search: '#9333EA',
   apis: '#4F46E5',
+  health: '#15803D',
 };
 
 export const TRANSPORT_LABEL: Record<McpTransport, string> = { http: 'Remote (HTTP)', stdio: 'Local (stdio)' };

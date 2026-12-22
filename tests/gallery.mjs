@@ -74,7 +74,7 @@ try {
 
   await page.goto(new URL('Extras - 3D Studio.dc.html', base).href)
   // The tool icons and the MCP server tiles are kits of their own, listed like the others.
-  for (const [kit, n] of [['Tools', 20], ['MCP servers', 50]])
+  for (const [kit, n] of [['Tools', 20], ['MCP servers', 51]])
     await page.getByRole('button', { name: new RegExp('^' + kit + '\\s*' + n + '$') }).waitFor()
   await page.getByLabel('Search assets', { exact: true }).fill('Planner')
   await page.locator('button[data-tile="bot-planner"]').click()

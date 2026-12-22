@@ -2,7 +2,7 @@
  * opendevv/harness/mcp/catalog-dev.ts
  *
  * Catalog data for building software: the built-in graph server, the MCP reference servers, source control,
- * databases, work tracking and docs, browsers, documentation search and developer APIs. Every entry was checked
+ * databases, work tracking and docs, browsers, documentation search, developer APIs and health. Every entry was checked
  * against the publisher's own docs or repository (`source`) on `verifiedAt`. Types come from catalog.ts; this file
  * imports nothing at runtime.
  *
@@ -269,5 +269,15 @@ export const DEV_SERVERS: McpCatalogEntry[] = [
     secrets: [bearer('HF_TOKEN', 'User access token', 'https://huggingface.co/settings/tokens', true)],
     trust: 'vendor', hosts: NATIVE, tags: ['models', 'datasets', 'spaces', 'papers'],
     source: 'https://huggingface.co/docs/hub/agents-mcp', verifiedAt: VERIFIED, note: 'More tools can be turned on at huggingface.co/settings/mcp.',
+  },
+
+  /* ───────────── health ───────────── */
+  {
+    id: 'health-vietnam', name: 'Health Vietnam', category: 'health', publisher: 'Health Vietnam',
+    homepage: 'https://github.com/healthvietnam/healthvietnam.com',
+    transport: 'http', url: 'https://healthvietnam.com/mcp',
+    auth: 'none', secrets: [], trust: 'vendor', hosts: NATIVE, tags: ['medical guides', 'clinical calculators', 'healthcare directory'],
+    source: 'https://healthvietnam.com/.well-known/mcp.json', verifiedAt: '2026-12-22',
+    note: 'Health reference, not medical advice. Queries go to healthvietnam.com. Replies are in Vietnamese by default.',
   },
 ];

@@ -27,16 +27,16 @@ The page lists the servers connected in this workspace under **Connected**, then
 
 ### The catalog
 
-The catalog holds 50 servers: 33 remote servers over HTTP and 17 local servers over stdio. 16 need no sign-in, 11 take an access token and 23 use OAuth sign-in. Each card shows the server's name, publisher, what it is for, its category, its transport (**Remote (HTTP)** or **Local (stdio)**), its sign-in (**No sign-in**, **Access token** or **OAuth sign-in**) and a trust label:
+The catalog holds 51 servers: 34 remote servers over HTTP and 17 local servers over stdio. 17 need no sign-in, 11 take an access token and 23 use OAuth sign-in. Each card shows the server's name, publisher, what it is for, its category, its transport (**Remote (HTTP)** or **Local (stdio)**), its sign-in (**No sign-in**, **Access token** or **OAuth sign-in**) and a trust label:
 
 | Label | Meaning | Entries |
 | --- | --- | --- |
 | Built in | Ships with OpenDevv | 1 |
 | Reference | A reference server from the MCP project | 5 |
-| Publisher | Published by the product it connects to | 42 |
+| Publisher | Published by the product it connects to | 43 |
 | Community | Maintained by its community | 2 |
 
-The chips filter by category: Built-in and reference, Source control, Databases, Cloud, Deploy, Containers and IaC, CI/CD, Observability, Security, Work and docs, Browsers, Docs and search, and APIs. Search matches every word you type against the name, publisher, category, transport, sign-in and tags, and lists name matches first. A card that needs a local process or OAuth sign-in shows **Needs the desktop app or companion** when the host cannot provide it.
+The chips filter by category: Built-in and reference, Source control, Databases, Cloud, Deploy, Containers and IaC, CI/CD, Observability, Security, Work and docs, Browsers, Docs and search, APIs, and Health. Search matches every word you type against the name, publisher, category, transport, sign-in and tags, and lists name matches first. A card that needs a local process or OAuth sign-in shows **Needs the desktop app or companion** when the host cannot provide it.
 
 ### The connect drawer
 

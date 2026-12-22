@@ -31,7 +31,7 @@ export async function studio3dSelfTest(): Promise<{ passed: number; failed: numb
   await safe('catalog', () => {
     const all = loadCatalog();
     const n = (k: string) => all.filter((a) => a.kit === k).length;
-    check('catalog: 100 robots, 100 utility, 16 glossy, 20 tools, 50 MCP servers', n('robots') === 100 && n('utility') === 100 && n('glossy') === 16 && n('tool') === 20 && n('mcp') === 50, `${n('robots')} / ${n('utility')} / ${n('glossy')} / ${n('tool')} / ${n('mcp')}`);
+    check('catalog: 100 robots, 100 utility, 16 glossy, 20 tools, 51 MCP servers', n('robots') === 100 && n('utility') === 100 && n('glossy') === 16 && n('tool') === 20 && n('mcp') === 51, `${n('robots')} / ${n('utility')} / ${n('glossy')} / ${n('tool')} / ${n('mcp')}`);
     check('catalog: unique ids and codes', new Set(all.map((a) => a.id)).size === all.length && new Set(all.map((a) => a.code)).size === all.length, 'duplicates');
     check('colour buckets', bucketOf('#E5484D') === 'red' && bucketOf('#2F6BFF') === 'blue' && bucketOf('#18A957') === 'green' && bucketOf('#94A3B8') === 'grey' && bucketOf('#7C5CFF') === 'violet', 'bucketOf');
     const a = all.find((x) => x.id === 'bot-thinker') as AnyObj;
@@ -49,7 +49,7 @@ export async function studio3dSelfTest(): Promise<{ passed: number; failed: numb
   // render check (for the robots: the stamp robots' paper and the brooms stay inside the frame).
   await safe('robot, tool and MCP renders', async () => {
     const all = loadCatalog();
-    for (const [kit, n] of [['robots', 100], ['tool', 20], ['mcp', 50]] as const) {
+    for (const [kit, n] of [['robots', 100], ['tool', 20], ['mcp', 51]] as const) {
       const ids = all.filter((a) => a.kit === kit).map((a) => a.id);
       const r = renderResult(kit, await renderReport(ids));
       check(`${r.name}: ${n} objects, none blank, black, clipped or failing`, ids.length === n && r.ok, r.detail);
