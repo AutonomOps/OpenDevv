@@ -176,6 +176,51 @@ test('the code graph lists the f-string caller among the callers of a Python fun
   assert.deepEqual(callers, ['fstring_demo.py#fstring_call', 'fstring_demo.py#normal_call'])
 })
 
+// Issue #7: two distinct helpers can share a name without sharing callers.
+test('Python calls resolve to the nearest enclosing function scope', async t => {
+  const files: Record<string, string> = {
+    'nested_demo.py': [
+      'def greet(name):',
+      '    def clean(text):',
+      '        return text.strip().title()',
+      '',
+      '    return "Hello, " + clean(name)',
+      '',
+      '',
+      'def make_tag(name):',
+      '    def clean(text):',
+      '        return text.strip().lower()',
+      '',
+      '    return "#" + clean(name)',
+    ].join('\n'),
+    'shadow.py': [
+      'def clean(text): return text',
+      'def outer():',
+      '    def clean(text): return text.strip()',
+      '    def inner(text): return clean(text)',
+      '    return inner(" hi ")',
+      'def outside(text): return clean(text)',
+    ].join('\n'),
+  }
+  const graph = new CodeGraph('nested', 'Nested', 'local')
+  setKvBackend({ async get() { return undefined }, async set() {} })
+  t.after(() => setKvBackend(null))
+  await graph.index({
+    id: graph.repoId, name: graph.repoName, kind: graph.kind,
+    list: () => Object.entries(files).map(([path, text]) => ({ path, size: text.length })),
+    has: (path: string) => Object.hasOwn(files, path),
+    async read(path: string) { return files[path] },
+  })
+  const targets = (id: string) => graph.outgoing(id, ['CALLS']).map(edge => {
+    const node = graph.node(edge.to)!
+    return [node.file, node.line]
+  })
+  assert.deepEqual(targets('nested_demo.py#greet'), [['nested_demo.py', 2]])
+  assert.deepEqual(targets('nested_demo.py#make_tag'), [['nested_demo.py', 9]])
+  assert.deepEqual(targets('shadow.py#inner'), [['shadow.py', 3]])
+  assert.deepEqual(targets('shadow.py#outside'), [['shadow.py', 1]])
+})
+
 test('Python replacement fields keep their code through prefixes, nesting, format specs and escapes', () => {
   const source = String.raw`def edges(rows, width):
     a = F"{len(rows)!r:>{pad(width)}}"

@@ -66,6 +66,8 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
     }
     nodes.set(f.path, { id: f.path, kind: 'File', name: parts[parts.length - 1], file: f.path, line: 0, end: 0, exported: false, lang: langOf(f.path) });
   }
+  type PyScope = { end: number; parent?: PyScope; locals?: Map<string, string> };
+  const pyScopes = new Map<string, PyScope>();
   const topByFile = new Map<string, Map<string, string>>();
   const memberByOwner = new Map<string, Map<string, string>>();
   const globalTop = new Map<string, string[]>();
@@ -89,11 +91,26 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
     const top = new Map<string, string>();
     topByFile.set(path, top);
     const ownerIds = new Map<string, string>();
+    let scope: PyScope | undefined;
     for (const s of ff.symbols) {
       let id = `${path}#${s.name}`;
       for (let k = 2; nodes.has(id); k++) id = `${path}#${s.name}~${k}`;
       nodes.set(id, { id, kind: s.kind, name: s.name, file: path, line: s.line, end: s.end, exported: s.exported, lang: ff.lang, sig: s.sig, doc: s.doc || undefined });
       symFacts.set(id, { s, file: path });
+      // parsePy emits definitions in source order with inclusive end lines.
+      // A nested def belongs to its enclosing function, never to the module.
+      if (ff.lang === 'py' && (s.kind === 'Function' || s.kind === 'Method')) {
+        while (scope && scope.end < s.line) scope = scope.parent;
+        const parent: PyScope | undefined = scope;
+        scope = { end: s.end, parent };
+        pyScopes.set(id, scope);
+        if (parent && s.kind === 'Function') {
+          parent.locals ??= new Map();
+          parent.locals.set(s.name, id);
+          nodes.get(id)!.exported = false;
+          continue;
+        }
+      }
       if (s.variant) variants.add(id);
       if (s.kind === 'Method' && s.owner) {
         const member = s.name.slice(s.name.lastIndexOf('.') + 1);
@@ -374,6 +391,10 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
     const b = binds.get(file);
     const head = recv.split('.')[0];
     if (!recv) {
+      for (let scope = from ? pyScopes.get(from) : undefined; scope; scope = scope.parent) {
+        const local = scope.locals?.get(name);
+        if (local) return [[local, 0.95, 'same-file']];
+      }
       // Java, Kotlin, Scala and C# call a method of the class without a receiver: `check()` means `this.check()`. A method
       // that calls its own name may hand over to a function outside the class, and a name the file imports means the import.
       const own = ownerId && !isNew && /^(java|cs)$/.test(langOf(file)) ? ownMember(ownerId, name) : null;
