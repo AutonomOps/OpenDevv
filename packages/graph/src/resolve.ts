@@ -68,6 +68,7 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
   }
   type PyScope = { end: number; parent?: PyScope; locals?: Map<string, string> };
   const pyScopes = new Map<string, PyScope>();
+  const pyHandlers = new Map<string, string>();
   const topByFile = new Map<string, Map<string, string>>();
   const memberByOwner = new Map<string, Map<string, string>>();
   const globalTop = new Map<string, string[]>();
@@ -104,6 +105,8 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
         const parent: PyScope | undefined = scope;
         scope = { end: s.end, parent };
         pyScopes.set(id, scope);
+        // parsePy records the decorated def's line, even for handlers local to an app factory.
+        if (ff.routes.length) pyHandlers.set(`${path}:${s.line}:${s.name}`, id);
         if (parent && s.kind === 'Function') {
           parent.locals ??= new Map();
           parent.locals.set(s.name, id);
@@ -498,8 +501,8 @@ export function buildGraph(facts: Map<string, FileFacts>, files: { path: string;
       if (r.handler) {
         const parts = r.handler.split('.');
         const name = parts.pop() as string;
-        const hit = resolveCall(path, undefined, name, parts.join('.'))[0];
-        if (hit) target = hit[0];
+        const local = ff.lang === 'py' && !parts.length ? pyHandlers.get(`${path}:${r.line}:${name}`) : undefined;
+        target = local ?? resolveCall(path, undefined, name, parts.join('.'))[0]?.[0] ?? null;
       }
       if (!target) {
         const inner = ff.symbols.filter((s) => s.line <= r.line && s.end >= r.line).sort((a, b) => a.end - a.line - (b.end - b.line))[0];

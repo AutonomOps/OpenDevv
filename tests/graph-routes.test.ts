@@ -68,3 +68,45 @@ test('a dynamic item identifier cannot stand in for a collection route', async t
   assert.deepEqual(consumers['GET /orders/:id'], ['detail.ts', 'history.ts', 'lookup.ts'])
   assert.deepEqual(consumers['POST /orders'], ['create.ts', 'query.ts'])
 })
+
+test('Python routes use the handler defined inside each app factory', async t => {
+  const files = new Map([
+    ['web.py', `from flask import Flask
+
+def create_app():
+    app = Flask(__name__)
+
+    @app.route("/health")
+    def health():
+        return "ok"
+
+    return app
+
+def create_admin():
+    app = Flask(__name__)
+
+    @app.route("/admin/health")
+    def health():
+        return "admin"
+
+    return app
+`],
+    ['jobs.py', 'def health():\n    return "job runner"\n'],
+  ])
+  const ws = {
+    id: 'factories', name: 'Factories', kind: 'local',
+    list: () => Array.from(files, ([path, source]) => ({ path, size: source.length })),
+    has: (path: string) => files.has(path),
+    read: async (path: string) => files.get(path)!,
+  }
+  setKvBackend({ async get() {}, async set() {} })
+  t.after(() => setKvBackend(null))
+  const graph = new CodeGraph(ws.id, ws.name, ws.kind)
+  await graph.index(ws)
+  const handlers = (path: string) => graph.outgoing('web.py#route:GET ' + path, ['HANDLES']).map(edge => {
+    const node = graph.node(edge.to)!
+    return [node.file, node.name, node.line]
+  })
+  assert.deepEqual(handlers('/health'), [['web.py', 'health', 7]])
+  assert.deepEqual(handlers('/admin/health'), [['web.py', 'health', 16]])
+})
