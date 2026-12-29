@@ -52,6 +52,19 @@ async function prepareDraft(store: Store, path: string, text: string) {
   return editorValues(store)
 }
 
+test('This computer opens the workspace selector when folder access is unsupported', async t => {
+  const { store } = setup(t)
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { isSecureContext: true } })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'window', previous)
+    else Reflect.deleteProperty(globalThis, 'window')
+  })
+  await store.openLocal()
+  assert.equal(store.ui.localBlocked, 'unsupported')
+  assert.equal(store.ui.modal, 'workspace')
+})
+
 test('a manual save rejects a stale or deleted sandbox, including changes to unrelated files', async t => {
   const ws = new Workspace({ name: 'shared', kind: 'cloud', source: {} })
   const { store, records } = setup(t, ws)

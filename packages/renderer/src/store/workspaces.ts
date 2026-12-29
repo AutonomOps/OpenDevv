@@ -161,6 +161,7 @@ export const workspacesMethods = {
     const block = folderAccessBlock();
     if (block && block !== 'native') {
       ui.localBlocked = block;
+      ui.modal = 'workspace';
       this.changed();
       return;
     }
