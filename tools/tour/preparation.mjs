@@ -81,7 +81,7 @@ try {
     page.getByText('What OpenDevv would load for this task'), page.getByText('Details', { exact: true }).last())
   console.info('Skills in the catalog', count)
 
-  await page.setViewportSize({ width: 1056, height: 914 })
+  await page.setViewportSize({ width: 1056, height: 1024 })
   await section('Settings').click()
   await button('Review saved workflows').click()
   await page.getByText('Search results checklist', { exact: true }).click()
