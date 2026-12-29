@@ -16,6 +16,7 @@ import { MEMORY_KINDS } from '../../../../harness/src/context/memory';
 import { MODEL_LABEL, priceOf, vsOpus } from '../../../../providers/src/pricing';
 import { PROVIDERS, providerById } from '../../../../providers/src/providers';
 import { fetchOriginalSkill, matchSkills } from '../../../../harness/src/context/skills';
+import { METHODS } from '../../../../skills/src';
 import { skillDocView } from '../skillDoc';
 import { extrasView } from '../extras';
 import * as H from '../../../../harness/src/context';
@@ -61,6 +62,11 @@ export function connectSection(ctx: ViewCtx): void {
   };
   out.tgEnhance = tog('enhance');
   out.tgSkills = tog('skills');
+  out.tgMethods = tog('methods');
+  out.methodOptions = [{ id: '', name: 'Automatic', when: 'OpenDevv picks one when the request needs it' }, ...METHODS].map((m) => {
+    const on = (st.es.method || '') === m.id;
+    return { key: m.id || 'auto', name: m.name, when: m.when, on, bg: on ? 'var(--e-blue-soft)' : 'var(--e-card)', line: on ? 'var(--e-accent)' : 'var(--e-line)', onClick: () => st.setE('method', m.id) };
+  });
   out.tgMemory = tog('memory');
   out.tgWorkflow = tog('workflow');
   if (page === 'settings' && st.es.workflow) {

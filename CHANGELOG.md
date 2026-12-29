@@ -19,6 +19,16 @@ OpenDevv now indexes the open repository into its code graph as soon as you open
 
 The MCP page has a new **Health** category with its first server, **Health Vietnam**: medical guides, clinical calculators and a directory of healthcare facilities in Vietnam. It needs no sign-in and all of its tools are read-only. Its tools therefore run without an approval card, and what agents ask is sent to healthvietnam.com ([#4](https://github.com/AutonomOps/OpenDevv/issues/4)).
 
+### Working methods
+
+OpenDevv now picks a way of working for requests that need one and gives its stages to every agent, each with what must be true before the next one starts:
+
+- **Systematic debugging** for bugs, crashes and wrong results: reproduce, trace the cause, confirm it, fix it, verify.
+- **Design, plan, test first** for new features.
+- **Phased build** for whole apps, migrations and rewrites: phases that each end with something that works.
+
+The choice is made on your computer from the request you typed, without a model call. Small edits, questions, refactors and requests in languages other than English get no method. The **Method picked** step shows the stages and the words that matched. Under Settings → Harness steps you can pin one method or switch **Pick a working method** off. The first two follow the ideas of [Superpowers](https://github.com/obra/superpowers), the third those of [GSD Core](https://github.com/open-gsd/gsd-core). The text is OpenDevv's own.
+
 ### Fixes
 
 - **Python calls inside f-strings.** The code graph now records a call made inside an f-string or t-string replacement field, such as `retrieve()` in `f"Result: {retrieve()}"`, so the function shows up among the callers. A plain string with the same text still adds no call ([#3](https://github.com/AutonomOps/OpenDevv/issues/3)).

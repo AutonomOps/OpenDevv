@@ -122,11 +122,11 @@ test('the Lite rung runs verify with the small-model profile, loops back on a fa
   assert.ok(model.requests.some((body) => JSON.stringify(body.messages).includes('siz is not defined')))
 })
 
-test('preparation adds the brief, the graph lookup and skills on the later rungs', async (t) => {
+test('preparation adds the brief, the graph lookup, skills and the working method on the later rungs', async (t) => {
   const { task, sandboxRoot } = await setup(t)
   const model = scriptedModel(fix)
   const record = await runCell({
-    task, model: 'scripted', seed: 1, rung: rung('+skills'), support,
+    task, model: 'scripted', seed: 1, rung: rung('+method'), support,
     options: { endpoint: ENDPOINT, fetchImpl: model.fetchImpl, sandboxRoot },
   })
   assert.equal(record.status, 'completed', record.error)
@@ -135,6 +135,8 @@ test('preparation adds the brief, the graph lookup and skills on the later rungs
   assert.deepEqual(record.tokens.enhance, { in: 50, out: 20 })
   assert.ok(record.steps.prepare.graph.files > 0, JSON.stringify(record.steps.prepare.graph))
   assert.ok(Array.isArray(record.steps.prepare.skills.picked))
+  assert.equal(record.steps.prepare.method.picked, 'debug')
+  assert.ok(model.requests.some((body) => body.tools && JSON.stringify(body.messages).includes('## Working method: Systematic debugging')))
   assert.ok(model.requests.find((body) => body.tools)?.tools.length > 0)
 })
 

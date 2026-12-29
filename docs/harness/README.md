@@ -25,7 +25,7 @@ What an agent can do also depends on the host: browser only, browser with the co
 
 ## A run from start to finish
 
-1. **Preparation.** For a request typed in the composer, the harness steps switched on in Settings run first: memory recall (5 items), prompt enhancement (one model call that writes a build brief), the code graph lookup, skills (up to 4) and workflow guides. Their output is fitted to `contextLimit` and passed to the engine as prepared context. Slash commands, reviews and follow-ups that OpenDevv writes itself, such as building an approved plan, skip this step. A failed step is marked on the graph and the run continues with your request as typed.
+1. **Preparation.** For a request typed in the composer, the harness steps switched on in Settings run first: memory recall (5 items), prompt enhancement (one model call that writes a build brief), the code graph lookup, the working method (see below), skills (up to 4) and workflow guides. Their output is fitted to `contextLimit` and passed to the engine as prepared context. Slash commands, reviews and follow-ups that OpenDevv writes itself, such as building an approved plan, skip this step. A failed step is marked on the graph and the run continues with your request as typed.
 2. **Compaction.** Before the run starts, `autoCompact` (`store/history.ts`) estimates the tokens of the session history plus the previous run's system prompt, instructions and tool schemas. When that estimate passes 70% of the model's window (`COMPACT_AT`), the oldest turns become one summary message. The newest turns stay: at most 6 messages and 35% of the window (`KEEP_MESSAGES`, `KEEP_SHARE` in `context/compaction.ts`).
 3. **Engine.** The store creates one `Engine` per request and calls `run`. The history it passes is the newest 8 messages, with a compaction summary kept in front. The engine drops the oldest of them until the rest fit 35% of the window.
 4. **Instructions.** The engine reads AGENTS.md and the other files in `INSTRUCTION_FILES` (`context/instructions.ts`), drops paragraphs that repeat an earlier file and fits the rest to `instructionLimit`. Nested AGENTS.md files, and nested files with the other name in `NESTED_INSTRUCTION_FILES`, join them when the run touches their folder or a folder below it: paths named in the request, its @mentions and the prepared context at the start, then each path a tool reads, lists or writes (`context/nested.ts`). Each joins once and shares the same budget. While the workspace has nested files the run has not read, the other files leave them room: a quarter of the budget at most, and no more than those files' size (`NESTED_SHARE`). A file found during a model call goes back with the first tool result in its folder, and later system prompts carry it. Each agent's system prompt holds its role, the workspace header with up to 220 paths, these instructions and the prepared context.
@@ -38,6 +38,20 @@ const { text, verdict } = await engine.run({ prompt, strategy: 'lite', mode: 'au
 ```
 
 `emit` receives every event (`EngineEvent` in `packages/protocol/src/domain.ts`). `approve` receives each approval card or question and resolves to `'yes'`, `'all'`, `'no'` or `{ answer }`. `native` is the host bridge, and commands run only when it belongs to the open workspace. `engine.stop()` aborts the run: files written so far stay, and the message's restore point can roll them back.
+
+### The working method
+
+A skill adds knowledge about one topic. A working method sets the order of work for the whole request. `pickMethod` (`context/methods.ts`) picks at most one, locally and from the request as typed. What the request asks for first decides:
+
+| Method | Picked for |
+| --- | --- |
+| Systematic debugging | a fix, or a report of something broken |
+| Design, plan, test first | a new feature |
+| Phased build | a whole app, a migration or a rewrite |
+
+A small edit, a question, a refactor or a request in a language other than English gets no method, and the run shows no step for it. **Settings → Harness steps → Pick a working method** pins one method for every request or switches the step off.
+
+The stages (`packages/skills/src/methods.ts`) join the prepared context as instructions, so every agent of the run reads them. The engine does not check that an agent finished a stage: the [verify stage](#verify-stage) and the evaluator still decide whether the work passes.
 
 ## Strategies
 

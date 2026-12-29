@@ -114,6 +114,7 @@ The ladder adds one feature per rung, on top of the rung before it:
 | `+enhance` | prompt enhancement | One model call turns the request into a brief with acceptance checks, and the agent gets the request together with the brief. |
 | `+graph` | code graph | OpenDevv-Graph indexes the sandbox within the app's 25 s cap. Its lookup joins the context and the agent gets the graph tools. |
 | `+skills` | skills | Up to four playbooks from the bundled catalog join the context. |
+| `+method` | working method | The method picked for the request, if any, joins the context: debugging for the fix tasks, design and test first for the feature tasks. |
 | `+verify` | verify stage | After the agent's changes, the engine runs the project's own check command (found in `package.json`, `pyproject.toml`, `Cargo.toml` or a `Makefile`) as a background job through the host. A failure goes back to the agent as a trimmed digest, for up to two fix rounds. Passes `settings.verify = true` and `settings.verifyRounds = 2`. |
 | `+profile` | small-model profile | Each phase of the run offers only the tools it needs, with short descriptions, and `read_file` numbers its lines. Passes `settings.smallModel = 'on'` and `settings.readLineNumbers = true`. |
 | `+lite` | Lite strategy | One builder works on the request, then the checks decide instead of a reviewer. With the harness enhancements off, the verify command is the only check. A failure goes back to the builder, for up to three check rounds (`settings.maxRounds`). Runs `strategy: 'lite'` instead of Solo. |
