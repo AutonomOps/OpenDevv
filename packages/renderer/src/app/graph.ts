@@ -49,6 +49,7 @@ export const pageIcon = (id: string): string => PAGES.find((p) => p.id === id)?.
  */
 const NODE_GLYPH: Record<string, string> = {
   enhance: I.chat,
+  method: I.map,
   skills: pageIcon('skills'),
   workflow: I.list,
   memory: pageIcon('memory'),
@@ -70,7 +71,7 @@ const NODE_GLYPH: Record<string, string> = {
   end: I.check,
   done: I.check, // a run's last node: the graph draws it as the end pill, the harness strip as a step
 };
-const PROP_GLYPH: Record<string, string> = { 'u-wand': I.spark, 'u-skill-card': I.layers, 'u-memory-crystal': I.clock, 'u-radar': I.search, 'u-trace': I.pulse };
+const PROP_GLYPH: Record<string, string> = { 'u-wand': I.spark, 'u-skill-card': I.layers, 'u-memory-crystal': I.clock, 'u-radar': I.search, 'u-trace': I.pulse, 'u-todo-list': I.list };
 /**
  * The flat glyph of a step's robot, by node id: the same wherever the step shows its robot (its graph node, the hover
  * card and inspector, the harness strip, the activity stream's preparation chips).
@@ -169,7 +170,7 @@ export function graphModel(st?: any, s?: any, opts: { tools?: boolean } = {}) {
           kind: 'node',
           id,
           turn: t,
-          title: { memory: 'Memory recall', enhance: 'Prompt enhanced', graph: 'OpenDevv-Graph lookup', skills: 'Skills picked', workflow: 'Workflow lookup' }[id],
+          title: { memory: 'Memory recall', enhance: 'Prompt enhanced', graph: 'OpenDevv-Graph lookup', method: 'Method picked', skills: 'Skills picked', workflow: 'Workflow lookup' }[id],
           sub: stp.sub || '',
           state: stp.state,
           ms: stp.ms,

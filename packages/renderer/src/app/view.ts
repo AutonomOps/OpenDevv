@@ -379,7 +379,7 @@ export function buildOpenDevvView(st?: any) {
             const S = (STATE as any)[x.state] || STATE.idle;
             return {
               key: id,
-              label: { memory: 'Memory', enhance: 'Enhance', graph: 'Graph', skills: 'Skills', workflow: 'Workflow' }[id],
+              label: { memory: 'Memory', enhance: 'Enhance', graph: 'Graph', method: 'Method', skills: 'Skills', workflow: 'Workflow' }[id],
               onInspect: () => st.selectNode(t.id + ':' + id),
               active: e.sel === t.id + ':' + id,
               sub: x.sub || '',

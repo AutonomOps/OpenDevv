@@ -347,12 +347,25 @@ export interface WorkflowMatch {
   instructions: string;
 }
 
+/** The working method of a request (skills/src/methods.ts): the stages its agents go through in order. */
+export interface MethodMatch {
+  id: string;
+  name: string;
+  /** The project whose ideas the method follows, and its page. */
+  basis: string;
+  url: string;
+  /** The words of the request that chose it; empty when it is pinned in Settings. */
+  why: string;
+  pinned: boolean;
+  instructions: string;
+}
+
 /** The actual section included in the agent request, alongside its length before budgeting. */
 export interface ContextSection {
   text: string;
   originalLength: number;
 }
-export type PreparedContext = Partial<Record<'graph' | 'skills' | 'memory' | 'workflow', ContextSection>>;
+export type PreparedContext = Partial<Record<'graph' | 'method' | 'skills' | 'memory' | 'workflow', ContextSection>>;
 
 /** One user request and everything OpenDevv did for it; the graph draws one lane per turn. */
 export interface Turn {
@@ -363,6 +376,7 @@ export interface Turn {
   mode: Mode;
   strategy: Strategy | 'plan';
   steps: Partial<Record<'enhance' | keyof PreparedContext, TurnStep>>;
+  method?: MethodMatch;
   workflow?: WorkflowMatch;
   prepared?: PreparedContext;
   brief: Brief | null;

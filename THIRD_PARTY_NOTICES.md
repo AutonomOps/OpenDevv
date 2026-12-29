@@ -36,3 +36,14 @@ listing does not mean the owner endorses OpenDevv.
 | Cloudflare, Docker, Figma, GitHub, GitLab, Google Chrome, Hugging Face, Kubernetes, Linear, MongoDB, Notion, PostgreSQL, Redis, Sentry, Stripe, Supabase, Vercel | Simple Icons, https://github.com/simple-icons/simple-icons | CC0-1.0 |
 | Playwright, Slack | Devicon, https://github.com/devicons/devicon | MIT |
 | Health Vietnam | The publisher's site, https://healthvietnam.com/assets/images/favicons/favicon.svg | No separate licence stated; the publisher asked for the listing in issue #4 |
+
+## Working methods
+
+The working methods in `packages/skills/src/methods.ts` follow the ideas of two
+MIT-licensed projects. Their text is written for OpenDevv and includes none of
+the projects' own files. Neither project endorses OpenDevv.
+
+| Methods | Project | Licence |
+| --- | --- | --- |
+| Systematic debugging, Design, plan, test first | Superpowers by Jesse Vincent, https://github.com/obra/superpowers | MIT |
+| Phased build | GSD Core by Open GSD, https://github.com/open-gsd/gsd-core | MIT |

@@ -6,11 +6,12 @@
  *   enhance  one model call turns the request into a brief; the prompt becomes request + brief
  *   graph    OpenDevv-Graph indexes the sandbox (25 s cap, as in the app) and its lookup joins the context
  *   skills   up to four playbooks from the bundled catalog join the context
+ *   method   the working method picked for the request, if any, joins the context
  * Memory and workflow guidance are off in every rung: each task starts from a fresh project.
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { composePrompt, enhancePrompt, loadSkillBody, matchSkills, prepareContext } from '../../../packages/harness/src/context/index.ts';
+import { composePrompt, enhancePrompt, loadSkillBody, matchSkills, pickMethod, prepareContext } from '../../../packages/harness/src/context/index.ts';
 import { contextLimit, modelProfile } from '../../../packages/harness/src/context/profile.ts';
 import { ensureGraph, graphLookup } from '../../../packages/graph/src/index.ts';
 import { makeClient } from '../../../packages/providers/src/clients/makeClient.ts';
@@ -95,7 +96,9 @@ export async function prepareRun({ ws, settings, prompt, features, signal }) {
     }
     steps.skills = { ms: Date.now() - t0, picked: picks.map((p) => p.skill.name) };
   }
+  const method = features.method ? pickMethod(prompt) : undefined;
+  if (features.method) steps.method = { picked: method?.id ?? null };
   signal?.throwIfAborted();
-  const context = prepareContext({ skills: picks, bodies, memories: [], graph, limit: contextLimit(modelProfile(settings)) });
+  const context = prepareContext({ skills: picks, bodies, memories: [], graph, method, limit: contextLimit(modelProfile(settings)) });
   return { prompt: final, context: context.text, steps, usage, brief };
 }

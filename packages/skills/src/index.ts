@@ -7,5 +7,7 @@
 export { PLAYBOOKS, composeSkill, toMarkdown, toAgentBrief, docStats, titleOf } from './compose';
 export { FACETS, facetsFor } from './facets';
 export { CURATED, curatedFor } from './curated';
+export { METHODS, methodBrief, methodById } from './methods';
 export { classifySkill, repairCatalog, scoreCategories } from './classify';
+export type { Method, MethodId, MethodStage } from './methods';
 export type { Playbook, Facet, SkillDoc, SkillSection } from './types';

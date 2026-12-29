@@ -1,5 +1,5 @@
 /** Local guidance has its own allowance, separate from the workspace's project rules. */
-import type { PreparedContext, SkillMatch, Turn, WorkflowMatch } from '../../../protocol/src/domain';
+import type { MethodMatch, PreparedContext, SkillMatch, Turn, WorkflowMatch } from '../../../protocol/src/domain';
 import { MEMORY_KINDS } from './memory';
 import { contextLimit } from './profile';
 
@@ -11,6 +11,7 @@ interface ContextInput {
   bodies?: Record<string, string>;
   memories?: Turn['memories'];
   graph?: string;
+  method?: MethodMatch;
   workflow?: WorkflowMatch;
   /** Character budget for all sections, contextLimit(profile) for the run's model. */
   limit?: number;
@@ -36,12 +37,14 @@ function fit(text: string, limit: number) {
   return (line >= limit * 0.75 ? prefix.slice(0, line) : prefix) + '…';
 }
 
-export function prepareContext({ skills = [], bodies = {}, memories = [], graph = '', workflow, limit = CONTEXT_LIMIT }: ContextInput) {
+export function prepareContext({ skills = [], bodies = {}, memories = [], graph = '', method, workflow, limit = CONTEXT_LIMIT }: ContextInput) {
   const groups: { key: Source; heading: string; items: string[]; length: number }[] = [];
   function add(key: Source, heading: string, items: string[]) {
     if (items.length) groups.push({ key, heading, items, length: heading.length + items.join('\n').length });
   }
   if (graph) add('graph', '', [graph]);
+  if (method) add('method', `## Working method: ${method.name}\nGo through the stages in order, as far as your role and tools allow: a read-only agent changes nothing. The request and the project rules come first.\n`,
+    [method.instructions]);
   add('skills', '## Skills to apply (picked by OpenDevv for this task)\n',
     skills.map(({ skill }) => `### ${skill.name} (${skill.owner || skill.source})\n${bodies[skill.id] || skill.desc || ''}`));
   add('memory', '## Project memory (from earlier sessions, prefer the current request)\n',

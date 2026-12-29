@@ -23,7 +23,7 @@ const HELP = `Usage: pnpm bench [run] --models <names> [options]
 Run options:
   --models a,b         Ollama model names, as \`ollama list\` prints them (required)
   --seeds 3            number of seeds (1..N) or a list such as 1,2,5
-  --ablations list     subset of: tools,+enhance,+graph,+skills,+verify,+profile (default: all)
+  --ablations list     subset of: tools,+enhance,+graph,+skills,+method,+verify,+profile (default: all)
   --tasks ids          comma-separated task ids (default: all)
   --category list      bugfix,feature,refactor,tests
   --language list      js,ts,py

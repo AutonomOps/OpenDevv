@@ -8,6 +8,7 @@
  *   +enhance   the request is rewritten into a brief with acceptance checks first
  *   +graph     OpenDevv-Graph indexes the repo, adds its lookup to the context and gives the agent graph tools
  *   +skills    matching skill playbooks from the bundled catalog are added to the context
+ *   +method    the working method picked for the request, if any, is added to the context
  *   +verify    the engine's verify stage runs the project's checks and loops back on failures
  *   +profile   the small-model profile
  *   +lite      the Lite strategy: one builder, then the checks decide, instead of Solo
@@ -47,13 +48,14 @@ export const FEATURES = {
 };
 
 /** Preparation features, which the runner applies itself, as the app does before a run. */
-export const PREPARATION = ['enhance', 'graph', 'skills'];
+export const PREPARATION = ['enhance', 'graph', 'skills', 'method'];
 
 export const LADDER = [
   { id: 'tools', adds: null, label: 'Tools only' },
   { id: '+enhance', adds: 'enhance', label: '+ prompt enhancement' },
   { id: '+graph', adds: 'graph', label: '+ code graph' },
   { id: '+skills', adds: 'skills', label: '+ skills' },
+  { id: '+method', adds: 'method', label: '+ working method' },
   { id: '+verify', adds: 'verify', label: '+ verify stage' },
   { id: '+profile', adds: 'profile', label: '+ small-model profile' },
   { id: '+lite', adds: 'lite', label: '+ Lite strategy' },

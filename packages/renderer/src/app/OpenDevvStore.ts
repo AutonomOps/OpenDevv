@@ -2,7 +2,7 @@
  * opendevv/app/OpenDevvStore.ts
  *
  * OpenDevvStore extends the OpenDevv-v0 Store with the OpenDevv pipeline that runs before the agents: memory recall,
- * prompt enhancement, graph, skills and workflow selection, recorded as one Turn per request. Provider gating and shell state live in
+ * prompt enhancement, graph, method, skills and workflow selection, recorded as one Turn per request. Provider gating and shell state live in
  * connect.ts and shell.ts.
  */
 import { bindExtrasBridge } from './extras';
@@ -42,6 +42,9 @@ export class OpenDevvStore extends Store {
     provider: string;
     enhance: boolean;
     skills: boolean;
+    /** Pick a working method per request (skills/src/methods.ts); `method` pins one by id, '' lets OpenDevv choose. */
+    methods?: boolean;
+    method?: string;
     workflow: boolean;
     memory: boolean;
     /** OpenDevv-Graph: index the open repo and use it in runs (off by default) and its three sub-switches. */
@@ -431,7 +434,7 @@ export class OpenDevvStore extends Store {
     let final = prompt;
     this.runContext = '';
     const workspace = this.ws!;
-    if (auto && (this.es.enhance || this.es.skills || this.es.memory || this.graphOn() || this.es.workflow)) {
+    if (auto && (this.es.enhance || this.es.methods || this.es.skills || this.es.memory || this.graphOn() || this.es.workflow)) {
       this.running = true;
       s.status = 'running';
       this.preCtl = new AbortController();
@@ -508,6 +511,10 @@ export class OpenDevvStore extends Store {
         // OpenDevv-Graph: the code the request reaches, lit in the overlay and handed to every agent
         const graphCtx = this.graphOn() ? await this.graphStep(turn, text, step, this.preCtl.signal) : '';
         checkActive();
+        // The working method reads the request as typed: the brief of a one-line fix is as long as that of a feature.
+        // A request that needs none shows no step.
+        turn.method = this.es.methods ? H.pickMethod(text, this.es.method) : undefined;
+        if (turn.method) step('method', { state: 'done', sub: turn.method.name });
         let picks: any[] = [];
         const bodies: Record<string, any> = {};
         if (this.es.skills) {
@@ -568,7 +575,7 @@ export class OpenDevvStore extends Store {
         // The engine keeps at most contextLimit characters of this, so the sections are fitted to the same budget
         // here rather than cut mid-section on a small window.
         const context = H.prepareContext({
-          skills: picks, bodies, memories: turn.memories, graph: graphCtx, workflow: turn.workflow,
+          skills: picks, bodies, memories: turn.memories, graph: graphCtx, method: turn.method, workflow: turn.workflow,
           limit: contextLimit(modelProfile(this.runSettings() as Partial<Settings>)),
         });
         turn.prepared = context.sections;

@@ -223,6 +223,7 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
     }
   const brief = n.id === 'enhance' && t.brief;
   const workflow = n.id === 'workflow' && t.workflow;
+  const method = n.id === 'method' && t.method;
   const section = t?.prepared?.[n.id];
   const included = section?.text.length ?? 0;
   const shortened = section && included < section.originalLength;
@@ -299,7 +300,7 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
         ? truncate(t.memories.map((m: any) => m.text).join(' · '), 220)
         : n.id === 'graph' && t && t.graphLookup
           ? truncate(t.graphLookup.files.map((f: any) => f.path).join(' · '), 240)
-          : workflow ? workflow.name : '';
+          : workflow ? workflow.name : method ? method.name : '';
   return {
     ...empty,
     has: true,
@@ -311,6 +312,12 @@ export function inspector(st?: any, s?: any, gm?: any, key = st.eui.sel) {
       : `Included · ${included.toLocaleString()} characters`,
     omitted: n.harness && n.id !== 'enhance' && !!t.prepared && !section,
     omittedReason: n.sub,
+    hasMethod: !!method,
+    methodName: method?.name,
+    methodWhy: method ? (method.pinned ? 'Pinned in Settings' : `Matched · ${method.why}`) : '',
+    methodText: method?.instructions,
+    methodBasis: method?.basis,
+    methodUrl: method?.url,
     hasWorkflow: !!workflow,
     workflowName: workflow?.name,
     workflowSource: workflow?.source === 'saved' ? 'Trusted in this workspace' : 'Built-in guide',

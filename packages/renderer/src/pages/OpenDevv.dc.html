@@ -713,6 +713,14 @@
                         </details>
                       </sc-if>
                       <sc-if value="{{ insp.omitted }}"><div style="font-size:13px;color:var(--e-text-2)">Omitted from agent context · {{ insp.omittedReason }}</div></sc-if>
+                      <sc-if value="{{ insp.hasMethod }}">
+                        <div style="display:grid;gap:10px;overflow-wrap:anywhere">
+                          <div style="font-size:17px;font-weight:600;letter-spacing:-.02em">{{ insp.methodName }}</div>
+                          <div style="font-size:12.5px;color:var(--e-blue-ink)">{{ insp.methodWhy }}</div>
+                          <div style="font-size:13.5px;line-height:1.6;white-space:pre-wrap;color:var(--e-text-2)">{{ insp.methodText }}</div>
+                          <div style="font-size:12px;line-height:1.5;color:var(--e-text-3)">Written for OpenDevv after the ideas of <a href="{{ insp.methodUrl }}" target="_blank" rel="noopener">{{ insp.methodBasis }}</a>.</div>
+                        </div>
+                      </sc-if>
                       <sc-if value="{{ insp.hasWorkflow }}">
                         <div style="display:grid;gap:10px;overflow-wrap:anywhere">
                           <div style="font:11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--e-text-3)">{{ insp.workflowSource }}</div>
@@ -1544,6 +1552,12 @@
                 <div style="font-size:17px;font-weight:600;letter-spacing:-.01em">Harness steps</div>
                 <div style="display:flex;align-items:center;gap:14px"><div style="flex:1"><div style="font-size:13.5px;font-weight:500">Enhance prompts</div><div style="font-size:12px;color:var(--e-text-3);margin-top:2px">One extra model call turns your request into a brief with acceptance checks.</div></div><button onClick="{{ tgEnhance.onClick }}" role="switch" aria-checked="{{ tgEnhance.on }}" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ tgEnhance.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ tgEnhance.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
                 <div style="display:flex;align-items:center;gap:14px"><div style="flex:1"><div style="font-size:13.5px;font-weight:500">Pick skills</div><div style="font-size:12px;color:var(--e-text-3);margin-top:2px">Ranks the skills catalog locally and adds the top picks to every agent's instructions.</div></div><button onClick="{{ tgSkills.onClick }}" role="switch" aria-checked="{{ tgSkills.on }}" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ tgSkills.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ tgSkills.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
+                <div style="display:flex;align-items:center;gap:14px"><div style="flex:1"><div style="font-size:13.5px;font-weight:500">Pick a working method</div><div style="font-size:12px;color:var(--e-text-3);margin-top:2px">Gives agents an order of work for bugs, new features and large builds. Small edits and questions get none.</div></div><button onClick="{{ tgMethods.onClick }}" role="switch" aria-label="Pick a working method" aria-checked="{{ tgMethods.on }}" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ tgMethods.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ tgMethods.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
+                <sc-if value="{{ tgMethods.on }}">
+                  <div role="group" aria-label="Working method" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">
+                    <sc-for list="{{ methodOptions }}" as="mo"><button onClick="{{ mo.onClick }}" aria-pressed="{{ mo.on }}" style="text-align:left;cursor:pointer;padding:9px 11px;border-radius:10px;border:1px solid {{ mo.line }};background:{{ mo.bg }};color:var(--e-text)" style-hover="border-color:var(--e-accent)"><div style="font-size:12.5px;font-weight:600">{{ mo.name }}</div><div style="font-size:11.5px;line-height:1.45;color:var(--e-text-3);margin-top:2px">{{ mo.when }}</div></button></sc-for>
+                  </div>
+                </sc-if>
                 <div style="display:flex;align-items:center;gap:14px"><div style="flex:1"><div style="font-size:13.5px;font-weight:500">Project memory</div><div style="font-size:12px;color:var(--e-text-3);margin-top:2px">Recalls earlier goals, stack and outcomes for this workspace, and learns from each run.</div></div><button onClick="{{ tgMemory.onClick }}" role="switch" aria-checked="{{ tgMemory.on }}" style="position:relative;width:40px;height:24px;flex:none;border-radius:999px;border:0;cursor:pointer;background:{{ tgMemory.bg }};transition:background .2s"><span style="position:absolute;top:2px;left:{{ tgMemory.knob }};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s"></span></button></div>
                 <div style="display:flex;align-items:center;gap:14px">
                   <div style="flex:1">
